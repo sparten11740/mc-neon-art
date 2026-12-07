@@ -168,6 +168,7 @@ public final class TubeMesh {
         for (int i = 0; i < samples; i++) {
             joins[i] = join(path, i, closed);
         }
+        tightest(joins, closed);
         int lines = closed ? samples : samples - 1;
         for (int i = 0; i < lines; i++) {
             int j = (i + 1) % samples;
@@ -186,9 +187,10 @@ public final class TubeMesh {
     /**
      * Where a tube's cross section stands at a sample: its normal in the wall's plane, to the path's left, as x and y,
      * and how far its corners reach along it for each pixel of radius, so the lines either side meet in a miter; and
-     * the path's direction there, as x and y. Where the path turns straight back on itself, as a letter drawn in one
-     * stroke retraces its bar, the section stands as it does at a turn a hair short of that: across the way in, its
-     * corners pinched to the axis, so neither line twists.
+     * the path's direction there, as x and y; then the side the path bends toward there (1 its left, -1 its right, 0
+     * neither) and how tightly, as the radius of the circle its lines either side touch, in pixels. Where the path
+     * turns straight back on itself, as a letter drawn in one stroke retraces its bar, the section stands as it does at
+     * a turn a hair short of that: across the way in, its corners pinched to the axis, so neither line twists.
      */
     private static float[] join(float[] path, int i, boolean closed) {
         int samples = path.length / 2;
@@ -200,7 +202,42 @@ public final class TubeMesh {
         float[] side = in != null ? in : out;
         float cos = normal[0] * -side[1] + normal[1] * side[0];
         float reach = Math.min(MOST_MITER, 1 / Math.max(cos, 1 / MOST_MITER));
-        return new float[] {normal[0], normal[1], reach, along[0], along[1]};
+        float inside = 0;
+        float bend = Float.MAX_VALUE;
+        if (in != null && out != null) {
+            float turn = in[0] * out[1] - in[1] * out[0];
+            float halfTurn = (float) Math.sqrt(Math.max(0, (1 - (in[0] * out[0] + in[1] * out[1])) / 2));
+            inside = Math.signum(turn);
+            float shorter = Math.min(length(path, Math.floorMod(i - 1, samples), i),
+                length(path, i, (i + 1) % samples));
+            bend = halfTurn < 1e-6F ? Float.MAX_VALUE : shorter / (2 * halfTurn);
+        }
+        return new float[] {normal[0], normal[1], reach, along[0], along[1], inside, bend};
+    }
+
+    /**
+     * Gives each join the tightest bend of its own and its neighbors' bending the same way, as a path's samples lie
+     * unevenly along it, its points among them, and the bend each one's two lines make jumps from one to the next.
+     */
+    private static void tightest(float[][] joins, boolean closed) {
+        float[] own = new float[joins.length];
+        for (int i = 0; i < joins.length; i++) {
+            own[i] = joins[i][6];
+        }
+        for (int i = 0; i < joins.length; i++) {
+            joins[i][6] = Math.min(joins[i][6], Math.min(alike(joins, own, i, i - 1, closed),
+                alike(joins, own, i, i + 1, closed)));
+        }
+    }
+
+    // A neighbor's own bend, where there is one bending the same way as a join; no bend at all otherwise.
+    private static float alike(float[][] joins, float[] own, int i, int next, boolean closed) {
+        int at = closed ? Math.floorMod(next, joins.length) : next;
+        return at >= 0 && at < joins.length && joins[at][5] == joins[i][5] ? own[at] : Float.MAX_VALUE;
+    }
+
+    private static float length(float[] path, int from, int to) {
+        return (float) Math.hypot(path[2 * to] - path[2 * from], path[2 * to + 1] - path[2 * from + 1]);
     }
 
     private static float[] direction(float[] path, int from, int to) {
@@ -243,34 +280,57 @@ public final class TubeMesh {
     /**
      * The glow each side of a tube between two samples, on the wall or the board: from under the tube's axis out to the
      * glass's edge at full strength, so no wall shows between the glass and its glow seen from aside, the glass
-     * standing off the wall, then fading out over {@link #GLOW}.
+     * standing off the wall, then fading out over {@link #GLOW}. On the inside of a bend tighter than that, it reaches
+     * no further out than the bend's radius, so it never folds back over itself.
      */
     private static void band(Builder to, float[] path, int i, int j, float[][] joins, float radius, float at,
         int inner, int outer) {
         float[] axisI = beside(path, i, joins[i], 0, at);
         float[] axisJ = beside(path, j, joins[j], 0, at);
         for (int side = -1; side <= 1; side += 2) {
-            float[] edgeI = beside(path, i, joins[i], side * radius * joins[i][2], at);
-            float[] edgeJ = beside(path, j, joins[j], side * radius * joins[j][2], at);
+            float edgeAtI = held(radius * joins[i][2], joins[i], side);
+            float edgeAtJ = held(radius * joins[j][2], joins[j], side);
             float far = radius + GLOW;
-            float[] farI = beside(path, i, joins[i], side * far * Math.min(joins[i][2], OUTER_MITER), at);
-            float[] farJ = beside(path, j, joins[j], side * far * Math.min(joins[j][2], OUTER_MITER), at);
+            float farAtI = Math.max(edgeAtI, held(far * Math.min(joins[i][2], OUTER_MITER), joins[i], side));
+            float farAtJ = Math.max(edgeAtJ, held(far * Math.min(joins[j][2], OUTER_MITER), joins[j], side));
+            float[] edgeI = beside(path, i, joins[i], side * edgeAtI, at);
+            float[] edgeJ = beside(path, j, joins[j], side * edgeAtJ, at);
             strip(to, side, axisI, axisJ, edgeI, edgeJ, inner, inner);
-            strip(to, side, edgeI, edgeJ, farI, farJ, inner, outer);
+            strip(to, side, edgeI, edgeJ, beside(path, i, joins[i], side * farAtI, at),
+                beside(path, j, joins[j], side * farAtJ, at), inner, outer);
         }
     }
 
     /**
+     * A distance out from a join's axis on one of its sides, held on the side it bends toward to three quarters of the
+     * bend's radius: short of its middle, as a path's points on the grid make no true circle, and the middles of
+     * neighboring joins' bends lie apart.
+     */
+    private static float held(float distance, float[] join, int side) {
+        return join[5] == side ? Math.min(distance, 0.75F * join[6]) : distance;
+    }
+
+    /**
      * A strip of glow between two samples on one side of a tube (1 its left, -1 its right), from an edge nearer its
-     * axis to one farther out, each in a color, winding counterclockwise seen off the wall.
+     * axis to one farther out, each in a color, winding counterclockwise seen off the wall. Where its far edge would
+     * still fold back across its near one, at a bend as tight as a thin tube's smallest ring, it is drawn as a strip of
+     * no width, losing only its faintest glow.
      */
     private static void strip(Builder to, int side, float[] nearI, float[] nearJ, float[] farI, float[] farJ,
         int near, int far) {
-        if (side > 0) {
-            to.quad(corners(nearI, nearJ, farJ, farI), new int[] {near, near, far, far});
-        } else {
-            to.quad(corners(nearI, farI, farJ, nearJ), new int[] {near, far, far, near});
+        float[][] at = side > 0 ? new float[][] {nearI, nearJ, farJ, farI} : new float[][] {nearI, farI, farJ, nearJ};
+        if (facesTheWall(at[0], at[1], at[2]) || facesTheWall(at[0], at[2], at[3])) {
+            farI = nearI;
+            farJ = nearJ;
+            at = side > 0 ? new float[][] {nearI, nearJ, farJ, farI} : new float[][] {nearI, farI, farJ, nearJ};
         }
+        int[] colors = side > 0 ? new int[] {near, near, far, far} : new int[] {near, far, far, near};
+        to.quad(corners(at[0], at[1], at[2], at[3]), colors);
+    }
+
+    // Whether three points on the wall's plane wind clockwise seen off it.
+    private static boolean facesTheWall(float[] a, float[] b, float[] c) {
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0;
     }
 
     // A point beside a sample in the wall's plane, at a distance along its join's normal (to its right where negative).

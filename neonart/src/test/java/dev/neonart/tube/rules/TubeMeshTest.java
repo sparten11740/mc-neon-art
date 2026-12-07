@@ -113,6 +113,30 @@ class TubeMeshTest {
         }
     }
 
+    /**
+     * A small bold ring, a dot or a letter's bowl, tighter than its glow reaches: the glow inside it is held within the
+     * bend, so none of it folds back over itself.
+     */
+    @Test
+    void theGlowInsideATightRingDoesNotFoldOver() {
+        for (int radius = 2; radius <= 6; radius++) {
+            List<Point> points = new ArrayList<>();
+            for (int i = 0; i < 8; i++) {
+                double angle = Math.PI * i / 4;
+                points.add(Point.smooth(16 + (int) Math.round(radius * Math.cos(angle)),
+                    16 + (int) Math.round(radius * Math.sin(angle))));
+            }
+            for (Thickness thickness : Thickness.values()) {
+                Tube ring = new Tube(Tube.withoutRepeats(points, true), true, PINK, thickness, Effect.STEADY);
+                assertEveryGlowFacesOut(TubeMesh.of(Design.blank(2, 2).withTube(ring)), "a " + thickness
+                    + " ring of radius " + radius + ": ");
+            }
+        }
+        Tube s = new Tube(List.of(Point.sharp(20, 4), Point.smooth(8, 6), Point.smooth(10, 14), Point.smooth(20, 18),
+            Point.smooth(22, 26), Point.sharp(10, 28)), false, PINK, Thickness.BOLD, Effect.STEADY);
+        assertEveryGlowFacesOut(TubeMesh.of(Design.blank(2, 2).withTube(s)), "an S: ");
+    }
+
     @Test
     void aBoardFacesOutFromItself() {
         Quads board = TubeMesh.of(Design.blank(3, 2).withBacking(Backing.BOARD)).layer(Layer.SOLID);
@@ -154,10 +178,21 @@ class TubeMeshTest {
         assertWithinSign(zigzags, mesh);
     }
 
+    /** Every glow quad faces off the wall, by both its triangles; one held to no width is left out. */
     private static void assertEveryGlowFacesOut(TubeMesh mesh) {
+        assertEveryGlowFacesOut(mesh, "");
+    }
+
+    private static void assertEveryGlowFacesOut(TubeMesh mesh, String what) {
         Quads glow = mesh.layer(Layer.GLOW);
         for (int quad = 0; quad < glow.count(); quad++) {
-            assertTrue(normal(glow, quad)[2] > 0, "glow quad " + quad + " faces the wall");
+            float[] a = corner(glow, quad, 0);
+            float[] b = corner(glow, quad, 1);
+            float[] c = corner(glow, quad, 2);
+            float[] d = corner(glow, quad, 3);
+            float first = cross(minus(b, a), minus(c, a))[2];
+            float second = cross(minus(c, a), minus(d, a))[2];
+            assertTrue(first >= -1e-9F && second >= -1e-9F, what + "glow quad " + quad + " folds toward the wall");
         }
     }
 
