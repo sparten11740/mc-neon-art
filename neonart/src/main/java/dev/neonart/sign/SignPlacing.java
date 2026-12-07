@@ -12,6 +12,7 @@ import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -96,7 +97,7 @@ public final class SignPlacing {
         }
         BlockState there = level.getBlockState(cell);
         FluidState fluid = there.getFluidState();
-        if (!there.canBeReplaced() || !fluid.isEmpty() && !fluid.is(net.minecraft.tags.FluidTags.WATER)) {
+        if (!there.canBeReplaced() || !fluid.isEmpty() && !fluid.is(FluidTags.WATER)) {
             return refused("no_room");
         }
         BlockPos wall = cell.relative(facing.getOpposite());

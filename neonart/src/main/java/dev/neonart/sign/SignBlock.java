@@ -179,9 +179,10 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
     }
 
     /**
-     * About to be broken by a player: in creative mode, a cell other than the anchor takes the anchor first, dropping
-     * nothing, as a door's top takes its bottom; the rest then go as cells do, none of them dropping anything. The
-     * anchor itself broken in creative drops nothing of its own.
+     * About to be broken by a player: in creative mode, a cell other than the anchor takes the anchor first, set to air
+     * (or its water) so it drops nothing, as a door's top takes its bottom; the rest then go as cells do, broken with
+     * their drops, which are none, as only the anchor's loot table drops anything. The anchor itself broken in
+     * creative drops nothing of its own.
      */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
@@ -189,8 +190,7 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
             BlockPos anchor = anchorOf(state, pos);
             BlockState there = level.getBlockState(anchor);
             if (there.getBlock() instanceof SignBlock && isAnchor(there)) {
-                level.setBlock(anchor, there.getFluidState().createLegacyBlock(),
-                    Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+                level.setBlock(anchor, there.getFluidState().createLegacyBlock(), Block.UPDATE_ALL);
                 level.levelEvent(player, LevelEvent.PARTICLES_DESTROY_BLOCK, anchor, Block.getId(there));
             }
         }

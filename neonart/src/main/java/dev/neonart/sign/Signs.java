@@ -60,9 +60,10 @@ public final class Signs {
 
     /**
      * Whether a player breaking a cell may break its anchor too, which goes with it and drops the sign: where the
-     * player may build at the anchor and the loader, and claims hearing it, let them break it. So a sign straddling a
-     * claim's edge is not taken down from outside it. Any other block, the anchor itself, or a cell whose anchor is
-     * gone, needs nothing more.
+     * player may build at the anchor and the loader, and claims hearing it, let them break it. So a sign belongs to its
+     * anchor's block: it may be taken down from any of its cells wherever its anchor may be broken, and from none where
+     * it may not, though cells of it lie in a claim the anchor is outside. Any other block, the anchor itself, or a
+     * cell whose anchor is gone, needs nothing more.
      */
     private static boolean mayBreakAnchor(Platform platform, Level level, Player player, BlockPos pos,
         BlockState state) {
