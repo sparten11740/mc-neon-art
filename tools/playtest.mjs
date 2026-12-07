@@ -370,6 +370,55 @@ function checkSignPicked(node) {
     `${picked} such signs in hand`);
 }
 
+/** A point a fraction of a block off the face of a south-facing sign's wall, at pixels across and up its grid. */
+function onSign(x, y, row, px, py, out) {
+  return `${(x - 1 + px / 16).toFixed(3)},${(y + 1 + py / 16).toFixed(3)},${(row + 1 + out / 16).toFixed(3)}`;
+}
+
+/**
+ * The tube along the bottom of a framed star's frame and the bare board between the frame and the star, seen from a
+ * camera a block and a half in front of the sign at a time of day: each one's mean color, screenshotted.
+ */
+/**
+ * The framed star hung at x y row, seen from in front of it at a time of day, screenshotted: the luma of its frame's
+ * lower tube, through its glass; of its glow on the board above that tube; and of the bare board, clear of every glow.
+ */
+function seenAt(node, x, y, row, time, shot) {
+  const tube = onSign(x, y, row, 24, 2, 1.5);
+  const glow = onSign(x, y, row, 24, 4, 0.6);
+  const board = onSign(x, y, row, 7, 16, 0.6);
+  const middle = onSign(x, y, row, 24, 16, 0);
+  must(node, `server time set ${time}; camera at ${x + 0.5},${y + 2},${row + 2.6} look ${middle}; wait 30t`);
+  screenshot(node, shot);
+  return must(node, `pixels tube=@${tube} glow=@${glow} board=@${board} r=0.03`);
+}
+
+// The tubes of a framed star hung on a wall are drawn: the frame's tube bright on the dark board, as bright at
+// midnight as at noon, which only light of its own makes it. Screenshotted from the front at both times and along the
+// wall, where the tubes stand off it, round.
+/**
+ * A framed star hung on a wall is drawn: its tubes bright through their glass (its cores alone read darker, 154
+ * where the glass reads 205), its glow lighter than its bare board, as bright at midnight as at noon; and seen along
+ * the wall.
+ */
+function checkSignDrawn(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 48;
+  hangFramedStar(node, x, y, row, "creative");
+  must(node, `server tp @p ${x + 0.5} ${y} ${row + 6.5} 180 0; server weather clear; option hud off`);
+  const midnight = seenAt(node, x, y, row, "midnight", "sign-drawn-midnight");
+  const noon = seenAt(node, x, y, row, "noon", "sign-drawn-noon");
+  must(node, `camera at ${x + 4.5},${y + 1.6},${row + 1.4} look ${onSign(x, y, row, 24, 16, 1)}; wait 30t`);
+  screenshot(node, "sign-drawn-along");
+  must(node, "camera reset");
+  const glows = ({ tube, glow, board }) => tube.luma > 180 && board.luma < 60 && glow.luma >= board.luma + 10;
+  const steady = Math.abs(midnight.tube.luma - noon.tube.luma) <= 0.15 * noon.tube.luma;
+  const luma = (part) => `${Math.round(midnight[part].luma)} at midnight and ${Math.round(noon[part].luma)} at noon`;
+  expect(glows(midnight) && glows(noon) && steady,
+    "a sign's tubes are drawn bright through their glass, glowing on its dark board, as bright at midnight as at noon",
+    `tube luma ${luma("tube")}, glow ${luma("glow")}, board ${luma("board")}`);
+}
+
 /** The creative inventory's tab with a label, paging on to find it; null where no page has it. */
 function creativeTab(node, label) {
   for (let page = 0; page < 8; page++) {
@@ -424,6 +473,7 @@ const CHECKS = {
   "sign-heard": { run: checkSignHeard, about: "a sculk sensor hears a sign hung" },
   "sign-refused": { run: checkSignRefused, about: "a sign without a wall or room is refused, saying why" },
   "sign-taken-down": { run: checkSignTakenDown, about: "breaking a sign's block takes it down, dropping one" },
+  "sign-drawn": { run: checkSignDrawn, about: "a sign's tubes are drawn, bright at midnight and at noon" },
   "sign-picked": { run: checkSignPicked, about: "picking a sign in creative gives its design" },
   "sign-tab": { run: checkSignTab, about: "the creative tab lists the blank sign and the examples" },
   "sign-crafted": { run: checkSignCrafted, about: "a survival player crafts a sign from the recipe book" },
