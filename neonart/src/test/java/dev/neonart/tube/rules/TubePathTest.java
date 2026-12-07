@@ -109,12 +109,16 @@ class TubePathTest {
         return false;
     }
 
-    /** Every point of each piece's curve, taken finely, lies within the tolerance of the polyline. */
+    /**
+     * Every point of each piece's curve, taken finely, lies within the tolerance of the polyline, give or take a tenth:
+     * each piece is a cubic, so a stretch of it strays from its chord at most 9.4% farther than the most its quarter,
+     * half and three-quarter points do, the probes a cut stops on.
+     */
     private static void assertWithinTolerance(Tube tube, float[] path) {
         for (int piece = 0; piece < TubePath.pieces(tube); piece++) {
             for (int step = 0; step <= 200; step++) {
                 double nearest = toPath(TubePath.at(tube, piece, step / 200.0), path, tube.closed());
-                assertTrue(nearest <= TOLERANCE * 1.5, "piece " + piece + " at " + step + "/200 strays " + nearest);
+                assertTrue(nearest <= TOLERANCE * 1.1, "piece " + piece + " at " + step + "/200 strays " + nearest);
             }
         }
     }
