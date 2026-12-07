@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
@@ -51,6 +52,25 @@ final class GameTestKit {
         /*return state.getCloneItemStack(helper.getLevel(), pos, true);
         *///?} else
         return state.getBlock().getCloneItemStack(helper.getLevel(), pos, state);
+    }
+
+    /**
+     * What picking a block of the site with its data gives, as a creative player's ctrl-pick does: the picked item,
+     * with the block entity's data saved onto it as the game copies it, then its components.
+     */
+    static ItemStack pickedWithData(GameTestHelper helper, BlockPos at) {
+        ItemStack stack = picked(helper, at);
+        BlockEntity entity = helper.getLevel().getBlockEntity(helper.absolutePos(at));
+        //? if >1.21.1 {
+        /*var output = net.minecraft.world.level.storage.TagValueOutput.createWithContext(
+            net.minecraft.util.ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+        entity.saveCustomOnly(output);
+        entity.removeComponentsFromTag(output);
+        net.minecraft.world.item.BlockItem.setBlockEntityData(stack, entity.getType(), output);
+        stack.applyComponents(entity.collectComponents());
+        *///?} else
+        entity.saveToItem(stack, helper.getLevel().registryAccess());
+        return stack;
     }
 
     /** A structure template of the site's blocks in a box, their block entities saved as a structure saves them. */

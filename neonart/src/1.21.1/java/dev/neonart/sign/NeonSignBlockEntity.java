@@ -32,4 +32,10 @@ public final class NeonSignBlockEntity extends SignBlockEntity {
             tag.put(DESIGN, DesignCodecs.CODEC.encodeStart(NbtOps.INSTANCE, design()).getOrThrow());
         }
     }
+
+    /** The design goes onto an item as its component alone, not again in the block entity data copied with it. */
+    @Override
+    public void removeComponentsFromTag(CompoundTag tag) {
+        tag.remove(DESIGN);
+    }
 }

@@ -25,6 +25,7 @@ import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -97,6 +98,7 @@ final class SignGameTests {
         tests.put("a rotated sign from a structure stands with its design", SignGameTests::fromAStructure);
         tests.put("relighting leaves every cell", SignGameTests::relighting);
         tests.put("picking any cell gives the design", SignGameTests::picking);
+        tests.put("ctrl-picking the anchor carries its design once", SignGameTests::pickingWithData);
         tests.put("the item's design keeps to the limits", SignGameTests::theItemsDesign);
         tests.put("an advancement unlocks the recipe", SignGameTests::recipeUnlocked);
         tests.put("a sign's tooltip says its size, or that it is blank", SignGameTests::tooltip);
@@ -427,6 +429,19 @@ final class SignGameTests {
         check(unlock != null, "no advancement unlocks the sign's recipe");
         check(unlock.value().rewards().recipes().size() == 1, "the advancement rewards "
             + unlock.value().rewards().recipes());
+    }
+
+    /**
+     * The anchor ctrl-picked, its block entity's data copied onto the item, gives a sign like any other of its design:
+     * the design once, as its component, and no block entity data carrying it again, which would keep the sign from
+     * stacking with others and double its bytes.
+     */
+    private static void pickingWithData(GameTestHelper helper) {
+        hangTwoByTwo(helper);
+        ItemStack picked = GameTestKit.pickedWithData(helper, ANCHOR);
+        check(!picked.has(DataComponents.BLOCK_ENTITY_DATA), "the picked sign carries block entity data: "
+            + picked.get(DataComponents.BLOCK_ENTITY_DATA));
+        check(ItemStack.isSameItemSameComponents(picked, Signs.stackOf(TWO_BY_TWO)), "the picked sign is " + picked);
     }
 
     /**

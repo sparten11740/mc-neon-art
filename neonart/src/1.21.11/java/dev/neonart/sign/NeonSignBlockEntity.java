@@ -26,4 +26,10 @@ public final class NeonSignBlockEntity extends SignBlockEntity {
         super.saveAdditional(output);
         output.storeNullable(DESIGN, DesignCodecs.CODEC, design());
     }
+
+    /** The design goes onto an item as its component alone, not again in the block entity data copied with it. */
+    @Override
+    public void removeComponentsFromTag(ValueOutput output) {
+        output.discard(DESIGN);
+    }
 }
