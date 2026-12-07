@@ -39,8 +39,8 @@ public abstract class SignItem extends Item {
 
     /**
      * What a sign's tooltip says under its name: the size of its design's grid, the wall it needs, though no tube is
-     * drawn on it yet (it hangs as a board), or that it carries no design and so does nothing. Signs in the creative
-     * tab told apart only by this.
+     * drawn on it yet (it hangs at that size, as a board where it has one), or that it carries no design and so does
+     * nothing. Signs in the creative tab told apart only by this.
      */
     public static List<Component> described(ItemStack stack) {
         Design design = stack.get(Signs.designComponent());

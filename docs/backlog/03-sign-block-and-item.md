@@ -12,7 +12,7 @@ grid.
 - A **Neon Sign** item, crafted from three glass panes over a copper ingot, redstone dust and glowstone dust (in the
   recipe book once a player holds copper, redstone or glowstone), in Neon Art's own creative tab. It carries its
   design; one without a design is blank, and the tooltip says which ("Blank", or the grid's size, "3 × 2 blocks", even
-  where no tube is drawn on it yet, as it hangs as a board).
+  where no tube is drawn on it yet, as it hangs at that size).
   Signs with the same design stack to 16 and stay out of shulker boxes and bundles. The tab also holds three example
   designs (a heart, an arrow, a framed star), so a sign can be hung before the designer exists, and `/give` takes a
   design written out as the `neonart:design` component.
