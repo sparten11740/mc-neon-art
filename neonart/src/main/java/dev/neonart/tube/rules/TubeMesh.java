@@ -113,21 +113,38 @@ public final class TubeMesh {
         return solid.count() + glass.count() + glow.count();
     }
 
-    /**
-     * Each tube's path, held to the grid: a smooth curve through points at its edge bulges past it, which would draw
-     * the tube off its sign.
-     */
+    /** Each tube's path, sampled to a tolerance and held to the grid. */
     private static float[][] paths(Design design, double tolerance) {
         float[][] paths = new float[design.tubes().size()][];
         for (int tube = 0; tube < paths.length; tube++) {
-            float[] path = TubePath.sample(design.tubes().get(tube), tolerance);
-            for (int i = 0; i < path.length; i += 2) {
-                path[i] = Math.max(0, Math.min(design.pixelsAcross(), path[i]));
-                path[i + 1] = Math.max(0, Math.min(design.pixelsUp(), path[i + 1]));
-            }
-            paths[tube] = path;
+            Tube each = design.tubes().get(tube);
+            paths[tube] = heldToGrid(TubePath.sample(each, tolerance), each.closed(), design.pixelsAcross(),
+                design.pixelsUp());
         }
         return paths;
+    }
+
+    /**
+     * A path held to a grid so many pixels across and up: a smooth curve through points at its edge bulges past it,
+     * which would draw the tube off its sign. Samples a curve swinging out past a corner both ways would hold onto one
+     * point are one, and a closed path's last where it is held onto its first, so no line has no length, which would
+     * turn the glass there any way at all. Its points lie on the grid, so at least two samples are left.
+     */
+    static float[] heldToGrid(float[] path, boolean closed, float across, float up) {
+        float[] held = new float[path.length];
+        int size = 0;
+        for (int i = 0; i < path.length; i += 2) {
+            float x = Math.max(0, Math.min(across, path[i]));
+            float y = Math.max(0, Math.min(up, path[i + 1]));
+            if (size == 0 || x != held[size - 2] || y != held[size - 1]) {
+                held[size++] = x;
+                held[size++] = y;
+            }
+        }
+        if (closed && size > 4 && held[0] == held[size - 2] && held[1] == held[size - 1]) {
+            size -= 2;
+        }
+        return Arrays.copyOf(held, size);
     }
 
     // The quads the design's tubes are drawn with along these paths, and its board.

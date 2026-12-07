@@ -161,6 +161,16 @@ class TubeMeshTest {
     }
 
     @Test
+    void samplesHeldOntoOnePointAreOne() {
+        float[] path = {4, 2, 1, -1, -1, -2, -2, -1, 2, 3};
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new float[] {4, 2, 1, 0, 0, 0, 2, 3},
+            TubeMesh.heldToGrid(path, false, 16, 16));
+        float[] loop = {0, 0, 8, 0, 8, 8, -1, -1};
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new float[] {0, 0, 8, 0, 8, 8},
+            TubeMesh.heldToGrid(loop, true, 16, 16));
+    }
+
+    @Test
     void theMostQuadsADesignCanTakeStayWithinTheBudget() {
         List<Tube> tubes = new ArrayList<>();
         for (int tube = 0; tube < Limits.MAX_TUBES; tube++) {
