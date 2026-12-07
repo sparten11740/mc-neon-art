@@ -52,6 +52,17 @@ class TubePathTest {
         }
     }
 
+    /**
+     * An S through its middle piece: turned half round about its middle, which lies on its chord, so only the quarter
+     * and three-quarter probes see the curve stray (0.44 px), and a cut on the middle alone would leave it one line.
+     */
+    @Test
+    void anSWhoseMiddleLiesOnItsChordIsStillCut() {
+        Tube tube = Tube.open(PINK, List.of(Point.smooth(0, 0), Point.smooth(10, 0), Point.smooth(20, 10),
+            Point.smooth(30, 10)));
+        assertWithinTolerance(tube, sampled(tube));
+    }
+
     @Test
     void aClosedTubeComesBackRoundToItsFirstPoint() {
         Tube ring = Tube.loop(PINK, List.of(Point.smooth(16, 0), Point.smooth(32, 16), Point.smooth(16, 32),
