@@ -5,6 +5,7 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.mc.Mc;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
+import dev.neonart.sign.SignSpace;
 import dev.neonart.tube.rules.TubeMesh;
 import dev.neonart.tube.rules.TubeMesh.Layer;
 import net.minecraft.client.renderer.LightTexture;
@@ -37,23 +38,10 @@ public final class SignDrawing {
     private SignDrawing() {
     }
 
-    /**
-     * The pose of a sign's own space, from the pose of its anchor's block: a sign facing south, its right to the east,
-     * stands in the block as its space does; facing any other way, it is turned about the block's middle by the
-     * quarter turns that take south to it.
-     */
+    /** The pose of a sign's own space, from the pose of its anchor's block, turned as {@link SignSpace} turns it. */
     public static Matrix4f frame(Matrix4f anchor, Direction facing) {
-        return new Matrix4f(anchor).translate(0.5F, 0, 0.5F).rotateY(turn(facing)).translate(-0.5F, 0, -0.5F);
-    }
-
-    /** The turn about the vertical, in radians, that takes a sign facing south to one facing a way. */
-    static float turn(Direction facing) {
-        return switch (facing) {
-            case NORTH -> (float) Math.PI;
-            case EAST -> (float) (Math.PI / 2);
-            case WEST -> (float) (-Math.PI / 2);
-            default -> 0;
-        };
+        return new Matrix4f(anchor).translate(0.5F, 0, 0.5F).rotateY(SignSpace.turn(facing))
+            .translate(-0.5F, 0, -0.5F);
     }
 
     /** Draws a sign's solid layer, its board and its tubes' cores, placed by its frame, into a solid render type's. */
