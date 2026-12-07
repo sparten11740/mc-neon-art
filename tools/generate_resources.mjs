@@ -16,20 +16,22 @@ const MOD_ID = treeProperties().mod_id;
 
 // Each data format, the versions it serves, and what its packs call differently, after Glowline's generator: the data
 // version a structure file is written at (newer versions upgrade it as they load it), the folders structures, loot
-// tables and recipes sit in, whether items need a definition beside their model, how a recipe names an ingredient (an
-// item's id or a tag's after its #) and its result, and how a loot table says when a pool applies and what is done to
-// what it drops (see lootWhen and lootDoing). Glowline's holds the rest as a feature first needs it: tags and glowing
-// model elements.
+// tables, recipes and advancements sit in, whether items need a definition beside their model, how a recipe names an
+// ingredient (an item's id or a tag's after its #) and its result, and how a loot table says when a pool applies and
+// what is done to what it drops (see listedWhen and bothWhens). Glowline's holds the rest as a feature first needs it:
+// tags and glowing model elements.
 const FORMATS = {
   // 1.21.1.
   "1.21.1": {
-    dataVersion: 3955, structures: "structure", lootTables: "loot_table", recipes: "recipe", itemDefinitions: false,
+    dataVersion: 3955, structures: "structure", lootTables: "loot_table", recipes: "recipe",
+    advancements: "advancement", itemDefinitions: false,
     ingredient: ingredientObject, result: (id, count) => ({ id, count }), when: listedWhen, doing: listedDoing,
   },
   // 1.21.4 and later (1.21.11 and 26.x): item model definitions in assets/<id>/items; loot conditions and functions
   // in both the old spelling and 26.3's.
   "1.21.4": {
-    dataVersion: 4189, structures: "structure", lootTables: "loot_table", recipes: "recipe", itemDefinitions: true,
+    dataVersion: 4189, structures: "structure", lootTables: "loot_table", recipes: "recipe",
+    advancements: "advancement", itemDefinitions: true,
     ingredient: (ref) => ref, result: (id, count) => ({ id, count }), when: bothWhens, doing: bothDoings,
   },
 };
@@ -162,6 +164,19 @@ function shaped(format, pattern, key, result, count) {
 }
 
 /**
+ * The advancement that unlocks a recipe in a player's recipe book once they hold any of the items given, as the game's
+ * own recipes are unlocked: without one, a mod's recipe never shows there. It leaves out the game's has_the_recipe
+ * criterion, whose condition 26.3 renamed (recipe to recipes); a player who knows the recipe already is given it again.
+ */
+function recipeUnlock(recipe, items) {
+  const criteria = Object.fromEntries(items.map((item) => [`has_${item.split(":")[1]}`,
+    { trigger: "minecraft:inventory_changed", conditions: { items: [{ items: item }] } }]));
+  return {
+    parent: "minecraft:recipes/root", criteria, requirements: [Object.keys(criteria)], rewards: { recipes: [recipe] },
+  };
+}
+
+/**
  * A flat item in a format, drawn from its own texture: its model, its definition where the format has them, and its
  * texture's PNG.
  */
@@ -185,8 +200,12 @@ function outputFor(formatName) {
     format,
     write: (output, path, content) => write(output, formatName, path, content),
     json: (output, path, value) => write(output, formatName, path, `${pretty(value)}\n`),
-    shaped: (name, pattern, key, result, count) => write("main", formatName,
-      `data/${MOD_ID}/${format.recipes}/${name}.json`, `${pretty(shaped(format, pattern, key, result, count))}\n`),
+    shaped: (name, pattern, key, result, count, unlockedBy) => {
+      write("main", formatName, `data/${MOD_ID}/${format.recipes}/${name}.json`,
+        `${pretty(shaped(format, pattern, key, result, count))}\n`);
+      write("main", formatName, `data/${MOD_ID}/${format.advancements}/recipes/misc/${name}.json`,
+        `${pretty(recipeUnlock(`${MOD_ID}:${name}`, unlockedBy))}\n`);
+    },
     item: (name, texture) => writeItem(formatName, name, texture),
     lang: (entries) => Object.assign(lang, entries),
     lines: lang,

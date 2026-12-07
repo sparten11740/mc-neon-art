@@ -78,7 +78,7 @@ export function signResources(out) {
   out.item(NAME, texture());
   out.shaped(NAME, ["PPP", "CRG"], {
     P: "minecraft:glass_pane", C: "minecraft:copper_ingot", R: "minecraft:redstone", G: "minecraft:glowstone_dust",
-  }, id, 1);
+  }, id, 1, ["minecraft:copper_ingot", "minecraft:redstone", "minecraft:glowstone_dust"]);
   out.json("main", `data/${out.modId}/${out.format.lootTables}/blocks/${NAME}.json`, {
     type: "minecraft:block",
     pools: [{

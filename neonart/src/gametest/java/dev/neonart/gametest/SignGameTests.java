@@ -10,6 +10,7 @@ import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.mc.Mc;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
 import dev.neonart.sign.SignItem;
@@ -95,6 +96,7 @@ final class SignGameTests {
         tests.put("relighting leaves every cell", SignGameTests::relighting);
         tests.put("picking any cell gives the design", SignGameTests::picking);
         tests.put("the item's design keeps to the limits", SignGameTests::theItemsDesign);
+        tests.put("an advancement unlocks the recipe", SignGameTests::recipeUnlocked);
         return tests;
     }
 
@@ -395,6 +397,18 @@ final class SignGameTests {
             check(picked.getItem() instanceof SignItem && TWO_BY_TWO.equals(picked.get(Signs.designComponent())),
                 "picking " + cell + " gave " + picked);
         }
+    }
+
+    /**
+     * The advancement unlocking the sign's recipe in the recipe book loaded, rewarding the recipe alone: one the game
+     * could not read is left out with no more than a line in the log. Holding its items unlocks it, as the playtest
+     * checks in a dev client; a make-believe player's inventory tells no advancement of a change.
+     */
+    private static void recipeUnlocked(GameTestHelper helper) {
+        var unlock = helper.getLevel().getServer().getAdvancements().get(Mc.id("recipes/misc/neon_sign"));
+        check(unlock != null, "no advancement unlocks the sign's recipe");
+        check(unlock.value().rewards().recipes().size() == 1, "the advancement rewards "
+            + unlock.value().rewards().recipes());
     }
 
     /**
