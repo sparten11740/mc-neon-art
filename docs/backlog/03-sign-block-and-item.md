@@ -1,6 +1,6 @@
 # F03 Sign block and item
 
-Milestone: M1 · Status: doing · Depends on: F02
+Milestone: M1 · Status: done · Depends on: F02
 
 ## Why
 
@@ -57,7 +57,7 @@ grid.
 - [x] Light level 10 from each cell with tubes in it, set from the design when placed.
 - [x] Pick block gives the item with the anchor's design from any cell (1.21.1 asks the client's block, 1.21.4 and
   later the server's, with `includeData`).
-- [ ] Played in a dev client through Blockpilot: hung by a survival player, refused with a reason, taken down with one
+- [x] Played in a dev client through Blockpilot: hung by a survival player, refused with a reason, taken down with one
   drop, picked, listed in the tab with tooltips, crafted from the recipe book; screenshots kept.
 
 ## Design
