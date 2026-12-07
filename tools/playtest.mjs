@@ -322,7 +322,7 @@ function checkSignRefused(node) {
     + `select 0; server tp @p ${x + 0.5} ${y} ${row + 3.5} 180 0; wait 5t`);
   const onFloor = now(node);
   send(node, `use ${x},${y - 1},${row + 2}`);
-  const floor = said(node, onFloor, "*wall*").length;
+  const floor = said(node, onFloor, "*hangs*").length;
   const inTheWay = now(node);
   send(node, `wait ${USE_DELAY}; use ${x},${y + 1},${row}; option hud on`);
   screenshot(node, "sign-refused");
