@@ -1,0 +1,188 @@
+package dev.neonart.tube.rules;
+
+import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Tube;
+import java.util.List;
+
+/**
+ * The path a tube runs along, sampled into a polyline in its design's pixels: through each of its points, straight
+ * into and out of a sharp one, and curving through a smooth one along a centripetal Catmull-Rom spline, which neither
+ * overshoots into loops nor cusps where points crowd. A piece's curve at a sharp end, or at an open tube's own end,
+ * leaves along the piece's chord, as though the point before it lay straight behind. Each piece is cut in half until
+ * every cut lies within a tolerance of its curve, up to {@value #MOST_CUTS} cuts, so a straight piece is one line and
+ * a tight bend many.
+ */
+public final class TubePath {
+    /** The most lines one piece is sampled into, however tight its bend. */
+    public static final int MOST_CUTS = 16;
+    // How far the centripetal spline weighs the distance between points: 0.5, between uniform (0) and chordal (1).
+    private static final double ALPHA = 0.5;
+
+    private TubePath() {
+    }
+
+    /**
+     * The tube's polyline, x and y in turn, each of its points among them in order; a closed tube's last line runs
+     * from its last sample back to its first, which is not repeated.
+     */
+    public static float[] sample(Tube tube, double tolerance) {
+        List<Point> points = tube.points();
+        int pieces = pieces(tube);
+        FloatList out = new FloatList(points.size() * 4);
+        for (int piece = 0; piece < pieces; piece++) {
+            out.add(points.get(piece).x(), points.get(piece).y());
+            cut(tube, piece, 0, 1, tolerance, MOST_CUTS, out);
+        }
+        if (!tube.closed()) {
+            Point last = points.get(points.size() - 1);
+            out.add(last.x(), last.y());
+        }
+        return out.toArray();
+    }
+
+    /** How many pieces run between the tube's points: one fewer than its points, or as many where it is closed. */
+    public static int pieces(Tube tube) {
+        return tube.closed() ? tube.points().size() : tube.points().size() - 1;
+    }
+
+    /**
+     * Where along a piece of the tube its path runs, a fraction of the way from the piece's first point (0) to its
+     * second (1), in pixels as x and y.
+     */
+    public static double[] at(Tube tube, int piece, double along) {
+        double[][] controls = controls(tube, piece);
+        if (controls == null) {
+            Point from = point(tube, piece);
+            Point to = point(tube, piece + 1);
+            return new double[] {from.x() + (to.x() - from.x()) * along, from.y() + (to.y() - from.y()) * along};
+        }
+        return spline(controls, along);
+    }
+
+    // Adds the samples strictly between two fractions of a piece, while the curve's middle strays from their line.
+    private static void cut(Tube tube, int piece, double from, double to, double tolerance, int cuts, FloatList out) {
+        if (cuts <= 1 || controls(tube, piece) == null) {
+            return;
+        }
+        double[] start = at(tube, piece, from);
+        double[] end = at(tube, piece, to);
+        double half = (from + to) / 2;
+        double[] middle = at(tube, piece, half);
+        double strays = distanceToLine(middle, start, end);
+        double quarter = distanceToLine(at(tube, piece, (from + half) / 2), start, end);
+        double threeQuarters = distanceToLine(at(tube, piece, (half + to) / 2), start, end);
+        if (Math.max(strays, Math.max(quarter, threeQuarters)) <= tolerance) {
+            return;
+        }
+        cut(tube, piece, from, half, tolerance, cuts / 2, out);
+        out.add((float) middle[0], (float) middle[1]);
+        cut(tube, piece, half, to, tolerance, cuts / 2, out);
+    }
+
+    /**
+     * The four control points of a piece's spline, or null where it is a straight line: both its ends sharp (an open
+     * tube's own ends count as sharp), or its four points in one line.
+     */
+    private static double[][] controls(Tube tube, int piece) {
+        Point from = point(tube, piece);
+        Point to = point(tube, piece + 1);
+        boolean bendsAtStart = !from.sharp() && (tube.closed() || piece > 0);
+        boolean bendsAtEnd = !to.sharp() && (tube.closed() || piece + 1 < tube.points().size() - 1);
+        if (!bendsAtStart && !bendsAtEnd) {
+            return null;
+        }
+        double[] before = bendsAtStart ? xy(point(tube, piece - 1)) : mirrored(from, to);
+        double[] after = bendsAtEnd ? xy(point(tube, piece + 2)) : mirrored(to, from);
+        double[][] controls = {before, xy(from), xy(to), after};
+        return inOneLine(controls) ? null : controls;
+    }
+
+    // The tube's point at an index, counted round where it is closed and held to its ends where it is not.
+    private static Point point(Tube tube, int index) {
+        int size = tube.points().size();
+        return tube.points().get(tube.closed() ? Math.floorMod(index, size) : Math.max(0, Math.min(size - 1, index)));
+    }
+
+    // A point mirrored through another: the one as far behind it as the other lies ahead.
+    private static double[] mirrored(Point through, Point other) {
+        return new double[] {2.0 * through.x() - other.x(), 2.0 * through.y() - other.y()};
+    }
+
+    private static double[] xy(Point point) {
+        return new double[] {point.x(), point.y()};
+    }
+
+    private static boolean inOneLine(double[][] controls) {
+        for (int i = 0; i < controls.length; i++) {
+            if (i != 1 && i != 2 && distanceToLine(controls[i], controls[1], controls[2]) > 1e-9) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The centripetal Catmull-Rom spline's point between its middle two controls, by Barry and Goldman's pyramid:
+     * knots spaced by the square root of each distance between controls.
+     */
+    private static double[] spline(double[][] p, double along) {
+        double t0 = 0;
+        double t1 = t0 + Math.pow(distance(p[0], p[1]), ALPHA);
+        double t2 = t1 + Math.pow(distance(p[1], p[2]), ALPHA);
+        double t3 = t2 + Math.pow(distance(p[2], p[3]), ALPHA);
+        double t = t1 + (t2 - t1) * along;
+        double[] a1 = lerp(p[0], p[1], t0, t1, t);
+        double[] a2 = lerp(p[1], p[2], t1, t2, t);
+        double[] a3 = lerp(p[2], p[3], t2, t3, t);
+        double[] b1 = lerp(a1, a2, t0, t2, t);
+        double[] b2 = lerp(a2, a3, t1, t3, t);
+        return lerp(b1, b2, t1, t2, t);
+    }
+
+    // The point between two at a knot's value, where the first stands at one knot and the second at the other.
+    private static double[] lerp(double[] a, double[] b, double ta, double tb, double t) {
+        if (tb == ta) {
+            return a.clone();
+        }
+        double wa = (tb - t) / (tb - ta);
+        double wb = (t - ta) / (tb - ta);
+        return new double[] {wa * a[0] + wb * b[0], wa * a[1] + wb * b[1]};
+    }
+
+    private static double distance(double[] a, double[] b) {
+        return Math.hypot(b[0] - a[0], b[1] - a[1]);
+    }
+
+    /** How far a point lies from the line through two others, or from the first where they lie in one place. */
+    static double distanceToLine(double[] point, double[] a, double[] b) {
+        double dx = b[0] - a[0];
+        double dy = b[1] - a[1];
+        double length = Math.hypot(dx, dy);
+        if (length == 0) {
+            return distance(point, a);
+        }
+        return Math.abs(dx * (a[1] - point[1]) - dy * (a[0] - point[0])) / length;
+    }
+
+    /** A growing list of floats, so sampling boxes none. */
+    private static final class FloatList {
+        private float[] values;
+        private int size;
+
+        FloatList(int capacity) {
+            values = new float[Math.max(4, capacity)];
+        }
+
+        void add(float x, float y) {
+            if (size + 2 > values.length) {
+                values = java.util.Arrays.copyOf(values, values.length * 2);
+            }
+            values[size++] = x;
+            values[size++] = y;
+        }
+
+        float[] toArray() {
+            return java.util.Arrays.copyOf(values, size);
+        }
+    }
+}
