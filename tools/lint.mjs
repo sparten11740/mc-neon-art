@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // node tools/lint.mjs [--root <dir>] [file...]
 // Lints Neon Art's sources: the files given, read under the root (default: the working directory), or else every file
-// git's index holds in the working directory, read under the root, so a hook can lint a copy of what is staged. The
-// rules' own planted mistakes (tools/lint/fixtures) are left out. Prints each finding as <file>:<line> <rule> <what>,
-// and exits 1 when there is any.
+// in the working directory git holds or would add (new files too, though not other sessions' worktrees), read under
+// the root, so a hook can lint a copy of what is staged, where a file not staged is passed over. The rules' own planted
+// mistakes (tools/lint/fixtures) are left out. Prints each finding as <file>:<line> <rule> <what>, and exits 1 when
+// there is any.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
@@ -201,6 +202,9 @@ function closes(block, character) {
   return false;
 }
 
+// Other sessions' worktrees, untracked repositories of their own inside this one: not this tree's files to lint.
+const WORKTREES = ":(exclude).claude/worktrees";
+
 /** The findings on files under a root, by their paths from it. */
 export function lintFiles(root, paths) {
   const checkedIn = vcsVersion(readFileSync(join(root, SETTINGS), "utf8"));
@@ -212,8 +216,9 @@ function main(args) {
   const rootAt = args.indexOf("--root");
   const root = resolve(rootAt >= 0 ? args[rootAt + 1] : ".");
   const given = rootAt < 0 ? args : args.filter((arg, index) => index !== rootAt && index !== rootAt + 1);
-  const paths = given.length > 0 ? given
-    : execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n").filter(Boolean);
+  const paths = given.length > 0 ? given : execFileSync("git", ["ls-files", "--cached", "--others",
+    "--exclude-standard", "--", ".", WORKTREES], { encoding: "utf8" }).split("\n")
+    .filter((path) => path && !path.endsWith("/"));
   const findings = lintFiles(root, paths);
   findings.forEach((f) => console.log(`${f.path}:${f.line} ${f.rule} ${f.what}`));
   process.exit(findings.length > 0 ? 1 : 0);
