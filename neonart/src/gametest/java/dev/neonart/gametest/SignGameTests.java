@@ -238,14 +238,15 @@ final class SignGameTests {
 
     /**
      * Anchors carrying the large design fill the chunk of the sign's anchor, above the site, as many as its budget
-     * holds: one more large sign there is refused, and with one anchor fewer it hangs.
+     * holds beside the signs other tests left standing in it: one more large sign there is refused, and with one
+     * anchor fewer it hangs.
      */
     private static void refusedPastTheChunksBudget(GameTestHelper helper) {
         wall(helper);
         Design large = largeOneByOne();
-        int fit = SignPlacing.CHUNK_BUDGET / DesignCodecs.bytes(large);
         ServerLevel level = helper.getLevel();
         BlockPos anchor = helper.absolutePos(ANCHOR);
+        int fit = (SignPlacing.CHUNK_BUDGET - SignPlacing.bytesInChunk(level, anchor)) / DesignCodecs.bytes(large);
         int chunkX = SectionPos.blockToSectionCoord(anchor.getX()) * 16;
         int chunkZ = SectionPos.blockToSectionCoord(anchor.getZ()) * 16;
         List<BlockPos> filled = new ArrayList<>();

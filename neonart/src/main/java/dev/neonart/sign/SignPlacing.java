@@ -77,9 +77,14 @@ public final class SignPlacing {
                 return refusal;
             }
         }
-        int inChunk = level.getChunkAt(anchor).getBlockEntities().values().stream()
+        boolean fits = bytesInChunk(level, anchor) + DesignCodecs.bytes(design) <= CHUNK_BUDGET;
+        return fits ? Optional.empty() : refused("chunk_full");
+    }
+
+    /** The bytes the designs of the signs anchored in a block's chunk take, as the chunk budget counts them. */
+    public static int bytesInChunk(Level level, BlockPos pos) {
+        return level.getChunkAt(pos).getBlockEntities().values().stream()
             .mapToInt(entity -> entity instanceof SignBlockEntity sign ? sign.bytes() : 0).sum();
-        return inChunk + DesignCodecs.bytes(design) > CHUNK_BUDGET ? refused("chunk_full") : Optional.empty();
     }
 
     private Optional<Component> refusal(Level level, @Nullable Player player, ItemStack stack, BlockPos cell) {
