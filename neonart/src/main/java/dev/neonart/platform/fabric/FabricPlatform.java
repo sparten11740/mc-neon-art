@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 //? if >=26.1 {
 /*import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
@@ -16,6 +17,7 @@ import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityT
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
@@ -33,6 +35,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * tabs, from 26.1).
  */
 final class FabricPlatform implements Platform {
+    /** The phase Neon Art hears Fabric's events in when it should hear them after every other listener. */
+    private static final ResourceLocation AFTER_OTHERS = Mc.id("after_others");
     /** Neon Art's own creative menu tab, and the stacks listed in it. */
     private final NeonArtTab tab = new NeonArtTab();
 
@@ -95,9 +99,15 @@ final class FabricPlatform implements Platform {
             level.getBlockEntity(pos));
     }
 
+    /**
+     * Hears a break last, in a phase after Fabric's default one, which every other listener's callback runs in unless
+     * it asks otherwise: Fabric stops at the first callback saying no, so a check asking the loader again of another
+     * block (as a sign's cell asks of its anchor) goes out only for a break everything else let through.
+     */
     @Override
     public void beforeBreaking(BreakCheck check) {
-        PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, entity) ->
+        PlayerBlockBreakEvents.BEFORE.addPhaseOrdering(Event.DEFAULT_PHASE, AFTER_OTHERS);
+        PlayerBlockBreakEvents.BEFORE.register(AFTER_OTHERS, (level, player, pos, state, entity) ->
             check.allowed(level, player, pos, state));
     }
 }

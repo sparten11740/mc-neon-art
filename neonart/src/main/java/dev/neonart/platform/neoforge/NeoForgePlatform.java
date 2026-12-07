@@ -26,6 +26,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.ICancellableEvent;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
@@ -121,12 +122,20 @@ final class NeoForgePlatform implements Platform {
         return !NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, state, player)).isCanceled();
     }
 
+    /**
+     * Hears a break last, at the lowest priority, and not once another listener called it off: a check asking the
+     * loader again of another block (as a sign's cell asks of its anchor) then goes out only for a break everything
+     * else let through, so mods hearing that second question never take it for a break that did not happen.
+     */
     @Override
     public void beforeBreaking(BreakCheck check) {
         //? if >=26.1 {
-        /*NeoForge.EVENT_BUS.addListener((BreakBlockEvent event) -> heard(check, event, event.getPlayer()));
-        *///?} else
-        NeoForge.EVENT_BUS.addListener((BlockEvent.BreakEvent event) -> heard(check, event, event.getPlayer()));
+        /*NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST,
+            (BreakBlockEvent event) -> heard(check, event, event.getPlayer()));
+        *///?} else {
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST,
+            (BlockEvent.BreakEvent event) -> heard(check, event, event.getPlayer()));
+        //?}
     }
 
     /** A break heard: called off where the check says no. */
