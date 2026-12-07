@@ -13,8 +13,9 @@ Nothing directly: every released jar carries the Luminel integration.
 
 ## Acceptance criteria
 
-- [ ] `dev.luminel:luminel-api:0.2.0-alpha.1` and `luminel-api-testkit` resolve from `mavenCentral()` (checked by
-  fetching `https://repo1.maven.org/maven2/dev/luminel/luminel-api/0.2.0-alpha.1/luminel-api-0.2.0-alpha.1.pom`).
+- [ ] `dev.luminel:luminel-api` and `luminel-api-testkit` at `luminel_api_version` (1.1.0 at this writing) resolve
+  from `mavenCentral()` (checked by fetching
+  `https://repo1.maven.org/maven2/dev/luminel/luminel-api/1.1.0/luminel-api-1.1.0.pom`).
 - [ ] `integrations.gradle.kts` takes both from Maven Central; mavenLocal, the local-repository checks and
   `-Pneonart.requireLuminel` go.
 - [ ] The integration and its tests compile on every node with an empty local Maven repository
