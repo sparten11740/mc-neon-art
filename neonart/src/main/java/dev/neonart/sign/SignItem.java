@@ -6,8 +6,13 @@ import dev.neonart.mc.Mc;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.ChatFormatting;
+//? if >=26.2 {
+/*import net.minecraft.advancements.triggers.CriteriaTriggers;
+*///?} else
+import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -16,6 +21,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gameevent.GameEvent;
 
 /**
  * The Neon Sign item: blank, or carrying a design as its {@code neonart:design} component, which used on a wall hangs
@@ -53,7 +60,9 @@ public abstract class SignItem extends Item {
 
     /**
      * Used on a block, a sign with a design hangs on the face clicked, or says over the hotbar why it may not; a blank
-     * sign does nothing yet. Both sides check, so the hand swings only where the sign hangs; only the server places.
+     * sign does nothing yet. Both sides check, so the hand swings only where the sign hangs; only the server places,
+     * and tells of it as placing a block does, once for the whole sign at its anchor: to advancements asking for a
+     * block placed, and to sculk sensors and wardens hearing it.
      */
     @Override
     public InteractionResult useOn(UseOnContext context) {
@@ -74,6 +83,11 @@ public abstract class SignItem extends Item {
         }
         if (!level.isClientSide()) {
             placing.place(level);
+            BlockState anchor = level.getBlockState(placing.anchor());
+            if (player instanceof ServerPlayer serverPlayer) {
+                CriteriaTriggers.PLACED_BLOCK.trigger(serverPlayer, placing.anchor(), stack);
+            }
+            level.gameEvent(GameEvent.BLOCK_PLACE, placing.anchor(), GameEvent.Context.of(player, anchor));
             stack.consume(1, player);
             SoundType sound = Signs.block().defaultBlockState().getSoundType();
             level.playSound(null, placing.anchor(), sound.getPlaceSound(), SoundSource.BLOCKS, sound.getVolume(),
