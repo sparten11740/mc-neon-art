@@ -33,8 +33,10 @@ public record Tube(List<Point> points, boolean closed, int color, Thickness thic
     }
 
     /**
-     * The points with each that lies where the one before it does dropped, the first where a closed tube's last lies on
-     * it too: what an editor hands a tube when a point is dragged onto its neighbor.
+     * The points with each one lying where the one before it lies dropped, and for a closed tube its last too where it
+     * lies on its first: what an editor hands a tube when a point is dragged onto its neighbor. What is left may be too
+     * few for a tube ({@link Limits#MIN_TUBE_POINTS}, or {@link Limits#MIN_LOOP_POINTS} closed), which the editor
+     * checks before making one, as the tube's constructor refuses it.
      */
     public static List<Point> withoutRepeats(List<Point> points, boolean closed) {
         List<Point> kept = new ArrayList<>(points.size());
