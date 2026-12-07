@@ -33,6 +33,9 @@ public final class TubeMesh {
     // How far a join's corners may reach out along its miter, as a share of the radius: past it, at a tight corner, the
     // tube narrows a little where it turns, as a bent glass tube does, and its glow reaches no further off its sign.
     private static final float MOST_MITER = 2F;
+    // How far the glow's outer edge reaches out along a join's miter, as a share of its distance: less than the glass,
+    // so a sharp tip's glow rounds off rather than reaching out past it in a spike.
+    private static final float OUTER_MITER = 1.25F;
     // How finely a path is sampled, in pixels, finest first; the last leaves each piece one line.
     private static final double[] TOLERANCES = {0.1, 0.2, 0.4, 0.8, 1.6, Double.MAX_VALUE};
     private static final int BOARD_COLOR = 0xFF15141A;
@@ -41,7 +44,7 @@ public final class TubeMesh {
     // The glass's faces round the front half of the tube, and the core's.
     private static final int GLASS_FACES = 3;
     private static final int CORE_FACES = 2;
-    private static final int GLOW_FACES = 2;
+    private static final int GLOW_FACES = 4;
     private static final int CAP_QUADS = 2 + 1 + 3;
 
     /** What a quad is drawn as: solid (the board and the cores), or see-through over what is behind it. */
@@ -237,26 +240,42 @@ public final class TubeMesh {
         return block(path[2 * i] + join[0] * across, path[2 * i + 1] + join[1] * across, AXIS + out);
     }
 
-    // The glow each side of a tube between two samples, on the wall or the board, from the glass's edge outward.
+    /**
+     * The glow each side of a tube between two samples, on the wall or the board: from under the tube's axis out to the
+     * glass's edge at full strength, so no wall shows between the glass and its glow seen from aside, the glass
+     * standing off the wall, then fading out over {@link #GLOW}.
+     */
     private static void band(Builder to, float[] path, int i, int j, float[][] joins, float radius, float at,
         int inner, int outer) {
+        float[] axisI = beside(path, i, joins[i], 0, at);
+        float[] axisJ = beside(path, j, joins[j], 0, at);
         for (int side = -1; side <= 1; side += 2) {
-            float[] a = flat(path, i, joins[i], side * radius, at);
-            float[] b = flat(path, i, joins[i], side * (radius + GLOW), at);
-            float[] c = flat(path, j, joins[j], side * (radius + GLOW), at);
-            float[] d = flat(path, j, joins[j], side * radius, at);
-            if (side > 0) {
-                to.quad(corners(a, d, c, b), new int[] {inner, inner, outer, outer});
-            } else {
-                to.quad(corners(a, b, c, d), new int[] {inner, outer, outer, inner});
-            }
+            float[] edgeI = beside(path, i, joins[i], side * radius * joins[i][2], at);
+            float[] edgeJ = beside(path, j, joins[j], side * radius * joins[j][2], at);
+            float far = radius + GLOW;
+            float[] farI = beside(path, i, joins[i], side * far * Math.min(joins[i][2], OUTER_MITER), at);
+            float[] farJ = beside(path, j, joins[j], side * far * Math.min(joins[j][2], OUTER_MITER), at);
+            strip(to, side, axisI, axisJ, edgeI, edgeJ, inner, inner);
+            strip(to, side, edgeI, edgeJ, farI, farJ, inner, outer);
         }
     }
 
-    // A point beside a sample in the wall's plane, at a distance to its left (to its right where negative), in blocks.
-    private static float[] flat(float[] path, int i, float[] join, float distance, float z) {
-        float across = distance * join[2];
-        return block(path[2 * i] + join[0] * across, path[2 * i + 1] + join[1] * across, z);
+    /**
+     * A strip of glow between two samples on one side of a tube (1 its left, -1 its right), from an edge nearer its
+     * axis to one farther out, each in a color, winding counterclockwise seen off the wall.
+     */
+    private static void strip(Builder to, int side, float[] nearI, float[] nearJ, float[] farI, float[] farJ,
+        int near, int far) {
+        if (side > 0) {
+            to.quad(corners(nearI, nearJ, farJ, farI), new int[] {near, near, far, far});
+        } else {
+            to.quad(corners(nearI, farI, farJ, nearJ), new int[] {near, far, far, near});
+        }
+    }
+
+    // A point beside a sample in the wall's plane, at a distance along its join's normal (to its right where negative).
+    private static float[] beside(float[] path, int i, float[] join, float distance, float z) {
+        return block(path[2 * i] + join[0] * distance, path[2 * i + 1] + join[1] * distance, z);
     }
 
     /**

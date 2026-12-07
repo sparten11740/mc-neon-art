@@ -24,12 +24,13 @@ class TubeMeshTest {
 
     @Test
     void aStraightOpenTubeIsItsFacesItsCapsAndItsGlow() {
+        // The glow runs from under the tube's axis, so no wall shows between it and the glass standing off the wall.
         TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),
             Point.sharp(28, 8)))));
         assertEquals(2 + 2, mesh.layer(Layer.SOLID).count(), "the core's two faces and a cap each end");
         assertEquals(3 + 2 * 2, mesh.layer(Layer.GLASS).count(), "the glass's three faces and two caps each end");
-        assertEquals(2 + 2 * 3, mesh.layer(Layer.GLOW).count(), "the glow each side and three each end");
-        assertEquals(19, mesh.quads());
+        assertEquals(4 + 2 * 3, mesh.layer(Layer.GLOW).count(), "the glow, two strips each side, and three each end");
+        assertEquals(21, mesh.quads());
     }
 
     @Test
@@ -90,6 +91,24 @@ class TubeMeshTest {
                 float[] at = corner(glass, 3 * line, corner);
                 float left = (to[0] - from[0]) * (at[1] / PX - from[1]) - (to[1] - from[1]) * (at[0] / PX - from[0]);
                 assertTrue(left >= -1e-3F, "line " + line + "'s left edge crosses to its right at corner " + corner);
+            }
+        }
+    }
+
+    /**
+     * A star's glow rounds off at its tips: no corner of it lies farther from the star's tube than its reach a quarter
+     * again, where a miter as sharp as the glass's would throw a spike off each tip.
+     */
+    @Test
+    void aSharpTipsGlowDoesNotSpike() {
+        Tube star = ExampleDesigns.FRAMED_STAR.tubes().get(1);
+        Quads glow = TubeMesh.of(Design.blank(3, 2).withTube(star)).layer(Layer.GLOW);
+        float reach = (star.thickness().pixels() / 2 + TubeMesh.GLOW) * 1.25F + 1e-3F;
+        for (int quad = 0; quad < glow.count(); quad++) {
+            for (int corner = 0; corner < 4; corner++) {
+                float[] at = corner(glow, quad, corner);
+                float away = toLoop(at[0] / PX, at[1] / PX, star.points());
+                assertTrue(away <= reach, "glow quad " + quad + " reaches " + away + " px off the star");
             }
         }
     }
@@ -181,6 +200,20 @@ class TubeMeshTest {
         float[] n = cross(minus(b, a), minus(c, b));
         float[] m = cross(minus(c, a), minus(d, a));
         return dot(n, n) > dot(m, m) ? n : m;
+    }
+
+    /** How far a point lies from a closed polyline through points, in pixels. */
+    private static float toLoop(float x, float y, List<Point> points) {
+        float nearest = Float.MAX_VALUE;
+        for (int i = 0; i < points.size(); i++) {
+            Point a = points.get(i);
+            Point b = points.get((i + 1) % points.size());
+            float dx = b.x() - a.x();
+            float dy = b.y() - a.y();
+            float t = Math.max(0, Math.min(1, ((x - a.x()) * dx + (y - a.y()) * dy) / (dx * dx + dy * dy)));
+            nearest = Math.min(nearest, (float) Math.hypot(x - (a.x() + t * dx), y - (a.y() + t * dy)));
+        }
+        return nearest;
     }
 
     private static float[] nearestOnSquare(float[] p, float low, float high) {
