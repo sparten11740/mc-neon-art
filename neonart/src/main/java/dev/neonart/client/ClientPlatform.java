@@ -1,0 +1,27 @@
+package dev.neonart.client;
+
+import java.util.function.Supplier;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+//? if >=1.21.9
+/*import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;*/
+
+/**
+ * What Neon Art's client half asks of the loader it runs on, as {@link dev.neonart.Platform} is for the rest: giving
+ * the game how its block entities are drawn. Each loader's client half (in {@code dev.neonart.platform}) is one and
+ * hands itself to {@link NeonArtClient#init} on a client only.
+ */
+public interface ClientPlatform {
+    /**
+     * Draws a block entity type's block entities by the renderer a provider makes, once the game takes renderers: from
+     * 1.21.9, as the renderer's own state taken from the block entity each frame.
+     */
+    //? if >=1.21.9 {
+    /*<T extends BlockEntity, S extends BlockEntityRenderState> void blockEntityRenderer(
+        Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T, S> provider);
+    *///?} else {
+    <T extends BlockEntity> void blockEntityRenderer(Supplier<BlockEntityType<T>> type,
+        BlockEntityRendererProvider<T> provider);
+    //?}
+}

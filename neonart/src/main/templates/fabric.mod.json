@@ -7,7 +7,8 @@
   "license": "${mod_license}",
   "environment": "*",
   "entrypoints": {
-    "main": ["dev.neonart.platform.fabric.FabricEntrypoint"]
+    "main": ["dev.neonart.platform.fabric.FabricEntrypoint"],
+    "client": ["dev.neonart.platform.fabric.client.FabricClientEntrypoint"]
   },
   "depends": {
     "fabricloader": ">=${fabric_loader_min_version}",

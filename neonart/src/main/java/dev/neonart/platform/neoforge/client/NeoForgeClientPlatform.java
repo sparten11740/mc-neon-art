@@ -1,0 +1,41 @@
+package dev.neonart.platform.neoforge.client;
+
+import dev.neonart.client.ClientPlatform;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+//? if >=1.21.9
+/*import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;*/
+
+/** Neon Art's client half on NeoForge: renderers handed over as the mod bus gathers them. */
+public final class NeoForgeClientPlatform implements ClientPlatform {
+    private final List<Consumer<EntityRenderersEvent.RegisterRenderers>> renderers = new ArrayList<>();
+
+    public NeoForgeClientPlatform(IEventBus modBus) {
+        modBus.addListener(this::registerRenderers);
+    }
+
+    //? if >=1.21.9 {
+    /*@Override
+    public <T extends BlockEntity, S extends BlockEntityRenderState> void blockEntityRenderer(
+        Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T, S> provider) {
+        renderers.add(event -> event.registerBlockEntityRenderer(type.get(), provider));
+    }
+    *///?} else {
+    @Override
+    public <T extends BlockEntity> void blockEntityRenderer(Supplier<BlockEntityType<T>> type,
+        BlockEntityRendererProvider<T> provider) {
+        renderers.add(event -> event.registerBlockEntityRenderer(type.get(), provider));
+    }
+    //?}
+
+    private void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        renderers.forEach(renderer -> renderer.accept(event));
+    }
+}

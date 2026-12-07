@@ -20,4 +20,9 @@ stonecutter parameters {
     rename("1.21.11", "resources.ResourceLocation;", "resources.Identifier;")
     rename("1.21.11", "ResourceLocation ", "Identifier ")
     rename("1.21.11", "ResourceLocation.", "Identifier.")
+    // A block entity renderer's camera state moved among the level's render states in 26.1.
+    rename("26.1", "renderer.state.CameraRenderState;", "renderer.state.level.CameraRenderState;")
+    // Full brightness, as a light level a vertex carries, moved from the light texture to a util of its own in 26.1.
+    rename("26.1", "net.minecraft.client.renderer.LightTexture;", "net.minecraft.util.LightCoordsUtil;")
+    rename("26.1", "LightTexture.FULL_BRIGHT", "LightCoordsUtil.FULL_BRIGHT")
 }

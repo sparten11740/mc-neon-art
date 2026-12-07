@@ -76,6 +76,8 @@ export function signResources(out) {
   out.json("main", `assets/${out.modId}/models/block/${NAME}.json`,
     { textures: { particle: "minecraft:block/black_stained_glass" } });
   out.item(NAME, texture());
+  // The plain white texture a sign's tubes are drawn over at run time, every quad tinted by its corners' colors.
+  out.write("main", `assets/${out.modId}/textures/misc/white.png`, png(16, 16, () => [255, 255, 255, 255]));
   out.shaped(NAME, ["PPP", "CRG"], {
     P: "minecraft:glass_pane", C: "minecraft:copper_ingot", R: "minecraft:redstone", G: "minecraft:glowstone_dust",
   }, id, 1, ["minecraft:copper_ingot", "minecraft:redstone", "minecraft:glowstone_dust"]);
