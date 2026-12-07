@@ -31,7 +31,10 @@ public final class TubePath {
         FloatList out = new FloatList(points.size() * 4);
         for (int piece = 0; piece < pieces; piece++) {
             out.add(points.get(piece).x(), points.get(piece).y());
-            cut(tube, piece, 0, 1, tolerance, MOST_CUTS, out);
+            double[][] controls = controls(tube, piece);
+            if (controls != null) {
+                cut(controls, 0, 1, tolerance, MOST_CUTS, out);
+            }
         }
         if (!tube.closed()) {
             Point last = points.get(points.size() - 1);
@@ -60,23 +63,24 @@ public final class TubePath {
     }
 
     // Adds the samples strictly between two fractions of a piece, while the curve's middle strays from their line.
-    private static void cut(Tube tube, int piece, double from, double to, double tolerance, int cuts, FloatList out) {
-        if (cuts <= 1 || controls(tube, piece) == null) {
+    private static void cut(double[][] controls, double from, double to, double tolerance, int cuts,
+        FloatList out) {
+        if (cuts <= 1) {
             return;
         }
-        double[] start = at(tube, piece, from);
-        double[] end = at(tube, piece, to);
+        double[] start = spline(controls, from);
+        double[] end = spline(controls, to);
         double half = (from + to) / 2;
-        double[] middle = at(tube, piece, half);
+        double[] middle = spline(controls, half);
         double strays = distanceToLine(middle, start, end);
-        double quarter = distanceToLine(at(tube, piece, (from + half) / 2), start, end);
-        double threeQuarters = distanceToLine(at(tube, piece, (half + to) / 2), start, end);
+        double quarter = distanceToLine(spline(controls, (from + half) / 2), start, end);
+        double threeQuarters = distanceToLine(spline(controls, (half + to) / 2), start, end);
         if (Math.max(strays, Math.max(quarter, threeQuarters)) <= tolerance) {
             return;
         }
-        cut(tube, piece, from, half, tolerance, cuts / 2, out);
+        cut(controls, from, half, tolerance, cuts / 2, out);
         out.add((float) middle[0], (float) middle[1]);
-        cut(tube, piece, half, to, tolerance, cuts / 2, out);
+        cut(controls, half, to, tolerance, cuts / 2, out);
     }
 
     /**
