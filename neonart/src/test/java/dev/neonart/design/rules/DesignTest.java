@@ -18,6 +18,11 @@ class DesignTest {
         return Tube.open(PINK, List.of(Point.sharp(x1, y1), Point.sharp(x2, y2)));
     }
 
+    /** So many points zigzagging between two places, none in a row in the same place. */
+    static List<Point> zigzag(int count) {
+        return IntStream.range(0, count).mapToObj(i -> Point.smooth(1 + i % 2, 1)).toList();
+    }
+
     @Test
     void everySizeUpToEightAcrossSixUpAndTwentyFourBlocks() {
         assertTrue(Limits.sizeFits(1, 1));
@@ -56,10 +61,29 @@ class DesignTest {
         Tube.open(PINK, two);
         assertThrows(IllegalArgumentException.class, () -> Tube.loop(PINK, two));
         assertThrows(IllegalArgumentException.class, () -> Tube.open(PINK, List.of(Point.sharp(0, 0))));
-        List<Point> most = Collections.nCopies(Limits.MAX_TUBE_POINTS, Point.smooth(1, 1));
-        Tube.open(PINK, most);
-        List<Point> tooMany = Collections.nCopies(Limits.MAX_TUBE_POINTS + 1, Point.smooth(1, 1));
-        assertThrows(IllegalArgumentException.class, () -> Tube.open(PINK, tooMany));
+        Tube.open(PINK, zigzag(Limits.MAX_TUBE_POINTS));
+        assertThrows(IllegalArgumentException.class, () -> Tube.open(PINK, zigzag(Limits.MAX_TUBE_POINTS + 1)));
+    }
+
+    @Test
+    void noTwoPointsInARowLieInTheSamePlaceLastAndFirstIncludedWhenClosed() {
+        assertThrows(IllegalArgumentException.class,
+            () -> Tube.open(PINK, List.of(Point.sharp(0, 0), Point.smooth(0, 0), Point.sharp(4, 4))));
+        assertThrows(IllegalArgumentException.class,
+            () -> Tube.loop(PINK, List.of(Point.sharp(0, 0), Point.sharp(4, 0), Point.sharp(4, 4), Point.sharp(0, 0))));
+        Tube.open(PINK, List.of(Point.sharp(0, 0), Point.sharp(4, 0), Point.sharp(0, 0)));
+        Tube.loop(PINK, List.of(Point.sharp(0, 0), Point.sharp(4, 0), Point.sharp(4, 4)));
+    }
+
+    @Test
+    void repeatsAreDroppedForAnEditor() {
+        List<Point> dragged = List.of(Point.sharp(0, 0), Point.smooth(0, 0), Point.sharp(4, 0), Point.sharp(4, 0),
+            Point.sharp(4, 4), Point.sharp(0, 0));
+        assertEquals(List.of(Point.sharp(0, 0), Point.sharp(4, 0), Point.sharp(4, 4), Point.sharp(0, 0)),
+            Tube.withoutRepeats(dragged, false));
+        assertEquals(List.of(Point.sharp(0, 0), Point.sharp(4, 0), Point.sharp(4, 4)),
+            Tube.withoutRepeats(dragged, true));
+        Tube.loop(PINK, Tube.withoutRepeats(dragged, true));
     }
 
     @Test
@@ -78,7 +102,7 @@ class DesignTest {
         assertFalse(full.hasRoomFor(line(0, 0, 1, 1)));
         assertThrows(IllegalArgumentException.class, () -> full.withTube(line(0, 0, 1, 1)));
 
-        Tube long128 = Tube.open(PINK, Collections.nCopies(Limits.MAX_TUBE_POINTS, Point.smooth(1, 1)));
+        Tube long128 = Tube.open(PINK, zigzag(Limits.MAX_TUBE_POINTS));
         List<Tube> eight = Collections.nCopies(Limits.MAX_POINTS / Limits.MAX_TUBE_POINTS, long128);
         Design atPoints = Design.blank(1, 1).withTubes(eight);
         assertEquals(Limits.MAX_POINTS, atPoints.pointCount());

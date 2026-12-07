@@ -6,10 +6,12 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -19,8 +21,9 @@ import net.minecraft.network.codec.StreamCodec;
 
 /**
  * How a design is saved, in a world, an item or a file ({@link #CODEC}), and sent over the network
- * ({@link #STREAM_CODEC}). Both make the design through its own checks, so either refuses one past {@link
- * dev.neonart.design.rules.Limits}: a save or a client can never hand the game more. A tube's points are packed an int
+ * ({@link #STREAM_CODEC}). Both make the design through its own checks, so either refuses one past {@link Limits}: a
+ * save or a client can never hand the game more. The limits therefore only ever loosen, or a save made under them
+ * would no longer load. A tube's points are packed an int
  * each, its x in the low byte, its y in the next and whether it is sharp in the bit above. Sizes and kinds are saved by
  * name, lower case; a name this version does not know (a newer version's effect, say) reads as the default, so the rest
  * of the design still loads.
@@ -56,7 +59,7 @@ public final class DesignCodecs {
     public static final Codec<Design> CODEC = RecordCodecBuilder.<SavedDesign>create(fields -> fields.group(
         Codec.INT.fieldOf("width").forGetter(SavedDesign::width),
         Codec.INT.fieldOf("height").forGetter(SavedDesign::height),
-        TUBE.listOf().optionalFieldOf("tubes", List.of()).forGetter(SavedDesign::tubes),
+        TUBE.listOf(0, Limits.MAX_TUBES).optionalFieldOf("tubes", List.of()).forGetter(SavedDesign::tubes),
         byName(Backing.class, Backing.NONE).optionalFieldOf("backing", Backing.NONE).forGetter(SavedDesign::backing)
     ).apply(fields, SavedDesign::new)).comapFlatMap(DesignCodecs::design, DesignCodecs::saved);
 
@@ -66,7 +69,25 @@ public final class DesignCodecs {
      */
     public static final StreamCodec<ByteBuf, Design> STREAM_CODEC = ByteBufCodecs.fromCodec(CODEC);
 
+    /**
+     * The most bytes a design takes over the network, the largest within the limits (DesignCodecsTest builds it): well
+     * within the 32,767 a client may send in one packet. The network form is the saved form's NBT written out, so a
+     * design takes as much in a chunk's data and an item's.
+     */
+    public static final int MOST_BYTES = 12 * 1024;
+
     private DesignCodecs() {
+    }
+
+    /** How many bytes a design takes over the network, and so in a chunk's data or an item's. */
+    public static int bytes(Design design) {
+        ByteBuf buffer = Unpooled.buffer();
+        try {
+            STREAM_CODEC.encode(buffer, design);
+            return buffer.readableBytes();
+        } finally {
+            buffer.release();
+        }
     }
 
     /** An enum by its name in lower case, a name it does not know read as the default given. */

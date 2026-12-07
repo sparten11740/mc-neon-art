@@ -1,11 +1,13 @@
 package dev.neonart.design.rules;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * One neon tube: the points it passes through in order, whether it closes into a loop from its last point back to its
- * first, its color as 24-bit RGB, its thickness and its effect. Its points' places are held to its design's grid by the
- * design.
+ * first, its color as 24-bit RGB, its thickness and its effect. No two points in a row lie in the same place, its last
+ * and first included where it is closed, so every piece of it has a length that its curve, its light and the hit tests
+ * divide by. Its points' places are held to its design's grid by the design.
  */
 public record Tube(List<Point> points, boolean closed, int color, Thickness thickness, Effect effect) {
     public Tube {
@@ -15,12 +17,40 @@ public record Tube(List<Point> points, boolean closed, int color, Thickness thic
             throw new IllegalArgumentException("a tube of " + points.size() + " points, not " + fewest + " to "
                 + Limits.MAX_TUBE_POINTS);
         }
+        for (int i = 0; i < points.size(); i++) {
+            boolean last = i == points.size() - 1;
+            if ((!last || closed) && samePlace(points.get(i), points.get(last ? 0 : i + 1))) {
+                throw new IllegalArgumentException("a tube with two points in a row at " + points.get(i).x() + ", "
+                    + points.get(i).y());
+            }
+        }
         if ((color & 0xFFFFFF) != color) {
             throw new IllegalArgumentException("a color past 24-bit RGB: " + Integer.toHexString(color));
         }
         if (thickness == null || effect == null) {
             throw new IllegalArgumentException("a tube with no thickness or effect");
         }
+    }
+
+    /**
+     * The points with each that lies where the one before it does dropped, the first where a closed tube's last lies on
+     * it too: what an editor hands a tube when a point is dragged onto its neighbor.
+     */
+    public static List<Point> withoutRepeats(List<Point> points, boolean closed) {
+        List<Point> kept = new ArrayList<>(points.size());
+        for (Point point : points) {
+            if (kept.isEmpty() || !samePlace(kept.get(kept.size() - 1), point)) {
+                kept.add(point);
+            }
+        }
+        if (closed && kept.size() > 1 && samePlace(kept.get(0), kept.get(kept.size() - 1))) {
+            kept.remove(kept.size() - 1);
+        }
+        return List.copyOf(kept);
+    }
+
+    private static boolean samePlace(Point a, Point b) {
+        return a.x() == b.x() && a.y() == b.y();
     }
 
     /** An open tube through these points, in a color, regular and steady. */

@@ -1,38 +1,94 @@
 package dev.neonart.design;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import com.mojang.serialization.JsonOps;
 import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.stream.IntStream;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.codec.ByteBufCodecs;
 import org.junit.jupiter.api.Test;
 
-/** A design round-trips through both codecs, and each refuses one past the limits. */
+/** A design round-trips through both codecs, each refuses one past the limits, and the largest stays small. */
 class DesignCodecsTest {
+    /** The most bytes a client may send in one packet of a mod's own (ServerboundCustomPayloadPacket). */
+    private static final int MOST_A_CLIENT_SENDS = 32_767;
+
     private static final Design HEART_AND_LINE = Design.blank(2, 1).withBacking(Backing.BOARD).withTubes(List.of(
         new Tube(List.of(Point.sharp(8, 2), Point.smooth(2, 9), Point.sharp(8, 11), Point.smooth(14, 9)), true,
             0xFF2D95, Thickness.BOLD, Effect.STEADY),
         Tube.open(0x40E0FF, List.of(Point.sharp(18, 4), Point.smooth(32, 16)))));
 
-    private static JsonElement saved(Design design) {
-        return DesignCodecs.CODEC.encodeStart(JsonOps.INSTANCE, design).getOrThrow();
+    private static JsonObject saved(Design design) {
+        return DesignCodecs.CODEC.encodeStart(JsonOps.INSTANCE, design).getOrThrow().getAsJsonObject();
     }
 
     private static boolean loads(JsonElement json) {
         return DesignCodecs.CODEC.parse(JsonOps.INSTANCE, json).result().isPresent();
+    }
+
+    /** Whether a design in its saved form, sent as a client would send it, is taken over the network. */
+    private static boolean arrives(JsonElement json) {
+        ByteBuf buffer = Unpooled.buffer();
+        ByteBufCodecs.TAG.encode(buffer, JsonOps.INSTANCE.convertTo(NbtOps.INSTANCE, json));
+        try {
+            DesignCodecs.STREAM_CODEC.decode(buffer);
+            return true;
+        } catch (RuntimeException refused) {
+            return false;
+        }
+    }
+
+    private static JsonObject tube(JsonObject design, int index) {
+        return design.getAsJsonArray("tubes").get(index).getAsJsonObject();
+    }
+
+    private static JsonArray packed(List<Point> points) {
+        JsonArray array = new JsonArray();
+        points.forEach(point -> array.add(DesignCodecs.pack(point)));
+        return array;
+    }
+
+    /** So many points zigzagging between two places, none in a row in the same place. */
+    private static List<Point> zigzag(int count) {
+        return IntStream.range(0, count).mapToObj(i -> Point.smooth(1 + i % 2, 1)).toList();
+    }
+
+    /**
+     * The largest design: 8 by 3 blocks, 64 closed tubes of 16 points making 1,024, every point far out on the grid,
+     * and every field that can be left out as its default set otherwise.
+     */
+    private static Design largest() {
+        List<Tube> tubes = new ArrayList<>();
+        int perTube = Limits.MAX_POINTS / Limits.MAX_TUBES;
+        for (int tube = 0; tube < Limits.MAX_TUBES; tube++) {
+            List<Point> points = new ArrayList<>();
+            for (int i = 0; i < perTube; i++) {
+                points.add(Point.sharp(127 - i % 2, 47 - i / 2));
+            }
+            tubes.add(new Tube(points, true, 0xFFFFFF - tube, Thickness.BOLD, Effect.STEADY));
+        }
+        return Design.blank(8, 3).withBacking(Backing.BOARD).withTubes(tubes);
     }
 
     @Test
@@ -42,64 +98,113 @@ class DesignCodecsTest {
     }
 
     @Test
+    void aDesignRoundTripsOverTheNetwork() {
+        ByteBuf buffer = Unpooled.buffer();
+        DesignCodecs.STREAM_CODEC.encode(buffer, HEART_AND_LINE);
+        assertEquals(HEART_AND_LINE, DesignCodecs.STREAM_CODEC.decode(buffer));
+    }
+
+    /**
+     * The largest design within {@link DesignCodecs#MOST_BYTES} over the network, which is its saved form's NBT written
+     * out, so one number serves both: well within what a client may send in one packet.
+     */
+    @Test
+    void theLargestDesignRoundTripsWithinItsBytes() {
+        Design largest = largest();
+        assertEquals(Limits.MAX_POINTS, largest.pointCount());
+        ByteBuf buffer = Unpooled.buffer();
+        DesignCodecs.STREAM_CODEC.encode(buffer, largest);
+        int bytes = buffer.readableBytes();
+        assertEquals(largest, DesignCodecs.STREAM_CODEC.decode(buffer));
+        assertTrue(bytes <= DesignCodecs.MOST_BYTES, "the largest design takes " + bytes + " bytes");
+        assertEquals(bytes, DesignCodecs.bytes(largest));
+        assertTrue(DesignCodecs.MOST_BYTES < MOST_A_CLIENT_SENDS);
+        assertTrue(DesignCodecs.bytes(HEART_AND_LINE) < 200, "a small design is small");
+    }
+
+    @Test
     void kindsAreSavedByNameInLowerCaseAndDefaultsLeftOut() {
-        JsonObject json = saved(HEART_AND_LINE).getAsJsonObject();
+        JsonObject json = saved(HEART_AND_LINE);
         assertEquals("board", json.get("backing").getAsString());
-        JsonObject tube = json.getAsJsonArray("tubes").get(0).getAsJsonObject();
-        assertEquals("bold", tube.get("thickness").getAsString());
-        assertTrue(!tube.has("effect"), "steady, the default, is left out");
-        assertTrue(!json.getAsJsonArray("tubes").get(1).getAsJsonObject().has("thickness"), "regular is left out");
+        assertEquals("bold", tube(json, 0).get("thickness").getAsString());
+        assertFalse(tube(json, 0).has("effect"), "steady, the default, is left out");
+        assertFalse(tube(json, 1).has("thickness"), "regular is left out");
+        assertFalse(tube(json, 1).has("closed"), "open is left out");
     }
 
     @Test
     void aNameNotKnownReadsAsTheDefaultAndTheRestStillLoads() {
-        JsonObject json = saved(HEART_AND_LINE).getAsJsonObject();
-        JsonObject tube = json.getAsJsonArray("tubes").get(0).getAsJsonObject();
-        tube.addProperty("effect", "disco");
-        tube.addProperty("thickness", "enormous");
+        JsonObject json = saved(HEART_AND_LINE);
+        tube(json, 0).addProperty("effect", "disco");
+        tube(json, 0).addProperty("thickness", "enormous");
         json.addProperty("backing", "velvet");
         Design loaded = DesignCodecs.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
         assertEquals(Effect.STEADY, loaded.tubes().get(0).effect());
         assertEquals(Thickness.REGULAR, loaded.tubes().get(0).thickness());
         assertEquals(Backing.NONE, loaded.backing());
         assertEquals(HEART_AND_LINE.tubes().get(0).points(), loaded.tubes().get(0).points());
+        assertTrue(arrives(json));
     }
 
+    /** Every way of breaking the limits, each made from a good design's saved form, refused by both codecs. */
     @Test
-    void aSizePastTheLimitsIsRefused() {
-        JsonObject json = saved(Design.blank(1, 1)).getAsJsonObject();
-        json.addProperty("width", 9);
-        assertTrue(!loads(json));
+    void everyLimitBrokenIsRefusedByBothCodecs() {
+        Map<String, Consumer<JsonObject>> broken = new LinkedHashMap<>();
+        broken.put("9 across", json -> json.addProperty("width", 9));
+        broken.put("7 up", json -> json.addProperty("height", 7));
+        broken.put("25 blocks", DesignCodecsTest::twentyFiveBlocks);
+        broken.put("no width", json -> json.addProperty("width", 0));
+        broken.put("a negative width", json -> json.addProperty("width", -1));
+        broken.put("65 tubes", DesignCodecsTest::sixtyFiveTubes);
+        broken.put("1,152 points", DesignCodecsTest::elevenHundredPoints);
+        broken.put("a tube of one point", json -> tube(json, 1).add("points", packed(List.of(Point.sharp(1, 1)))));
+        broken.put("a tube of 129 points",
+            json -> tube(json, 1).add("points", packed(zigzag(Limits.MAX_TUBE_POINTS + 1))));
+        broken.put("a loop of two points", DesignCodecsTest::loopOfTwo);
+        broken.put("two points in a row in one place",
+            json -> tube(json, 1).add("points", packed(List.of(Point.sharp(1, 1), Point.smooth(1, 1)))));
+        broken.put("a loop's last point on its first", json -> tube(json, 0).add("points",
+            packed(List.of(Point.sharp(1, 1), Point.sharp(4, 1), Point.sharp(4, 4), Point.sharp(1, 1)))));
+        broken.put("a color past 24 bits", json -> tube(json, 1).addProperty("color", 0x1000000));
+        broken.put("a negative color", json -> tube(json, 1).addProperty("color", -1));
+        broken.put("a point off the grid",
+            json -> tube(json, 1).add("points", packed(List.of(Point.sharp(1, 1), Point.smooth(33, 16)))));
+        broken.put("a point with unknown bits",
+            json -> tube(json, 1).getAsJsonArray("points").set(0, new JsonPrimitive(1 << 20)));
+        assertTrue(loads(saved(HEART_AND_LINE)) && arrives(saved(HEART_AND_LINE)), "the good design");
+        for (Map.Entry<String, Consumer<JsonObject>> breaking : broken.entrySet()) {
+            JsonObject json = saved(HEART_AND_LINE);
+            breaking.getValue().accept(json);
+            assertFalse(loads(json), "saved form took " + breaking.getKey());
+            assertFalse(arrives(json), "network form took " + breaking.getKey());
+        }
+    }
+
+    private static void twentyFiveBlocks(JsonObject json) {
         json.addProperty("width", 5);
         json.addProperty("height", 5);
-        assertTrue(!loads(json));
     }
 
-    @Test
-    void aPointOffTheGridIsRefused() {
-        JsonObject json = saved(HEART_AND_LINE).getAsJsonObject();
-        JsonArray points = json.getAsJsonArray("tubes").get(1).getAsJsonObject().getAsJsonArray("points");
-        points.set(1, JsonParser.parseString(Integer.toString(DesignCodecs.pack(Point.smooth(33, 16)))));
-        assertTrue(!loads(json));
-    }
-
-    @Test
-    void aPackedPointWithUnknownBitsIsRefused() {
-        JsonObject json = saved(HEART_AND_LINE).getAsJsonObject();
-        JsonArray points = json.getAsJsonArray("tubes").get(1).getAsJsonObject().getAsJsonArray("points");
-        points.set(0, JsonParser.parseString(Integer.toString(1 << 20)));
-        assertTrue(!loads(json));
-    }
-
-    @Test
-    void tooManyTubesAreRefused() {
-        JsonObject json = saved(HEART_AND_LINE).getAsJsonObject();
+    private static void sixtyFiveTubes(JsonObject json) {
         JsonArray tubes = json.getAsJsonArray("tubes");
-        JsonElement one = tubes.get(1);
-        for (int more = tubes.size(); more <= 64; more++) {
-            tubes.add(one);
+        while (tubes.size() <= Limits.MAX_TUBES) {
+            tubes.add(tubes.get(1).deepCopy());
         }
-        assertTrue(!loads(json));
+    }
+
+    /** Nine tubes of 128 points. */
+    private static void elevenHundredPoints(JsonObject json) {
+        JsonArray tubes = json.getAsJsonArray("tubes");
+        tubes.remove(0);
+        tube(json, 0).add("points", packed(zigzag(Limits.MAX_TUBE_POINTS)));
+        while (tubes.size() < 9) {
+            tubes.add(tubes.get(0).deepCopy());
+        }
+    }
+
+    private static void loopOfTwo(JsonObject json) {
+        tube(json, 1).addProperty("closed", true);
+        tube(json, 1).add("points", packed(List.of(Point.sharp(1, 1), Point.sharp(4, 4))));
     }
 
     @Test
@@ -109,24 +214,7 @@ class DesignCodecsTest {
             assertTrue(DesignCodecs.isPacked(packed));
             assertEquals(point, DesignCodecs.unpack(packed));
         }
-    }
-
-    @Test
-    void aDesignRoundTripsOverTheNetwork() {
-        ByteBuf buffer = Unpooled.buffer();
-        DesignCodecs.STREAM_CODEC.encode(buffer, HEART_AND_LINE);
-        assertEquals(HEART_AND_LINE, DesignCodecs.STREAM_CODEC.decode(buffer));
-    }
-
-    @Test
-    void aDesignPastTheLimitsIsRefusedOverTheNetwork() {
-        JsonObject json = saved(HEART_AND_LINE).getAsJsonObject();
-        json.addProperty("height", 7);
-        ByteBuf buffer = Unpooled.buffer();
-        com.mojang.serialization.Codec<JsonElement> raw = com.mojang.serialization.Codec.PASSTHROUGH
-            .xmap(dynamic -> dynamic.convert(JsonOps.INSTANCE).getValue(),
-                element -> new com.mojang.serialization.Dynamic<>(JsonOps.INSTANCE, element));
-        net.minecraft.network.codec.ByteBufCodecs.fromCodec(raw).encode(buffer, json);
-        assertThrows(RuntimeException.class, () -> DesignCodecs.STREAM_CODEC.decode(buffer));
+        assertFalse(DesignCodecs.isPacked(1 << 20));
+        assertThrows(IllegalArgumentException.class, () -> Point.sharp(-1, 0));
     }
 }

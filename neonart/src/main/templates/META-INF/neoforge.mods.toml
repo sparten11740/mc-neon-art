@@ -25,11 +25,11 @@ ordering="NONE"
 side="BOTH"
 
 # Luminel, whose colored light the signs cast when it is there: never required, but only from the version Neon Art is
-# built against (luminel_api_version) up to the next 0.x minor's alphas, as a minor may change the API and Maven counts
-# a version's alphas before it.
+# built against (luminel_api_version) up to the alphas of the next version that may change its API (the next minor
+# while it is 0.x, the next major after), as Maven counts a version's alphas before it.
 [[dependencies.${mod_id}]]
 modId="luminel"
 type="optional"
-versionRange="[${luminel_min_version},${luminel_next_minor}-alpha)"
+versionRange="[${luminel_min_version},${luminel_next_break}-alpha)"
 ordering="NONE"
 side="CLIENT"

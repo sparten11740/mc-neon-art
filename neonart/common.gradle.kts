@@ -67,10 +67,12 @@ repositories {
     mavenCentral()
 }
 
-// The Luminel API Neon Art is built against, and the next 0.x minor, which may change the API: the range of Luminel
-// versions the metadata accepts.
+// The Luminel API Neon Art is built against, and the next version that may change it: the next minor while Luminel is
+// 0.x, the next major after: the range of Luminel versions the metadata accepts.
 val luminelApi = parent!!.property("luminel_api_version").toString()
-val luminelNextMinor = luminelApi.split('.').let { (major, minor) -> "$major.${minor.toInt() + 1}" }
+val luminelNextBreak = luminelApi.split('.').let { (major, minor) ->
+    if (major == "0") "0.${minor.toInt() + 1}" else "${major.toInt() + 1}.0"
+}
 
 // The mod's own properties, which every loader's metadata template takes beside its loader's own.
 extra["modMetadata"] = mapOf(
@@ -79,7 +81,7 @@ extra["modMetadata"] = mapOf(
     "mod_version" to modVersion,
     "mod_license" to rootProject.property("mod_license").toString(),
     "luminel_min_version" to luminelApi,
-    "luminel_next_minor" to luminelNextMinor,
+    "luminel_next_break" to luminelNextBreak,
 )
 
 tasks.named<Test>("test") {
