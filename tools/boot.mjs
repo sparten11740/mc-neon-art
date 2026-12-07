@@ -74,7 +74,7 @@ const SERVERS = {
   neoforge: (node) => installedServer(NEOFORGED_MAVEN, "net/neoforged/neoforge", node.neo_version),
 };
 
-/** The boot of one node: its jar on its own loader. Boots beside the mods it integrates with join with the first. */
+/** The boot of one node: its jar on its own loader. */
 function bootsOf(name) {
   const node = nodeProperties(name);
   const loader = loaderOf(name);

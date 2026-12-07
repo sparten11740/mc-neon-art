@@ -16,9 +16,9 @@
     "java": ">=${java_version}"
   },
   "suggests": {
-    "luminel": ">=0.2.0-alpha.1 <0.3.0-"
+    "luminel": ">=${luminel_min_version} <${luminel_next_minor}.0-"
   },
   "breaks": {
-    "luminel": ["<0.2.0-alpha.1", ">=0.3.0-"]
+    "luminel": ["<${luminel_min_version}", ">=${luminel_next_minor}.0-"]
   }
 }

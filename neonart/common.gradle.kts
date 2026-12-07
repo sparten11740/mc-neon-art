@@ -67,21 +67,31 @@ repositories {
     mavenCentral()
 }
 
+// The Luminel API Neon Art is built against, and the next 0.x minor, which may change the API: the range of Luminel
+// versions the metadata accepts.
+val luminelApi = parent!!.property("luminel_api_version").toString()
+val luminelNextMinor = luminelApi.split('.').let { (major, minor) -> "$major.${minor.toInt() + 1}" }
+
 // The mod's own properties, which every loader's metadata template takes beside its loader's own.
 extra["modMetadata"] = mapOf(
     "mod_id" to modId,
     "mod_name" to parent!!.property("mod_name").toString(),
     "mod_version" to modVersion,
     "mod_license" to rootProject.property("mod_license").toString(),
+    "luminel_min_version" to luminelApi,
+    "luminel_next_minor" to luminelNextMinor,
 )
 
 tasks.named<Test>("test") {
     useJUnitPlatform()
-    // The sources as checked in, which the tests about the code itself read (BoundariesTest): inputs of the task too,
-    // so that changing them runs those tests again rather than taking a result from the build cache.
+    // The sources, rules and settings as checked in, which the tests about the code itself read (BoundariesTest, and
+    // RenameRulesTest the rename rules and the checked-in node): inputs of the task too, so that changing them runs
+    // those tests again rather than taking a result from the build cache.
     systemProperty("neonart.project", treeDir.path)
     inputs.files(
         fileTree(treeDir.resolve("src")) { include("**/*.java") },
+        treeDir.resolve("stonecutter.gradle.kts"),
+        rootProject.file("settings.gradle.kts"),
     ).withPropertyName("sources").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 

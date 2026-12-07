@@ -24,7 +24,9 @@ class BoundariesTest {
     private static final Pattern LEVEL_LOADER_OR_VERSION =
         Pattern.compile("import (static )?(net\\.minecraft\\.(world|server|client)|dev\\.neonart\\.(mc|platform))\\.");
     private static final Pattern LOADER = Pattern.compile("import (static )?(net\\.neoforged|net\\.fabricmc)\\.");
-    private static final Pattern CLIENT = Pattern.compile("import (static )?net\\.minecraft\\.client\\.");
+    /** A client class: the game's client, its renderer (blaze3d, which a dedicated server lacks) or a loader's. */
+    private static final Pattern CLIENT = Pattern.compile("import (static )?(net\\.minecraft\\.client"
+        + "|com\\.mojang\\.blaze3d|net\\.neoforged\\.neoforge\\.client|net\\.fabricmc\\.fabric\\.api\\.client)\\.");
     /** An integration's class, its mod's folder under compat in the second group. */
     private static final Pattern INTEGRATION =
         Pattern.compile("import (static )?dev\\.neonart\\.compat\\.([a-z0-9]+)\\.");
@@ -103,12 +105,16 @@ class BoundariesTest {
         assertLetBy(LOADERS, neoForge, "main/java/dev/neonart/platform/neoforge/NeoForgeEntrypoint.java");
     }
 
-    /** The client imported into a block entity is caught; into a client folder, it is not. */
+    /** The client, its renderer or a loader's client imported into a block entity is caught; in client, it is not. */
     @Test
     void aClientClassImportedIntoSharedCodeIsCaught() {
-        String minecraft = "import net.minecraft.client.Minecraft;";
-        assertCaught(CLIENT_CLASSES, minecraft, "main/java/dev/neonart/sign/SignBlockEntity.java");
-        assertLetBy(CLIENT_CLASSES, minecraft, "main/java/dev/neonart/sign/client/SignRenderer.java");
+        for (String client : List.of("import net.minecraft.client.Minecraft;",
+            "import com.mojang.blaze3d.vertex.VertexConsumer;",
+            "import net.neoforged.neoforge.client.event.RenderLevelStageEvent;",
+            "import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;")) {
+            assertCaught(CLIENT_CLASSES, client, "main/java/dev/neonart/sign/SignBlockEntity.java");
+            assertLetBy(CLIENT_CLASSES, client, "main/java/dev/neonart/sign/client/SignRenderer.java");
+        }
     }
 
     /** Luminel's integration imported into a sign is caught; within its own folder, it is not. */

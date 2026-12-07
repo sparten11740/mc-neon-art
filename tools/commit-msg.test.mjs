@@ -9,8 +9,8 @@ const TRAILERS = "\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
   + "Reviewed-at: https://example.invalid/review\n";
 
 test("a subject with a type and scope, a blank line, a body and trailers", () => {
-  const subject = "fix(controller): a run changing hands keeps its halo and light";
-  const body = "A sign drawn on a wall lights the wall round it in its own colour.\n";
+  const subject = "fix(sign): a sign taken down keeps its design";
+  const body = "A sign drawn on a wall lights the wall round it in its own color.\n";
   assert.deepEqual(problems(`${subject}\n\n${body}${TRAILERS}`), []);
 });
 

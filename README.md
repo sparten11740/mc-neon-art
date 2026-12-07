@@ -22,6 +22,6 @@ The tools in `tools/` are run with Node 24:
 - `boot.mjs`: each jar on a real dedicated server.
 - `playtest.mjs`: plays a dev client through Blockpilot.
 
-## Licence
+## License
 
 Neon Art is licensed under the [PolyForm Perimeter License 1.0.1](LICENSE).

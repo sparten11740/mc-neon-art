@@ -24,12 +24,12 @@ versionRange="${minecraft_version_range}"
 ordering="NONE"
 side="BOTH"
 
-# Luminel, whose colored light the signs cast when it is there: never required, but only 0.2 from 0.2.0-alpha.1, the
-# alpha Neon Art is built against, as a 0.x minor may change the API: up to 0.3's alphas, as Maven counts a version's
-# alphas before it.
+# Luminel, whose colored light the signs cast when it is there: never required, but only from the version Neon Art is
+# built against (luminel_api_version) up to the next 0.x minor's alphas, as a minor may change the API and Maven counts
+# a version's alphas before it.
 [[dependencies.${mod_id}]]
 modId="luminel"
 type="optional"
-versionRange="[0.2.0-alpha.1,0.3-alpha)"
+versionRange="[${luminel_min_version},${luminel_next_minor}-alpha)"
 ordering="NONE"
 side="CLIENT"
