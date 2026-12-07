@@ -43,7 +43,7 @@ public final class TubeMesh {
     private static final double[] TOLERANCES = {0.1, 0.2, 0.4, 0.8, 1.6, Double.MAX_VALUE};
     private static final int BOARD_COLOR = 0xFF15141A;
     private static final int GLASS_ALPHA = 0xA0;
-    private static final int GLOW_ALPHA = 0x70;
+    private static final int GLOW_ALPHA = 0x48;
     // The glass's faces round the front half of the tube, and the core's.
     private static final int GLASS_FACES = 3;
     private static final int CORE_FACES = 2;
