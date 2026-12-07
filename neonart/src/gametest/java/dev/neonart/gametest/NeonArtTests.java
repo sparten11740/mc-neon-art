@@ -78,6 +78,7 @@ public final class NeonArtTests {
         Map<String, Consumer<GameTestHelper>> tests = new LinkedHashMap<>();
         tests.put("loads", NeonArtTests::loads);
         tests.put("a make-believe player plays on the test's level", NeonArtTests::makeBelievePlayer);
+        tests.putAll(SignGameTests.TESTS);
         return tests;
     }
 

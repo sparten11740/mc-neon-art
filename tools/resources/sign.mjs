@@ -1,0 +1,104 @@
+// The sign's resources (docs/backlog/03-sign-block-and-item.md): the block's model, which draws nothing (the tubes are
+// the renderer's) but the bits its breaking throws; the item, drawn as a pink neon wave on a dark board; its recipe;
+// the anchor-only loot table copying the design onto the item; and the names and the reasons a sign may not hang.
+import { png } from "./encoding.mjs";
+
+const NAME = "neon_sign";
+// The item's size in pixels, and how many points across each pixel is worked out from, so its edges blend.
+const SIZE = 16;
+const POINTS = 4;
+// The board: its corners, in pixels from the top left, its color and its rim's.
+const BOARD = [1, 3, 15, 13];
+const BOARD_COLOR = [0x1b, 0x1d, 0x24];
+const RIM_COLOR = [0x3a, 0x3e, 0x48];
+// The tube: a wave across the board, so far either side of its middle, so many waves across; its core, its glass and
+// its glow, each so far out from its middle line in pixels, and their colors.
+const WAVE_MIDDLE = 8;
+const WAVE_HEIGHT = 2;
+const WAVE_FROM = 3.5;
+const WAVE_TO = 12.5;
+const WAVES = 1.25;
+const CORE = 0.45;
+const GLASS = 1.05;
+const GLOW = 2.6;
+const CORE_COLOR = [0xff, 0xd6, 0xec];
+const PINK = [0xff, 0x2d, 0x95];
+
+/** How far a point is from the tube's middle line, in pixels. */
+function fromTube(x, y) {
+  let nearest = Infinity;
+  for (let step = 0; step <= 200; step++) {
+    const tx = WAVE_FROM + ((WAVE_TO - WAVE_FROM) * step) / 200;
+    const ty = WAVE_MIDDLE + WAVE_HEIGHT * Math.sin(((tx - WAVE_FROM) / (WAVE_TO - WAVE_FROM)) * WAVES * 2 * Math.PI);
+    nearest = Math.min(nearest, Math.hypot(x - tx, y - ty));
+  }
+  return nearest;
+}
+
+/** The color at a point of the item, as [red, green, blue, alpha]. */
+function colorAt(x, y) {
+  const [left, top, right, bottom] = BOARD;
+  if (x < left || x >= right || y < top || y >= bottom) {
+    return [0, 0, 0, 0];
+  }
+  const rim = x < left + 1 || x >= right - 1 || y < top + 1 || y >= bottom - 1;
+  const board = rim ? RIM_COLOR : BOARD_COLOR;
+  const off = fromTube(x, y);
+  if (off <= CORE) {
+    return [...CORE_COLOR, 255];
+  }
+  if (off <= GLASS) {
+    return [...PINK, 255];
+  }
+  const glow = off <= GLOW ? (1 - (off - GLASS) / (GLOW - GLASS)) * 0.7 : 0;
+  return [...board.map((value, at) => Math.round(value * (1 - glow) + PINK[at] * glow)), 255];
+}
+
+/** The item's texture, each pixel the average of its points. */
+function texture() {
+  return png(SIZE, SIZE, (px, py) => {
+    const sum = [0, 0, 0, 0];
+    for (let sx = 0; sx < POINTS; sx++) {
+      for (let sy = 0; sy < POINTS; sy++) {
+        const color = colorAt(px + (sx + 0.5) / POINTS, py + (sy + 0.5) / POINTS);
+        color.forEach((value, at) => { sum[at] += value; });
+      }
+    }
+    return sum.map((value) => Math.round(value / (POINTS * POINTS)));
+  });
+}
+
+/** Writes the sign's resources for one format. */
+export function signResources(out) {
+  const id = `${out.modId}:${NAME}`;
+  out.json("main", `assets/${out.modId}/blockstates/${NAME}.json`,
+    { variants: { "": { model: `${out.modId}:block/${NAME}` } } });
+  out.json("main", `assets/${out.modId}/models/block/${NAME}.json`,
+    { textures: { particle: "minecraft:block/black_stained_glass" } });
+  out.item(NAME, texture());
+  out.shaped(NAME, ["PPP", "CRG"], {
+    P: "minecraft:glass_pane", C: "minecraft:copper_ingot", R: "minecraft:redstone", G: "minecraft:glowstone_dust",
+  }, id, 1);
+  out.json("main", `data/${out.modId}/${out.format.lootTables}/blocks/${NAME}.json`, {
+    type: "minecraft:block",
+    pools: [{
+      rolls: 1,
+      ...out.format.when([["blockState", id, { col: "0", row: "0" }]]),
+      entries: [{
+        type: "minecraft:item", name: id, ...out.format.doing([["copyFromBlockEntity", [`${out.modId}:design`]]]),
+      }],
+    }],
+    random_sequence: `${out.modId}:blocks/${NAME}`,
+  });
+  out.lang({
+    [`block.${out.modId}.${NAME}`]: "Neon Sign",
+    [`item.${out.modId}.${NAME}`]: "Neon Sign",
+    [`itemGroup.${out.modId}`]: "Neon Art",
+    [`${out.modId}.sign.refused.not_on_a_wall`]: "A neon sign hangs on a wall",
+    [`${out.modId}.sign.refused.outside_world`]: "The sign would reach past the edge of the world",
+    [`${out.modId}.sign.refused.not_allowed`]: "You can't build here",
+    [`${out.modId}.sign.refused.no_room`]: "There's no room for the sign here",
+    [`${out.modId}.sign.refused.no_wall`]: "Every block of the sign needs a solid wall behind it",
+    [`${out.modId}.sign.refused.chunk_full`]: "This chunk holds too many neon signs already",
+  });
+}

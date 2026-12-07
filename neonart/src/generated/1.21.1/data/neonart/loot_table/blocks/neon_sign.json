@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "neonart:neon_sign",
+          "properties": {"col": "0", "row": "0"}
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "neonart:neon_sign",
+          "functions": [
+            {"function": "minecraft:copy_components", "source": "block_entity", "include": ["neonart:design"]}
+          ]
+        }
+      ]
+    }
+  ],
+  "random_sequence": "neonart:blocks/neon_sign"
+}

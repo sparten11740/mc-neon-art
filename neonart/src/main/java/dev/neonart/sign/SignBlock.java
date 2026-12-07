@@ -1,0 +1,229 @@
+package dev.neonart.sign;
+
+import dev.neonart.design.rules.Design;
+import dev.neonart.sign.rules.SignCells;
+import dev.neonart.sign.rules.SignCells.Cell;
+import dev.neonart.sign.rules.SignCells.Side;
+import java.util.Map;
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.LevelEvent;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.SimpleWaterloggedBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+/**
+ * A cell of a neon sign: one block of its grid, the same on every Minecraft version. Its state holds the way the sign
+ * faces, out from the wall it hangs on, its place in the sign ({@link #COL} across, {@link #ROW} up, from the lower
+ * left as seen from the front), whether the sign goes on to its right and above it, whether tubes run through it, which
+ * lights it, and whether it holds water. The cell at 0, 0, the anchor, holds the sign's {@link SignBlockEntity}, its
+ * design; every other cell finds it by its place.
+ *
+ * <p>A sign goes the one way: whenever a block beside a cell changes, the cell checks that its wall stands and that a
+ * neighbor its state puts in the sign is still that cell ({@link #stays}); failing either, it goes, and its neighbors
+ * in turn. A cell knows its neighbors from its own state, never from the anchor, so a sign built in any order (a
+ * structure places its anchor last, and loads its design after) or straddling an unloaded chunk stands. Only the anchor
+ * drops anything, by its loot table, the item carrying its design. Each version's {@code NeonSignBlock} adds the
+ * overrides whose signatures are that version's own, handing the work here.
+ */
+public abstract class SignBlock extends Block implements EntityBlock, SimpleWaterloggedBlock {
+    /** The way the sign faces, out from its wall. */
+    public static final Property<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+    /** The cell's place across the sign, from its left as seen from the front. */
+    public static final IntegerProperty COL = IntegerProperty.create("col", 0, 7);
+    /** The cell's place up the sign, from its bottom. */
+    public static final IntegerProperty ROW = IntegerProperty.create("row", 0, 5);
+    /** Whether the sign goes on to the cell's right, as seen from the front. */
+    public static final BooleanProperty RIGHT = BooleanProperty.create("right");
+    /** Whether the sign goes on above the cell. */
+    public static final BooleanProperty UP = BooleanProperty.create("up");
+    /** Whether tubes run through the cell, which gives it light. */
+    public static final BooleanProperty LIT = BooleanProperty.create("lit");
+    /** Whether it holds water, hung in water or with water poured on it. */
+    public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
+    /** How deep a cell is from its wall, in pixels: the tubes stand a little off the wall. */
+    private static final double DEPTH = 3;
+    /** A cell's outline, by the way it faces: a thin slab against the wall behind it. */
+    private static final Map<Direction, VoxelShape> SHAPES = Map.of(
+        Direction.NORTH, Block.box(0, 0, 16 - DEPTH, 16, 16, 16),
+        Direction.SOUTH, Block.box(0, 0, 0, 16, 16, DEPTH),
+        Direction.EAST, Block.box(0, 0, 0, DEPTH, 16, 16),
+        Direction.WEST, Block.box(16 - DEPTH, 0, 0, 16, 16, 16));
+
+    protected SignBlock(Properties properties) {
+        super(properties);
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(COL, 0).setValue(ROW, 0)
+            .setValue(RIGHT, false).setValue(UP, false).setValue(LIT, false).setValue(WATERLOGGED, false));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING, COL, ROW, RIGHT, UP, LIT, WATERLOGGED);
+    }
+
+    /** To the viewer's right, seen from the front of a sign facing one way. */
+    public static Direction right(Direction facing) {
+        return facing.getCounterClockWise();
+    }
+
+    /** A cell's place in its sign. */
+    public static Cell cellOf(BlockState state) {
+        return new Cell(state.getValue(COL), state.getValue(ROW));
+    }
+
+    /** Whether a cell is its sign's anchor, the one holding the design. */
+    public static boolean isAnchor(BlockState state) {
+        return state.getValue(COL) == 0 && state.getValue(ROW) == 0;
+    }
+
+    /** Where a sign's cell is, from its anchor. */
+    public static BlockPos cellPos(BlockPos anchor, Direction facing, Cell cell) {
+        return anchor.relative(right(facing), cell.col()).above(cell.row());
+    }
+
+    /** Where a cell's anchor is. */
+    public static BlockPos anchorOf(BlockState state, BlockPos pos) {
+        return pos.relative(right(state.getValue(FACING)), -state.getValue(COL)).below(state.getValue(ROW));
+    }
+
+    /** The design a cell's anchor holds, or nothing where its anchor is gone or holds none. */
+    @Nullable
+    public static Design designAt(BlockGetter level, BlockState state, BlockPos pos) {
+        return level.getBlockEntity(anchorOf(state, pos)) instanceof SignBlockEntity anchor ? anchor.design() : null;
+    }
+
+    /** The anchor holds the sign's block entity; every other cell finds it by its place. */
+    @Nullable
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return isAnchor(state) ? Signs.blockEntityType().create(pos, state) : null;
+    }
+
+    /** Hung where a solid face of the block behind it, its wall, looks out the way it faces. */
+    @Override
+    protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+        Direction facing = state.getValue(FACING);
+        BlockPos wall = pos.relative(facing.getOpposite());
+        return level.getBlockState(wall).isFaceSturdy(level, wall, facing);
+    }
+
+    /**
+     * Whether a cell stays, told the block beside it the way given changed: its wall still stands, where it is the wall
+     * that changed; else, where its state puts a neighbor of the sign that way, that neighbor is still that cell, the
+     * same way, at the place next to its own (its light and its water being no matter). A change in front of it, or
+     * beside it where the sign ends, is no matter.
+     */
+    protected boolean stays(BlockState state, LevelReader level, BlockPos pos, Direction toward, BlockState there) {
+        Direction facing = state.getValue(FACING);
+        if (toward == facing.getOpposite()) {
+            return canSurvive(state, level, pos);
+        }
+        Side side = sideOf(facing, toward);
+        if (side == null || !goesOn(state, side)) {
+            return true;
+        }
+        return there.getBlock() instanceof SignBlock && there.getValue(FACING) == facing
+            && cellOf(there).equals(cellOf(state).beside(side));
+    }
+
+    /** Whether a cell's sign goes on past it on a side, by its own state. */
+    private static boolean goesOn(BlockState state, Side side) {
+        return switch (side) {
+            case LEFT -> state.getValue(COL) > 0;
+            case DOWN -> state.getValue(ROW) > 0;
+            case RIGHT -> state.getValue(RIGHT);
+            case UP -> state.getValue(UP);
+        };
+    }
+
+    /** A cell of a sign of a size, facing one way, its light and water as given. */
+    public BlockState cell(Direction facing, Cell cell, int width, int height, boolean lit, boolean water) {
+        return defaultBlockState().setValue(FACING, facing).setValue(COL, cell.col()).setValue(ROW, cell.row())
+            .setValue(RIGHT, SignCells.inSign(cell, Side.RIGHT, width, height))
+            .setValue(UP, SignCells.inSign(cell, Side.UP, width, height)).setValue(LIT, lit)
+            .setValue(WATERLOGGED, water);
+    }
+
+    /** The side of a cell a direction leads to, as seen from the front of a sign facing one way; none for its front. */
+    @Nullable
+    private static Side sideOf(Direction facing, Direction toward) {
+        if (toward == Direction.UP) {
+            return Side.UP;
+        }
+        if (toward == Direction.DOWN) {
+            return Side.DOWN;
+        }
+        if (toward == right(facing)) {
+            return Side.RIGHT;
+        }
+        return toward == right(facing).getOpposite() ? Side.LEFT : null;
+    }
+
+    /**
+     * About to be broken by a player: in creative mode, a cell other than the anchor takes the anchor first, dropping
+     * nothing, as a door's top takes its bottom; the rest then go as cells do, none of them dropping anything. The
+     * anchor itself broken in creative drops nothing of its own.
+     */
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide() && player.isCreative() && !isAnchor(state)) {
+            BlockPos anchor = anchorOf(state, pos);
+            BlockState there = level.getBlockState(anchor);
+            if (there.getBlock() instanceof SignBlock && isAnchor(there)) {
+                level.setBlock(anchor, there.getFluidState().createLegacyBlock(),
+                    Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+                level.levelEvent(player, LevelEvent.PARTICLES_DESTROY_BLOCK, anchor, Block.getId(there));
+            }
+        }
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    /** What picking a cell gives: a Neon Sign carrying its anchor's design, or a blank one where there is none. */
+    protected ItemStack picked(LevelReader level, BlockPos pos, BlockState state) {
+        Design design = designAt(level, state, pos);
+        return design == null ? Signs.blankStack() : Signs.stackOf(design);
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return SHAPES.get(state.getValue(FACING));
+    }
+
+    /** Players and mobs pass through it, as through a wall sign. */
+    @Override
+    protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
+        CollisionContext context) {
+        return Shapes.empty();
+    }
+
+    /** The water it holds, or none. */
+    @Override
+    protected FluidState getFluidState(BlockState state) {
+        return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : Fluids.EMPTY.defaultFluidState();
+    }
+
+    /** Turned with a structure, its cells keep their places, as they are counted from its own lower left. */
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+}

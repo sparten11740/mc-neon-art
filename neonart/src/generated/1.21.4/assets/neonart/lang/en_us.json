@@ -1,0 +1,11 @@
+{
+  "block.neonart.neon_sign": "Neon Sign",
+  "item.neonart.neon_sign": "Neon Sign",
+  "itemGroup.neonart": "Neon Art",
+  "neonart.sign.refused.chunk_full": "This chunk holds too many neon signs already",
+  "neonart.sign.refused.no_room": "There's no room for the sign here",
+  "neonart.sign.refused.no_wall": "Every block of the sign needs a solid wall behind it",
+  "neonart.sign.refused.not_allowed": "You can't build here",
+  "neonart.sign.refused.not_on_a_wall": "A neon sign hangs on a wall",
+  "neonart.sign.refused.outside_world": "The sign would reach past the edge of the world"
+}
