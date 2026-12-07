@@ -1,11 +1,50 @@
 package dev.neonart;
 
+import java.util.List;
+import java.util.function.BiFunction;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+
 /**
- * What Neon Art asks of the loader it runs on. Each loader's half of the mod (in {@code dev.neonart.platform}) is one
- * and hands itself to {@link NeonArt#init} as the loader starts the mod, so nothing else in the mod names a loader. It
- * grows with what the features need of the loader: registering their blocks, block entities and items, say.
+ * What Neon Art asks of the loader it runs on: registering its blocks, block entities, items and what else it adds to
+ * the game's registries under its id, and listing items in its own creative menu tab. Each loader's half of the mod (in
+ * {@code dev.neonart.platform}) is one and hands itself to {@link NeonArt#init} as the loader starts the mod, so
+ * nothing else in the mod names a loader. Registration may come later than asked, as NeoForge registers when the game
+ * is ready, so each answer is a supplier of what is registered.
  */
 public interface Platform {
     /** The loader's name, as players know it. */
     String name();
+
+    /** Registers a block by its name, made from fresh properties when the game registers blocks. */
+    <T extends Block> Supplier<T> block(String name, Function<BlockBehaviour.Properties, T> factory,
+        Supplier<BlockBehaviour.Properties> properties);
+
+    /** Registers an item by its name, made from fresh properties when the game registers items. */
+    <T extends Item> Supplier<T> item(String name, Function<Item.Properties, T> factory);
+
+    /**
+     * Registers a block entity type by its name, for the blocks given, its block entities made by the factory from
+     * their position and block state, when the game registers them.
+     */
+    <T extends BlockEntity> Supplier<BlockEntityType<T>> blockEntity(String name,
+        BiFunction<BlockPos, BlockState, T> factory, List<? extends Supplier<? extends Block>> blocks);
+
+    /** Registers something by its name in another of the game's registries (a data component), made when it fills. */
+    <T, V extends T> Supplier<V> register(Registry<T> registry, String name, Supplier<V> factory);
+
+    /**
+     * Lists an item stack in Neon Art's own creative menu tab, after those listed before it; the first listed is the
+     * tab's icon. Made as the tab is shown, once everything is registered.
+     */
+    void list(Supplier<ItemStack> stack);
 }

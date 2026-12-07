@@ -1,11 +1,88 @@
 package dev.neonart.platform.fabric;
 
+import dev.neonart.NeonArtTab;
 import dev.neonart.Platform;
+import dev.neonart.mc.Mc;
+import java.util.List;
+import java.util.function.BiFunction;
+import java.util.function.Function;
+import java.util.function.Supplier;
+//? if >=26.1 {
+/*import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
+*///?} else
+import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
 
-/** Neon Art's platform on Fabric. */
+/**
+ * Neon Art's platform on Fabric, which registers at once, as the mod starts, and lists items in a creative menu tab
+ * made with Fabric API's builder (its item group API up to 1.21.11, its creative tab API, named as the game names
+ * tabs, from 26.1).
+ */
 final class FabricPlatform implements Platform {
+    /** Neon Art's own creative menu tab, and the stacks listed in it. */
+    private final NeonArtTab tab = new NeonArtTab();
+
+    /** The platform on Fabric, registering Neon Art's own creative menu tab at once, as Fabric registers. */
+    FabricPlatform() {
+        //? if >=26.1 {
+        /*CreativeModeTab.Builder builder = FabricCreativeModeTab.builder();
+        *///?} else
+        CreativeModeTab.Builder builder = FabricItemGroup.builder();
+        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, Mc.id(NeonArtTab.NAME), tab.build(builder));
+    }
+
     @Override
     public String name() {
         return "Fabric";
+    }
+
+    @Override
+    public <T extends Block> Supplier<T> block(String name, Function<BlockBehaviour.Properties, T> factory,
+        Supplier<BlockBehaviour.Properties> properties) {
+        T block = factory.apply(Mc.blockProperties(name, properties.get()));
+        Registry.register(BuiltInRegistries.BLOCK, Mc.id(name), block);
+        return () -> block;
+    }
+
+    @Override
+    public <T extends Item> Supplier<T> item(String name, Function<Item.Properties, T> factory) {
+        T item = factory.apply(Mc.itemProperties(name, new Item.Properties()));
+        Registry.register(BuiltInRegistries.ITEM, Mc.id(name), item);
+        return () -> item;
+    }
+
+    /**
+     * Registers a block entity type through Fabric API's builder: on Fabric, vanilla's constructor, or the factory type
+     * it takes, is closed to mods.
+     */
+    @Override
+    public <T extends BlockEntity> Supplier<BlockEntityType<T>> blockEntity(String name,
+        BiFunction<BlockPos, BlockState, T> factory, List<? extends Supplier<? extends Block>> blocks) {
+        Block[] valid = blocks.stream().map(Supplier::get).toArray(Block[]::new);
+        BlockEntityType<T> type = FabricBlockEntityTypeBuilder.<T>create(factory::apply, valid).build();
+        Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, Mc.id(name), type);
+        return () -> type;
+    }
+
+    @Override
+    public <T, V extends T> Supplier<V> register(Registry<T> registry, String name, Supplier<V> factory) {
+        V made = Registry.register(registry, Mc.id(name), factory.get());
+        return () -> made;
+    }
+
+    @Override
+    public void list(Supplier<ItemStack> stack) {
+        tab.list(stack);
     }
 }
