@@ -1,0 +1,193 @@
+package dev.neonart.tube.rules;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.neonart.design.rules.Backing;
+import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.ExampleDesigns;
+import dev.neonart.design.rules.Limits;
+import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Tube;
+import dev.neonart.tube.rules.TubeMesh.Layer;
+import dev.neonart.tube.rules.TubeMesh.Quads;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** The quads a design is drawn as: how many, where they lie, which way they face, and within the budget. */
+class TubeMeshTest {
+    private static final int PINK = 0xFF2D95;
+    private static final float PX = 1F / Limits.PIXELS;
+
+    @Test
+    void aStraightOpenTubeIsItsFacesItsCapsAndItsGlow() {
+        TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),
+            Point.sharp(28, 8)))));
+        assertEquals(2 + 2, mesh.layer(Layer.SOLID).count(), "the core's two faces and a cap each end");
+        assertEquals(3 + 2 * 2, mesh.layer(Layer.GLASS).count(), "the glass's three faces and two caps each end");
+        assertEquals(2 + 2 * 3, mesh.layer(Layer.GLOW).count(), "the glow each side and three each end");
+        assertEquals(19, mesh.quads());
+    }
+
+    @Test
+    void aBoardAddsItsFaceAndItsEdges() {
+        Design tube = Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8), Point.sharp(28, 8))));
+        assertEquals(TubeMesh.of(tube).quads() + 5, TubeMesh.of(tube.withBacking(Backing.BOARD)).quads());
+        assertEquals(5, TubeMesh.of(Design.blank(3, 2).withBacking(Backing.BOARD)).quads());
+        assertEquals(0, TubeMesh.of(Design.blank(3, 2)).quads());
+    }
+
+    @Test
+    void everyQuadOfAStraightTubeFacesAwayFromIt() {
+        TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(new Tube(List.of(Point.sharp(4, 8),
+            Point.sharp(28, 8)), false, PINK, Thickness.BOLD, Effect.STEADY)));
+        float[] middle = {16 * PX, 8 * PX, TubeMesh.AXIS * PX};
+        for (Layer layer : List.of(Layer.SOLID, Layer.GLASS)) {
+            Quads quads = mesh.layer(layer);
+            for (int quad = 0; quad < quads.count(); quad++) {
+                assertTrue(dot(normal(quads, quad), minus(center(quads, quad), middle)) > 0,
+                    layer + " quad " + quad + " faces into the tube");
+            }
+        }
+        assertEveryGlowFacesOut(mesh);
+    }
+
+    @Test
+    void everyQuadOfACorneredLoopFacesAwayFromItsAxis() {
+        Tube square = new Tube(List.of(Point.sharp(4, 4), Point.sharp(28, 4), Point.sharp(28, 28),
+            Point.sharp(4, 28)), true, PINK, Thickness.REGULAR, Effect.STEADY);
+        TubeMesh mesh = TubeMesh.of(Design.blank(2, 2).withTube(square));
+        for (Layer layer : List.of(Layer.SOLID, Layer.GLASS)) {
+            Quads quads = mesh.layer(layer);
+            for (int quad = 0; quad < quads.count(); quad++) {
+                float[] center = center(quads, quad);
+                float[] axis = nearestOnSquare(center, 4 * PX, 28 * PX);
+                axis = new float[] {axis[0], axis[1], TubeMesh.AXIS * PX};
+                assertTrue(dot(normal(quads, quad), minus(center, axis)) > 0,
+                    layer + " quad " + quad + " faces into the tube");
+            }
+        }
+        assertEveryGlowFacesOut(mesh);
+    }
+
+    @Test
+    void aBoardFacesOutFromItself() {
+        Quads board = TubeMesh.of(Design.blank(3, 2).withBacking(Backing.BOARD)).layer(Layer.SOLID);
+        float[] middle = {1.5F, 1, TubeMesh.BOARD * PX / 2};
+        for (int quad = 0; quad < board.count(); quad++) {
+            assertTrue(dot(normal(board, quad), minus(center(board, quad), middle)) > 0, "board quad " + quad);
+        }
+    }
+
+    @Test
+    void eachExampleLiesOnItsSignThinnerThanItsBlocks() {
+        for (Design design : ExampleDesigns.ALL) {
+            assertWithinSign(design, TubeMesh.of(design));
+        }
+    }
+
+    @Test
+    void tubesAlongTheGridsEdgesBendNoFurtherOutThanTheirGlow() {
+        Design edges = Design.blank(2, 1).withTube(Tube.loop(PINK, List.of(Point.smooth(0, 0), Point.smooth(32, 0),
+            Point.smooth(32, 16), Point.smooth(0, 16))));
+        assertWithinSign(edges, TubeMesh.of(edges));
+    }
+
+    @Test
+    void theMostQuadsADesignCanTakeStayWithinTheBudget() {
+        List<Tube> tubes = new ArrayList<>();
+        for (int tube = 0; tube < Limits.MAX_TUBES; tube++) {
+            List<Point> points = new ArrayList<>();
+            for (int i = 0; i < Limits.MAX_POINTS / Limits.MAX_TUBES; i++) {
+                points.add(Point.smooth(i % 2 == 0 ? 1 : 127, 2 + (i / 2 * 7 + tube) % 44));
+            }
+            tubes.add(new Tube(points, false, PINK, Thickness.BOLD, Effect.STEADY));
+        }
+        Design zigzags = Design.blank(8, 3).withBacking(Backing.BOARD).withTubes(tubes);
+        assertEquals(Limits.MAX_POINTS, zigzags.pointCount());
+        TubeMesh mesh = TubeMesh.of(zigzags);
+        assertTrue(mesh.quads() <= TubeMesh.MOST_QUADS, mesh.quads() + " quads");
+        assertTrue(mesh.quads() > 7 * (Limits.MAX_POINTS - Limits.MAX_TUBES), mesh.quads() + " quads, too few");
+        assertWithinSign(zigzags, mesh);
+    }
+
+    private static void assertEveryGlowFacesOut(TubeMesh mesh) {
+        Quads glow = mesh.layer(Layer.GLOW);
+        for (int quad = 0; quad < glow.count(); quad++) {
+            assertTrue(normal(glow, quad)[2] > 0, "glow quad " + quad + " faces the wall");
+        }
+    }
+
+    /** Every corner within the grid grown by a tube's glow and radius, and no deeper off the wall than its blocks. */
+    private static void assertWithinSign(Design design, TubeMesh mesh) {
+        float margin = (TubeMesh.GLOW + Thickness.BOLD.pixels() / 2) * PX + 1e-4F;
+        for (Layer layer : Layer.values()) {
+            float[] corners = mesh.layer(layer).corners();
+            for (int i = 0; i < corners.length; i += 3) {
+                String at = layer + " corner " + corners[i] + ", " + corners[i + 1] + ", " + corners[i + 2];
+                assertTrue(corners[i] >= -margin && corners[i] <= design.width() + margin, at);
+                assertTrue(corners[i + 1] >= -margin && corners[i + 1] <= design.height() + margin, at);
+                assertTrue(corners[i + 2] >= 0 && corners[i + 2] <= 3 * PX, at);
+            }
+        }
+    }
+
+    private static float[] corner(Quads quads, int quad, int corner) {
+        int at = 12 * quad + 3 * corner;
+        return new float[] {quads.corners()[at], quads.corners()[at + 1], quads.corners()[at + 2]};
+    }
+
+    private static float[] center(Quads quads, int quad) {
+        float[] sum = new float[3];
+        for (int corner = 0; corner < 4; corner++) {
+            float[] at = corner(quads, quad, corner);
+            for (int axis = 0; axis < 3; axis++) {
+                sum[axis] += at[axis] / 4;
+            }
+        }
+        return sum;
+    }
+
+    /** The quad's normal by its winding, from its first three corners that are apart. */
+    private static float[] normal(Quads quads, int quad) {
+        float[] a = corner(quads, quad, 0);
+        float[] b = corner(quads, quad, 1);
+        float[] c = corner(quads, quad, 2);
+        float[] d = corner(quads, quad, 3);
+        float[] n = cross(minus(b, a), minus(c, b));
+        float[] m = cross(minus(c, a), minus(d, a));
+        return dot(n, n) > dot(m, m) ? n : m;
+    }
+
+    private static float[] nearestOnSquare(float[] p, float low, float high) {
+        float x = Math.max(low, Math.min(high, p[0]));
+        float y = Math.max(low, Math.min(high, p[1]));
+        float toLeft = Math.abs(x - low);
+        float toRight = Math.abs(high - x);
+        float toBottom = Math.abs(y - low);
+        float toTop = Math.abs(high - y);
+        float nearest = Math.min(Math.min(toLeft, toRight), Math.min(toBottom, toTop));
+        if (nearest == toLeft) {
+            return new float[] {low, y};
+        }
+        if (nearest == toRight) {
+            return new float[] {high, y};
+        }
+        return nearest == toBottom ? new float[] {x, low} : new float[] {x, high};
+    }
+
+    private static float[] minus(float[] a, float[] b) {
+        return new float[] {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+    }
+
+    private static float[] cross(float[] a, float[] b) {
+        return new float[] {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+    }
+
+    private static float dot(float[] a, float[] b) {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    }
+}
