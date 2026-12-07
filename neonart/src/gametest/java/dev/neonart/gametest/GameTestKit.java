@@ -74,7 +74,8 @@ final class GameTestKit {
 
     /**
      * What picking a block of the site with its data gives, as a creative player's ctrl-pick does: the picked item,
-     * with the block entity's data saved onto it as the game copies it, then its components.
+     * with the block entity's data saved onto it as the game copies it, then its components. On 1.21.1 the client
+     * copies it with its id and place (Minecraft.addCustomNbtData), later the server without (addBlockDataToItem).
      */
     static ItemStack pickedWithData(GameTestHelper helper, BlockPos at) {
         ItemStack stack = picked(helper, at);
@@ -86,8 +87,12 @@ final class GameTestKit {
         entity.removeComponentsFromTag(output);
         net.minecraft.world.item.BlockItem.setBlockEntityData(stack, entity.getType(), output);
         stack.applyComponents(entity.collectComponents());
-        *///?} else
-        entity.saveToItem(stack, helper.getLevel().registryAccess());
+        *///?} else {
+        net.minecraft.nbt.CompoundTag tag = entity.saveCustomAndMetadata(helper.getLevel().registryAccess());
+        entity.removeComponentsFromTag(tag);
+        net.minecraft.world.item.BlockItem.setBlockEntityData(stack, entity.getType(), tag);
+        stack.applyComponents(entity.collectComponents());
+        //?}
         return stack;
     }
 
