@@ -11,6 +11,7 @@ import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.sign.rules.SignCells.Cell;
 import dev.neonart.sign.rules.SignCells.Side;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -72,6 +73,32 @@ class SignCellsTest {
             List.of(Point.sharp(28, 4), Point.sharp(28, 12), Point.sharp(4, 4))));
         assertEquals(SignCells.lit(open), SignCells.lit(design));
         assertEquals(Set.of(new Cell(0, 0), new Cell(1, 0)), SignCells.lit(design));
+    }
+
+    @Test
+    void aTubeLightsACellItPassesWithinAPixelOf() {
+        Design near = Design.blank(1, 2).withTube(Tube.open(PINK, List.of(Point.sharp(2, 15), Point.sharp(14, 15))));
+        Design apart = Design.blank(1, 2).withTube(Tube.open(PINK, List.of(Point.sharp(2, 14), Point.sharp(14, 14))));
+        assertEquals(Set.of(new Cell(0, 0), new Cell(0, 1)), SignCells.lit(near));
+        assertEquals(Set.of(new Cell(0, 0)), SignCells.lit(apart));
+    }
+
+    /**
+     * As many points as a design holds, each piece running the width of an 8-block row and back, lights that row alone:
+     * the design that took longest to light while it was sampled along each piece.
+     */
+    @Test
+    void longPiecesZigzaggingAlongARowLightThatRowAlone() {
+        List<Tube> tubes = new ArrayList<>();
+        for (int tube = 0; tube < Limits.MAX_POINTS / Limits.MAX_TUBE_POINTS; tube++) {
+            List<Point> points = new ArrayList<>();
+            for (int i = 0; i < Limits.MAX_TUBE_POINTS; i++) {
+                points.add(Point.sharp(i % 2 == 0 ? 1 : 126, 2 + (i / 2 + tube) % 12));
+            }
+            tubes.add(Tube.loop(PINK, points));
+        }
+        Design zigzag = Design.blank(Limits.MAX_WIDTH, 3).withTubes(tubes);
+        assertEquals(Set.copyOf(SignCells.cells(Limits.MAX_WIDTH, 1)), SignCells.lit(zigzag));
     }
 
     @Test

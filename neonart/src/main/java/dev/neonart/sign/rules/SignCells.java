@@ -17,8 +17,6 @@ import java.util.Set;
 public final class SignCells {
     /** How far either side of a tube's middle it lights a cell, in pixels: a little more than the boldest tube. */
     private static final double REACH = 1.0;
-    /** The longest step between the points a tube's pieces are sampled at, in pixels. */
-    private static final double STEP = 0.5;
 
     private SignCells() {
     }
@@ -77,11 +75,13 @@ public final class SignCells {
     }
 
     /**
-     * The cells a design's tubes run through, or come within a pixel of, sampled along the straight pieces between
-     * their points: a curve through smooth points bends little away from them.
+     * The cells a design's tubes run through, or come within a pixel of, across or up, along the straight pieces
+     * between their points (a curve through smooth points bends little away from them), row by row from the lower
+     * left. Each piece is tested against each cell's square grown by that pixel, so the work grows with the pieces and
+     * the cells, never with how long a piece is.
      */
     public static Set<Cell> lit(Design design) {
-        Set<Cell> lit = new LinkedHashSet<>();
+        boolean[] lit = new boolean[design.width() * design.height()];
         for (Tube tube : design.tubes()) {
             List<Point> points = tube.points();
             int pieces = tube.closed() ? points.size() : points.size() - 1;
@@ -89,32 +89,51 @@ public final class SignCells {
                 lightAlong(design, points.get(i), points.get((i + 1) % points.size()), lit);
             }
         }
-        return lit;
-    }
-
-    private static void lightAlong(Design design, Point from, Point to, Set<Cell> lit) {
-        double length = Math.hypot(to.x() - from.x(), to.y() - from.y());
-        int steps = Math.max(1, (int) Math.ceil(length / STEP));
-        for (int step = 0; step <= steps; step++) {
-            double x = from.x() + (to.x() - from.x()) * (double) step / steps;
-            double y = from.y() + (to.y() - from.y()) * (double) step / steps;
-            lightAround(design, x, y, lit);
+        Set<Cell> cells = new LinkedHashSet<>();
+        for (Cell cell : cells(design.width(), design.height())) {
+            if (lit[cell.row() * design.width() + cell.col()]) {
+                cells.add(cell);
+            }
         }
+        return cells;
     }
 
-    /** Lights the cells of a place on a tube and of the places a reach away from it, straight and slantwise. */
-    private static void lightAround(Design design, double x, double y, Set<Cell> lit) {
-        for (double dx = -REACH; dx <= REACH; dx += REACH) {
-            for (double dy = -REACH; dy <= REACH; dy += REACH) {
-                lit.add(cellAt(design, x + dx, y + dy));
+    /** Marks the cells a straight piece of a tube passes through or within a reach of, by their place row by row. */
+    private static void lightAlong(Design design, Point from, Point to, boolean[] lit) {
+        for (int row = 0; row < design.height(); row++) {
+            for (int col = 0; col < design.width(); col++) {
+                lit[row * design.width() + col] |= crosses(from, to, col * Limits.PIXELS - REACH,
+                    row * Limits.PIXELS - REACH, (col + 1) * Limits.PIXELS + REACH, (row + 1) * Limits.PIXELS + REACH);
             }
         }
     }
 
-    /** The cell a place on the grid lies in, a place past its edges taken to the cell at the edge. */
-    private static Cell cellAt(Design design, double x, double y) {
-        int col = Math.clamp((int) Math.floor(x / Limits.PIXELS), 0, design.width() - 1);
-        int row = Math.clamp((int) Math.floor(y / Limits.PIXELS), 0, design.height() - 1);
-        return new Cell(col, row);
+    /**
+     * Whether a straight piece meets a box, as Liang and Barsky clip a line: the part of the piece within each of the
+     * box's four sides in turn, as a range of its length from 0 to 1, until none is left.
+     */
+    private static boolean crosses(Point from, Point to, double minX, double minY, double maxX, double maxY) {
+        double dx = to.x() - from.x();
+        double dy = to.y() - from.y();
+        double[] range = {0, 1};
+        return within(-dx, from.x() - minX, range) && within(dx, maxX - from.x(), range)
+            && within(-dy, from.y() - minY, range) && within(dy, maxY - from.y(), range);
+    }
+
+    /**
+     * Narrows a piece's range to one side of a box, the side's edge {@code q} ahead of the piece's start along its
+     * outward normal and the piece running {@code p} toward it; whether any of the piece is left.
+     */
+    private static boolean within(double p, double q, double[] range) {
+        if (p == 0) {
+            return q >= 0;
+        }
+        double t = q / p;
+        if (p < 0) {
+            range[0] = Math.max(range[0], t);
+        } else {
+            range[1] = Math.min(range[1], t);
+        }
+        return range[0] <= range[1];
     }
 }
