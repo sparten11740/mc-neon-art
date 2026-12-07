@@ -1,6 +1,6 @@
 # F02 Design model
 
-Milestone: M1 · Status: doing · Depends on: F00
+Milestone: M1 · Status: done · Depends on: F00
 
 ## Why
 

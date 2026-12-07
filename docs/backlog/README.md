@@ -27,8 +27,8 @@ the work.
 
 | ID | Feature | Status | Depends on |
 |---|---|---|---|
-| F02 | [Design model](02-design-model.md) | doing | F00 |
-| F03 | [Sign block and item](03-sign-block-and-item.md) | todo | F02 |
+| F02 | [Design model](02-design-model.md) | done | F00 |
+| F03 | [Sign block and item](03-sign-block-and-item.md) | doing | F02 |
 | F04 | [Tubes in the world](04-tubes-in-the-world.md) | todo | F03 |
 | F05 | [The designer](05-designer.md) | todo | F03 |
 | F06 | [Shapes](06-shapes.md) | todo | F05 |
@@ -56,3 +56,4 @@ the work.
 | ID | Feature | Status | Depends on |
 |---|---|---|---|
 | F15 | [Mounts: bracket, post and hanging](15-mounts.md) | todo | F14 |
+| F16 | [Claims on Fabric](16-fabric-claims.md) | todo | F03 |
