@@ -29,6 +29,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
@@ -426,10 +427,20 @@ final class SignGameTests {
      * checks in a dev client; a make-believe player's inventory tells no advancement of a change.
      */
     private static void recipeUnlocked(GameTestHelper helper) {
-        var unlock = helper.getLevel().getServer().getAdvancements().get(Mc.id("recipes/misc/neon_sign"));
+        var server = helper.getLevel().getServer();
+        var unlock = server.getAdvancements().get(Mc.id("recipes/misc/neon_sign"));
         check(unlock != null, "no advancement unlocks the sign's recipe");
-        check(unlock.value().rewards().recipes().size() == 1, "the advancement rewards "
-            + unlock.value().rewards().recipes());
+        ResourceLocation recipe = Mc.id("neon_sign");
+        //? if >1.21.1 {
+        /*var rewarded = unlock.value().rewards().recipes().stream().map(key -> key.identifier()).toList();
+        boolean known = server.getRecipeManager().byKey(net.minecraft.resources.ResourceKey.create(
+            net.minecraft.core.registries.Registries.RECIPE, recipe)).isPresent();
+        *///?} else {
+        var rewarded = unlock.value().rewards().recipes();
+        boolean known = server.getRecipeManager().byKey(recipe).isPresent();
+        //?}
+        check(rewarded.equals(List.of(recipe)), "the advancement rewards " + rewarded + ", not " + recipe);
+        check(known, "the server has no recipe " + recipe);
     }
 
     /**
