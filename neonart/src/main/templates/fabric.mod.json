@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "Neon signs you draw yourself, in real colored light.",
+  "license": "${mod_license}",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.neonart.platform.fabric.FabricEntrypoint"]
+  },
+  "depends": {
+    "fabricloader": ">=${fabric_loader_min_version}",
+    "fabric-api": ">=${fabric_api_version}",
+    "minecraft": "${minecraft_version_range}",
+    "java": ">=${java_version}"
+  },
+  "suggests": {
+    "luminel": ">=0.2.0-alpha.1 <0.3.0-"
+  },
+  "breaks": {
+    "luminel": ["<0.2.0-alpha.1", ">=0.3.0-"]
+  }
+}

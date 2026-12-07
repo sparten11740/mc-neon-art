@@ -1,0 +1,90 @@
+// The other mods Neon Art works with, each optional, and the mods run beside it in development. Applied by every
+// loader's build after it sets extra["integrationRuntime"], the configuration that remaps a mod's jar to the
+// development names where its loader needs it.
+
+// Luminel, whose colored light the signs cast, has one API jar for every node it serves, dev.luminel:luminel-api, in
+// no public repository yet: a node whose gradle.properties says `luminel=true` compiles compat/luminel against it from
+// the local Maven repository, where `./gradlew :luminel-api:publishToMavenLocal` in Luminel's repository puts it.
+// Without it there, as on CI, the integration is left out, and that node's signs keep their own glow beside Luminel
+// too. Its unit tests run against Luminel's test kit, dev.luminel:luminel-api-testkit, where `./gradlew
+// :luminel-api-testkit:publishToMavenLocal` has put it beside the API, and are left out without it.
+// -Pneonart.requireLuminel refuses a build missing either instead, for one meant to have the integration and its tests.
+val luminelVersion = parent!!.property("luminel_api_version").toString()
+val luminelApi = "dev.luminel:luminel-api:$luminelVersion"
+val luminelTestKit = "dev.luminel:luminel-api-testkit:$luminelVersion"
+val mavenLocalRepository = System.getProperty("maven.repo.local") ?: "${System.getProperty("user.home")}/.m2/repository"
+val luminelApiHere = file("$mavenLocalRepository/dev/luminel/luminel-api/$luminelVersion").isDirectory
+val luminelTestKitHere = file("$mavenLocalRepository/dev/luminel/luminel-api-testkit/$luminelVersion").isDirectory
+val luminelNode = findProperty("luminel")?.toString() == "true"
+val luminelRequired = luminelNode && providers.gradleProperty("neonart.requireLuminel").isPresent
+if (luminelRequired && !luminelApiHere) {
+    throw GradleException("$luminelApi is not in the local Maven repository, $mavenLocalRepository: run ./gradlew " +
+        ":luminel-api:publishToMavenLocal in Luminel's repository, or build without -Pneonart.requireLuminel")
+}
+if (luminelRequired && !luminelTestKitHere) {
+    throw GradleException("$luminelTestKit is not in the local Maven repository, $mavenLocalRepository: run " +
+        "./gradlew :luminel-api-testkit:publishToMavenLocal in Luminel's repository, or build without " +
+        "-Pneonart.requireLuminel")
+}
+if (luminelNode && luminelApiHere) {
+    repositories {
+        mavenLocal {
+            content { includeGroup("dev.luminel") }
+        }
+    }
+    dependencies { add("compileOnly", luminelApi) }
+} else {
+    the<SourceSetContainer>().named("main") { java.exclude("dev/neonart/compat/luminel/**") }
+}
+if (luminelNode && luminelApiHere && luminelTestKitHere) {
+    dependencies { add("testImplementation", luminelTestKit) }
+} else {
+    the<SourceSetContainer>().named("test") { java.exclude("dev/neonart/compat/luminel/**") }
+}
+
+// Other mods to run beside Neon Art in a node's development runs for a while: Sodium and Iris for a look under
+// shaders, say, or Luminel's jar for the node, built locally, for its integration's play test.
+// -Pneonart.runMods=<Modrinth project>:<version> or <a jar's whole path>,... (tools/playtest.mjs --mods) names them;
+// nothing names them otherwise, so they never reach a build. Taken this way, a mod is remapped where the loader's
+// development runs need it, as on Fabric up to 1.21.11, a local jar served from its own folder as a module, which
+// Loom's remapping takes. On NeoForge a mod that carries itself inside its own jar, as Sodium does, does not start
+// from here: its jar goes in the node's run/mods instead. Only the node whose task the run names takes them
+// (:neonart:<node>:runClient): every node is set up on every run, and a jar made for another loader or version would
+// fail another node's setup.
+val runModsHere = gradle.startParameter.taskNames.any { it.startsWith("${project.path}:") }
+val runMods = findProperty("neonart.runMods")?.toString().orEmpty().split(",").map { it.trim() }
+    .filter { it.isNotEmpty() && runModsHere }
+val localMods = runMods.filter { it.endsWith(".jar") }.map { file(it) }
+repositories {
+    if (runMods.any { !it.endsWith(".jar") }) {
+        exclusiveContent {
+            forRepository {
+                maven("https://api.modrinth.com/maven") { name = "Modrinth" }
+            }
+            filter { includeGroup("maven.modrinth") }
+        }
+    }
+    if (localMods.isNotEmpty()) {
+        exclusiveContent {
+            forRepository {
+                flatDir {
+                    name = "Local mods"
+                    dirs(localMods.map { it.parentFile })
+                }
+            }
+            filter { includeGroup("neonart.local") }
+        }
+    }
+}
+// A local jar's version: the first 16 hex digits of the SHA-256 of what it holds. Loom keeps a mod's remap by its name
+// and version, so a jar built again under the same file name, versioned alike, would run the first one's remap: old
+// code under the new build's name (Glowline, 26 Nov 2026).
+fun heldVersion(jar: File) = java.security.MessageDigest.getInstance("SHA-256").digest(jar.readBytes())
+    .joinToString("") { "%02x".format(it) }.take(16)
+val runtimeConfiguration = extra["integrationRuntime"].toString()
+for (mod in runMods) {
+    val jar = file(mod)
+    val notation = if (mod.endsWith(".jar")) "neonart.local:${jar.nameWithoutExtension}:${heldVersion(jar)}"
+        else "maven.modrinth:$mod"
+    dependencies { add(runtimeConfiguration, notation) { isTransitive = false } }
+}

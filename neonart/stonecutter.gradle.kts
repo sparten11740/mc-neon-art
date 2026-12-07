@@ -1,0 +1,23 @@
+plugins {
+    id("dev.kikugie.stonecutter")
+}
+
+// The node the IDE shows and runs; switch with the "Set active project to ..." tasks, and back before committing.
+stonecutter active "1.21.1-neoforge"
+
+stonecutter parameters {
+    // `//? if fabric` and `//? if neoforge` in the sources, from the loader half of the node's name.
+    val loader = current.project.substringAfterLast('-')
+    constants.match(loader, "fabric", "neoforge")
+
+    // Plain renames, swapped in for the versions from the checked-in node (1.21.1) up that have them. Anything beyond a
+    // rename goes in `//? if` blocks or a version tree (version-sources.gradle.kts). Each rule names the earliest
+    // release with the new name, has a use, and keeps its new text out of the code as checked in, as switching the
+    // active node runs the rules backwards over it.
+    fun rename(since: String, from: String, to: String) =
+        replacements.string(current.parsed >= since) { replace(from, to) }
+
+    rename("1.21.11", "resources.ResourceLocation;", "resources.Identifier;")
+    rename("1.21.11", "ResourceLocation ", "Identifier ")
+    rename("1.21.11", "ResourceLocation.", "Identifier.")
+}
