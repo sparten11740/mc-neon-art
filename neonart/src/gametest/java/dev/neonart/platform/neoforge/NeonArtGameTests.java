@@ -3,6 +3,7 @@ package dev.neonart.platform.neoforge;
 import dev.neonart.NeonArt;
 import dev.neonart.gametest.NeonArtTests;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 //? if <1.21.5 {
 import net.minecraft.gametest.framework.GameTest;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -37,7 +38,7 @@ public final class NeonArtGameTests {
     //? if <1.21.5 {
     @GameTest(template = NeonArtTests.SITE, timeoutTicks = NeonArtTests.MAX_TICKS)
     public static void all(GameTestHelper helper) {
-        NeonArtTests.all(helper);
+        NeonArtTests.all(helper, FakePlayerFactory::getMinecraft);
     }
     //?} else {
     /*/^* The test's name, and its function's. ^/
@@ -48,7 +49,8 @@ public final class NeonArtGameTests {
     /^* Registers the test functions. ^/
     @SubscribeEvent
     static void registerFunctions(RegisterEvent event) {
-        event.register(Registries.TEST_FUNCTION, functions -> functions.register(ALL_NAME, NeonArtTests::all));
+        event.register(Registries.TEST_FUNCTION, functions -> functions.register(ALL_NAME,
+            helper -> NeonArtTests.all(helper, FakePlayerFactory::getMinecraft)));
     }
 
     /^* Registers a test for each function, in an environment that changes nothing, on the empty site. ^/

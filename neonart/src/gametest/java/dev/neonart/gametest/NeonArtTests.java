@@ -15,10 +15,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -71,11 +77,16 @@ public final class NeonArtTests {
     private static Map<String, Consumer<GameTestHelper>> tests() {
         Map<String, Consumer<GameTestHelper>> tests = new LinkedHashMap<>();
         tests.put("loads", NeonArtTests::loads);
+        tests.put("a make-believe player plays on the test's level", NeonArtTests::makeBelievePlayer);
         return tests;
     }
 
-    /** Plays every test, leaving word for the build that they played, and fails saying each that failed and why. */
-    public static void all(GameTestHelper helper) {
+    /**
+     * Plays every test, as the loader's make-believe server players where a test plays as a player, leaving word for
+     * the build that they played, and fails saying each that failed and why.
+     */
+    public static void all(GameTestHelper helper, Function<ServerLevel, ServerPlayer> serverPlayers) {
+        GameTestKit.serverPlayers = serverPlayers;
         List<String> failed = new ArrayList<>();
         TESTS.forEach((name, test) -> play(helper, name, test, failed));
         clearSite(helper);
@@ -137,6 +148,22 @@ public final class NeonArtTests {
     private static void loads(GameTestHelper helper) {
         if (NeonArt.loadedOn() == null) {
             throw new IllegalStateException("Neon Art never started on this server");
+        }
+    }
+
+    /**
+     * The loader's make-believe player, as the kit hands it, stands on the test's level in the game mode asked, and
+     * carries nothing it carried before.
+     */
+    private static void makeBelievePlayer(GameTestHelper helper) {
+        ServerPlayer creative = GameTestKit.player(helper, GameType.CREATIVE);
+        if (creative.level() != helper.getLevel() || !creative.isCreative()) {
+            throw new IllegalStateException("the loader's player is not a creative player on the test's level");
+        }
+        creative.getInventory().add(new ItemStack(Items.STICK));
+        ServerPlayer survival = GameTestKit.player(helper, GameType.SURVIVAL);
+        if (survival.isCreative() || survival.isSpectator() || !survival.getInventory().isEmpty()) {
+            throw new IllegalStateException("the loader's player is not a survival player carrying nothing");
         }
     }
 }

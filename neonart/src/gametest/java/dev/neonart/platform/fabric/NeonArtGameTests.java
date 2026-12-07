@@ -2,6 +2,7 @@ package dev.neonart.platform.fabric;
 
 import dev.neonart.NeonArt;
 import dev.neonart.gametest.NeonArtTests;
+import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.minecraft.gametest.framework.GameTestHelper;
 //? if <1.21.5 {
 import net.minecraft.gametest.framework.GameTest;
@@ -18,6 +19,6 @@ public final class NeonArtGameTests {
     //?} else
     /*@GameTest(structure = NeonArt.MOD_ID + ":" + NeonArtTests.SITE, maxTicks = NeonArtTests.MAX_TICKS)*/
     public void all(GameTestHelper helper) {
-        NeonArtTests.all(helper);
+        NeonArtTests.all(helper, FakePlayer::get);
     }
 }
