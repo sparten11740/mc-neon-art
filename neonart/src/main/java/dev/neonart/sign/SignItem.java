@@ -1,9 +1,13 @@
 package dev.neonart.sign;
 
+import dev.neonart.NeonArt;
 import dev.neonart.design.rules.Design;
 import dev.neonart.mc.Mc;
+import java.util.List;
 import java.util.Optional;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -15,14 +19,27 @@ import net.minecraft.world.level.block.SoundType;
 
 /**
  * The Neon Sign item: blank, or carrying a design as its {@code neonart:design} component, which used on a wall hangs
- * the sign there ({@link SignPlacing}). Signs with the same design stack.
+ * the sign there ({@link SignPlacing}). Signs with the same design stack. Its tooltip says the size of its design, as
+ * every sign is named alike; each version's {@code NeonSignItem} adds it in that version's terms.
  */
-public class SignItem extends Item {
+public abstract class SignItem extends Item {
     /** The most signs in a stack. */
     public static final int STACK = 16;
 
-    public SignItem(Properties properties) {
+    protected SignItem(Properties properties) {
         super(properties.stacksTo(STACK));
+    }
+
+    /**
+     * What a sign's tooltip says under its name: the size of its design's grid, the wall it needs, or that nothing is
+     * drawn on it. Signs in the creative tab told apart only by this.
+     */
+    public static List<Component> described(ItemStack stack) {
+        Design design = stack.get(Signs.designComponent());
+        MutableComponent line = design == null || design.isBlank()
+            ? Component.translatable("item." + NeonArt.MOD_ID + ".neon_sign.blank")
+            : Component.translatable("item." + NeonArt.MOD_ID + ".neon_sign.size", design.width(), design.height());
+        return List.of(line.withStyle(ChatFormatting.GRAY));
     }
 
     /**

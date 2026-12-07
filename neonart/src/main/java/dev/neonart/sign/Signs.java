@@ -52,7 +52,7 @@ public final class Signs {
                 .networkSynchronized(DesignCodecs.STREAM_CODEC).build());
         block = platform.block(NAME, NeonSignBlock::new, Signs::properties);
         blockEntityType = platform.blockEntity(NAME, NeonSignBlockEntity::new, List.of(block));
-        item = platform.item(NAME, SignItem::new);
+        item = platform.item(NAME, NeonSignItem::new);
         platform.list(Signs::blankStack);
         ExampleDesigns.ALL.forEach(design -> platform.list(() -> stackOf(design)));
         platform.beforeBreaking((level, player, pos, state) -> mayBreakAnchor(platform, level, player, pos, state));

@@ -93,6 +93,8 @@ export function signResources(out) {
   out.lang({
     [`block.${out.modId}.${NAME}`]: "Neon Sign",
     [`item.${out.modId}.${NAME}`]: "Neon Sign",
+    [`item.${out.modId}.${NAME}.blank`]: "Blank",
+    [`item.${out.modId}.${NAME}.size`]: "%s × %s blocks",
     [`itemGroup.${out.modId}`]: "Neon Art",
     [`${out.modId}.sign.refused.not_on_a_wall`]: "A neon sign hangs on a wall",
     [`${out.modId}.sign.refused.outside_world`]: "The sign would reach past the edge of the world",

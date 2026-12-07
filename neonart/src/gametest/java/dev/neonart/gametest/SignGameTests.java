@@ -26,6 +26,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
@@ -97,6 +99,7 @@ final class SignGameTests {
         tests.put("picking any cell gives the design", SignGameTests::picking);
         tests.put("the item's design keeps to the limits", SignGameTests::theItemsDesign);
         tests.put("an advancement unlocks the recipe", SignGameTests::recipeUnlocked);
+        tests.put("a sign's tooltip says its size, or that it is blank", SignGameTests::tooltip);
         return tests;
     }
 
@@ -397,6 +400,21 @@ final class SignGameTests {
             check(picked.getItem() instanceof SignItem && TWO_BY_TWO.equals(picked.get(Signs.designComponent())),
                 "picking " + cell + " gave " + picked);
         }
+    }
+
+    /** The one line a sign's tooltip adds under its name, as its translation key and what it fills in. */
+    private static String tooltipOf(ItemStack stack) {
+        List<Component> lines = SignItem.described(stack);
+        check(lines.size() == 1, lines.size() + " lines in a sign's tooltip");
+        TranslatableContents said = (TranslatableContents) lines.get(0).getContents();
+        return said.getKey() + java.util.Arrays.toString(said.getArgs());
+    }
+
+    private static void tooltip(GameTestHelper helper) {
+        String blank = tooltipOf(Signs.blankStack());
+        String twoByTwo = tooltipOf(Signs.stackOf(TWO_BY_TWO));
+        check(blank.equals("item.neonart.neon_sign.blank[]"), "a blank sign's tooltip says " + blank);
+        check(twoByTwo.equals("item.neonart.neon_sign.size[2, 2]"), "a 2×2 sign's tooltip says " + twoByTwo);
     }
 
     /**
