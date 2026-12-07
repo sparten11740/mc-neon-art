@@ -18,8 +18,9 @@ the player walks.
   tubes under a key of its own. Every 10 client ticks, nearest drawn sign first, `whyFor(key) == PAST_CAP` decides:
   two capped checks merge it in one jump (each merged light keeping the key of its part shown most); a quiet hold
   (40 to 70 ticks, jittered) probes it back up by halves, and a probe that loses merges back and doubles the hold, up
-  to 640. Changes 30 ticks apart, `now` in client ticks. The reviewed controller is Luminel's example
-  `dev.luminel.examples.SignDetail` (1.1).
+  to 640. Changes 30 ticks apart, `now` in client ticks. The controller as Luminel's panel reviewed it, against
+  the 1.1 API, is kept verbatim in [10-sign-detail.java.txt](10-sign-detail.java.txt), to be brought into the
+  sources (and under lint) here.
 - [ ] The halo drawn per key at 1 − `shownFor(key)`, and none at 0, so a far sign drawn whole draws no halo and a
   sign cut to its last light draws one soft rectangle (9 quads).
 - [ ] A dense street (30 signs in view) measured with `/luminel owners`: drawn, set aside, and frame time, written in
