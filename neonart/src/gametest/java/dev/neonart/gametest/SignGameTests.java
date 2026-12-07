@@ -414,11 +414,17 @@ final class SignGameTests {
         return said.getKey() + java.util.Arrays.toString(said.getArgs());
     }
 
+    /**
+     * A sign without a design says it is blank, and one with a design its size, though no tube is drawn on it yet: a
+     * board of that size, which hangs as one, where a blank sign does nothing.
+     */
     private static void tooltip(GameTestHelper helper) {
         String blank = tooltipOf(Signs.blankStack());
         String twoByTwo = tooltipOf(Signs.stackOf(TWO_BY_TWO));
+        String board = tooltipOf(Signs.stackOf(Design.blank(3, 2)));
         check(blank.equals("item.neonart.neon_sign.blank[]"), "a blank sign's tooltip says " + blank);
         check(twoByTwo.equals("item.neonart.neon_sign.size[2, 2]"), "a 2×2 sign's tooltip says " + twoByTwo);
+        check(board.equals("item.neonart.neon_sign.size[3, 2]"), "a 3×2 board's tooltip says " + board);
     }
 
     /**

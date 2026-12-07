@@ -38,12 +38,13 @@ public abstract class SignItem extends Item {
     }
 
     /**
-     * What a sign's tooltip says under its name: the size of its design's grid, the wall it needs, or that nothing is
-     * drawn on it. Signs in the creative tab told apart only by this.
+     * What a sign's tooltip says under its name: the size of its design's grid, the wall it needs, though no tube is
+     * drawn on it yet (it hangs as a board), or that it carries no design and so does nothing. Signs in the creative
+     * tab told apart only by this.
      */
     public static List<Component> described(ItemStack stack) {
         Design design = stack.get(Signs.designComponent());
-        MutableComponent line = design == null || design.isBlank()
+        MutableComponent line = design == null
             ? Component.translatable("item." + NeonArt.MOD_ID + ".neon_sign.blank")
             : Component.translatable("item." + NeonArt.MOD_ID + ".neon_sign.size", design.width(), design.height());
         return List.of(line.withStyle(ChatFormatting.GRAY));
