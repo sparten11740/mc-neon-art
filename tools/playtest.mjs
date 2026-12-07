@@ -14,10 +14,12 @@
 // in a fresh flat world, made for them and deleted again once every check held; a failed run leaves it to be looked at.
 // The exit code is 0 when every check held, 1 when one failed, and 2 when a game could not be started or reached.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
-import { answers, GameGone, launcher, must, REPLY_SECONDS, send } from "./blockpilot.mjs";
-import { checkedIn, LOADED_ON, LOADER_NAMES, loaderOf, nodeDir, nodeProperties, nodes, ROOT } from "./nodes.mjs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { answers, GameGone, launcher, must, REPLY_SECONDS, send, USE_DELAY } from "./blockpilot.mjs";
+import {
+  checkedIn, LOADED_ON, LOADER_NAMES, loaderOf, nodeDir, nodeProperties, nodes, ROOT, treeProperties,
+} from "./nodes.mjs";
 
 // The Blockpilot release the dev clients run, from its GitHub releases (see neonart/blockpilot.gradle.kts).
 const BLOCKPILOT_VERSION = "1.5.0";
@@ -52,6 +54,18 @@ function alive(pid) {
 }
 
 /**
+ * Marks the game's tutorial done in a node's dev client options, keeping the rest, so its hints ("Move with W, A, S and
+ * D") cover no corner of a screenshot. The game reads the options when it starts.
+ */
+function tutorialDone(node) {
+  const file = join(nodeDir(node), "run", "options.txt");
+  const lines = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter((line) => line
+    && !line.startsWith("tutorialStep:")) : [];
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, [...lines, "tutorialStep:none", ""].join("\n"));
+}
+
+/**
  * Starts a node's dev client with Blockpilot and whatever else the client's Gradle properties ask for, unless one
  * answers; whether it did.
  */
@@ -60,6 +74,7 @@ function reachGame(node, clientProperties) {
     return false;
   }
   console.log(`  starting ${node}'s dev client`);
+  tutorialDone(node);
   if (process.platform === "darwin") {
     // With the display asleep a window cannot open, so keep it awake while the client runs.
     spawn("caffeinate", ["-u", "-t", "3600"], { detached: true, stdio: "ignore" }).unref();
@@ -166,9 +181,252 @@ function checkInWorld(node) {
     status.pos ? status.pos.join(", ") : "");
 }
 
+// --- The sign --------------------------------------------------------------------------------------------------------
+
+const MOD_ID = treeProperties().mod_id;
+const SIGN = `${MOD_ID}:neon_sign`;
+// Where a run keeps the checks' screenshots, a folder for each node, each named for its check, until the next run.
+const SHOTS = join(ROOT, "build", "playtest");
+const shotsKept = [];
+
+/** Keeps the frame the game draws next as a check's screenshot, build/playtest/<node>/<name>.png. */
+function screenshot(node, name) {
+  const { file } = must(node, "wait 5t; screenshot 1280");
+  const kept = join(SHOTS, node, `${name}.png`);
+  mkdirSync(dirname(kept), { recursive: true });
+  copyFileSync(file, kept);
+  shotsKept.push(kept);
+}
+
+/** A point of a tube as the design's codec packs it: x, then y and whether the point is sharp above it. */
+const packed = ([x, y, sharp = true]) => x | (y << 8) | ((sharp ? 1 : 0) << 16);
+
+/** A five-pointed star's corners round a middle, as ExampleDesigns draws its star. */
+function star(x, y, outer, inner) {
+  return Array.from({ length: 10 }, (_, corner) => {
+    const angle = Math.PI / 2 + corner * Math.PI / 5;
+    const radius = corner % 2 === 0 ? outer : inner;
+    return [Math.round(x + radius * Math.cos(angle)), Math.round(y + radius * Math.sin(angle))];
+  });
+}
+
+// The framed star that comes with the mod: three blocks across and two up, on a board, every block of it lit.
+const FRAMED_STAR = {
+  width: 3, height: 2, backing: "board", tubes: [
+    { points: [[2, 2], [46, 2], [46, 30], [2, 30]], closed: true, color: 0xFFD8A8 },
+    { points: star(24, 16, 12, 5), closed: true, color: 0xFFE14D },
+  ],
+};
+
+/**
+ * A sign carrying a design, as a command names the item: the design written out as its component, each tube's points
+ * a list of ints, as the `[I;` of an int array would end a Blockpilot command at its `;`.
+ */
+function signOf({ width, height, backing, tubes }) {
+  const tube = ({ points, closed, color }) =>
+    `{points:[${points.map(packed).join(",")}],closed:${closed},color:${color}}`;
+  return `${SIGN}[${MOD_ID}:design={width:${width},height:${height},backing:"${backing}",`
+    + `tubes:[${tubes.map(tube).join(",")}]}]`;
+}
+
+/** How many items matching an item predicate a command's target holds in its slots, as `execute if items` counts. */
+function itemsIn(node, target, slots, item) {
+  const [reply] = send(node, `?server execute if items ${target} ${slots} ${item}`);
+  return reply.ok ? reply.result : 0;
+}
+
+/** The game's tick now, as Blockpilot counts the messages it hears. */
+function now(node) {
+  return must(node, "messages limit=1").tick;
+}
+
+/**
+ * The messages matching a pattern said since a tick, in any part of the screen, after a moment for any to come; the
+ * pattern a word, as a space would end the command's argument.
+ */
+function said(node, since, match) {
+  return must(node, `wait 5t; messages since=${since} match=${match}`).rows ?? [];
+}
+
+/**
+ * A stone wall across a row north of the player, nine blocks wide and four high, and a player in a game mode with a
+ * framed star in hand, standing three blocks south of it, facing it.
+ */
+function faceWallWithFramedStar(node, x, y, row, mode) {
+  must(node, `server fill ${x - 4} ${y} ${row} ${x + 4} ${y + 3} ${row} minecraft:stone; server gamemode ${mode} @p; `
+    + `server give @p ${signOf(FRAMED_STAR)} 1; wait 5t; select 0; server tp @p ${x + 0.5} ${y} ${row + 3.5} 180 0; `
+    + "wait 5t");
+}
+
+/**
+ * The framed star in hand used on the middle of the wall faceWallWithFramedStar built. The sign faces south and runs
+ * east (to the player's right) and up from its anchor, one block west of the block clicked; its cells, anchor first.
+ */
+function useFramedStar(node, x, y, row) {
+  must(node, `use ${x},${y + 1},${row}; wait 5t`);
+  return [0, 1].flatMap((up) => [0, 1, 2].map((across) => ({ at: `${x - 1 + across},${y + 1 + up},${row + 1}`,
+    col: String(across), row: String(up) })));
+}
+
+/** A framed star hung on a wall by a player in a game mode, standing three blocks south of it; its cells. */
+function hangFramedStar(node, x, y, row, mode) {
+  faceWallWithFramedStar(node, x, y, row, mode);
+  return useFramedStar(node, x, y, row);
+}
+
+/** How many of a sign's cells are still Neon Sign blocks. */
+function standing(node, cells) {
+  return cells.filter(({ at }) => must(node, `block ${at}`).id === SIGN).length;
+}
+
+// A survival player hangs a framed star on a wall from its item: its six blocks stand facing them, running to their
+// right and up from the lower left, which holds the design, every block lit and giving light 10, and the sign is used
+// up. Until F04 draws the tubes there is nothing to see, so nothing is screenshotted.
+function checkSignHangs(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const cells = hangFramedStar(node, x, y, z - 8, "survival");
+  const blocks = cells.map(({ at }) => must(node, `block ${at} light`));
+  const wrong = cells.filter(({ col, row }, i) => blocks[i].id !== SIGN || blocks[i].props.facing !== "south"
+    || blocks[i].props.col !== col || blocks[i].props.row !== row || blocks[i].props.lit !== "true"
+    || blocks[i].block_light !== 10);
+  const design = must(node, `nbt ${cells[0].at} path=design`).value ?? {};
+  const left = itemsIn(node, "entity @p", "container.*", SIGN);
+  expect(wrong.length === 0 && design.width === 3 && design.height === 2 && design.tubes?.length === 2 && left === 0,
+    "a framed star hung by a survival player stands whole, lit, its anchor holding the design, the sign used up",
+    `${6 - wrong.length} of 6 blocks right${wrong.length ? ` (${wrong.map(({ at }) => at).join(" ")} not)` : ""}, `
+      + `the anchor's design ${design.width}x${design.height} of ${design.tubes?.length} tubes, ${left} signs left`);
+}
+
+// A sculk sensor two blocks from a survival player, quiet, hears the sign they hang as it would a block placed: it goes
+// active, as hanging a sign tells the game a block was placed at its anchor.
+function checkSignHeard(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 40;
+  const sensor = `${x + 2},${y},${row + 3}`;
+  faceWallWithFramedStar(node, x, y, row, "survival");
+  must(node, `server setblock ${sensor.replaceAll(",", " ")} minecraft:sculk_sensor; wait 60t`);
+  const before = must(node, `block ${sensor}`).props.sculk_sensor_phase;
+  useFramedStar(node, x, y, row);
+  const after = must(node, `block ${sensor}`).props.sculk_sensor_phase;
+  expect(before === "inactive" && after === "active", "a sculk sensor hears a sign hung beside it",
+    `the sensor ${before} before, ${after} after`);
+}
+
+// A sign used on the floor, and on a wall where a block stands in the way of one of its cells, is refused with the
+// reason over the hotbar, and stays in hand; nothing of it is placed. Screenshotted with the second reason showing.
+function checkSignRefused(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 16;
+  must(node, `server fill ${x - 4} ${y} ${row} ${x + 4} ${y + 3} ${row} minecraft:stone; `
+    + `server setblock ${x + 1} ${y + 2} ${row + 1} minecraft:glass; server give @p ${signOf(FRAMED_STAR)} 1; wait 5t; `
+    + `select 0; server tp @p ${x + 0.5} ${y} ${row + 3.5} 180 0; wait 5t`);
+  const onFloor = now(node);
+  send(node, `use ${x},${y - 1},${row + 2}`);
+  const floor = said(node, onFloor, "*wall*").length;
+  const inTheWay = now(node);
+  send(node, `wait ${USE_DELAY}; use ${x},${y + 1},${row}; option hud on`);
+  screenshot(node, "sign-refused");
+  must(node, "option hud off");
+  const room = said(node, inTheWay, "*room*").length;
+  const covered = [`${x},${y},${row + 2}`, ...[0, 1].flatMap((up) => [-1, 0, 1]
+    .map((across) => `${x + across},${y + 1 + up},${row + 1}`))];
+  const placed = standing(node, covered.map((at) => ({ at })));
+  const inHand = itemsIn(node, "entity @p", "weapon.mainhand", signOf(FRAMED_STAR));
+  expect(floor > 0 && room > 0 && placed === 0 && inHand === 1,
+    "a sign used on the floor or with a block in its way is refused, saying why, and stays in hand",
+    `"hangs on a wall" said ${floor} times, "no room" ${room}, ${placed} blocks placed, ${inHand} in hand`);
+}
+
+// A survival player breaking the top right block of a framed star takes the whole sign down, and it drops one Neon
+// Sign by the wall, carrying the design. Screenshotted from beside the drop, the player gone.
+function checkSignTakenDown(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 24;
+  const cells = hangFramedStar(node, x, y, row, "survival");
+  must(node, `mine ${cells[5].at}; server tp @p ${x + 8.5} ${y} ${row + 6.5} 180 0; wait 20t`);
+  const left = standing(node, cells);
+  const near = `@e[type=minecraft:item,x=${x},y=${y},z=${row + 1},distance=..4]`;
+  const [carrying, signs] = [signOf(FRAMED_STAR), SIGN]
+    .map((item) => itemsIn(node, `entity ${near}`, "contents", item));
+  const drop = (must(node, "find minecraft:item 24").rows ?? []).find((row) => row.item === SIGN)?.at_abs;
+  if (drop) {
+    must(node, `camera at ${drop[0] + 1.5},${y + 1.1},${row + 3.6} look ${drop.join(",")}; wait 20t`);
+    screenshot(node, "sign-taken-down");
+    must(node, "camera reset");
+  }
+  expect(left === 0 && signs === 1 && carrying === 1,
+    "a survival player breaking one block of a sign takes it all down, dropping one sign carrying the design",
+    `${left} blocks left, ${signs} signs dropped, ${carrying} carrying the design`);
+}
+
+// Picking a block of a hung sign in creative, here its top right one, gives a Neon Sign carrying its design.
+function checkSignPicked(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const cells = hangFramedStar(node, x, y, z - 32, "creative");
+  send(node, "?server clear @p");
+  must(node, `select 0; face ${cells[5].at}; wait 5t; key press key.pickItem; wait 10t`);
+  const picked = itemsIn(node, "entity @p", "weapon.mainhand", signOf(FRAMED_STAR));
+  expect(picked === 1, "picking a block of a sign in creative gives a sign carrying its design",
+    `${picked} such signs in hand`);
+}
+
+/** The creative inventory's tab with a label, paging on to find it; null where no page has it. */
+function creativeTab(node, label) {
+  for (let page = 0; page < 8; page++) {
+    const rows = must(node, "screen").rows ?? [];
+    const tab = rows.find((row) => row.kind === "tab" && row.label === label);
+    const next = rows.find((row) => row.kind === "button" && row.label === ">");
+    if (tab || !next) {
+      return tab ?? null;
+    }
+    must(node, `click ${next.key}; wait 5t`);
+  }
+  return null;
+}
+
+// The creative inventory has a Neon Art tab listing four signs, the blank one and the three examples, each told apart
+// by the line under its name. Screenshotted with the second one's tooltip showing.
+function checkSignTab(node) {
+  must(node, "option hud on; key press key.inventory; wait 10t");
+  const tab = creativeTab(node, "Neon Art");
+  let signs = [];
+  if (tab) {
+    const [left, top, width, height] = tab.bounds;
+    must(node, `click ${left + width / 2},${top + height / 2}; wait 10t`);
+    signs = (must(node, "screen").rows ?? []).filter((row) => row.item === SIGN);
+  }
+  if (signs.length > 1) {
+    must(node, `cursor ${signs[1].at.join(",")}; wait 10t`);
+    screenshot(node, "sign-tab");
+  }
+  must(node, "key press escape; wait 5t; option hud off");
+  expect(tab !== null && signs.length === 4, "the creative inventory's Neon Art tab lists four signs",
+    tab ? `${signs.length} signs listed` : "no Neon Art tab on any page");
+}
+
+// A survival player who has picked up copper, redstone and glowstone finds the Neon Sign in the recipe book, which
+// holding any of them unlocks, and crafts a blank one at a crafting table from three glass panes and the three.
+function checkSignCrafted(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  must(node, `server gamemode survival @p; server setblock ${x + 1} ${y} ${z} minecraft:crafting_table; `
+    + "server give @p minecraft:glass_pane 3; server give @p minecraft:copper_ingot 1; "
+    + "server give @p minecraft:redstone 1; server give @p minecraft:glowstone_dust 1; wait 10t");
+  const [crafted] = send(node, `craft ${SIGN}`);
+  const blank = itemsIn(node, "entity @p", "container.*", `${SIGN}[!${MOD_ID}:design]`);
+  expect(crafted.ok !== false && blank === 1, "a survival player crafts a blank sign through the recipe book",
+    crafted.ok === false ? `craft said ${crafted.err} ${crafted.arg ?? ""}` : `${blank} blank signs made`);
+}
+
 const CHECKS = {
   loads: { run: checkLoads, smoke: true, about: "the game starts with Neon Art loaded on the node's loader" },
   "in-world": { run: checkInWorld, smoke: true, about: "a fresh flat world is made and joined" },
+  "sign-hangs": { run: checkSignHangs, about: "a survival player hangs a framed star, whole and lit" },
+  "sign-heard": { run: checkSignHeard, about: "a sculk sensor hears a sign hung" },
+  "sign-refused": { run: checkSignRefused, about: "a sign without a wall or room is refused, saying why" },
+  "sign-taken-down": { run: checkSignTakenDown, about: "breaking a sign's block takes it down, dropping one" },
+  "sign-picked": { run: checkSignPicked, about: "picking a sign in creative gives its design" },
+  "sign-tab": { run: checkSignTab, about: "the creative tab lists the blank sign and the examples" },
+  "sign-crafted": { run: checkSignCrafted, about: "a survival player crafts a sign from the recipe book" },
 };
 
 // --- Running ---------------------------------------------------------------------------------------------------------
@@ -246,6 +504,9 @@ function main() {
   if (unreached.length) {
     console.log(`\nNot played, the game not reached: ${unreached.join(", ")}.`);
     return 2;
+  }
+  if (shotsKept.length) {
+    console.log(`\nScreenshots:\n  ${shotsKept.join("\n  ")}`);
   }
   if (failures.length === 0) {
     console.log("\nEvery check held.");
