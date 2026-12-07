@@ -24,6 +24,8 @@ Rules the code keeps. The work is in the backlog. A change's commit body says wh
   - Animation is a `set()` each tick. A flickering stroke goes in a second group with `smooth(false)` until Luminel
     has per-light smoothing.
   - Where `LuminelApi.drawing()` is false, the signs keep their own glow.
+- Design limits only ever loosen: both codecs refuse a design past them, so a tighter limit would lose saved signs.
+  The largest design takes at most 12 KiB, and a chunk holds at most 256 KiB of designs.
 - Light budget: 256 lights a frame for everything, block and entity lights included. Far signs drop to 1 or 2 lights,
   with hysteresis so their keys don't churn.
 - No area lights for v1. The case for them would be a billboard play test that shows stripes, or a dense street that

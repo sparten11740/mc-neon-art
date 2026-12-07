@@ -18,7 +18,9 @@ Nothing to see: the shape every sign is saved in.
   1×1 badge, a 2×1 shop name, a 1×4 blade sign and a 6×4 billboard are all sizes.
 - [x] A design holds tubes, at most 64, each a path of points on the design's grid, 16 points to a block (the game's
   pixels), from 2 to 128 points, at most 1,024 points in the design; open or closed into a loop.
-- [x] Each point is smooth (the tube bends through it in a curve) or sharp (a corner).
+- [x] Each point is smooth (the tube bends through it in a curve) or sharp (a corner). No two points in a row lie in
+  the same place (a closed tube's last and first included), so every piece of a tube has a length; editors drop
+  repeats first (`Tube.withoutRepeats`).
 - [x] Each tube has its color (any 24-bit RGB), its thickness (thin, regular or bold) and its effect (steady until
   F09 adds more).
 - [x] A design has a backing: none, the tubes alone on the wall, or a dark board behind the whole grid.
@@ -26,6 +28,9 @@ Nothing to see: the shape every sign is saved in.
   the limits above (a size past them, a point off the grid, too many tubes or points), so a client or a save can
   never hand the game a design past them.
 - [x] Sizes, colors, thicknesses, effects and backings are saved by name, never by place.
+- [x] The largest design takes at most 12 KiB over the network (`DesignCodecs.MOST_BYTES`; 7,609 bytes when measured),
+  which is its saved NBT written out: well within the 32,767 bytes a client may send in a packet.
+- [x] The limits only ever loosen: both codecs refuse what breaks them, so a tighter limit would lose saved signs.
 - [x] Changing a design's size keeps the tubes that still fit and drops the rest.
 
 ## Design
@@ -40,5 +45,5 @@ Nothing to see: the shape every sign is saved in.
 
 ## Tests
 
-- Unit: `DesignTest` (limits, resizing), `DesignCodecsTest` (a design round-trips through both codecs; each limit
-  broken is refused by both).
+- Unit: `DesignTest` (limits, repeats, resizing), `DesignCodecsTest` (a design round-trips through both codecs; a
+  table of every limit broken, each refused by both; the largest design's bytes).
