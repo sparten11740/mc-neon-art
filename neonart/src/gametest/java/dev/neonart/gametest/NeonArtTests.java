@@ -20,6 +20,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -154,7 +156,7 @@ public final class NeonArtTests {
 
     /**
      * The loader's make-believe player, as the kit hands it, stands on the test's level in the game mode asked, and
-     * carries nothing it carried before.
+     * carries nothing it carried before; nor does it still crouch, glow or stand where a test before left it.
      */
     private static void makeBelievePlayer(GameTestHelper helper) {
         ServerPlayer creative = GameTestKit.player(helper, GameType.CREATIVE);
@@ -162,9 +164,16 @@ public final class NeonArtTests {
             throw new IllegalStateException("the loader's player is not a creative player on the test's level");
         }
         creative.getInventory().add(new ItemStack(Items.STICK));
+        creative.setShiftKeyDown(true);
+        creative.addEffect(new MobEffectInstance(MobEffects.GLOWING, 200));
+        creative.setPos(creative.getX() + 30, creative.getY() + 10, creative.getZ());
         ServerPlayer survival = GameTestKit.player(helper, GameType.SURVIVAL);
         if (survival.isCreative() || survival.isSpectator() || !survival.getInventory().isEmpty()) {
             throw new IllegalStateException("the loader's player is not a survival player carrying nothing");
+        }
+        if (survival.isShiftKeyDown() || !survival.getActiveEffects().isEmpty()
+            || survival.position().distanceTo(helper.absoluteVec(GameTestKit.STANDS_AT)) > 0.01) {
+            throw new IllegalStateException("the loader's player still crouches, glows or stands elsewhere");
         }
     }
 }

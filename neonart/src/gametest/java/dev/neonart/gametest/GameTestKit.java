@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * The GameTests' make-believe players, and the GameTest helper's calls that differ between Minecraft versions, so the
@@ -26,11 +27,28 @@ final class GameTestKit {
     private GameTestKit() {
     }
 
-    /** The loader's make-believe player on the test's level, in a game mode, carrying nothing. */
+    /** Where on the site the make-believe player stands as each test takes it: before the middle, facing south. */
+    static final Vec3 STANDS_AT = new Vec3(4.5, 1, 1.5);
+
+    /**
+     * The loader's make-believe player on the test's level, in a game mode, carrying nothing, as it stood before any
+     * test: the loader keeps one for each level, so where the test before left it, crouching, under an effect or with
+     * another slot selected, is put right.
+     */
     static ServerPlayer player(GameTestHelper helper, GameType mode) {
         ServerPlayer player = serverPlayers.apply(helper.getLevel());
         player.setGameMode(mode);
         player.getInventory().clearContent();
+        player.setShiftKeyDown(false);
+        player.removeAllEffects();
+        Vec3 at = helper.absoluteVec(STANDS_AT);
+        //? if >1.21.1 {
+        /*player.snapTo(at.x, at.y, at.z, 0, 0);
+        player.getInventory().setSelectedSlot(0);
+        *///?} else {
+        player.moveTo(at.x, at.y, at.z, 0, 0);
+        player.getInventory().selected = 0;
+        //?}
         return player;
     }
 
