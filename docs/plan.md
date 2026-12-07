@@ -1,6 +1,6 @@
 # Neon Art plan
 
-Rules, and the open items. An open item is deleted when it lands. A change's commit body says what checked it.
+Rules the code keeps. The work is in the backlog. A change's commit body says what checked it.
 
 ## Rules
 
@@ -31,8 +31,4 @@ Rules, and the open items. An open item is deleted when it lands. A change's com
 
 ## Open
 
-- The first sign: a block and block entity that hold a design, the tube mesh, and the drawing screen with its packet.
-- The Luminel integration (`compat/luminel/client`), once a sign casts light.
-- The billboard play test and a dense-street measurement.
-- From Glowline when first needed: `deps.<mod>` integrations and their boots, `release.yml`, save fixtures.
-- Jan's: claim the Modrinth and CurseForge slugs, the GitHub repository, `luminel-api` on Maven Central.
+The work, feature by feature, is in [backlog/](backlog/README.md).

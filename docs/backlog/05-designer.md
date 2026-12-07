@@ -1,0 +1,58 @@
+# F05 The designer
+
+Milestone: M1 · Status: todo · Depends on: F03
+
+## Why
+
+Drawing your own sign is the mod. The designer has to make a good-looking sign quick for anyone, and still let a
+builder place every bend.
+
+## What the player gets
+
+A screen opened by using a Neon Sign in the air (or on a block, while it has no design yet), and by using a placed
+sign while sneaking with an empty hand:
+
+- **The grid**: the design's blocks as a wall of squares, each split into the game's 16 pixels, the tubes drawn
+  glowing on it as they will look. A size picker like a word processor's table picker: hover over a block grid up to
+  8 across and 6 up and click to pick 1×1, 2×1, 2×2, 4×3 or any size up to 24 blocks. A placed sign's size is fixed
+  (take it down to change it).
+- **Draw**: click to lay a tube's points one by one; each point snaps to every fourth pixel, or to every pixel while
+  Shift is held; a click on the first point closes the loop; right click or Enter finishes the tube; Escape drops the
+  tube being drawn.
+- **Edit**: click a tube to select it; drag its points; double-click a point to switch it between smooth and sharp;
+  Delete removes the selected tube.
+- **Look**: a palette of neon colors (warm white, cool white, red, orange, amber, yellow, lime, green, mint, ice blue,
+  blue, violet, purple, pink, hot pink, UV) and any color by hex; thin, regular or bold; the backing on or off.
+  Changing them changes the selected tube, and the next one drawn.
+- **Undo and redo** of every change; **Clear**; **Done** saves the design into the held item or the placed sign;
+  **Cancel** or Escape leaves it as it was.
+
+## Acceptance criteria
+
+- [ ] Opened from the held item and from a placed sign as above.
+- [ ] The grid with its blocks and pixels, tubes previewed with their glow, at every GUI scale.
+- [ ] Size picker; size fixed for a placed sign.
+- [ ] Draw, close, finish, cancel a tube; select, drag points, toggle smooth, delete.
+- [ ] Palette, hex color, thickness, backing.
+- [ ] Undo and redo; clear.
+- [ ] Done sends the design to the server, which checks it (the codec's limits; the held item still a Neon Sign; a
+  placed sign within reach of the player, still there, the same size, and editable by them where they could break
+  it) and saves it; anything else is ignored.
+- [ ] Nothing the designer does reaches the server before Done.
+
+## Design
+
+- `designer/rules`: pure editor state (the design being drawn, the tube in progress, the selection, the tool, the
+  look for the next tube) and history (undo, redo), and the hit tests (nearest point, nearest tube) in grid units.
+- `designer/rules/Raster`: the preview painted into pixels in plain Java (each tube's distance field: a bright core,
+  its color, a glow fading out), so every version shows the same picture; `designer/client/DesignerScreen` uploads it
+  into a texture and draws it with the version's own blit.
+- `net/DesignPackets`: `EditHeldSign(hand, design)` and `EditPlacedSign(pos, design)`, client to server, registered
+  on each loader.
+
+## Tests
+
+- Unit: `EditorTest` (each action and its undo), `HitTest`, `RasterTest` (a tube paints its pixels, the glow fades).
+- GameTests: each packet's handler saves a valid design, and ignores one from too far, for a sign gone, of another
+  size, or into another item.
+- Played: drawing a closed smooth loop and an open zigzag, picking colors, undo, done, placing it.

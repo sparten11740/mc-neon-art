@@ -1,0 +1,16 @@
+# F13 English and German
+
+Milestone: M3 · Status: todo · Depends on: F05 to F12
+
+## Why
+
+Every word the player reads is in a language file, so the mod can be translated; Jan reads German.
+
+## Acceptance criteria
+
+- [ ] Every name, tooltip, screen label and hotbar message from `en_us.json`, none written in code.
+- [ ] `de_de.json` with every key; a unit test that both files have the same keys.
+
+## Tests
+
+- Unit: the two lang files hold the same keys, and every key the code names is in them.
