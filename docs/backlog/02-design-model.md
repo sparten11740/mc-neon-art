@@ -1,6 +1,6 @@
 # F02 Design model
 
-Milestone: M1 · Status: todo · Depends on: F00
+Milestone: M1 · Status: doing · Depends on: F00
 
 ## Why
 
@@ -14,19 +14,19 @@ Nothing to see: the shape every sign is saved in.
 
 ## Acceptance criteria
 
-- [ ] A design has a size in blocks across and up, from 1 by 1 to 8 across and 6 up, at most 24 blocks in all, so a
+- [x] A design has a size in blocks across and up, from 1 by 1 to 8 across and 6 up, at most 24 blocks in all, so a
   1×1 badge, a 2×1 shop name, a 1×4 blade sign and a 6×4 billboard are all sizes.
-- [ ] A design holds tubes, at most 64, each a path of points on the design's grid, 16 points to a block (the game's
+- [x] A design holds tubes, at most 64, each a path of points on the design's grid, 16 points to a block (the game's
   pixels), from 2 to 128 points, at most 1,024 points in the design; open or closed into a loop.
-- [ ] Each point is smooth (the tube bends through it in a curve) or sharp (a corner).
-- [ ] Each tube has its color (any 24-bit RGB), its thickness (thin, regular or bold) and its effect (steady until
+- [x] Each point is smooth (the tube bends through it in a curve) or sharp (a corner).
+- [x] Each tube has its color (any 24-bit RGB), its thickness (thin, regular or bold) and its effect (steady until
   F09 adds more).
-- [ ] A design has a backing: none, the tubes alone on the wall, or a dark board behind the whole grid.
-- [ ] A design is saved and loaded by a codec, and sent over the network by a stream codec, each refusing what breaks
+- [x] A design has a backing: none, the tubes alone on the wall, or a dark board behind the whole grid.
+- [x] A design is saved and loaded by a codec, and sent over the network by a stream codec, each refusing what breaks
   the limits above (a size past them, a point off the grid, too many tubes or points), so a client or a save can
   never hand the game a design past them.
-- [ ] Sizes, colors, thicknesses, effects and backings are saved by name, never by place.
-- [ ] Changing a design's size keeps the tubes that still fit and drops the rest.
+- [x] Sizes, colors, thicknesses, effects and backings are saved by name, never by place.
+- [x] Changing a design's size keeps the tubes that still fit and drops the rest.
 
 ## Design
 

@@ -1,0 +1,126 @@
+package dev.neonart.design;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.neonart.design.rules.Backing;
+import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Tube;
+import io.netty.buffer.ByteBuf;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Supplier;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+
+/**
+ * How a design is saved, in a world, an item or a file ({@link #CODEC}), and sent over the network
+ * ({@link #STREAM_CODEC}). Both make the design through its own checks, so either refuses one past {@link
+ * dev.neonart.design.rules.Limits}: a save or a client can never hand the game more. A tube's points are packed an int
+ * each, its x in the low byte, its y in the next and whether it is sharp in the bit above. Sizes and kinds are saved by
+ * name, lower case; a name this version does not know (a newer version's effect, say) reads as the default, so the rest
+ * of the design still loads.
+ */
+public final class DesignCodecs {
+    /** The bits of a packed point that hold its x, its y, and whether it is sharp; no other bit may be set. */
+    private static final int BYTE = 0xFF;
+    private static final int Y_SHIFT = 8;
+    private static final int SHARP_BIT = 1 << 16;
+    private static final int UNUSED_BITS = ~(SHARP_BIT | BYTE << Y_SHIFT | BYTE);
+
+    /** A tube's points, packed an int each. */
+    private static final Codec<int[]> PACKED = Codec.INT_STREAM.xmap(stream -> stream.toArray(), Arrays::stream);
+
+    /** A tube as saved, before its checks. */
+    private record SavedTube(int[] points, boolean closed, int color, Thickness thickness, Effect effect) {
+    }
+
+    /** A design as saved, before its checks. */
+    private record SavedDesign(int width, int height, List<Tube> tubes, Backing backing) {
+    }
+
+    private static final Codec<Tube> TUBE = RecordCodecBuilder.<SavedTube>create(fields -> fields.group(
+        PACKED.fieldOf("points").forGetter(SavedTube::points),
+        Codec.BOOL.optionalFieldOf("closed", false).forGetter(SavedTube::closed),
+        Codec.INT.fieldOf("color").forGetter(SavedTube::color),
+        byName(Thickness.class, Thickness.REGULAR).optionalFieldOf("thickness", Thickness.REGULAR)
+            .forGetter(SavedTube::thickness),
+        byName(Effect.class, Effect.STEADY).optionalFieldOf("effect", Effect.STEADY).forGetter(SavedTube::effect)
+    ).apply(fields, SavedTube::new)).comapFlatMap(DesignCodecs::tube, DesignCodecs::saved);
+
+    /** A design, as a world, an item or a file keeps it. */
+    public static final Codec<Design> CODEC = RecordCodecBuilder.<SavedDesign>create(fields -> fields.group(
+        Codec.INT.fieldOf("width").forGetter(SavedDesign::width),
+        Codec.INT.fieldOf("height").forGetter(SavedDesign::height),
+        TUBE.listOf().optionalFieldOf("tubes", List.of()).forGetter(SavedDesign::tubes),
+        byName(Backing.class, Backing.NONE).optionalFieldOf("backing", Backing.NONE).forGetter(SavedDesign::backing)
+    ).apply(fields, SavedDesign::new)).comapFlatMap(DesignCodecs::design, DesignCodecs::saved);
+
+    /**
+     * A design over the network, as its saved form within the game's limit on what a packet's tags may hold, so a
+     * client sending more is cut off before the design is made.
+     */
+    public static final StreamCodec<ByteBuf, Design> STREAM_CODEC = ByteBufCodecs.fromCodec(CODEC);
+
+    private DesignCodecs() {
+    }
+
+    /** An enum by its name in lower case, a name it does not know read as the default given. */
+    private static <E extends Enum<E>> Codec<E> byName(Class<E> type, E unknown) {
+        return Codec.STRING.xmap(name -> named(type, name, unknown), value -> value.name().toLowerCase(Locale.ROOT));
+    }
+
+    private static <E extends Enum<E>> E named(Class<E> type, String name, E unknown) {
+        return Arrays.stream(type.getEnumConstants()).filter(value -> value.name().equalsIgnoreCase(name)).findFirst()
+            .orElse(unknown);
+    }
+
+    /** A point packed into an int. */
+    static int pack(Point point) {
+        return point.x() | point.y() << Y_SHIFT | (point.sharp() ? SHARP_BIT : 0);
+    }
+
+    /** Whether an int is a packed point: it sets no bit a point does not. */
+    static boolean isPacked(int packed) {
+        return (packed & UNUSED_BITS) == 0;
+    }
+
+    /** A point from its packed int. */
+    static Point unpack(int packed) {
+        return new Point(packed & BYTE, packed >> Y_SHIFT & BYTE, (packed & SHARP_BIT) != 0);
+    }
+
+    private static DataResult<Tube> tube(SavedTube saved) {
+        if (!Arrays.stream(saved.points()).allMatch(DesignCodecs::isPacked)) {
+            return DataResult.error(() -> "a tube with a point that sets unknown bits");
+        }
+        List<Point> points = Arrays.stream(saved.points()).mapToObj(DesignCodecs::unpack).toList();
+        return made(() -> new Tube(points, saved.closed(), saved.color(), saved.thickness(), saved.effect()));
+    }
+
+    private static SavedTube saved(Tube tube) {
+        int[] points = tube.points().stream().mapToInt(DesignCodecs::pack).toArray();
+        return new SavedTube(points, tube.closed(), tube.color(), tube.thickness(), tube.effect());
+    }
+
+    private static DataResult<Design> design(SavedDesign saved) {
+        return made(() -> new Design(saved.width(), saved.height(), saved.tubes(), saved.backing()));
+    }
+
+    private static SavedDesign saved(Design design) {
+        return new SavedDesign(design.width(), design.height(), design.tubes(), design.backing());
+    }
+
+    /** What a constructor makes, or the reason its checks refused it. */
+    private static <T> DataResult<T> made(Supplier<T> constructor) {
+        try {
+            return DataResult.success(constructor.get());
+        } catch (IllegalArgumentException refused) {
+            return DataResult.error(refused::getMessage);
+        }
+    }
+}
