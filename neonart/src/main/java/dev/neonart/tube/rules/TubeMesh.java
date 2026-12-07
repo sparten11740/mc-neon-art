@@ -183,13 +183,16 @@ public final class TubeMesh {
     /**
      * Where a tube's cross section stands at a sample: its normal in the wall's plane, to the path's left, as x and y,
      * and how far its corners reach along it for each pixel of radius, so the lines either side meet in a miter; and
-     * the path's direction there, as x and y.
+     * the path's direction there, as x and y. Where the path turns straight back on itself, as a letter drawn in one
+     * stroke retraces its bar, the section stands as it does at a turn a hair short of that: across the way in, its
+     * corners pinched to the axis, so neither line twists.
      */
     private static float[] join(float[] path, int i, boolean closed) {
         int samples = path.length / 2;
         float[] in = i > 0 || closed ? direction(path, Math.floorMod(i - 1, samples), i) : null;
         float[] out = i < samples - 1 || closed ? direction(path, i, (i + 1) % samples) : null;
-        float[] along = in == null ? out : out == null ? in : unit(in[0] + out[0], in[1] + out[1], in);
+        float[] back = in == null ? null : new float[] {-in[1], in[0]};
+        float[] along = in == null ? out : out == null ? in : unit(in[0] + out[0], in[1] + out[1], back);
         float[] normal = {-along[1], along[0]};
         float[] side = in != null ? in : out;
         float cos = normal[0] * -side[1] + normal[1] * side[0];

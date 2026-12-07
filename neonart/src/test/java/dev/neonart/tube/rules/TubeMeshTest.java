@@ -73,6 +73,27 @@ class TubeMeshTest {
         assertEveryGlowFacesOut(mesh);
     }
 
+    /**
+     * A letter drawn in one stroke, a T retracing its bar: each line's glass keeps its left side on its left from one
+     * end to the other, pinching to the axis where the stroke turns back, never twisting across it.
+     */
+    @Test
+    void aStrokeTurningBackOnItselfDoesNotTwist() {
+        float[][] path = {{2, 20}, {30, 20}, {16, 20}, {16, 4}};
+        Tube stroke = Tube.open(PINK, List.of(Point.sharp(2, 20), Point.sharp(30, 20), Point.sharp(16, 20),
+            Point.sharp(16, 4)));
+        Quads glass = TubeMesh.of(Design.blank(2, 2).withTube(stroke)).layer(Layer.GLASS);
+        for (int line = 0; line < path.length - 1; line++) {
+            float[] from = path[line];
+            float[] to = path[line + 1];
+            for (int corner : new int[] {0, 3}) {
+                float[] at = corner(glass, 3 * line, corner);
+                float left = (to[0] - from[0]) * (at[1] / PX - from[1]) - (to[1] - from[1]) * (at[0] / PX - from[0]);
+                assertTrue(left >= -1e-3F, "line " + line + "'s left edge crosses to its right at corner " + corner);
+            }
+        }
+    }
+
     @Test
     void aBoardFacesOutFromItself() {
         Quads board = TubeMesh.of(Design.blank(3, 2).withBacking(Backing.BOARD)).layer(Layer.SOLID);
