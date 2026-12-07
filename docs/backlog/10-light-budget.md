@@ -14,15 +14,24 @@ the player walks.
 
 ## Acceptance criteria
 
-- [ ] A sign's light count falls with distance (8, then 4, then 2, then 1), with hysteresis so walking back and forth
-  at a boundary doesn't swap lights; its fitted lights for each count kept by keys of their own.
+- [ ] A sign's detail follows the cap rather than distance: 8, 4, 2 or 1 lights, each fitted to an equal stretch of its
+  tubes under a key of its own. Every 10 client ticks, nearest drawn sign first, `whyFor(key) == PAST_CAP` decides:
+  two capped checks merge it in one jump (each merged light keeping the key of its part shown most); a quiet hold
+  (40 to 70 ticks, jittered) probes it back up by halves, and a probe that loses merges back and doubles the hold, up
+  to 640. Changes 30 ticks apart, `now` in client ticks. The reviewed controller is Luminel's example
+  `dev.luminel.examples.SignDetail` (1.1).
+- [ ] The halo drawn per key at 1 − `shownFor(key)`, and none at 0, so a far sign drawn whole draws no halo and a
+  sign cut to its last light draws one soft rectangle (9 quads).
 - [ ] A dense street (30 signs in view) measured with `/luminel owners`: drawn, set aside, and frame time, written in
   the commit; and the tubes' own meshes measured on the same street (quads drawn each frame), with far signs drawn
   from a coarser mesh (fewer samples along each curve, fewer faces round each tube) if they cost frames.
-- [ ] A billboard play test: a 6×4 sign of many parallel tubes on a wall, screenshotted near and far, judged for
-  stripes on the wall and floor. What it shows is told to the Luminel session.
+- [ ] A billboard play test: a 6×4 sign of many parallel tubes and a lettering sign on a wall, screenshotted near and
+  far for each layout Luminel asks about (one light on the middle segment, one lower, two at a quarter and three
+  quarters at 0.6, four at 0.25; pops at 8, 16 and 32 blocks), judged for stripes on the wall and floor. What it
+  shows is told to the Luminel session.
 
 ## Tests
 
-- Unit: the detail picked by distance, with its hysteresis.
+- Unit: the controller against a stand-in group: it merges after two capped checks, probes after its hold, backs
+  off when a probe loses, and holds its changes 30 ticks apart.
 - Played: the street and the billboard, on 1.21.1 NeoForge with Luminel.
