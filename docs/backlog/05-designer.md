@@ -42,8 +42,9 @@ sign while sneaking with both hands empty (the game skips a block's use while sn
   and the chunk's design budget (F03). A design the same as the sign's is ignored, and a player's edits are at
   least 10 ticks apart. It then saves it, recomputing every cell's light. Anything else is ignored.
 - [ ] Nothing the designer does reaches the server before Done.
-- [ ] The preview is painted again only when the design changes, each tube within its own bounding box, within 8 ms
-  for the largest design (checked in `RasterTest`); its texture is released when the screen closes.
+- [ ] The preview is painted again only when the design changes, each tube within its own bounding box: `RasterTest`
+  counts the pixels a repaint writes, held to the changed tubes' boxes, rather than timing it, which a busy build
+  machine would make flaky; its texture is released when the screen closes.
 
 ## Design
 

@@ -20,6 +20,8 @@ its effect.
 - [ ] The light follows the effect: flicker and blink snap (a group with smoothing off), pulse eases.
 - [ ] Flicker's buzz is quiet, rare, and only near the sign.
 - [ ] Effects are saved by name; a design from before F09 loads steady.
+- [ ] The largest design's bytes (`DesignCodecsTest`) measured with every tube on the effect with the longest saved
+  name, and still within `DesignCodecs.MOST_BYTES`: names are written out in full, so a longer one grows every design.
 
 ## Design
 

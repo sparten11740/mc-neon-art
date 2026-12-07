@@ -17,7 +17,8 @@ the player walks.
 - [ ] A sign's light count falls with distance (8, then 4, then 2, then 1), with hysteresis so walking back and forth
   at a boundary doesn't swap lights; its fitted lights for each count kept by keys of their own.
 - [ ] A dense street (30 signs in view) measured with `/luminel owners`: drawn, set aside, and frame time, written in
-  the commit.
+  the commit; and the tubes' own meshes measured on the same street (quads drawn each frame), with far signs drawn
+  from a coarser mesh (fewer samples along each curve, fewer faces round each tube) if they cost frames.
 - [ ] A billboard play test: a 6×4 sign of many parallel tubes on a wall, screenshotted near and far, judged for
   stripes on the wall and floor. What it shows is told to the Luminel session.
 
