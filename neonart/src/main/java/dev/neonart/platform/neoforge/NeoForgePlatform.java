@@ -16,15 +16,22 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.bus.api.ICancellableEvent;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.BlockEvent;
+//? if >=26.1
+/*import net.neoforged.neoforge.event.level.block.BreakBlockEvent;*/
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
@@ -103,5 +110,31 @@ final class NeoForgePlatform implements Platform {
     @Override
     public void list(Supplier<ItemStack> stack) {
         tab.list(stack);
+    }
+
+    /** Posts NeoForge's break event for the block, as it does before a player breaks one, and says if it went ahead. */
+    @Override
+    public boolean mayBreak(Level level, Player player, BlockPos pos, BlockState state) {
+        //? if >=26.1 {
+        /*return !NeoForge.EVENT_BUS.post(new BreakBlockEvent(level, pos, state, player)).isCanceled();
+        *///?} else
+        return !NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, state, player)).isCanceled();
+    }
+
+    @Override
+    public void beforeBreaking(BreakCheck check) {
+        //? if >=26.1 {
+        /*NeoForge.EVENT_BUS.addListener((BreakBlockEvent event) -> heard(check, event, event.getPlayer()));
+        *///?} else
+        NeoForge.EVENT_BUS.addListener((BlockEvent.BreakEvent event) -> heard(check, event, event.getPlayer()));
+    }
+
+    /** A break heard: called off where the check says no. */
+    private static <E extends BlockEvent & ICancellableEvent> void heard(BreakCheck check, E event, Player player) {
+        boolean allowed = !(event.getLevel() instanceof Level level)
+            || check.allowed(level, player, event.getPos(), event.getState());
+        if (!allowed) {
+            event.setCanceled(true);
+        }
     }
 }

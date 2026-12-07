@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 //? if >=26.1 {
 /*import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 *///?} else
@@ -15,9 +16,11 @@ import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityT
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -84,5 +87,17 @@ final class FabricPlatform implements Platform {
     @Override
     public void list(Supplier<ItemStack> stack) {
         tab.list(stack);
+    }
+
+    @Override
+    public boolean mayBreak(Level level, Player player, BlockPos pos, BlockState state) {
+        return PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level, player, pos, state,
+            level.getBlockEntity(pos));
+    }
+
+    @Override
+    public void beforeBreaking(BreakCheck check) {
+        PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, entity) ->
+            check.allowed(level, player, pos, state));
     }
 }

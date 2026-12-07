@@ -6,8 +6,10 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -47,4 +49,20 @@ public interface Platform {
      * tab's icon. Made as the tab is shown, once everything is registered.
      */
     void list(Supplier<ItemStack> stack);
+
+    /**
+     * Whether the loader, and the mods hearing it (claims, protections), let a player break a block, asked as the
+     * loader asks before a player breaks one; nothing is broken.
+     */
+    boolean mayBreak(Level level, Player player, BlockPos pos, BlockState state);
+
+    /** Hears a player about to break a block, on the server, before it breaks: a check saying no keeps the block. */
+    void beforeBreaking(BreakCheck check);
+
+    /** A check of a player about to break a block, as {@link #beforeBreaking} hears it. */
+    @FunctionalInterface
+    interface BreakCheck {
+        /** Whether the player may break the block. */
+        boolean allowed(Level level, Player player, BlockPos pos, BlockState state);
+    }
 }
