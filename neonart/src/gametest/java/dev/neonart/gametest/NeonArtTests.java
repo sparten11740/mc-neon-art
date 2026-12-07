@@ -156,7 +156,8 @@ public final class NeonArtTests {
 
     /**
      * The loader's make-believe player, as the kit hands it, stands on the test's level in the game mode asked, and
-     * carries nothing it carried before; nor does it still crouch, glow or stand where a test before left it.
+     * carries nothing it carried before; nor does it still crouch, glow, hold another hotbar slot or stand where a test
+     * before left it.
      */
     private static void makeBelievePlayer(GameTestHelper helper) {
         ServerPlayer creative = GameTestKit.player(helper, GameType.CREATIVE);
@@ -167,13 +168,22 @@ public final class NeonArtTests {
         creative.setShiftKeyDown(true);
         creative.addEffect(new MobEffectInstance(MobEffects.GLOWING, 200));
         creative.setPos(creative.getX() + 30, creative.getY() + 10, creative.getZ());
+        //? if >1.21.1 {
+        /*creative.getInventory().setSelectedSlot(4);
+        *///?} else
+        creative.getInventory().selected = 4;
         ServerPlayer survival = GameTestKit.player(helper, GameType.SURVIVAL);
         if (survival.isCreative() || survival.isSpectator() || !survival.getInventory().isEmpty()) {
             throw new IllegalStateException("the loader's player is not a survival player carrying nothing");
         }
-        if (survival.isShiftKeyDown() || !survival.getActiveEffects().isEmpty()
+        //? if >1.21.1 {
+        /*int slot = survival.getInventory().getSelectedSlot();
+        *///?} else
+        int slot = survival.getInventory().selected;
+        if (survival.isShiftKeyDown() || !survival.getActiveEffects().isEmpty() || slot != 0
             || survival.position().distanceTo(helper.absoluteVec(GameTestKit.STANDS_AT)) > 0.01) {
-            throw new IllegalStateException("the loader's player still crouches, glows or stands elsewhere");
+            throw new IllegalStateException("the loader's player still crouches, glows, holds slot " + slot
+                + " or stands elsewhere");
         }
     }
 }
