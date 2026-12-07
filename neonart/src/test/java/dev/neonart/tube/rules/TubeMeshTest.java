@@ -33,6 +33,31 @@ class TubeMeshTest {
         assertEquals(21, mesh.quads());
     }
 
+    /** An open tube's core ends a hair short of its glass, so the glass's cap does not fight the core's for depth. */
+    @Test
+    void anOpenTubesCoreEndsShortOfItsGlass() {
+        TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),
+            Point.sharp(28, 8)))));
+        float[] core = across(mesh.layer(Layer.SOLID));
+        float[] glass = across(mesh.layer(Layer.GLASS));
+        assertTrue(core[0] - glass[0] > 0.04F * PX && glass[1] - core[1] > 0.04F * PX,
+            "the core runs from " + core[0] / PX + " to " + core[1] / PX + " px, the glass " + glass[0] / PX + " to "
+                + glass[1] / PX);
+    }
+
+    // The least and the most x of a layer's corners, in blocks.
+    private static float[] across(Quads quads) {
+        float least = Float.MAX_VALUE;
+        float most = -Float.MAX_VALUE;
+        for (int quad = 0; quad < quads.count(); quad++) {
+            for (int corner = 0; corner < 4; corner++) {
+                least = Math.min(least, corner(quads, quad, corner)[0]);
+                most = Math.max(most, corner(quads, quad, corner)[0]);
+            }
+        }
+        return new float[] {least, most};
+    }
+
     @Test
     void aBoardAddsItsFaceAndItsEdges() {
         Design tube = Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8), Point.sharp(28, 8))));

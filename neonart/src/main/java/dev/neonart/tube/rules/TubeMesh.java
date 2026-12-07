@@ -30,6 +30,9 @@ public final class TubeMesh {
     private static final float LIFT = 0.1F;
     // The core's radius as a share of the glass's.
     private static final float CORE = 0.4F;
+    // How far short of its glass an open tube's core ends, in pixels: a cap in the plane of the glass's cap in front of
+    // it would fight it for depth, the glass flickering between tinting the core and not.
+    private static final float CORE_SHORT = 0.05F;
     // How far a join's corners may reach out along its miter, as a share of the radius: past it, at a tight corner, the
     // tube narrows a little where it turns, as a bent glass tube does, and its glow reaches no further off its sign.
     private static final float MOST_MITER = 2F;
@@ -186,19 +189,38 @@ public final class TubeMesh {
             joins[i] = join(path, i, closed);
         }
         tightest(joins, closed);
+        float[] corePath = closed ? path : shortened(path);
         int lines = closed ? samples : samples - 1;
         for (int i = 0; i < lines; i++) {
             int j = (i + 1) % samples;
             ring(glass, path, i, j, joins, glassRadius, GLASS_FACES, glassColor);
-            ring(solid, path, i, j, joins, coreRadius, CORE_FACES, core);
+            ring(solid, corePath, i, j, joins, coreRadius, CORE_FACES, core);
             band(glow, path, i, j, joins, glassRadius, glowAt, glowInner, glowOuter);
         }
         if (!closed) {
-            end(path, 0, joins[0], -1, glassRadius, coreRadius, glowAt, glassColor, core, glowInner, glowOuter, solid,
-                glass, glow);
-            end(path, samples - 1, joins[samples - 1], 1, glassRadius, coreRadius, glowAt, glassColor, core,
+            end(path, corePath, 0, joins[0], -1, glassRadius, coreRadius, glowAt, glassColor, core, glowInner,
+                glowOuter, solid, glass, glow);
+            end(path, corePath, samples - 1, joins[samples - 1], 1, glassRadius, coreRadius, glowAt, glassColor, core,
                 glowInner, glowOuter, solid, glass, glow);
         }
+    }
+
+    // An open path with its ends drawn in along it by CORE_SHORT, or a quarter of its end lines where they are shorter.
+    private static float[] shortened(float[] path) {
+        float[] shorter = path.clone();
+        int last = path.length / 2 - 1;
+        drawIn(path, shorter, 0, 1);
+        drawIn(path, shorter, last, last - 1);
+        return shorter;
+    }
+
+    private static void drawIn(float[] path, float[] to, int end, int toward) {
+        float dx = path[2 * toward] - path[2 * end];
+        float dy = path[2 * toward + 1] - path[2 * end + 1];
+        float length = (float) Math.hypot(dx, dy);
+        float share = Math.min(CORE_SHORT, length / 4) / length;
+        to[2 * end] += dx * share;
+        to[2 * end + 1] += dy * share;
     }
 
     /**
@@ -359,26 +381,27 @@ public final class TubeMesh {
      * An open tube's end at a sample, facing a way along it (-1 back past its first sample, 1 on past its last): its
      * glass and its core closed off flat, and its glow carried round the end.
      */
-    private static void end(float[] path, int i, float[] join, int facing, float glassRadius, float coreRadius,
-        float glowAt, int glassColor, int core, int glowInner, int glowOuter, Builder solid, Builder glass,
-        Builder glow) {
+    private static void end(float[] path, float[] corePath, int i, float[] join, int facing, float glassRadius,
+        float coreRadius, float glowAt, int glassColor, int core, int glowInner, int glowOuter, Builder solid,
+        Builder glass, Builder glow) {
         float[] flatJoin = {join[0], join[1], 1, join[3], join[4]};
         float[] middle = block(path[2 * i], path[2 * i + 1], AXIS);
         float[] g0 = around(path, i, flatJoin, glassRadius, 0);
         float[] g1 = around(path, i, flatJoin, glassRadius, Math.PI / 3);
         float[] g2 = around(path, i, flatJoin, glassRadius, 2 * Math.PI / 3);
         float[] g3 = around(path, i, flatJoin, glassRadius, Math.PI);
-        float[] c0 = around(path, i, flatJoin, coreRadius, 0);
-        float[] c1 = around(path, i, flatJoin, coreRadius, Math.PI / 2);
-        float[] c2 = around(path, i, flatJoin, coreRadius, Math.PI);
+        float[] coreMiddle = block(corePath[2 * i], corePath[2 * i + 1], AXIS);
+        float[] c0 = around(corePath, i, flatJoin, coreRadius, 0);
+        float[] c1 = around(corePath, i, flatJoin, coreRadius, Math.PI / 2);
+        float[] c2 = around(corePath, i, flatJoin, coreRadius, Math.PI);
         if (facing > 0) {
             glass.quad(corners(middle, g0, g1, g2), glassColor);
             glass.quad(corners(middle, g2, g3, g3), glassColor);
-            solid.quad(corners(middle, c0, c1, c2), core);
+            solid.quad(corners(coreMiddle, c0, c1, c2), core);
         } else {
             glass.quad(corners(middle, g2, g1, g0), glassColor);
             glass.quad(corners(middle, g3, g3, g2), glassColor);
-            solid.quad(corners(middle, c2, c1, c0), core);
+            solid.quad(corners(coreMiddle, c2, c1, c0), core);
         }
         float x = path[2 * i];
         float y = path[2 * i + 1];
