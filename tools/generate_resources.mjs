@@ -13,15 +13,75 @@ import { gameTestResources } from "./resources/gametest.mjs";
 
 const MOD_ID = treeProperties().mod_id;
 
-// Each data format, the versions it serves, and what its packs call differently: the data version a structure file is
-// written at (newer versions upgrade it as they load it) and the folder structures sit in. Glowline's generator holds
-// the rest as a feature first needs it: loot tables, recipes, tags, item definitions and glowing model elements.
+// Each data format, the versions it serves, and what its packs call differently, after Glowline's generator: the data
+// version a structure file is written at (newer versions upgrade it as they load it), the folders structures, loot
+// tables and recipes sit in, whether items need a definition beside their model, how a recipe names an ingredient (an
+// item's id or a tag's after its #) and its result, and how a loot table says when a pool applies and what is done to
+// what it drops (see lootWhen and lootDoing). Glowline's holds the rest as a feature first needs it: tags and glowing
+// model elements.
 const FORMATS = {
   // 1.21.1.
-  "1.21.1": { dataVersion: 3955, structures: "structure" },
-  // 1.21.4 and later (1.21.11 and 26.x): item model definitions in assets/<id>/items.
-  "1.21.4": { dataVersion: 4189, structures: "structure" },
+  "1.21.1": {
+    dataVersion: 3955, structures: "structure", lootTables: "loot_table", recipes: "recipe", itemDefinitions: false,
+    ingredient: ingredientObject, result: (id, count) => ({ id, count }), when: listedWhen, doing: listedDoing,
+  },
+  // 1.21.4 and later (1.21.11 and 26.x): item model definitions in assets/<id>/items; loot conditions and functions
+  // in both the old spelling and 26.3's.
+  "1.21.4": {
+    dataVersion: 4189, structures: "structure", lootTables: "loot_table", recipes: "recipe", itemDefinitions: true,
+    ingredient: (ref) => ref, result: (id, count) => ({ id, count }), when: bothWhens, doing: bothDoings,
+  },
 };
+
+// Each loot condition and function a feature names, as [kind, ...its values], in the spelling up to 26.2, a list under
+// "conditions" each named by "condition" and one under "functions" each named by "function", and in 26.3's, one under
+// "condition" and one under "modifier", each named by "type", match_block taking block_state_property's place. A
+// version reads the spelling it knows and ignores the other: 26.3 drops the old lists without a word, so a table the
+// old way there loses every condition and function.
+const LISTED = {
+  blockState: (block, state) => ({ condition: "minecraft:block_state_property", block, properties: state }),
+  copyFromBlockEntity: (components) => ({ function: "minecraft:copy_components", source: "block_entity",
+    include: components }),
+};
+const TYPED = {
+  blockState: (block, state) => ({ type: "minecraft:match_block", blocks: block, state }),
+  copyFromBlockEntity: (components) => ({ type: "minecraft:copy_components", source: "block_entity",
+    include: components }),
+};
+
+/** When a loot pool applies, as versions up to 26.2 read it: each condition in a list. */
+function listedWhen(conditions) {
+  return { conditions: conditions.map(([kind, ...values]) => LISTED[kind](...values)) };
+}
+
+/** What is done to what a loot entry drops, as versions up to 26.2 read it: each function in a list. */
+function listedDoing(functions) {
+  return { functions: functions.map(([kind, ...values]) => LISTED[kind](...values)) };
+}
+
+/** Only one of 26.3's, which takes one condition or one function where a list was. */
+function typed(written) {
+  if (written.length !== 1) {
+    throw new Error(`26.3's spelling is written for one loot condition or function, not ${written.length}`);
+  }
+  const [kind, ...values] = written[0];
+  return TYPED[kind](...values);
+}
+
+/** When a loot pool applies, for a format serving both sides of 26.3's change: the list beside 26.3's one. */
+function bothWhens(conditions) {
+  return { ...listedWhen(conditions), condition: typed(conditions) };
+}
+
+/** What is done to what a loot entry drops, for a format serving both sides of 26.3's change. */
+function bothDoings(functions) {
+  return { ...listedDoing(functions), modifier: typed(functions) };
+}
+
+/** An ingredient as recipes named one up to 1.21.1: an item's id, or a tag's after its #. */
+function ingredientObject(ref) {
+  return ref.startsWith("#") ? { tag: ref.slice(1) } : { item: ref };
+}
 
 // Every feature's resources, each written for every format.
 const FEATURES = [gameTestResources];
@@ -89,14 +149,44 @@ function removeStale(folder) {
   return readdirSync(folder).length === 0;
 }
 
-/** What a feature writes through for one format: files, JSON and lang entries, under the mod's id. */
+/**
+ * A shaped crafting recipe in a format: its rows of key letters, each letter's ingredient (an item's id or a tag's),
+ * and so many of the item it makes.
+ */
+function shaped(format, pattern, key, result, count) {
+  const keys = Object.fromEntries(Object.entries(key).map(([letter, ref]) => [letter, format.ingredient(ref)]));
+  return {
+    type: "minecraft:crafting_shaped", category: "misc", pattern, key: keys, result: format.result(result, count),
+  };
+}
+
+/**
+ * A flat item in a format, drawn from its own texture: its model, its definition where the format has them, and its
+ * texture's PNG.
+ */
+function writeItem(formatName, name, texture) {
+  const format = FORMATS[formatName];
+  write("main", formatName, `assets/${MOD_ID}/models/item/${name}.json`,
+    `${pretty({ parent: "minecraft:item/generated", textures: { layer0: `${MOD_ID}:item/${name}` } })}\n`);
+  if (format.itemDefinitions) {
+    write("main", formatName, `assets/${MOD_ID}/items/${name}.json`,
+      `${pretty({ model: { type: "minecraft:model", model: `${MOD_ID}:item/${name}` } })}\n`);
+  }
+  write("main", formatName, `assets/${MOD_ID}/textures/item/${name}.png`, texture);
+}
+
+/** What a feature writes through for one format: files, JSON, recipes, flat items and lang entries, under its id. */
 function outputFor(formatName) {
   const lang = {};
+  const format = FORMATS[formatName];
   return {
     modId: MOD_ID,
-    format: FORMATS[formatName],
+    format,
     write: (output, path, content) => write(output, formatName, path, content),
     json: (output, path, value) => write(output, formatName, path, `${pretty(value)}\n`),
+    shaped: (name, pattern, key, result, count) => write("main", formatName,
+      `data/${MOD_ID}/${format.recipes}/${name}.json`, `${pretty(shaped(format, pattern, key, result, count))}\n`),
+    item: (name, texture) => writeItem(formatName, name, texture),
     lang: (entries) => Object.assign(lang, entries),
     lines: lang,
   };
