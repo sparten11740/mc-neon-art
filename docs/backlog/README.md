@@ -29,7 +29,7 @@ the work.
 |---|---|---|---|
 | F02 | [Design model](02-design-model.md) | done | F00 |
 | F03 | [Sign block and item](03-sign-block-and-item.md) | done | F02 |
-| F04 | [Tubes in the world](04-tubes-in-the-world.md) | todo | F03 |
+| F04 | [Tubes in the world](04-tubes-in-the-world.md) | done | F03 |
 | F05 | [The designer](05-designer.md) | todo | F03 |
 | F06 | [Shapes](06-shapes.md) | todo | F05 |
 | F07 | [Neon lettering](07-lettering.md) | todo | F05 |
