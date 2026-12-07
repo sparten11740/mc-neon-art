@@ -22,8 +22,9 @@ pack Luminel leaves alone, or past Luminel's cap, the sign keeps its own glow (F
   others' lights steady.
 - [ ] Set every client tick from the block entity, not from the renderer; the group made for the client's level,
   leased, cleared when the sign goes; never for a contraption's level.
-- [ ] The halo drawn over Luminel's light (`drawAfterLights`) at `1 - shownFor` where Luminel draws, and whole where
-  it does not.
+- [ ] The halo drawn over Luminel's light (`drawAfterLights`) into `frame.additiveBeforeTranslucents()` at alpha
+  `1 - shownFor` where Luminel draws, and whole where it does not: that batch adds each quad as strongly as its alpha
+  says, so as the light fades in and the halo out the two sum without a dip (Glowline's halos use the same batch).
 - [ ] Nothing of Luminel loaded where it is not installed; a node built without its API leaves the integration out.
 
 ## Design

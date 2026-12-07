@@ -11,7 +11,8 @@ grid.
 
 - A **Neon Sign** item, crafted from three glass panes over a copper ingot, redstone dust and glowstone dust (in the
   recipe book once a player holds copper, redstone or glowstone), in Neon Art's own creative tab. It carries its
-  design; one without a design is blank, and the tooltip says which ("Blank", or the grid's size, "3 × 2 blocks").
+  design; one without a design is blank, and the tooltip says which ("Blank", or the grid's size, "3 × 2 blocks", even
+  where no tube is drawn on it yet, as it hangs as a board).
   Signs with the same design stack to 16 and stay out of shulker boxes and bundles. The tab also holds three example
   designs (a heart, an arrow, a framed star), so a sign can be hung before the designer exists, and `/give` takes a
   design written out as the `neonart:design` component.
@@ -82,12 +83,8 @@ grid.
 
 - Unit: `SignCellsTest` (cells for every size, the clicked cell, lit cells and their reach, a long zigzag, neighbors in
   the sign), `ExampleDesignsTest`.
-- GameTests (26 with the harness's): a 2×2 sign hangs whole, used up in survival and kept in creative; refused without
-  room, without a wall, on a floor, past the chunk's budget; lit cells give light 10, unlit none; taken down with
-  exactly one item carrying the design by a survival player breaking the anchor or another cell, by the wall going, by
-  an explosion, by `/setblock` on a cell, and with a waterlogged anchor (its water left); none in creative; untouched
-  by a piston and by flowing water; an orphan cell goes without a drop; a sign saved as a structure and placed from it
-  turned a quarter stands with its design; relighting leaves every cell; picking any cell, and ctrl-picking the
-  anchor, give the design once; the item's design round-trips the game's item codec and one past the limits does not
-  load; an advancement unlocks the recipe; the tooltip says the size or blank.
-- Played (`tools/playtest.mjs`): hanging, refusals, taking down, picking, the creative tab and crafting, screenshotted.
+- GameTests (`SignGameTests`): hanging and refusals, every way down (players, the wall, explosions, commands, water),
+  pistons and flowing water, structures and orphan cells, light, picking and ctrl-picking, the item's codec, the
+  recipe's unlock and the tooltip.
+- Played (`tools/playtest.mjs`, the `sign-` checks): hanging, a sculk sensor hearing it, refusals, taking down,
+  picking, the creative tab and crafting, screenshotted.
