@@ -513,7 +513,8 @@ function checkSignLit(node) {
   const floor = (across) => `@${across},${y + 0.02},${row + 2}`;
   const seen = must(node, `pixels pinkWall=${wall(x - 4.5)} blueWall=${wall(x + 5.5)} pinkFloor=${floor(x - 3)} `
     + `blueFloor=${floor(x + 4)} r=0.15`);
-  const halos = must(node, "neonart:halos");
+  // Neon Art's own command, there where its jar was built with Blockpilot's API in the local Maven repository.
+  const [halos] = send(node, "?neonart:halos");
   must(node, "server tick freeze; wait 60t");
   const frozen = must(node, `pixels pinkFloor=${floor(x - 3)} r=0.15`).pinkFloor;
   screenshot(node, "sign-lit-frozen");
@@ -530,10 +531,12 @@ function checkSignLit(node) {
     "with Luminel, a pink and a blue sign light the white wall and floor beside them pink and blue",
     `wall ${rgb(seen.pinkWall)} by the heart and ${rgb(seen.blueWall)} by the arrow, floor ${rgb(seen.pinkFloor)} `
       + `and ${rgb(seen.blueFloor)}`);
-  expect(halos.drawn >= 2 && halos.whole > 0 && halos.written <= halos.whole / 10,
-    "each sign's halo gives way to its light, which shows whole",
-    `${halos.drawn} signs drawn with their halos over the light, ${halos.written} of their ${halos.whole} quads `
-      + `written, ${halos.crowded} crowded`);
+  expect(halos.ok !== false && halos.drawn >= 2 && halos.whole > 0 && halos.written <= halos.whole / 10,
+    "each sign's halo gives way to its light, which shows whole", halos.ok === false
+      ? `not told: neonart:halos answers ${halos.err}, as Neon Art was built without blockpilot-api in the local Maven `
+        + "repository (./gradlew :blockpilot-api:publishToMavenLocal in Blockpilot's repository)"
+      : `${halos.drawn} signs drawn with their halos over the light, ${halos.written} of their ${halos.whole} quads `
+        + `written, ${halos.crowded} crowded`);
   const holds = (later) => leans(later, "r") >= LIT_LEANS
     && Math.abs(later.luma - seen.pinkFloor.luma) <= seen.pinkFloor.luma / 10;
   expect(holds(frozen) && holds(stepped), "the signs' light holds while the game's ticks are frozen, and stepped",
