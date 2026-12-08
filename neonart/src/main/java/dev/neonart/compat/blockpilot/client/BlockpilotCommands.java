@@ -196,15 +196,25 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
 
     private static Result placed(Position at) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || minecraft.player == null) {
+        BlockPos pos = blockAt(at);
+        if (minecraft.level == null || pos == null) {
             return Result.error("no_world");
         }
-        BlockPos base = minecraft.player.blockPosition();
-        Position block = at.resolve(base.getX(), base.getY(), base.getZ());
-        BlockPos pos = BlockPos.containing(block.x(), block.y(), block.z());
         BlockState state = minecraft.level.getBlockState(pos);
         Design design = state.getBlock() instanceof SignBlock ? SignBlock.designAt(minecraft.level, state, pos) : null;
         return Result.ok(described(new Fields().put("sign", design != null), design));
+    }
+
+    /** The block at a position a command names, from the player's where relative; null outside a world. */
+    @Nullable
+    static BlockPos blockAt(Position at) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (Minecraft.getInstance().level == null || player == null) {
+            return null;
+        }
+        BlockPos base = player.blockPosition();
+        Position block = at.resolve(base.getX(), base.getY(), base.getZ());
+        return BlockPos.containing(block.x(), block.y(), block.z());
     }
 
     /** A design's size, tubes, points, tube colors and backing put on fields, or a blank size for none. */
@@ -220,12 +230,10 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
 
     private static Result glow(Position at) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || minecraft.player == null) {
+        BlockPos pos = blockAt(at);
+        if (minecraft.level == null || pos == null) {
             return Result.error("no_world");
         }
-        BlockPos base = minecraft.player.blockPosition();
-        Position block = at.resolve(base.getX(), base.getY(), base.getZ());
-        BlockPos pos = BlockPos.containing(block.x(), block.y(), block.z());
         BlockState state = minecraft.level.getBlockState(pos);
         BlockPos anchor = state.getBlock() instanceof SignBlock ? SignBlock.anchorOf(state, pos) : pos;
         Design design = state.getBlock() instanceof SignBlock ? SignBlock.designAt(minecraft.level, state, pos) : null;
