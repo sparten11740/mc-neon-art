@@ -1,6 +1,6 @@
 # F18 Signs in survival
 
-Milestone: M3 · Status: todo · Depends on: F05, F17
+Milestone: M3 · Status: done · Depends on: F05, F17
 
 ## Why
 
@@ -11,36 +11,34 @@ else.
 
 ## What the player gets
 
-To be decided: this item is to think it through and pick a way with Jan before any of it is built.
+Picked with Jan on 2026-12-08: a sign costs its size, its tubes, its colors, its board and its effects, shown in the
+designer as it is drawn and taken from the inventory as Done saves.
 
-## Questions to answer
+- Size: the blank sign held covers the first block; each block more costs a copper ingot.
+- Tubes: a glass pane for each block of tube, all of a sign's tubes together, rounded up, whatever their thickness.
+- Colors: a dye for each color used, the dye nearest it.
+- Board: a black concrete for each block it covers.
+- Effects: a redstone dust for each tube that is not steady.
+- Anything may be drawn: the bill names what is missing, and Done waits until the player carries it.
+- An edit (F17) pays only for what it adds; what it takes away gives nothing back. A sign taken down drops with its
+  design, nothing lost. A saved design (F12) put on a blank sign pays in full.
+- Creative is free, and a game rule turns the costs off for a server. Every cost is checked on the server.
 
-- What a sign costs: by its size in blocks, its tubes (their length in glass), its colors (a dye each), its
-  thickness, its board, and later its effects (F09)?
-- Where it is paid: in the crafting grid (blank signs of each size, or blank signs joined into larger ones), at a
-  workstation that holds the materials and opens the designer, or from the inventory as Done saves.
-- What the designer allows before it is paid: everything, with Done refused and naming what is missing, or only the
-  sizes and swatches the player has the materials for.
-- Editing (F17) and copying (F12): pay only the difference? What does taking a sign down give back?
-- Recipes in the recipe book, unlocked as the materials are gathered; creative stays free; a game rule turns the
-  costs off for a server.
-- Every cost checked on the server, as the design already is.
+Built as F19 (the bill) and F20 (paying for a sign).
+
+## Weighed and left
+
+- Size alone, or tubes and colors alone: the one leaves a busy sign as cheap as an empty one, the other a huge sign
+  with one short tube.
+- A blank sign for each block: a 6 × 4 billboard would take 24 copper, 24 redstone and 24 glowstone dust, too dear.
+- A tube-bending workstation, or the crafting grid: a new block and screen on every node, or no way to charge for
+  tubes and colors.
+- Only what the player can pay for drawable: no planning a big sign before gathering for it.
+- Refunds for tubes taken away, or full price for every edit: bent glass does not unbend; editing should not punish.
+- Bold tubes costing more glass: a busier bill for little.
 
 ## Acceptance criteria
 
-- [ ] The options written up with their trade-offs, one picked with Jan and recorded here.
-- [ ] The picked way split into features with the next free numbers, each with its recipes, costs and play tests (a
+- [x] The options written up with their trade-offs, one picked with Jan and recorded here.
+- [x] The picked way split into features with the next free numbers, each with its recipes, costs and play tests (a
   survival player gathering, crafting and hanging a sign of each size).
-
-## Design
-
-Starting points, not decisions:
-
-- A sign's size from its item: 1 × 1 blank signs crafted as now, joined in the grid into larger ones; the size picker
-  stops at the item's size.
-- Tubes paid in glass by their length (a pane a block of tube, say) and a dye per color, taken as Done saves.
-- A bending bench that holds the materials and opens the designer, so nothing leaves the inventory unseen.
-
-## Tests
-
-Decided with the way picked.
