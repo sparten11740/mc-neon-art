@@ -1469,11 +1469,12 @@ const PINK_OPEN = {
   ],
 };
 // The layouts tried: the sign's own lights, one to a stretch of its tubes, then the light renderer's candidates, one
-// light through each block row at full brightness, and one along the edge between each pair of rows, by their count
-// of lights on a design.
+// light through each block row at full brightness, one along the edge between each pair of rows, one or two across
+// standing in for the sign's every cell (its box), and one upright through its middle doing so, by their count of
+// lights on a design.
 const LAYOUTS = {
   own: () => 8, middle: () => 1, low: () => 1, two: () => 2, four: () => 4, rows: (design) => design.height,
-  edges: (design) => Math.ceil(design.height / 2), box1: () => 1, box2: () => 2,
+  edges: (design) => Math.ceil(design.height / 2), box1: () => 1, box2: () => 2, boxv: () => 1,
 };
 const FAR = [8, 16, 32];
 
@@ -1609,14 +1610,14 @@ function billboardLine(report) {
 }
 
 // With Luminel, F10's billboard play test, for the light renderer's question whether area lights are needed: two 6×4
-// boards of eight parallel tubes, rows along one and columns up the other, and a lettering sign, each on its own
-// street at midnight, side by side 40 blocks apart, so none is in another's view, lit by its own eight lights and by
-// each of the renderer's candidates (one across the middle, one low, two at a quarter and three quarters at 0.6,
-// four at 0.25), one through each block row and one along the edge between each pair of rows at full brightness,
-// each taking the place of the sign's own (neonart:lights). Each layout casts its count of lights, Luminel's owners
-// say. The street is read near and from 8, 16 and 32 blocks, reported against the sign's own, and kept as
-// build/playtest/<node>/billboard.json for a person to judge with the screenshots: near for every layout, and from
-// 16 blocks.
+// boards of eight parallel tubes, rows along one and columns up the other, and a lettering sign, each on its own street
+// at midnight, side by side 40 blocks apart, so none is in another's view, lit by its own eight lights and by each of
+// the renderer's candidates (one across the middle, one low, two at a quarter and three quarters at 0.6, four at 0.25),
+// one through each block row and one along the edge between each pair of rows at full brightness, one or two across and
+// one upright standing in for the sign's every cell, each taking the place of the sign's own (neonart:lights). Each
+// layout casts its count of lights, Luminel's owners say. The street is read near and from 8, 16 and 32 blocks,
+// reported against the sign's own, and kept as build/playtest/<node>/billboard.json for a person to judge with the
+// screenshots: near for every layout, and from 16 blocks.
 function checkBillboard(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   must(node, "fly on");

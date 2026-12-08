@@ -156,11 +156,11 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.action("lights",
             (context, args) -> done(lights(args.position(AT), args.word(LAYOUT))))
             .arg(AT, ArgType.POSITION)
-            .keyword(LAYOUT, "own", "middle", "low", "two", "four", "rows", "edges", "box1", "box2")
+            .keyword(LAYOUT, "own", "middle", "low", "two", "four", "rows", "edges", "box1", "box2", "boxv")
             .help("lays the light of the Neon Sign hung at a block, by any of its cells, another way for a play test, "
                 + "or its own again: one light across the middle, one low, two at 0.6, four at 0.25, one through "
-                + "each block row, one along the edge between each pair of rows, or one or two standing in for "
-                + "every cell")
+                + "each block row, one along the edge between each pair of rows, or one or two across standing in "
+                + "for every cell, or one upright through the middle doing so")
             .field("layout", "the layout laid"));
     }
 

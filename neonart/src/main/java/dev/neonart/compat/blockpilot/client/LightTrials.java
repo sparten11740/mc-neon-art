@@ -28,9 +28,11 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * block rows, which stands in for both, as a light along a cell's edge does. Each stands in for its share of the game
  * light of the cells it crosses, as the sign's own lights do ({@link StandInShares}), in the first tube's color. Or,
  * standing in for every cell of the sign, its box ({@link SignLights#cellsOf}), each light for its share by length of
- * them all: one at mid height, or two at a quarter and three quarters, at full brightness. Laid between the signs and
- * the light renderer, so the sign's detail goes on as it does but for what is cast; its halo given way whole, as to its
- * own light drawn whole. The sign is cast afresh as a layout is set or cleared. Client main thread only.
+ * them all: one across at mid height, two across at a quarter and three quarters, or one upright through the tubes'
+ * middle from their lowest point to their highest, so it shines on what is above and below the sign from its ends, at
+ * full brightness. Laid between the signs and the light renderer, so the sign's detail goes on as it does but for what
+ * is cast; its halo given way whole, as to its own light drawn whole. The sign is cast afresh as a layout is set or
+ * cleared. Client main thread only.
  */
 final class LightTrials implements SignLights.Renderer {
     private static final Map<SignBlockEntity, Layout> TRIED = new WeakHashMap<>();
@@ -42,24 +44,27 @@ final class LightTrials implements SignLights.Renderer {
      * the tubes' height up.
      */
     enum Layout {
-        MIDDLE(1, 0, false, 0.5F),
-        LOW(1, 0, false, 1 / 6F),
-        TWO(0.6F, 0, false, 0.25F, 0.75F),
-        FOUR(0.25F, 0, false, 0.125F, 0.375F, 0.625F, 0.875F),
-        ROWS(1, 1, false),
-        EDGES(1, 2, false),
-        BOX1(1, 0, true, 0.5F),
-        BOX2(1, 0, true, 0.25F, 0.75F);
+        MIDDLE(1, 0, false, false, 0.5F),
+        LOW(1, 0, false, false, 1 / 6F),
+        TWO(0.6F, 0, false, false, 0.25F, 0.75F),
+        FOUR(0.25F, 0, false, false, 0.125F, 0.375F, 0.625F, 0.875F),
+        ROWS(1, 1, false, false),
+        EDGES(1, 2, false, false),
+        BOX1(1, 0, true, false, 0.5F),
+        BOX2(1, 0, true, false, 0.25F, 0.75F),
+        BOXV(1, 0, true, true);
 
         private final float intensity;
         private final int rowsEach;
         private final boolean boxed;
+        private final boolean upright;
         private final float[] heights;
 
-        Layout(float intensity, int rowsEach, boolean boxed, float... heights) {
+        Layout(float intensity, int rowsEach, boolean boxed, boolean upright, float... heights) {
             this.intensity = intensity;
             this.rowsEach = rowsEach;
             this.boxed = boxed;
+            this.upright = upright;
             this.heights = heights;
         }
 
@@ -145,6 +150,9 @@ final class LightTrials implements SignLights.Renderer {
         List<Segment> across = new ArrayList<>();
         for (float y : heights) {
             across.add(new Segment(left, y, right, y, color, across.size(), 1));
+        }
+        if (layout.upright) {
+            across.add(new Segment((left + right) / 2F, low, (left + right) / 2F, high, color, 0, 1));
         }
         List<Segment> shared = layout.boxed ? StandInShares.boxed(across) : StandInShares.shared(design, across);
         Direction facing = sign.getBlockState().getValue(SignBlock.FACING);
