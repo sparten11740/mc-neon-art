@@ -30,9 +30,21 @@ public record Building<T>(Design design, CompletableFuture<T> work, @Nullable T 
         if (was != null && was.design().equals(design)) {
             return new Building<>(design, was.work(), was.before());
         }
-        CompletableFuture<T> working = CompletableFuture.supplyAsync(() -> work.apply(design), executor)
+        return new Building<>(design, begun(design, work, executor, what), was == null ? null : was.latest());
+    }
+
+    /**
+     * The same design's work done again another way, as a mesh built coarser: begun on an executor, what was done last
+     * kept until it lands.
+     */
+    public static <T> Building<T> redo(Building<T> was, Function<Design, T> work, Executor executor, String what) {
+        return new Building<>(was.design(), begun(was.design(), work, executor, what), was.latest());
+    }
+
+    private static <T> CompletableFuture<T> begun(Design design, Function<Design, T> work, Executor executor,
+        String what) {
+        return CompletableFuture.supplyAsync(() -> work.apply(design), executor)
             .exceptionally(failure -> failed(what, failure));
-        return new Building<>(design, working, was == null ? null : was.latest());
     }
 
     @Nullable

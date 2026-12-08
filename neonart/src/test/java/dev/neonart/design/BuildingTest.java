@@ -54,6 +54,20 @@ class BuildingTest {
         assertEquals("other", next.latest());
     }
 
+    /** Work done again another way for the same design keeps what was done until it lands, then is kept itself. */
+    @Test
+    void workDoneAgainKeepsWhatWasDoneUntilItLands() {
+        Later later = new Later();
+        Building<String> first = Building.of(null, BAR, design -> "fine", later, "test");
+        later.runAll();
+        Building<String> again = Building.redo(first, design -> "coarse", later, "test");
+        assertEquals("fine", again.latest(), "the fine one until the coarse lands");
+        later.runAll();
+        assertEquals("coarse", again.latest());
+        assertSame(again.work(), Building.of(again, BAR, design -> "fine", later, "test").work(),
+            "asked again for the design, the work done again is kept");
+    }
+
     /** What was done before is let go once the new work has landed, as the design is next asked for. */
     @Test
     void whatWasDoneBeforeIsLetGoOnceTheWorkLands() {
