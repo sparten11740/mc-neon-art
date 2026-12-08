@@ -18,6 +18,33 @@ import org.junit.jupiter.api.Test;
 class LightFitTest {
     private static final int PINK = 0xFF2D95;
     private static final int BLUE = 0x2D6BFF;
+    private static final int GREEN = 0x2DFF6A;
+    private static final int WHITE = 0xFFE6C4;
+
+    /**
+     * Tubes along a sign's border, and one across a corner, are kept half a pixel inside it, so no light stands in for
+     * a block beyond the sign; one along the edge between its rows is left on it, standing in for both.
+     */
+    @Test
+    void lightsAreKeptHalfAPixelInsideTheBorderButNotOffInnerEdges() {
+        Design design = Design.blank(1, 2).withTubes(List.of(
+            Tube.open(PINK, List.of(Point.sharp(0, 0), Point.sharp(16, 0))),
+            Tube.open(BLUE, List.of(Point.sharp(16, 4), Point.sharp(16, 28))),
+            Tube.open(GREEN, List.of(Point.sharp(0, 24), Point.sharp(8, 32))),
+            Tube.open(WHITE, List.of(Point.sharp(2, 16), Point.sharp(14, 16)))));
+        for (Segment light : LightFit.fit(design)) {
+            for (float x : new float[] {light.x1(), light.x2()}) {
+                assertTrue(x >= 0.5F && x <= 15.5F, light + " within half a pixel of the sides");
+            }
+            for (float y : new float[] {light.y1(), light.y2()}) {
+                assertTrue(y >= 0.5F && y <= 31.5F, light + " within half a pixel of the top or bottom");
+            }
+        }
+        Segment middle = LightFit.fit(design).stream().filter(light -> light.color() == WHITE).findFirst()
+            .orElseThrow();
+        assertEquals(16, middle.y1(), 0, "the edge between the rows kept");
+        assertEquals(16, middle.y2(), 0);
+    }
 
     @Test
     void aStraightTubeIsOneLight() {
@@ -71,7 +98,7 @@ class LightFitTest {
         }
         List<Segment> lights = LightFit.fit(Design.blank(2, 1).withTubes(tubes));
         assertEquals(1, lights.size(), lights.toString());
-        assertEquals(0, Math.min(lights.get(0).x1(), lights.get(0).x2()), 1e-4);
+        assertEquals(LightFit.INSIDE, Math.min(lights.get(0).x1(), lights.get(0).x2()), 1e-4, "held off the border");
         assertEquals(28, Math.max(lights.get(0).x1(), lights.get(0).x2()), 1e-4);
     }
 

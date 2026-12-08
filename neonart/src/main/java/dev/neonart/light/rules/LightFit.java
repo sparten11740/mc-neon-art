@@ -13,7 +13,9 @@ import java.util.List;
  * pixels): each tube's path simplified to within half a block, its straight pieces of one color merged where they run
  * the same way close beside each other, the longest kept first, at most 8 for a sign (4 for a single block). Each
  * light keeps its color and its rank among its color's lights, longest first, so a light can be known by those
- * whatever the sign's other colors do.
+ * whatever the sign's other colors do. Every light is kept {@link #INSIDE} inside the sign's border, so it stands in
+ * for no block beyond the sign, a lamp or another sign there, as Luminel counts the blocks a light touches; the edges
+ * between the sign's own cells are not kept clear, so a light along one stands in for both.
  */
 public final class LightFit {
     /** The most lights a sign of more than one block casts. */
@@ -27,6 +29,8 @@ public final class LightFit {
     private static final double SAMPLED = 0.5;
     // How close beside each other, and how near end to end, two pieces lie to be merged, in pixels.
     private static final double BESIDE = 4;
+    /** How far inside the sign's border every light is kept, in pixels: twice what touches a block beyond it. */
+    public static final double INSIDE = 0.5;
     // How nearly two pieces run the same way to be merged: the cosine of 20 degrees.
     private static final double SAME_WAY = Math.cos(Math.toRadians(20));
 
@@ -70,12 +74,20 @@ public final class LightFit {
         merge(pieces);
         pieces.sort(Comparator.comparingDouble((Piece piece) -> -piece.length()));
         List<Segment> kept = new ArrayList<>();
+        double across = design.pixelsAcross() - INSIDE;
+        double up = design.pixelsUp() - INSIDE;
         for (Piece piece : pieces.subList(0, Math.min(most, pieces.size()))) {
             int rank = (int) kept.stream().filter(segment -> segment.color() == piece.color()).count();
-            kept.add(new Segment((float) piece.x1(), (float) piece.y1(), (float) piece.x2(), (float) piece.y2(),
-                piece.color(), rank, 1));
+            kept.add(new Segment(inside(piece.x1(), across), inside(piece.y1(), up), inside(piece.x2(), across),
+                inside(piece.y2(), up), piece.color(), rank, 1));
         }
         return StandInShares.shared(design, kept);
+    }
+
+    // A light's end held INSIDE the sign's border on one axis, to its far side given: the sign is convex, so a light
+    // whose ends are held is held all along.
+    private static float inside(double at, double far) {
+        return (float) Math.max(INSIDE, Math.min(far, at));
     }
 
     /** A straight piece being fitted, in a color, with its length and the way it runs worked out once. */
