@@ -968,6 +968,121 @@ function checkSignEdit(node) {
   must(node, "server time set noon");
 }
 
+// The shapes the shapes check places, in its boxes' order: every frame, then three symbols; and those that place more
+// tubes than one.
+const SHAPES_PLACED = ["rectangle", "rounded_rectangle", "double_rectangle", "circle", "oval", "hexagon", "diamond",
+  "octagon", "banner", "speech_bubble", "heart", "star", "arrow"];
+const SHAPE_TUBES = { double_rectangle: 2, arrow: 2 };
+
+/** The middle of a shape's cell in the open designer's shapes panel, x,y, as Neon Art's Blockpilot command says. */
+function shapeCell(node, name) {
+  const report = must(node, `neonart:shape ${name}`);
+  if (report.open !== true) {
+    throw new Error(`the shapes panel is shut, looking for the ${name}`);
+  }
+  return report.at;
+}
+
+/** Clicks one of the open designer's swatches, by its place in the palette, four to a row. */
+function clickSwatch(node, report, index) {
+  const [left, top] = report.palette.split(",").map(Number);
+  must(node, `click ${left + (index % 4) * report.step + 8},${top + Math.floor(index / 4) * report.step + 8}; wait 3t`);
+}
+
+/**
+ * Picks each of the shapes from the panel and drags its box on the open designer's 8 × 3 grid, 12 pixels a side, eight
+ * to a row from the top left, each in a swatch of its own (skipping blue), the arrow dragged leftward: what went
+ * otherwise than placed, and the arrow's head as placed.
+ */
+function placeShapes(node, sized) {
+  const missed = [];
+  let tubes = 0;
+  let arrowHead = "";
+  for (const [i, name] of SHAPES_PLACED.entries()) {
+    clickSwatch(node, sized, i < 10 ? i : i + 1);
+    clickButtons(node, "Shapes");
+    must(node, `click ${shapeCell(node, name)}; wait 3t`);
+    const [left, top] = [(i % 8) * 16, 48 - Math.floor(i / 8) * 16];
+    const box = name === "arrow" ? [[left + 12, top], [left, top - 12]] : [[left, top], [left + 12, top - 12]];
+    must(node, `drag left ${box.map((corner) => onGrid(sized, corner).join(",")).join(" ")} 10t; wait 3t`);
+    const shown = designer(node);
+    tubes += SHAPE_TUBES[name] ?? 1;
+    if (shown.tubes !== tubes || shown.holding !== name || shown.tool !== "shape") {
+      missed.push(`${name}: ${shown.tubes} tubes holding ${shown.holding} with ${shown.tool}`);
+    }
+    arrowHead = name === "arrow" ? shown.shape : arrowHead;
+  }
+  return { missed, tubes, arrowHead };
+}
+
+// The shapes panel (F06), at midnight on a white wall: a blank Neon Sign used in the air opens the designer, made 8 × 3
+// by the size picker. The Shapes button opens the panel over the grid, each shape a glowing picture in the next tube's
+// look, and the mouse resting on the heart says its name in the hint. Every frame, then the heart, the star and the
+// arrow, picked from the panel and placed by dragging a box, each in a swatch of its own, the arrow dragged leftward
+// so it points left; the arrow undone in one step and redone. In Edit, the rectangle and the heart selected and
+// recolored blue. Done saves every tube into the sign, which then hangs on the wall. Screenshotted with the panel open,
+// with the shapes placed, and hung.
+function checkShapes(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 88;
+  must(node, `server fill ${x - 8} ${y} ${row} ${x + 8} ${y + 5} ${row} minecraft:white_concrete; `
+    + "server time set midnight; server weather clear");
+  send(node, "?server clear @p");
+  must(node, `server give @p ${SIGN} 1; wait 5t; select 0`);
+  const opened = openDesigner(node, x, y, row);
+  if (opened.open !== true) {
+    expect(false, "a blank Neon Sign used in the air opens the designer", `not open ${opened.err ?? ""}`);
+    return;
+  }
+  clickButtons(node, "2 × 1");
+  const [pickerLeft, pickerTop, cell] = designer(node).picker.split(",").map(Number);
+  must(node, `click ${pickerLeft + 7.5 * cell},${pickerTop + 2.5 * cell}; wait 3t`);
+  const sized = designer(node);
+  clickButtons(node, "Shapes");
+  const panel = designer(node);
+  must(node, `cursor ${shapeCell(node, "heart")}; wait 3t`);
+  const named = designer(node);
+  screenshot(node, "shapes-panel");
+  must(node, "key press escape; wait 3t");
+  const shut = designer(node);
+  expect(sized.pixels === "128,48" && panel.shapes !== "" && named.said === "Heart" && shut.shapes === "",
+    "the Shapes button opens the panel over an 8 × 3 design, the hint naming the shape under the mouse, and Escape "
+      + "shuts it",
+    `${sized.pixels} pixels; the panel at ${panel.shapes || "none"}; the hint on the heart says "${named.said}"; `
+      + `after Escape the panel is ${shut.shapes ? "open" : "shut"}`);
+  const { missed, tubes, arrowHead } = placeShapes(node, sized);
+  const arrowTip = arrowHead.split(" ")[1] ?? "";
+  clickButtons(node, "Undo");
+  const undone = designer(node);
+  clickButtons(node, "Redo");
+  expect(missed.length === 0 && arrowTip.startsWith("64,") && undone.tubes === tubes - 2,
+    "every frame and three symbols are picked from the panel and placed by a dragged box, each its tubes, the arrow "
+      + "pointing the way it was dragged and undone in one step",
+    `${missed.join("; ") || `all ${SHAPES_PLACED.length} placed, ${tubes} tubes`}; the arrow's tip at ${arrowTip} `
+      + `(64 for the box's left); Undo leaves ${undone.tubes}`);
+  clickButtons(node, "Edit");
+  clickPixels(node, [[0, 42]]);
+  clickSwatch(node, sized, 10);
+  // The heart's tip, the bottom middle of the third box of the second row; the heart the twelfth tube.
+  clickPixels(node, [[38, 20]]);
+  const heart = designer(node);
+  clickSwatch(node, sized, 10);
+  screenshot(node, "shapes-placed");
+  clickButtons(node, "Done");
+  must(node, "wait 10t");
+  const saved = held(node);
+  const colors = (saved.colors ?? "").split(",");
+  expect(saved.tubes === tubes && heart.selected === 11 && colors[0] === "#2D6BFF" && colors[11] === "#2D6BFF"
+    && new Set(colors).size >= 12,
+  "in Edit the rectangle and the heart are selected and recolored blue, and Done saves every shape into the sign",
+  `the sign carries ${saved.tubes} tubes in ${new Set(colors).size} colors, the first ${colors[0]}, the twelfth `
+      + `${colors[11]} (tube ${heart.selected} selected on the heart)`);
+  must(node, `server tp @p ${x + 0.5} ${y} ${row + 3.5} 180 0; wait 5t; use ${x},${y + 1},${row}; wait 10t; `
+    + `server tp @p ${x + 0.5} ${y + 1} ${row + 8.5} 180 0; wait 40t`);
+  screenshot(node, "shapes-hung");
+  must(node, "server time set noon");
+}
+
 /** The creative inventory's tab with a label, paging on to find it; null where no page has it. */
 function creativeTab(node, label) {
   for (let page = 0; page < 8; page++) {
@@ -1029,6 +1144,7 @@ const CHECKS = {
   designer: { run: checkDesigner, about: "the designer draws a loop and a zigzag, undoes, redoes and saves them" },
   "designer-edit": { run: checkDesignerEdit, about: "the designer's size picker, editing tools, look and GUI scales" },
   "sign-edit": { run: checkSignEdit, about: "a hung sign sneak-used opens the designer, recolored, saved on the wall" },
+  shapes: { run: checkShapes, about: "the shapes panel; every frame and three symbols placed and recolored" },
   "sign-edge": { run: checkSignEdge, needs: "luminel",
     about: "with Luminel, a tube along the edge between a sign's rows stands in for both" },
   "sign-shared": { run: checkSignShared, needs: "luminel",

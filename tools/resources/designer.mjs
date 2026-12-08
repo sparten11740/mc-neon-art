@@ -7,6 +7,19 @@ const COLORS = {
   pink: "Pink", hot_pink: "Hot pink", uv: "UV",
 };
 
+// The ready shapes' names, each named after its Shape in DesignerScreen's keys.
+const SHAPES = {
+  rectangle: "Rectangle", rounded_rectangle: "Rounded rectangle", double_rectangle: "Double rectangle",
+  circle: "Circle", oval: "Oval", hexagon: "Hexagon", diamond: "Diamond", octagon: "Octagon", banner: "Banner",
+  speech_bubble: "Speech bubble", heart: "Heart", star: "Star", arrow: "Arrow", curved_arrow: "Curved arrow",
+  u_turn_arrow: "U-turn arrow", chevron: "Chevron", lightning_bolt: "Lightning bolt", crescent_moon: "Crescent moon",
+  sun: "Sun", music_note: "Music note", cocktail_glass: "Cocktail glass", coffee_cup: "Coffee cup",
+  beer_mug: "Beer mug", pizza_slice: "Pizza slice", eye: "Eye", smiley: "Smiley", sparkle: "Sparkle", cross: "Cross",
+  check: "Check mark", wave: "Wave", zigzag: "Zigzag", spiral: "Spiral", cloud: "Cloud", flame: "Flame", gem: "Gem",
+  crown: "Crown", skull: "Skull", straight_line: "Straight line", arc: "Arc", corner_bracket: "Corner bracket",
+  underline_swash: "Underline swash",
+};
+
 /** The designer's lang entries. */
 export function designerResources(out) {
   const key = `${out.modId}.designer`;
@@ -29,6 +42,8 @@ export function designerResources(out) {
     [`${key}.hint.draw`]: "Click to lay points, Shift for every pixel; right click or Enter finishes, Esc drops",
     [`${key}.hint.edit`]: "Click a tube to select it, drag its points, double-click one to bend it; Delete removes",
     [`${key}.hint.shape`]: "Drag a box to place the shape, Shift keeps proportions; arrows point the way you drag",
+    [`${key}.shapes`]: "Shapes",
     ...Object.fromEntries(Object.entries(COLORS).map(([name, words]) => [`${key}.color.${name}`, words])),
+    ...Object.fromEntries(Object.entries(SHAPES).map(([name, words]) => [`${key}.shape.${name}`, words])),
   });
 }

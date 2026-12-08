@@ -11,9 +11,12 @@ import dev.neonart.client.ClientPlatform;
 import dev.neonart.design.rules.Design;
 import dev.neonart.designer.client.DesignerScreen;
 import dev.neonart.designer.rules.Palette;
+import dev.neonart.designer.rules.ShapePicker;
 import dev.neonart.light.client.SignHalos;
+import dev.neonart.shapes.rules.Shape;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.Signs;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -29,7 +32,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * Neon Art's commands for Blockpilot, which plays the development client in the play tests: what the eye cannot tell
  * from a frame. {@code neonart:halos} says what the last frame wrote of the signs' halos over a light renderer's light,
  * so a play test can tell a halo giving way to its light from one stuck whole. {@code neonart:designer} says where the
- * open designer's grid and palette lie and what its editor holds, so a play test can click a design's pixels, and
+ * open designer's grid and palette lie and what its editor holds, so a play test can click a design's pixels,
+ * {@code neonart:shape} where a shape's cell lies in the open shapes panel, so it can pick one, and
  * {@code neonart:held} what design the sign in hand carries, as the server saved it, and {@code neonart:placed} the
  * design a hung sign holds, as the server sent it. Run on the client thread, as the halos are written and the screen
  * drawn. Entered by {@link dev.neonart.compat.Compat}'s client table where Blockpilot
@@ -38,6 +42,8 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     // The placed query's argument: a block of a hung sign.
     private static final String AT = "at";
+    // The shape query's argument: a shape's name.
+    private static final String NAME = "name";
 
     @Override
     public void accept(ClientPlatform platform) {
@@ -57,7 +63,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("pixels", "the design's size in pixels, across,up; pixels count up from its bottom left")
             .field("palette", "the first swatch's top left, x,y, the next a step on, four to a row")
             .field("step", "the step from one swatch to the next")
-            .field("tool", "draw or edit")
+            .field("tool", "draw, edit or shape")
             .field("tubes", "the design's tubes")
             .field("points", "the design's points")
             .field("drawing", "the points of the tube being drawn")
@@ -71,7 +77,15 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("hint", "the tool's hint: rows,widest,top")
             .field("title", "the title's span and the room between the buttons: left,right,from,to, the span 0,0 "
                 + "where it is left out")
-            .field("fixed", "whether the design's size is fixed, as a placed sign's is"));
+            .field("fixed", "whether the design's size is fixed, as a placed sign's is")
+            .field("holding", "the shape in hand, as the shape tool places it")
+            .field("shapes", "the shapes panel's top left and cell, x,y,cell, while it is open")
+            .field("said", "the hint's words as last drawn: the tool's, a swatch's or a shape's under the mouse"));
+        BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("shape", (context, args) -> shape(args.word(NAME)))
+            .arg(NAME, ArgType.WORD)
+            .help("where a shape's cell lies in the open designer's shapes panel, by its name, as heart or arc")
+            .field("open", "whether the shapes panel is open")
+            .field("at", "the middle of the shape's cell, x,y, GUI-scaled, while the panel is open"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("held", (context, args) -> held())
             .help("the design the Neon Sign in the main hand carries")
             .field("sign", "whether a Neon Sign is in the main hand")
@@ -107,7 +121,24 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("drawing", report.drawing()).put("selected", report.selected()).put("shape", report.selectedPoints())
             .put("color", report.color()).put("hex", report.hex()).put("thickness", report.thickness())
             .put("backing", report.backing()).put("picker", report.picker()).put("hint", report.hint())
-            .put("title", report.title()).put("fixed", report.sizeFixed()));
+            .put("title", report.title()).put("fixed", report.sizeFixed()).put("holding", report.holding())
+            .put("shapes", report.shapes()).put("said", report.said()));
+    }
+
+    private static Result shape(String name) {
+        Optional<Shape> shape = Arrays.stream(Shape.values()).filter(each -> each.name().equalsIgnoreCase(name))
+            .findFirst();
+        if (shape.isEmpty()) {
+            return Result.error("no_such_shape");
+        }
+        Optional<ShapePicker> open = DesignerScreen.shapesPanel();
+        return Result.ok(open.map(panel -> new Fields().put("open", true).put("at", middle(panel, shape.get())))
+            .orElseGet(() -> new Fields().put("open", false)));
+    }
+
+    // The middle of a shape's cell in the shapes panel, x,y.
+    private static String middle(ShapePicker panel, Shape shape) {
+        return (panel.cellLeft(shape) + panel.cell() / 2) + "," + (panel.cellTop(shape) + panel.cell() / 2);
     }
 
     private static Result held() {

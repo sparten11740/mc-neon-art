@@ -16,9 +16,12 @@ import dev.neonart.designer.rules.Grid;
 import dev.neonart.designer.rules.Palette;
 import dev.neonart.designer.rules.Palette.Swatch;
 import dev.neonart.designer.rules.Raster;
+import dev.neonart.designer.rules.ShapeIcons;
+import dev.neonart.designer.rules.ShapePicker;
 import dev.neonart.designer.rules.SizePicker;
 import dev.neonart.net.DesignPackets.EditHeldSign;
 import dev.neonart.net.DesignPackets.EditPlacedSign;
+import dev.neonart.shapes.rules.Shape;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
@@ -50,7 +53,8 @@ import net.minecraft.client.input.MouseButtonEvent;
  * The designer (docs/backlog/05-designer.md), opened by a Neon Sign used in the air, or on a block while blank: the
  * design's grid in the middle, painted as it looks lit ({@link Raster}, uploaded by {@link DesignerTexture}), its
  * blocks and snapping lines over it; the size picker and undo, redo and clear along the top; the tools, thicknesses
- * and backing down the left; the palette and a hex color down the right; Done and Cancel at the bottom, with a hint
+ * and backing down the left; the palette, a hex color and the shapes down the right, the shapes panel opening over the
+ * grid ({@link ShapePicker}, its pictures painted by {@link ShapeIcons}); Done and Cancel at the bottom, with a hint
  * of what the tool does. The mouse and keys go through {@link Gestures}, the same on every version; only the screen's
  * own calls differ, in {@code //? if} blocks. Nothing reaches the server before Done, which sends the design for the
  * sign in that hand ({@link EditHeldSign}) where it changed.
@@ -68,6 +72,8 @@ public final class DesignerScreen extends Screen {
     private static final int PALETTE = SWATCHES_ACROSS * (SWATCH + GAP) - GAP;
     // The size picker's cells, the hint's line, and how near a point a click finds it, in the screen's units.
     private static final int PICKER_CELL = 12;
+    // The largest side of a cell of the shapes panel, in the screen's units.
+    private static final int SHAPE_CELL = 24;
     private static final int HINT = 12;
     private static final double REACH = 6;
     // What the screen draws in, as ARGB.
@@ -98,6 +104,14 @@ public final class DesignerScreen extends Screen {
     private final Gestures gestures;
     private final Raster raster;
     private final DesignerTexture texture = new DesignerTexture("designer");
+    private final DesignerTexture icons = new DesignerTexture("shapes");
+    // The look the shapes panel's pictures were painted in, uploaded; null until the panel first shows.
+    @Nullable
+    private Look iconsLook;
+    // Whether the shapes panel is open.
+    private boolean shapesOpen;
+    // The hint's words as last drawn, for the play tests.
+    private String hintSaid = "";
     private final Map<Tool, Button> tools = new EnumMap<>(Tool.class);
     private final Map<Thickness, Button> thicknesses = new EnumMap<>(Thickness.class);
     // The design the picture shows, uploaded; null until the first frame uploads it.
@@ -127,6 +141,10 @@ public final class DesignerScreen extends Screen {
         raster = Raster.of(opened);
     }
 
+    /** A look the next tube is drawn in, as the shapes panel's pictures show it. */
+    private record Look(int color, Thickness thickness) {
+    }
+
     /**
      * What a play test reads of the designer open now, the screen's units GUI-scaled: the screen's size, the grid's
      * top left corner and the units a pixel takes, the design's size in pixels, the first swatch's top left and the
@@ -134,12 +152,13 @@ public final class DesignerScreen extends Screen {
      * and its points (x,y each, ~ after a smooth one), the color, the hex field's text, the thickness and backing,
      * the size picker's top left and cell (x,y,cell) while it is open, the hint's rows, widest line and top
      * (rows,widest,top), the title's span and the room for it between the buttons (left,right,from,to; the span 0,0
-     * where it is left out), and whether the size is fixed, as a placed sign's is.
+     * where it is left out), whether the size is fixed, as a placed sign's is, the shape in hand, the shapes panel's
+     * top left and cell (x,y,cell) while it is open, and the hint's words as last drawn.
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
         int selected, String selectedPoints, String color, String hex, String thickness, String backing,
-        String picker, String hint, String title, boolean sizeFixed) {
+        String picker, String hint, String title, boolean sizeFixed, String holding, String shapes, String said) {
     }
 
     /** How many of the designer's textures are made and not yet let go: none once every designer has closed. */
@@ -166,7 +185,14 @@ public final class DesignerScreen extends Screen {
             editor.thickness().name().toLowerCase(Locale.ROOT),
             editor.design().backing().name().toLowerCase(Locale.ROOT), picker == null ? ""
                 : picker.left() + "," + picker.top() + "," + picker.cell(), showing.hintReport(),
-            showing.titleReport(), showing.sizeFixed));
+            showing.titleReport(), showing.sizeFixed, editor.shape().name().toLowerCase(Locale.ROOT),
+            showing.shapesShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.cell()).orElse(""),
+            showing.hintSaid));
+    }
+
+    /** The shapes panel of the designer open now, for a play test to find a shape's cell; none while it is shut. */
+    public static Optional<ShapePicker> shapesPanel() {
+        return showing == null ? Optional.empty() : showing.shapesShown();
     }
 
     /** Opens the designer for the sign in a hand, carrying a design or blank, sending Done's design through that. */
@@ -224,6 +250,8 @@ public final class DesignerScreen extends Screen {
         hex.setMaxLength(7);
         hex.setValue(Palette.hex(gestures.editor().color()));
         hex.setResponder(this::typedHex);
+        tools.put(Tool.SHAPE, addRenderableWidget(button(label("shapes"), this::toggleShapes, paletteLeft,
+            hexTop + 16 + PAD, PALETTE)));
         int bottom = height - PAD - BUTTON_HEIGHT;
         addRenderableWidget(button(label("done"), this::done, width / 2 - 72, bottom, 70));
         addRenderableWidget(button(label("cancel"), this::onClose, width / 2 + 2, bottom, 70));
@@ -284,11 +312,22 @@ public final class DesignerScreen extends Screen {
 
     /** Where the design's grid lies now: in the room between the columns, as large as fits. */
     private Grid grid() {
-        int left = PAD + SIDE + PAD;
-        int top = PAD + BUTTON_HEIGHT + PAD;
-        int right = width - PAD - PALETTE - PAD;
-        int bottom = height - PAD - BUTTON_HEIGHT - HINT * hintRows - PAD;
-        return Grid.fit(gestures.editor().design(), left, top, right - left, bottom - top);
+        int[] room = room();
+        return Grid.fit(gestures.editor().design(), room[0], room[1], room[2] - room[0], room[3] - room[1]);
+    }
+
+    // The room between the columns, under the top row and over the hint, as left, top, right, bottom: the grid's, and
+    // the shapes panel's over it.
+    private int[] room() {
+        return new int[] {PAD + SIDE + PAD, PAD + BUTTON_HEIGHT + PAD, width - PAD - PALETTE - PAD,
+            height - PAD - BUTTON_HEIGHT - HINT * hintRows - PAD};
+    }
+
+    // The shapes panel while it is open: over the grid's room against the palette's column, as large as fits.
+    private Optional<ShapePicker> shapesShown() {
+        int[] room = room();
+        return shapesOpen ? Optional.of(ShapePicker.fit(room[0], room[1], room[2], room[3], SHAPE_CELL))
+            : Optional.empty();
     }
 
     // A change made by a button, the hex color or the size picker, rather than on the grid.
@@ -296,7 +335,13 @@ public final class DesignerScreen extends Screen {
         gestures.set(changed);
     }
 
+    private void toggleShapes() {
+        shapesOpen = !shapesOpen;
+        picker = null;
+    }
+
     private void togglePicker() {
+        shapesOpen = false;
         picker = picker != null || sizeFixed ? null
             : new SizePicker(sizeButton.getX(), sizeButton.getY() + BUTTON_HEIGHT + GAP, PICKER_CELL);
     }
@@ -337,6 +382,8 @@ public final class DesignerScreen extends Screen {
             closing.apply(Optional.ofNullable(saved)).ifPresent(server);
         }
         texture.release();
+        icons.release();
+        iconsLook = null;
         showing = showing == this ? null : showing;
         super.removed();
     }
@@ -388,8 +435,12 @@ public final class DesignerScreen extends Screen {
         chosen(graphics, tools.get(editor.tool()));
         chosen(graphics, thicknesses.get(editor.thickness()));
         Swatch hovered = drawPalette(graphics, editor.color(), mouseX, mouseY);
-        Component hint = hovered != null ? Component.translatable(KEY + "color." + hovered.name())
+        Optional<ShapePicker> shapes = shapesShown();
+        Shape hoveredShape = shapes.flatMap(panel -> panel.shapeAt(mouseX, mouseY)).orElse(null);
+        Component hint = hoveredShape != null ? label("shape." + hoveredShape.name())
+            : hovered != null && shapes.isEmpty() ? Component.translatable(KEY + "color." + hovered.name())
             .append(" " + Palette.hex(hovered.rgb())) : toolHint(editor.tool());
+        hintSaid = hint.getString();
         List<FormattedCharSequence> lines = hintLines(hint);
         for (int i = 0; i < lines.size(); i++) {
             graphics.drawString(font, lines.get(i), width / 2 - font.width(lines.get(i)) / 2,
@@ -401,6 +452,29 @@ public final class DesignerScreen extends Screen {
         }
         if (picker != null) {
             drawPicker(graphics, mouseX, mouseY);
+        }
+        shapes.ifPresent(panel -> drawShapes(graphics, panel, editor, hoveredShape));
+    }
+
+    // The shapes panel over the grid: each shape's picture in the next tube's look, painted again where the look
+    // changed; the shape in hand outlined while the shape tool is, and the one under the mouse lit round.
+    private void drawShapes(GuiGraphics graphics, ShapePicker panel, Editor editor, @Nullable Shape hovered) {
+        Look look = new Look(editor.color(), editor.thickness());
+        if (!look.equals(iconsLook)) {
+            icons.upload(ShapeIcons.of(look.color(), look.thickness()));
+            iconsLook = look;
+        }
+        graphics.fill(panel.left() - 2, panel.top() - 2, panel.left() + panel.width() + 2,
+            panel.top() + panel.height() + 2, FRAME);
+        Shape held = editor.tool() == Tool.SHAPE ? editor.shape() : null;
+        for (Shape shape : Shape.values()) {
+            int x = panel.cellLeft(shape);
+            int y = panel.cellTop(shape);
+            icons.draw(graphics, x + 1, y + 1, panel.cell() - 2, panel.cell() - 2, ShapeIcons.u(shape),
+                ShapeIcons.v(shape), ShapeIcons.SIDE, ShapeIcons.SIDE);
+            if (shape == hovered || shape == held) {
+                outline(graphics, x, y, x + panel.cell(), y + panel.cell(), shape == hovered ? PICKED : CHOSEN);
+            }
         }
     }
 
@@ -505,8 +579,15 @@ public final class DesignerScreen extends Screen {
         graphics.fill(x1 - 1, y0 + 1, x1, y1 - 1, argb);
     }
 
-    // A press the buttons and hex field did not take: the size picker's, a swatch's, or the grid's.
+    // A press the buttons and hex field did not take: the size picker's or the shapes panel's while either is open,
+    // closing it, a swatch's, or the grid's.
     private boolean pressed(double x, double y, int button, boolean shift) {
+        if (shapesOpen) {
+            shapesShown().flatMap(panel -> panel.shapeAt(x, y))
+                .ifPresent(shape -> edit(gestures.editor().holding(shape)));
+            shapesOpen = false;
+            return true;
+        }
         if (picker != null) {
             picker.sizeAt(x, y).ifPresent(size -> edit(gestures.editor().resized(size.width(), size.height())));
             picker = null;
@@ -544,8 +625,9 @@ public final class DesignerScreen extends Screen {
         if (hex.isFocused()) {
             return false;
         }
-        if (key == InputConstants.KEY_ESCAPE && picker != null) {
+        if (key == InputConstants.KEY_ESCAPE && (picker != null || shapesOpen)) {
             picker = null;
+            shapesOpen = false;
             return true;
         }
         Optional<Key> gesture = Gestures.keyOf(named(key), typed, shortcut, shift);
@@ -586,7 +668,7 @@ public final class DesignerScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (picker == null && super.mouseClicked(event, doubleClick)) {
+        if (picker == null && !shapesOpen && super.mouseClicked(event, doubleClick)) {
             return true;
         }
         return pressed(event.x(), event.y(), event.button(), event.hasShiftDown());
@@ -619,7 +701,7 @@ public final class DesignerScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (picker == null && super.mouseClicked(mouseX, mouseY, button)) {
+        if (picker == null && !shapesOpen && super.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }
         return pressed(mouseX, mouseY, button, hasShiftDown());
