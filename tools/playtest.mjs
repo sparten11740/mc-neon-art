@@ -653,9 +653,11 @@ function onGrid(report, [px, py]) {
 /** Clicks the designer's buttons by their labels, each in turn. */
 function clickButtons(node, ...labels) {
   for (const label of labels) {
-    const button = (must(node, "screen").rows ?? []).find((row) => row.kind === "button" && row.label === label);
+    const rows = must(node, "screen").rows ?? [];
+    const button = rows.find((row) => row.kind === "button" && row.label === label);
     if (!button) {
-      throw new Error(`no ${label} button on the screen`);
+      const shown = rows.filter((row) => row.kind === "button").map((row) => row.label).join(", ");
+      throw new Error(`no ${label} button on the screen, which shows ${shown || "none"}`);
     }
     must(node, `click ${button.key}; wait 3t`);
   }
@@ -708,12 +710,15 @@ function checkDesigner(node) {
   "a loop and a zigzag drawn, undone and redone, are saved into the sign by Done, in their colors",
   `${looped.tubes} tube of ${looped.points} points closed, ${zigzag.tubes} tubes with the zigzag in `
       + `${zigzag.color}, ${undone.tubes} once undone; the sign carries ${saved.tubes} tubes in ${saved.colors}`);
-  must(node, "server tick freeze; wait 5t; mouse click right; wait 10t");
+  // Each open aims straight up again: the cursor's moves on the designer can turn the camera as the screen closes.
+  must(node, "server tick freeze; wait 5t");
+  openDesigner(node, x, y, row);
   clickButtons(node, "Draw");
   clickPixels(node, [[4, 2], [8, 2]]);
   must(node, "key press enter; wait 3t");
   clickButtons(node, "Done");
-  must(node, "wait 20t; mouse click right; wait 10t");
+  must(node, "wait 20t");
+  openDesigner(node, x, y, row);
   clickButtons(node, "Draw");
   clickPixels(node, [[4, 14], [8, 14]]);
   must(node, "key press enter; wait 3t");
