@@ -36,9 +36,10 @@ import net.minecraft.world.level.GameType;
  * Paying for a sign on the server (docs/backlog/20-paying-for-signs.md), as a make-believe player's edits reach the
  * packets' handlers: Done takes a held sign's bill from the inventory, or with anything missing takes nothing and saves
  * nothing; it designs one sign of a stack, in either hand, the rest given back, or dropped where the inventory is full;
- * an edit of a placed sign gives back what it takes away, dropped where the inventory is full; creative pays nothing; a
- * name that is no item's is neither put away nor dropped, rather than looping. The game rule is played
- * (tools/playtest.mjs), as it is the whole server's and tests run side by side.
+ * an edit of a placed sign, or of a held one, pays what it adds and gives back what it takes away, dropped where the
+ * inventory is full; creative pays nothing and is given nothing; a name that is no item's is neither put away nor
+ * dropped, rather than looping. The game rule is played (tools/playtest.mjs), as it is the whole server's and tests run
+ * side by side.
  */
 final class PaymentGameTests {
     private static final int PINK = 0xFF2D95;
@@ -66,6 +67,9 @@ final class PaymentGameTests {
         tests.put("an edit of a placed sign gives back what it takes away", PaymentGameTests::placedGivesBack);
         tests.put("what an edit gives back is dropped where the inventory is full", PaymentGameTests::givenBackDropped);
         tests.put("creative pays nothing", PaymentGameTests::creativeFree);
+        tests.put("a held sign's edit pays what it adds and gives back what it takes away",
+            PaymentGameTests::heldPaysTheDifference);
+        tests.put("creative is given nothing back", PaymentGameTests::creativeGivenNothing);
         tests.put("a name that is no item's is put away and dropped as nothing", PaymentGameTests::noItem);
         return tests;
     }
@@ -217,6 +221,44 @@ final class PaymentGameTests {
         Outcome was = send(player, InteractionHand.MAIN_HAND, DRAWN);
         check(was == Outcome.SAVED, "the edit should be saved, not " + was);
         check(DRAWN.equals(player.getMainHandItem().get(Signs.designComponent())), "the sign took no design");
+        helper.succeed();
+    }
+
+    /**
+     * A held sign carrying the pink tube, a second drawn beside it: what it adds taken, the first tube's bill not paid
+     * again; the second taken away again: what it took given back.
+     */
+    private static void heldPaysTheDifference(GameTestHelper helper) {
+        ItemStack held = Signs.stackOf(DRAWN);
+        ServerPlayer player = holding(helper, GameType.SURVIVAL, InteractionHand.MAIN_HAND, held,
+            Map.of(Bill.COPPER, 8, Bill.GLASS, 8, MAGENTA, 8));
+        Design twice = DRAWN.withTube(Tube.open(PINK, List.of(Point.sharp(4, 4), Point.sharp(28, 4))));
+        Bill added = Bill.of(twice).minus(Bill.of(DRAWN));
+        Map<String, Integer> before = Map.of(Bill.COPPER, carried(player, Bill.COPPER), Bill.GLASS,
+            carried(player, Bill.GLASS), MAGENTA, carried(player, MAGENTA));
+        Outcome was = send(player, InteractionHand.MAIN_HAND, twice);
+        check(was == Outcome.SAVED, "the tube added should be saved, not " + was);
+        check(!added.isEmpty(), "a second tube should add to the bill");
+        before.forEach((item, count) -> check(carried(player, item) == count - added.count(item), "the player carries "
+            + carried(player, item) + " " + item + ", not " + (count - added.count(item))));
+        // The last saved edit forgotten, so the next is not too soon.
+        DesignPackets.forget(player);
+        Outcome undone = send(player, InteractionHand.MAIN_HAND, DRAWN);
+        check(undone == Outcome.SAVED, "the tube taken away should be saved, not " + undone);
+        before.forEach((item, count) -> check(carried(player, item) == count, "given back, the player carries "
+            + carried(player, item) + " " + item + ", not " + count));
+        helper.succeed();
+    }
+
+    /** A creative player taking the tube off a held sign: nothing given back, as nothing was taken. */
+    private static void creativeGivenNothing(GameTestHelper helper) {
+        ServerPlayer player = holding(helper, GameType.CREATIVE, InteractionHand.MAIN_HAND, Signs.stackOf(DRAWN),
+            Map.of());
+        Outcome was = send(player, InteractionHand.MAIN_HAND, Design.blank(2, 1));
+        check(was == Outcome.SAVED, "the edit should be saved, not " + was);
+        check(Bill.ITEMS.stream().allMatch(item -> carried(player, item) == 0), "a creative player was given "
+            + Bill.ITEMS.stream().filter(item -> carried(player, item) > 0).toList());
+        check(dropped(player, stack -> true) == 0, "nothing should be dropped");
         helper.succeed();
     }
 
