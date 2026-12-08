@@ -1,0 +1,227 @@
+package dev.neonart.designer.rules;
+
+import dev.neonart.design.rules.Backing;
+import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.Limits;
+import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Tube;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * What the designer holds: the design and its history, the tool in hand, the tube being drawn (its points so far, none
+ * while none is), the tube selected, and the look the next tube is drawn with, which a selected tube shows. Each
+ * action gives the next state, leaving this one as it was; one the design or the limits do not allow gives this one
+ * back. Every change to the design can be undone, and only a whole tube is: the points of one being drawn are not
+ * kept until it is done.
+ */
+public record Editor(History history, Tool tool, List<Point> drawing, int selected, int color, Thickness thickness) {
+    /** What a click on the grid does. */
+    public enum Tool {
+        /** Lays a tube's points, one by one. */
+        DRAW,
+        /** Selects a tube, drags its points and switches them between smooth and sharp. */
+        EDIT
+    }
+
+    /** The selection where no tube is selected. */
+    public static final int NONE = -1;
+    /** The pixels a point snaps to every so many of, unless snapped finely, to every one. */
+    public static final int SNAP = 4;
+
+    public Editor {
+        drawing = List.copyOf(drawing);
+    }
+
+    /** An editor holding a design, drawing, nothing drawn or selected, the next tube warm white and regular. */
+    public static Editor of(Design design) {
+        return new Editor(History.of(design), Tool.DRAW, List.of(), NONE, Palette.FIRST, Thickness.REGULAR);
+    }
+
+    /** Another tool in hand: a tube being drawn finished first, as Enter would. */
+    public Editor using(Tool newTool) {
+        Editor done = finished();
+        return new Editor(done.history, newTool, List.of(), done.selected, done.color, done.thickness);
+    }
+
+    /** The design held now. */
+    public Design design() {
+        return history.now();
+    }
+
+    /** Whether a tube is being drawn. */
+    public boolean isDrawing() {
+        return !drawing.isEmpty();
+    }
+
+    /**
+     * A point on a design's grid nearest a place on it, in pixels: on every {@link #SNAP}th pixel, or on every pixel
+     * when fine, within the grid, sharp.
+     */
+    public static Point snapped(Design design, double x, double y, boolean fine) {
+        int step = fine ? 1 : SNAP;
+        return Point.sharp(onGrid(x, step, design.pixelsAcross()), onGrid(y, step, design.pixelsUp()));
+    }
+
+    private static int onGrid(double at, int step, int most) {
+        return Math.max(0, Math.min(most, (int) Math.round(at / step) * step));
+    }
+
+    /**
+     * The next point of the tube being drawn, or the first of a new one, which leaves the tube selected unselected: on
+     * the first point of three or more, it closes the tube into a loop; on the last, or past the most a tube or the
+     * design holds, it is not laid; the most a tube holds laid finishes it.
+     */
+    public Editor laid(Point point) {
+        if (!drawing.isEmpty() && samePlace(point, drawing.get(drawing.size() - 1))) {
+            return this;
+        }
+        if (drawing.size() >= Limits.MIN_LOOP_POINTS && samePlace(point, drawing.get(0))) {
+            return done(new Tube(drawing, true, color, thickness, Effect.STEADY));
+        }
+        if (drawing.size() >= 2 && samePlace(point, drawing.get(0))) {
+            return this;
+        }
+        List<Point> more = new ArrayList<>(drawing);
+        more.add(point);
+        if (design().pointCount() + more.size() > Limits.MAX_POINTS || design().tubes().size() >= Limits.MAX_TUBES) {
+            return this;
+        }
+        Editor next = new Editor(history, tool, more, drawing.isEmpty() ? NONE : selected, color, thickness);
+        return more.size() == Limits.MAX_TUBE_POINTS ? next.finished() : next;
+    }
+
+    /** The tube being drawn finished open, where it has two points or more, selected; dropped where it has fewer. */
+    public Editor finished() {
+        if (drawing.size() < Limits.MIN_TUBE_POINTS) {
+            return dropped();
+        }
+        return done(new Tube(drawing, false, color, thickness, Effect.STEADY));
+    }
+
+    /** The tube being drawn dropped, the design as it was. */
+    public Editor dropped() {
+        return new Editor(history, tool, List.of(), selected, color, thickness);
+    }
+
+    private Editor done(Tube tube) {
+        if (!design().hasRoomFor(tube)) {
+            return dropped();
+        }
+        Design drawn = design().withTube(tube);
+        return new Editor(history.then(drawn), tool, List.of(), drawn.tubes().size() - 1, color, thickness);
+    }
+
+    /** A tube selected, its look now the next tube's; none where the index is no tube's. Drops a tube being drawn. */
+    public Editor selecting(int tube) {
+        if (tube < 0 || tube >= design().tubes().size()) {
+            return new Editor(history, tool, List.of(), NONE, color, thickness);
+        }
+        Tube chosen = design().tubes().get(tube);
+        return new Editor(history, tool, List.of(), tube, chosen.color(), chosen.thickness());
+    }
+
+    /**
+     * A tube's point moved, the tube selected: a change of its own, or, amending, more of the move before, as a drag
+     * goes on once its first move changed the design, so the whole drag is undone at once. A point moved onto its
+     * neighbor merges with it; a move that would leave a tube too few points is not made.
+     */
+    public Editor moved(int tube, int point, Point to, boolean amending) {
+        Tube moving = design().tubes().get(tube);
+        List<Point> points = new ArrayList<>(moving.points());
+        points.set(point, points.get(point).movedTo(to.x(), to.y()));
+        List<Point> kept = Tube.withoutRepeats(points, moving.closed());
+        if (kept.size() < (moving.closed() ? Limits.MIN_LOOP_POINTS : Limits.MIN_TUBE_POINTS)) {
+            return this;
+        }
+        Design changed = withTube(tube, moving.withPoints(kept));
+        return new Editor(amending ? history.amended(changed) : history.then(changed), tool, List.of(), tube, color,
+            thickness);
+    }
+
+    /** A tube's point switched between smooth and sharp. */
+    public Editor toggled(int tube, int point) {
+        Tube switching = design().tubes().get(tube);
+        List<Point> points = new ArrayList<>(switching.points());
+        Point was = points.get(point);
+        points.set(point, was.withSharp(!was.sharp()));
+        return changed(withTube(tube, switching.withPoints(points)), tube);
+    }
+
+    /** The selected tube taken away, none selected after; nothing where none is selected. */
+    public Editor deleted() {
+        if (selected == NONE) {
+            return this;
+        }
+        List<Tube> left = new ArrayList<>(design().tubes());
+        left.remove(selected);
+        return changed(design().withTubes(left), NONE);
+    }
+
+    /** The next tube's color, the one being drawn's, or, where none is, the selected tube's too. */
+    public Editor colored(int rgb) {
+        Editor next = new Editor(history, tool, drawing, selected, rgb & 0xFFFFFF, thickness);
+        return selected == NONE || isDrawing() ? next
+            : next.changed(withTube(selected, selectedTube().withColor(rgb & 0xFFFFFF)), selected);
+    }
+
+    /** The next tube's thickness, the one being drawn's, or, where none is, the selected tube's too. */
+    public Editor thickened(Thickness newThickness) {
+        Editor next = new Editor(history, tool, drawing, selected, color, newThickness);
+        return selected == NONE || isDrawing() ? next
+            : next.changed(withTube(selected, selectedTube().withThickness(newThickness)), selected);
+    }
+
+    /** The design with a backing, or without. */
+    public Editor backed(Backing backing) {
+        return changed(design().withBacking(backing), selected);
+    }
+
+    /** The design at another size, keeping the tubes that still fit; nothing at a size past the limits. */
+    public Editor resized(int width, int height) {
+        if (!Limits.sizeFits(width, height)) {
+            return this;
+        }
+        return changed(design().resized(width, height), NONE);
+    }
+
+    /** Every tube taken away, the size and backing kept. */
+    public Editor cleared() {
+        return changed(Design.blank(design().width(), design().height()).withBacking(design().backing()), NONE);
+    }
+
+    /** The design before the last change, a tube being drawn dropped. */
+    public Editor undone() {
+        return afterHistory(history.undone());
+    }
+
+    /** The design last undone, a tube being drawn dropped. */
+    public Editor redone() {
+        return afterHistory(history.redone());
+    }
+
+    private Editor afterHistory(History moved) {
+        int kept = selected < moved.now().tubes().size() ? selected : NONE;
+        return new Editor(moved, tool, List.of(), kept, color, thickness);
+    }
+
+    private Tube selectedTube() {
+        return design().tubes().get(selected);
+    }
+
+    private Design withTube(int index, Tube tube) {
+        List<Tube> tubes = new ArrayList<>(design().tubes());
+        tubes.set(index, tube);
+        return design().withTubes(tubes);
+    }
+
+    private Editor changed(Design design, int newSelected) {
+        return new Editor(history.then(design), tool, List.of(), newSelected, color, thickness);
+    }
+
+    private static boolean samePlace(Point a, Point b) {
+        return a.x() == b.x() && a.y() == b.y();
+    }
+}

@@ -1,0 +1,160 @@
+package dev.neonart.designer.rules;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.neonart.design.rules.Backing;
+import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Limits;
+import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Tube;
+import dev.neonart.designer.rules.Editor.Tool;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** Each of the designer's actions, what it does to the design and the editor, and that it is undone and redone. */
+class EditorTest {
+    private static final int BLUE = 0x2D6BFF;
+    private static final int RED = 0xFF2A2A;
+    private static final Design BLANK = Design.blank(2, 2);
+
+    private static Editor drawn(Editor editor, int... xy) {
+        Editor next = editor;
+        for (int i = 0; i < xy.length; i += 2) {
+            next = next.laid(Point.sharp(xy[i], xy[i + 1]));
+        }
+        return next;
+    }
+
+    @Test
+    void pointsLaidAndFinishedAreAnOpenTubeSelected() {
+        Editor editor = drawn(Editor.of(BLANK), 4, 4, 28, 4, 16, 24).finished();
+        Tube tube = editor.design().tubes().get(0);
+        assertEquals(List.of(Point.sharp(4, 4), Point.sharp(28, 4), Point.sharp(16, 24)), tube.points());
+        assertFalse(tube.closed());
+        assertEquals(Palette.FIRST, tube.color());
+        assertEquals(Thickness.REGULAR, tube.thickness());
+        assertEquals(0, editor.selected());
+        assertFalse(editor.isDrawing());
+        assertEquals(BLANK, editor.undone().design());
+        assertEquals(editor.design(), editor.undone().redone().design());
+    }
+
+    @Test
+    void aClickOnTheFirstPointClosesALoopOfThree() {
+        Editor two = drawn(Editor.of(BLANK), 4, 4, 28, 4);
+        assertEquals(2, two.laid(Point.sharp(4, 4)).drawing().size(), "two points close no loop");
+        Editor loop = drawn(two, 16, 24).laid(Point.sharp(4, 4));
+        assertTrue(loop.design().tubes().get(0).closed());
+        assertEquals(3, loop.design().tubes().get(0).points().size());
+        assertFalse(loop.isDrawing());
+    }
+
+    @Test
+    void aPointOnTheLastIsNotLaidAgain() {
+        assertEquals(1, drawn(Editor.of(BLANK), 4, 4, 4, 4).drawing().size());
+    }
+
+    /** A tube dropped, or finished with one point, leaves the design as it was and nothing to undo. */
+    @Test
+    void aTubeDroppedLeavesNothingToUndo() {
+        Editor dropped = drawn(Editor.of(BLANK), 4, 4, 28, 4).dropped();
+        assertEquals(BLANK, dropped.design());
+        assertFalse(dropped.history().canUndo());
+        assertEquals(BLANK, drawn(Editor.of(BLANK), 4, 4).finished().design());
+    }
+
+    @Test
+    void aPlaceSnapsToEveryFourthPixelOrEveryOneFinely() {
+        assertEquals(Point.sharp(4, 8), Editor.snapped(BLANK, 5.1, 6.9, false));
+        assertEquals(Point.sharp(5, 7), Editor.snapped(BLANK, 5.1, 6.9, true));
+        assertEquals(Point.sharp(32, 0), Editor.snapped(BLANK, 40, -3, false), "held to the grid");
+    }
+
+    /** A color picked colors the selected tube and the next; while a tube is drawn, that tube alone. */
+    @Test
+    void aColorPickedColorsTheSelectedTubeAndTheNext() {
+        Editor drawnOne = drawn(Editor.of(BLANK), 4, 4, 28, 4).finished();
+        Editor blue = drawnOne.colored(BLUE);
+        assertEquals(BLUE, blue.design().tubes().get(0).color());
+        assertEquals(BLUE, blue.color());
+        assertEquals(Palette.FIRST, blue.undone().design().tubes().get(0).color());
+        Editor drawing = drawn(blue, 4, 20);
+        assertEquals(Editor.NONE, drawing.selected(), "a new tube begun leaves the last one unselected");
+        Editor red = drawing.colored(RED);
+        assertEquals(blue.design(), red.design(), "the first tube kept blue");
+        Editor second = drawn(red, 28, 20).finished();
+        assertEquals(RED, second.design().tubes().get(1).color());
+        assertEquals(Thickness.BOLD, second.thickened(Thickness.BOLD).design().tubes().get(1).thickness());
+    }
+
+    /** A drag's moves after its first amend it, so the whole drag is undone at once. */
+    @Test
+    void aDraggedPointIsUndoneAtOnce() {
+        Editor editor = drawn(Editor.of(BLANK), 4, 4, 28, 4, 16, 24).finished().using(Tool.EDIT);
+        Editor dragged = editor.moved(0, 2, Point.sharp(16, 20), false).moved(0, 2, Point.sharp(20, 16), true);
+        assertEquals(Point.sharp(20, 16), dragged.design().tubes().get(0).points().get(2));
+        assertEquals(editor.design(), dragged.undone().design());
+    }
+
+    @Test
+    void aPointMovedOntoItsNeighborMergesUnlessTooFewAreLeft() {
+        Editor three = drawn(Editor.of(BLANK), 4, 4, 28, 4, 16, 24).finished();
+        assertEquals(2, three.moved(0, 2, Point.sharp(28, 4), false).design().tubes().get(0).points().size());
+        Editor two = drawn(Editor.of(BLANK), 4, 4, 28, 4).finished();
+        assertSame(two, two.moved(0, 1, Point.sharp(4, 4), false), "a tube of one point is no tube");
+    }
+
+    @Test
+    void aPointIsSwitchedBetweenSharpAndSmooth() {
+        Editor editor = drawn(Editor.of(BLANK), 4, 4, 28, 4, 16, 24).finished();
+        Editor smooth = editor.toggled(0, 1);
+        assertFalse(smooth.design().tubes().get(0).points().get(1).sharp());
+        assertTrue(smooth.undone().design().tubes().get(0).points().get(1).sharp());
+    }
+
+    @Test
+    void theSelectedTubeIsDeleted() {
+        Editor editor = drawn(Editor.of(BLANK), 4, 4, 28, 4).finished();
+        Editor deleted = editor.deleted();
+        assertTrue(deleted.design().tubes().isEmpty());
+        assertEquals(Editor.NONE, deleted.selected());
+        assertSame(deleted, deleted.deleted(), "nothing selected, nothing deleted");
+        assertEquals(editor.design(), deleted.undone().design());
+    }
+
+    @Test
+    void theBackingTheSizeAndClearingAreEachUndone() {
+        Editor editor = drawn(Editor.of(BLANK), 4, 4, 28, 4).finished();
+        assertEquals(Backing.BOARD, editor.backed(Backing.BOARD).design().backing());
+        assertEquals(editor.design(), editor.backed(Backing.BOARD).undone().design());
+        Editor cleared = editor.backed(Backing.BOARD).cleared();
+        assertTrue(cleared.design().tubes().isEmpty());
+        assertEquals(Backing.BOARD, cleared.design().backing(), "clearing keeps the backing");
+        assertEquals(1, cleared.undone().design().tubes().size());
+        assertEquals(4, editor.resized(4, 3).design().width());
+        assertSame(editor, editor.resized(9, 1), "past the limits");
+        assertEquals(editor.design(), editor.resized(4, 3).undone().design());
+    }
+
+    @Test
+    void anotherToolFinishesTheTubeBeingDrawn() {
+        Editor editing = drawn(Editor.of(BLANK), 4, 4, 28, 4).using(Tool.EDIT);
+        assertEquals(1, editing.design().tubes().size());
+        assertEquals(Tool.EDIT, editing.tool());
+        assertFalse(editing.isDrawing());
+    }
+
+    @Test
+    void noTubeIsBegunPastTheMostADesignHolds() {
+        Editor editor = Editor.of(BLANK);
+        for (int i = 0; i < Limits.MAX_TUBES; i++) {
+            editor = drawn(editor, 0, i % 32, 4, i % 32).finished();
+        }
+        assertEquals(Limits.MAX_TUBES, editor.design().tubes().size());
+        assertFalse(editor.laid(Point.sharp(8, 8)).isDrawing());
+    }
+}
