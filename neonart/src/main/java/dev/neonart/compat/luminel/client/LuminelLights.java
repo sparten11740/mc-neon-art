@@ -52,8 +52,9 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
 
     /**
      * The integration, refused here where Luminel is older than the API it was built against: a light's share of its
-     * blocks' light (1.1.0) is asked for once, so a Luminel without it fails as {@link dev.neonart.compat.Compat}
-     * enters this, which says so and leaves Luminel be, rather than on the first sign's tick.
+     * blocks' light (1.0.0-alpha.1) is asked for once, so a Luminel without it fails as
+     * {@link dev.neonart.compat.Compat} enters this, which says so and leaves Luminel be, rather than on the first
+     * sign's tick.
      */
     public LuminelLights() {
         SegmentLight.between(0, 0, 0, 1, 0, 0).standInShare(1);

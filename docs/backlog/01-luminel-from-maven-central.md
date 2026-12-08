@@ -13,17 +13,19 @@ Nothing directly: every released jar carries the Luminel integration.
 
 ## Acceptance criteria
 
-- [ ] `dev.luminel:luminel-api` and `luminel-api-testkit` at `luminel_api_version` (1.1.0 at this writing) resolve
-  from `mavenCentral()` (checked by fetching
-  `https://repo1.maven.org/maven2/dev/luminel/luminel-api/1.1.0/luminel-api-1.1.0.pom`).
+- [ ] `dev.luminel:luminel-api` and `luminel-api-testkit` at `luminel_api_version` (1.0.0-alpha.1 at this writing)
+  resolve from `mavenCentral()` (checked by fetching
+  `https://repo1.maven.org/maven2/dev/luminel/luminel-api/1.0.0-alpha.1/luminel-api-1.0.0-alpha.1.pom`).
 - [ ] `integrations.gradle.kts` takes both from Maven Central; mavenLocal, the local-repository checks and
   `-Pneonart.requireLuminel` go.
 - [ ] The integration and its tests compile on every node with an empty local Maven repository
   (`-Dmaven.repo.local=<empty dir>`).
-- [ ] The released 1.1.0 is the one Neon Art was built against: it has `Light.standInShare` and holds a lease under
-  `/tick freeze` (sign-lit and sign-shared pass with it on every node); else `luminel_api_version` goes up to the
-  release that does. A Luminel without the share is refused as the integration is entered.
+- [ ] The released 1.0.0-alpha.1 is the one Neon Art was built against: it has `Light.standInShare` and holds a lease
+  under `/tick freeze` (sign-lit and sign-shared pass with it on every node); else `luminel_api_version` goes up to
+  the release that does. A Luminel without the share is refused as the integration is entered.
 
 ## Design
 
-The Luminel session said on 2026-12-07 that Jan is about to release it; it was still 404 that evening.
+The Luminel session said on 2026-12-07 that Jan is about to release it; it was still 404 that evening. On 2026-12-08
+it said Luminel stays on pre-releases: the share and the freeze hold are in 1.0.0-alpha.1 (API 1.0), and the 1.1.0
+built before was a local test build.

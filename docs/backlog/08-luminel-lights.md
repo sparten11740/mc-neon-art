@@ -55,7 +55,7 @@ Open:
 - Unit: `LightFitTest`, `StandInSharesTest`, `HaloSharesTest`, `SignLightsTest`, `CrowdingTest`, `OverLightTest`,
   `BuildingTest`; `LuminelLightsTest` against Luminel's test kit (placed with its share, kept by key across an edit,
   gone with the sign, none while Luminel draws nothing, fades by key, the halo's quads from the camera, blended).
-- Played, with Luminel's jar for each node (`--mods '.../luminel-1.1.0+{node}-....jar'`):
+- Played, with Luminel's jar for each node (`--mods '.../luminel-1.0.0-alpha.1+{node}-....jar'`):
   - `sign-lit`: a pink heart and a blue arrow on a white wall at midnight, the wall and floor beside each leaning to
     its color; each halo giving way to its light (`neonart:halos`, Neon Art's Blockpilot command); the light held
     through `/tick freeze` and a step.
