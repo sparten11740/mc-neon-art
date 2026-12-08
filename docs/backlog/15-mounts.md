@@ -10,7 +10,7 @@ windows. Blade signs sticking out over a street are a large part of what a neon 
 ## What the player gets
 
 A sign placed at an angle to the wall on a bracket, standing on a post, hanging under a block on chains, lying flat on
-a floor or under a ceiling, standing on a small base on a counter or shelf, or hung inside glass, the last four
+a floor or under a ceiling, standing on a small base on a counter or shelf, or hung inside glass, the last three
 picked with Jan on 2026-12-08. Signs that can be seen from behind show both sides.
 
 ## Acceptance criteria
