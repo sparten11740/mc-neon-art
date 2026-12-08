@@ -432,7 +432,7 @@ function checkSignDrawn(node) {
   must(node, `camera at ${x + 4.5},${y + 1.6},${row + 1.4} look ${onSign(x, y, row, 24, 16, 1)}; wait 30t`);
   screenshot(node, "sign-drawn-along");
   must(node, "camera reset");
-  const nether = seenInNether(node, x, row);
+  const nether = seenInNether(node, x, row, [x + 0.5, y, z + 0.5]);
   const glows = ({ tube, glow, board }) => tube.luma > 180 && board.luma < 60 && glow.luma >= board.luma + 10;
   const steady = Math.abs(midnight.tube.luma - noon.tube.luma) <= 0.15 * noon.tube.luma;
   const asInNether = nether.tube.luma >= 0.95 * midnight.tube.luma;
@@ -446,9 +446,9 @@ function checkSignDrawn(node) {
 
 /**
  * The framed star hung again in the Nether, in a room cleared high above its lava, and seen there as seenAt sees it,
- * screenshotted; the player back in the overworld after.
+ * screenshotted; the player back in the overworld after, where they were.
  */
-function seenInNether(node, x, row) {
+function seenInNether(node, x, row, [backX, backY, backZ]) {
   const y = 100;
   const there = "server execute in minecraft:the_nether run";
   must(node, `${there} tp @p ${x + 0.5} ${y} ${row + 6.5} 180 0; wait 40t`);
@@ -458,7 +458,7 @@ function seenInNether(node, x, row) {
   hangFramedStar(node, x, y, row, "creative", "minecraft:the_nether");
   // The Nether keeps no time of day of its own to set, from 26.1 on.
   const seen = seenAt(node, x, y, row, null, "sign-drawn-nether");
-  must(node, "camera reset");
+  must(node, `camera reset; server execute in minecraft:overworld run tp @p ${backX} ${backY} ${backZ} 0 0; wait 20t`);
   return seen;
 }
 
