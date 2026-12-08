@@ -1473,7 +1473,7 @@ const PINK_OPEN = {
 // of lights on a design.
 const LAYOUTS = {
   own: () => 8, middle: () => 1, low: () => 1, two: () => 2, four: () => 4, rows: (design) => design.height,
-  edges: (design) => Math.ceil(design.height / 2),
+  edges: (design) => Math.ceil(design.height / 2), box1: () => 1, box2: () => 2,
 };
 const FAR = [8, 16, 32];
 

@@ -48,8 +48,10 @@ the player walks.
   shows, so a 6×4 cut to 2 or 1 washes out. A light along the edge between two rows stands in for both but lights as
   one (the billboard's edges layout: the floor leans 34 red against 55, pop 9 to 13), so one per row is the floor.
   Jan to choose: keep merging below it (each far sign keeps some color), or never merge a sign below its rows, which
-  leaves Luminel to drop the farthest signs' lights whole. Or a light standing in for a rectangle, which Luminel has
-  as evidence from the billboard.
+  leaves Luminel to drop the farthest signs' lights whole. Luminel 1.0.0-alpha.3 adds a light standing in for a box:
+  the billboard's box1 and box2 give every light the sign's cells. That ends the wash: a rows board cut to one light
+  reads 103 to 112% of its own (middle: 133 to 160%) and pops by 12 to 16 luma, half of middle's, though less red and
+  dim under the awning (36%). Columns and lettering pop as before (about 24 and 15).
 
 ## Tests
 
