@@ -1,5 +1,7 @@
 package dev.neonart.gametest;
 
+import static dev.neonart.gametest.GameTestKit.check;
+
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
@@ -104,13 +106,6 @@ final class SignGameTests {
         tests.put("an advancement unlocks the recipe", SignGameTests::recipeUnlocked);
         tests.put("a sign's tooltip says its size, or that it is blank", SignGameTests::tooltip);
         return tests;
-    }
-
-    /** Fails saying why, where something that should hold does not. */
-    private static void check(boolean holds, String why) {
-        if (!holds) {
-            throw new IllegalStateException(why);
-        }
     }
 
     /** Builds the wall across the site. */
