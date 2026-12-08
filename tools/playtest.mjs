@@ -220,7 +220,8 @@ const FRAMED_STAR = {
   ],
 };
 
-// A pink heart and a blue arrow, two blocks square each on a board, to light a wall in two colors.
+// A pink heart and a blue arrow, two blocks square each on a board, to light a wall in two colors. The arrow runs
+// along the upper row alone, so its lower cells, the anchor among them, have no tube through them.
 const PINK = 0xFF2D95;
 const BLUE = 0x2D6BFF;
 // How far a white surface lit by a sign must lean to its color, 0-255 over the mean of the other channels.
@@ -233,8 +234,8 @@ const PINK_HEART = {
 };
 const BLUE_ARROW = {
   width: 2, height: 2, backing: "board", tubes: [
-    { points: [[4, 16], [26, 16]], closed: false, color: BLUE },
-    { points: [[18, 8], [27, 16], [18, 24]], closed: false, color: BLUE },
+    { points: [[4, 24], [26, 24]], closed: false, color: BLUE },
+    { points: [[20, 18], [27, 24], [20, 30]], closed: false, color: BLUE },
   ],
 };
 
@@ -478,8 +479,8 @@ const leans = (region, channel) => region[channel] - (["r", "g", "b"].filter((ot
 
 // With Luminel, a pink heart and a blue arrow hung five blocks apart on a white concrete wall at midnight light it in
 // their own colors: the wall a block left of the heart reads pink and a block right of the arrow blue, as the sign's
-// own warm game light, which the signs' light stands in for, never would; so does the floor in front of each. Each
-// sign's halo gives way to its light, which shows whole. Screenshotted from the front and along the wall.
+// own warm game light, which the signs' light stands in for, never would; so does the floor in front of each, the
+// arrow's though no tube runs through the cell it is anchored in. Screenshotted from the front and along the wall.
 function checkSignLit(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 72;

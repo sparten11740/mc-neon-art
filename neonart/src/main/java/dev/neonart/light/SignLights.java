@@ -18,7 +18,6 @@ import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -40,7 +39,7 @@ public final class SignLights {
          */
         void cast(Object sign, Object level, List<Placed> lights);
 
-        /** Lets a sign's lights go, each fading out: the sign gone, dark, blank or out of the client's level. */
+        /** Lets a sign's lights go, each fading out: the sign gone, its tubes all taken away, or in another level. */
         void gone(Object sign);
 
         /**
@@ -104,18 +103,21 @@ public final class SignLights {
         return renderer != NONE;
     }
 
-    /** Casts a sign's lights for this client tick, or lets them go where it casts none. */
+    /**
+     * Casts a sign's lights for this client tick, or lets them go where it casts none. Whether its anchor's cell is lit
+     * says nothing: that cell may have no tube through it while the sign's others do.
+     */
     public static void tick(SignBlockEntity sign) {
         Level level = sign.getLevel();
         Design design = sign.design();
-        BlockState state = sign.getBlockState();
-        if (level == null || level != clientLevel.get() || design == null || !state.getValue(SignBlock.LIT)) {
+        if (level == null || level != clientLevel.get() || design == null) {
             gone(sign);
             return;
         }
-        Direction facing = state.getValue(SignBlock.FACING);
+        Direction facing = sign.getBlockState().getValue(SignBlock.FACING);
         BlockPos anchor = sign.getBlockPos();
-        Cast cast = CAST.get(sign);
+        Cast was = CAST.get(sign);
+        Cast cast = was;
         if (cast == null || !cast.anchor().equals(anchor) || cast.facing() != facing
             || cast.design() != design && !cast.design().equals(design)) {
             List<Segment> fitted = LightFit.fit(design);
@@ -126,10 +128,15 @@ public final class SignLights {
             cast = new Cast(design, anchor, facing, cast.fitted(), cast.lights());
             CAST.put(sign, cast);
         }
-        renderer.cast(sign, level, cast.lights());
+        if (!cast.lights().isEmpty()) {
+            renderer.cast(sign, level, cast.lights());
+        } else if (was != null && !was.lights().isEmpty()) {
+            // Its tubes all taken away: what it cast let go, once.
+            renderer.gone(sign);
+        }
     }
 
-    /** Lets a sign's lights go, where it cast any: gone from its level, dark, blank or in another level. */
+    /** Lets a sign's lights go, where it cast any: gone from its level, or in another level. */
     public static void gone(SignBlockEntity sign) {
         if (CAST.remove(sign) != null) {
             renderer.gone(sign);
