@@ -129,6 +129,8 @@ public final class DesignerScreen extends Screen {
     private final String sign;
     // Whether the designer opened on a drawing the server turned down, brought back.
     private final boolean broughtBack;
+    // Whether the player closed the designer, by Done, Cancel or Escape, rather than the game.
+    private boolean closedByPlayer;
     // Whether the design's size is fixed, as a placed sign's is: the size picker shut.
     private final boolean sizeFixed;
     // What the server is sent as the screen closes, if anything, given the design Done saved, or none.
@@ -728,6 +730,11 @@ public final class DesignerScreen extends Screen {
                 RefusedDrawing.sent(sign, opened, saved);
             }
         }
+        // Closed by the game, as the player dies or another screen takes its place: a changed drawing kept.
+        Design drawn = gestures.editor().finished().design();
+        if (!closedByPlayer && saved == null && !drawn.equals(opened)) {
+            RefusedDrawing.keep(sign, opened, drawn);
+        }
         texture.release();
         icons.release();
         library.release();
@@ -743,10 +750,11 @@ public final class DesignerScreen extends Screen {
      */
     @Override
     public void onClose() {
+        closedByPlayer = true;
         if (saved == null && waitingOnBill()) {
             RefusedDrawing.keep(sign, opened, gestures.editor().finished().design());
         } else if (broughtBack && saved == null) {
-            RefusedDrawing.forgotten();
+            RefusedDrawing.discarded();
         }
         super.onClose();
     }

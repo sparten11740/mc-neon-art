@@ -2373,8 +2373,9 @@ function drawnAndDone(node, x, y, row, shot) {
 // change Undo takes back. Discarded by Escape, it is gone at the next opening. Turned down again and brought back, it
 // saves by Done, and another blank sign then opens blank, nothing brought back. Then in survival, the bill red: Done
 // waits, and one Escape closes the designer, keeping the drawing; another sign opened in that hand leaves it kept, and
-// given what the bill takes, the blank sign opens on the drawing, which Done pays for and saves. Played in the air:
-// nothing is built.
+// given what the bill takes, the blank sign opens on the drawing, which Done pays for and saves. Last, a drawing the
+// game closes, the player killed while drawing (keeping their inventory), is back once they respawn. Played in the
+// air: nothing is built.
 function checkDrawingKept(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 192;
@@ -2421,11 +2422,41 @@ function checkDrawingKept(node) {
       `brought back: ${again.tubes} tube; saved: ${saved.tubes} tube; the next blank sign: ${next.tubes} tubes, `
         + `"${next.said}"`);
     keptWaiting(node, x, y, row);
+    keptDying(node, x, y, row);
   } finally {
     send(node, "?close");
     send(node, "?server clear @p");
+    send(node, `?server gamerule ${vanillaRule(node, "keepInventory")} false`);
     must(node, "server gamemode creative @p");
   }
+}
+
+/**
+ * A vanilla game rule's name on a node: in camel case up to 1.21.1, keepInventory, and from 1.21.11, where game rules
+ * are a registry, as its id's path, keep_inventory.
+ */
+function vanillaRule(node, camel) {
+  const [major, minor, patch = 0] = nodeProperties(node).minecraft_version.split(".").map(Number);
+  const registered = major > 1 || minor > 21 || patch >= 11;
+  return registered ? camel.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`) : camel;
+}
+
+// In creative, keeping their inventory, a player killed with a tube drawn on a blank sign: the death screen takes the
+// designer's place, and once they respawn the blank sign opens on the drawing.
+function keptDying(node, x, y, row) {
+  send(node, "?server clear @p");
+  must(node, `server gamemode creative @p; server gamerule ${vanillaRule(node, "keepInventory")} true; `
+    + `server give @p ${SIGN} 1; wait 5t; select 0`);
+  openDesigner(node, x, y, row);
+  clickPixels(node, [[4, 8], [28, 8]]);
+  must(node, "key press enter; wait 3t; server kill @p; wait 40t");
+  clickButtons(node, "Respawn");
+  must(node, "wait 20t; select 0");
+  const back = openDesigner(node, x, y, row);
+  clickButtons(node, "Undo", "Cancel");
+  expect(back.tubes === 1 && back.said.startsWith("Back as you left it"),
+    "a drawing the game closes, the player killed while drawing, is back once they respawn",
+    `back: ${back.tubes} tube, "${back.said}"`);
 }
 
 // In survival with nothing carried, a tube drawn on a blank sign: Done waits on the bill, one Escape closes the

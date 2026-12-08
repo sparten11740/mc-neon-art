@@ -58,8 +58,9 @@ export function designerResources(out) {
     [`${key}.name.hint`]: "Name to save as",
     [`${key}.save`]: "Save",
     [`${key}.open`]: "Open",
-    // A drawing the server turned down, back as the designer opens on the same sign again.
-    [`${key}.brought_back`]: "Back as you left it: the last Done didn't save it",
+    // A drawing kept (the server turned it down, or it was closed on a red bill or by the game), back as the designer
+    // opens on the same sign again.
+    [`${key}.brought_back`]: "Back as you left it; Undo to start afresh",
     [`${key}.library.saved`]: "Saved as %s",
     [`${key}.library.replace`]: "%s is saved already: Save again to replace it",
     [`${key}.library.replaced`]: "Replaced %s",

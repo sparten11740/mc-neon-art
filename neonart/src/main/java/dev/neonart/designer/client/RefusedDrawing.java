@@ -7,8 +7,9 @@ import javax.annotation.Nullable;
 /**
  * The drawing kept on the client so the player's work outlives a designer that did not save it: one the server turned
  * down (the player lacking what its bill takes, as the client's view of their inventory lagged the server's, the sign
- * out of reach, its chunk full, or anything else that refuses an edit), or one closed while Done waited on its bill, as
- * the player goes to gather what it takes. Done's design waits as sent until the server says it was refused; then it
+ * out of reach, its chunk full, or anything else that refuses an edit), one closed while Done waited on its bill, as
+ * the player goes to gather what it takes, or one the game closed (the player dying, or another screen taking its
+ * place). Done's design waits as sent until the server says it was refused; then it
  * is kept, the latest only, for the next designer opening on the same sign (a hand, or a placed sign by its level and
  * anchor) while that sign still holds the design it held then. A placed sign found holding another forgets it, as it
  * changed; a hand holding another sign leaves it be. Discarded once it is back, or the game leaving its world, it is
@@ -38,7 +39,10 @@ final class RefusedDrawing {
         }
     }
 
-    /** A drawing closed while Done waited on its bill, for a sign which held a design before: kept as refused. */
+    /**
+     * A drawing closed while Done waited on its bill, or by the game, for a sign which held a design before: kept as
+     * refused.
+     */
     static void keep(String sign, Design before, Design drawn) {
         kept = new Drawing(sign, before, drawn);
     }
@@ -67,7 +71,12 @@ final class RefusedDrawing {
         return Optional.of(last.drawn());
     }
 
-    /** The drawing brought back discarded, or the game out of any world: nothing kept, nor waiting on an answer. */
+    /** The drawing brought back discarded: nothing kept, a drawing still waiting on the server's answer left be. */
+    static void discarded() {
+        kept = null;
+    }
+
+    /** The game out of any world: nothing kept, nor waiting on an answer. */
     static void forgotten() {
         kept = null;
         sent = null;
