@@ -110,19 +110,27 @@ public final class DesignLibrary {
         }
     }
 
-    // The file of the design of a name, case aside, if there is one.
+    // The file of the design of a name, case aside, if there is one: of that very name before another's case.
     private Optional<Path> fileOf(String name) throws IOException {
         if (!Files.isDirectory(folder)) {
             return Optional.empty();
         }
+        List<String> names = new ArrayList<>();
         try (DirectoryStream<Path> files = Files.newDirectoryStream(folder, "*" + SUFFIX)) {
-            for (Path file : files) {
-                if (nameOf(file).equalsIgnoreCase(name)) {
-                    return Optional.of(file);
-                }
-            }
+            files.forEach(file -> names.add(nameOf(file)));
         }
-        return Optional.empty();
+        return matching(names, name).map(kept -> folder.resolve(kept + SUFFIX));
+    }
+
+    /**
+     * Of the names kept, the one a name means, case aside: that very name where it is kept, as a folder on a file
+     * system telling case apart may keep both Shop and shop, or else the first differing from it only in case.
+     */
+    static Optional<String> matching(List<String> kept, String name) {
+        if (kept.contains(name)) {
+            return Optional.of(name);
+        }
+        return kept.stream().filter(each -> each.equalsIgnoreCase(name)).findFirst();
     }
 
     // A file's design, or none with a log line saying why.

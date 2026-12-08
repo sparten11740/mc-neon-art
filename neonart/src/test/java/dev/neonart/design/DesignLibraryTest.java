@@ -24,7 +24,8 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * The saved designs' folder: a design saved under a name loads back as it was, every setting kept; a broken file, one
  * too large or one past the limits is skipped and the others still load; names are cleaned, and a save under one
- * differing only in case replaces the other, keeping its name; a design is deleted by name, case aside.
+ * differing only in case replaces the other, keeping its name; a name means its own file before one differing in case;
+ * a design is deleted by name, case aside.
  */
 class DesignLibraryTest {
     private static final Design HEART = Design.blank(2, 1).withBacking(Backing.BOARD)
@@ -74,6 +75,18 @@ class DesignLibraryTest {
         assertEquals("Heart", library.save("heart", BAR), "the name kept");
         assertEquals(List.of(new Saved("Heart", BAR)), library.designs());
         assertThrows(IllegalArgumentException.class, () -> library.save("//", BAR), "a name of nothing");
+    }
+
+    /**
+     * A name means that very name where it is kept, as a folder telling case apart may keep both Shop and shop, and
+     * else the first name differing from it only in case.
+     */
+    @Test
+    void aNameMeansItsOwnFileBeforeAnotherCase() {
+        assertEquals(Optional.of("shop"), DesignLibrary.matching(List.of("Shop", "shop"), "shop"));
+        assertEquals(Optional.of("Shop"), DesignLibrary.matching(List.of("Shop", "shop"), "Shop"));
+        assertEquals(Optional.of("Shop"), DesignLibrary.matching(List.of("bar", "Shop", "shop"), "SHOP"));
+        assertEquals(Optional.empty(), DesignLibrary.matching(List.of("bar"), "shop"));
     }
 
     @Test
