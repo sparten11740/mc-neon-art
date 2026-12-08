@@ -112,8 +112,14 @@ final class LibraryPanel {
             : Optional.empty();
     }
 
-    /** The panel scrolled a row up for each notch the wheel turned up, or down, a part of a notch kept for the next. */
+    /**
+     * The panel scrolled a row up for each notch the wheel turned up, or down, a part of a notch kept for the next turn
+     * the same way and dropped for one the other way, as the game's own wheel does.
+     */
     void scrolled(LibraryPicker panel, double turned) {
+        if (turning * turned > 0) {
+            turning = 0;
+        }
         turning -= turned;
         int rows = (int) turning;
         turning -= rows;
