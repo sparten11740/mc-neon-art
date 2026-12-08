@@ -142,8 +142,8 @@ class SignDrawingTest {
         TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 4),
             Point.sharp(28, 4))).withEffect(Effect.BLINK)).withTube(Tube.open(0x40E0FF, List.of(Point.sharp(4, 12),
             Point.sharp(28, 12)))));
-        Brightness on = Brightness.at(mesh.effects(), mesh.lengths(), 1, 0);
-        Brightness off = Brightness.at(mesh.effects(), mesh.lengths(), Effects.BLINK + 1, 0);
+        Brightness on = Brightness.at(mesh.effects(), mesh.lengths(), 1, 0, 0);
+        Brightness off = Brightness.at(mesh.effects(), mesh.lengths(), Effects.BLINK + 1, 0, 0);
         List<Corner> lit = new ArrayList<>();
         List<Corner> unlit = new ArrayList<>();
         SignDrawing.drawSolid(recording(lit), new Matrix4f(), mesh, CellLights.all(2, 1, FULL_BRIGHT), on);

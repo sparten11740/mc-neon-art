@@ -31,14 +31,18 @@ public final class Brightness {
     }
 
     /**
-     * The tubes' brightness at a moment, in ticks of the game's clock, of a sign at a place, packed as a long: each
-     * tube's effect and length in pixels, in the design's order.
+     * The tubes' brightness at a moment of the game's clock, a tick and a share of the next, of a sign at a place,
+     * packed as a long: each tube's effect and length in pixels, in the design's order. The two are added as doubles:
+     * a float keeps 24 bits, so a world past 2^24 ticks (233 hours) would draw its effects in steps of two ticks, then
+     * more.
      */
-    public static Brightness at(List<Effect> effects, float[] lengths, double ticks, long place) {
+    public static Brightness at(List<Effect> effects, float[] lengths, long tick, float partialTick,
+        long place) {
         long[] seeds = new long[effects.size()];
         for (int tube = 0; tube < seeds.length; tube++) {
             seeds[tube] = Effects.seed(place, tube);
         }
+        double ticks = tick + (double) partialTick;
         return new Brightness(effects.toArray(Effect[]::new), lengths.clone(), seeds, ticks);
     }
 
