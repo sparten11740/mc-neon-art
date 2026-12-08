@@ -71,6 +71,13 @@ class SignDetailTest {
         half.check(0, true);
         half.check(10, true);
         assertEquals(2, half.stretches(), "two of four drawn: two lights");
+        StandIn oddGroup = new StandIn();
+        SignDetail<String> odd = new SignDetail<>(oddGroup, (stretches, stretch) -> stretches == SignDetail.MOST
+            && stretch % 2 == 1 ? null : stretches + "/" + stretch, FIRST_HOLD);
+        oddGroup.capped = key -> key % 2 == 1 || key == 0;
+        odd.check(0, true);
+        odd.check(10, true);
+        assertEquals(2, odd.stretches(), "an empty stretch's key past the cap counts for none: three of four drawn");
     }
 
     /** A capped check between quiet ones counts for nothing: two in a row merge. */

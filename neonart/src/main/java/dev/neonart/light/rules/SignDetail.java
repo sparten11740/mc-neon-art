@@ -104,8 +104,9 @@ public final class SignDetail<L> {
         int lit = 0;
         int capped = 0;
         for (int stretch = 0; stretch < keys.length; stretch++) {
-            lit += tubes.fitted(keys.length, stretch) == null ? 0 : 1;
-            capped += group.pastCap(keys[stretch]) ? 1 : 0;
+            boolean lights = tubes.fitted(keys.length, stretch) != null;
+            lit += lights ? 1 : 0;
+            capped += lights && group.pastCap(keys[stretch]) ? 1 : 0;
         }
         cappedAt = capped > 0 ? now : cappedAt;
         if (now - changedAt < SETTLE) {
