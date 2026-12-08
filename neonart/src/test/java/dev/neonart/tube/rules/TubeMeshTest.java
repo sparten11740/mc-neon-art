@@ -246,6 +246,17 @@ class TubeMeshTest {
             TubeMesh.heldToGrid(loop, true, 16, 16));
     }
 
+    /**
+     * A mesh's bytes are its quads' as held, each quad's four corners and how far along its tube each lies, their
+     * colors and its tube, 84 bytes, with each tube's length.
+     */
+    @Test
+    void aMeshsBytesAreItsQuadsAsHeld() {
+        TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),
+            Point.sharp(28, 8)))));
+        assertEquals(21 * 84 + 4, mesh.bytes());
+    }
+
     /** A design's budget is 1,024 quads a block, 16,384 at most: a 1×1 a sixteenth of a 6×4. */
     @Test
     void theBudgetGrowsWithTheBlocksUpToTheMost() {

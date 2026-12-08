@@ -98,7 +98,11 @@ public final class TubeMesh {
      * of its tubes one line, where even that passes it.
      */
     public static TubeMesh of(Design design) {
-        int budget = budget(design);
+        return of(design, budget(design));
+    }
+
+    /** The quads a design is drawn as within a budget of so many quads, sampled as {@link #of(Design)} samples. */
+    public static TubeMesh of(Design design, int budget) {
         float[][] paths = null;
         for (double tolerance : TOLERANCES) {
             paths = paths(design, tolerance);
@@ -136,6 +140,16 @@ public final class TubeMesh {
      */
     public static int budget(Design design) {
         return Math.min(MOST_QUADS, QUADS_PER_BLOCK * design.width() * design.height());
+    }
+
+    /** The bytes its quads take as held: their arrays' contents. */
+    public long bytes() {
+        return bytes(board) + bytes(solid) + bytes(glass) + bytes(glow) + Float.BYTES * (long) lengths.length;
+    }
+
+    private static long bytes(Quads quads) {
+        return Float.BYTES * (long) (quads.corners().length + quads.along().length)
+            + Integer.BYTES * (long) (quads.colors().length + quads.tubes().length);
     }
 
     /** The quads drawn as a layer. */
