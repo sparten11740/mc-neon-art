@@ -1,0 +1,122 @@
+package dev.neonart.designer.rules;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Tube;
+import dev.neonart.designer.rules.Editor.Tool;
+import dev.neonart.designer.rules.Gestures.Button;
+import dev.neonart.designer.rules.Gestures.Key;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The designer's mouse and keys on its editor: points laid snapped, finely with Shift, and a tube finished by a right
+ * click; a point dragged and undone at once, merging into its neighbor ending the drag; a double click, and only one,
+ * switching a point; a click selecting the tube nearest or none; and the keys, Escape taken only while drawing.
+ */
+class GesturesTest {
+    private static final double REACH = 1.5;
+
+    private static Gestures drawn(double... xy) {
+        Gestures gestures = new Gestures(Editor.of(Design.blank(2, 1)));
+        for (int i = 0; i < xy.length; i += 2) {
+            gestures.press(xy[i], xy[i + 1], Button.LEFT, false, REACH, 0);
+        }
+        gestures.press(0, 0, Button.RIGHT, false, REACH, 0);
+        return gestures;
+    }
+
+    private static Gestures editing(Gestures gestures) {
+        gestures.set(gestures.editor().using(Tool.EDIT));
+        return gestures;
+    }
+
+    private static List<Point> points(Gestures gestures) {
+        return gestures.editor().design().tubes().get(0).points();
+    }
+
+    @Test
+    void pointsAreLaidSnappedAndARightClickFinishesTheTube() {
+        Gestures gestures = drawn(4.4, 3.8, 13.9, 6.1, 26, 10);
+        assertEquals(List.of(Point.sharp(4, 4), Point.sharp(12, 8), Point.sharp(28, 12)), points(gestures));
+        assertFalse(gestures.editor().isDrawing());
+    }
+
+    @Test
+    void shiftSnapsToEveryPixel() {
+        Gestures gestures = new Gestures(Editor.of(Design.blank(2, 1)));
+        gestures.press(5.4, 6.6, Button.LEFT, true, REACH, 0);
+        assertEquals(List.of(Point.sharp(5, 7)), gestures.editor().drawing());
+    }
+
+    @Test
+    void aDraggedPointIsUndoneAtOnce() {
+        Gestures gestures = editing(drawn(4, 4, 28, 4, 16, 12));
+        Design before = gestures.editor().design();
+        gestures.press(16.5, 11.5, Button.LEFT, false, REACH, 1000);
+        assertTrue(gestures.isDragging());
+        gestures.drag(16.2, 11.9, false);
+        gestures.drag(20, 8, false);
+        gestures.drag(24, 12, false);
+        gestures.release();
+        assertEquals(Point.sharp(24, 12), points(gestures).get(2));
+        assertTrue(gestures.key(Key.UNDO));
+        assertEquals(before, gestures.editor().design());
+    }
+
+    @Test
+    void aPointDraggedOntoItsNeighborMergesAndTheDragEnds() {
+        Gestures gestures = editing(drawn(4, 4, 16, 4, 28, 4));
+        gestures.press(16, 4, Button.LEFT, false, REACH, 1000);
+        gestures.drag(28, 4, false);
+        assertEquals(2, points(gestures).size());
+        assertFalse(gestures.isDragging());
+        gestures.drag(4, 12, false);
+        assertEquals(List.of(Point.sharp(4, 4), Point.sharp(28, 4)), points(gestures), "moved no further");
+    }
+
+    @Test
+    void aDoubleClickOnAPointSwitchesItButSlowerClicksDoNot() {
+        Gestures gestures = editing(drawn(4, 4, 28, 4, 16, 12));
+        gestures.press(16, 12, Button.LEFT, false, REACH, 1000);
+        gestures.release();
+        gestures.press(16, 12, Button.LEFT, false, REACH, 1000 + Gestures.DOUBLE_CLICK);
+        assertFalse(points(gestures).get(2).sharp(), "switched to smooth");
+        gestures.press(16, 12, Button.LEFT, false, REACH, 1100 + Gestures.DOUBLE_CLICK);
+        assertFalse(points(gestures).get(2).sharp(), "a third click starts again, not another double");
+        gestures.press(16, 12, Button.LEFT, false, REACH, 2000);
+        assertFalse(points(gestures).get(2).sharp(), "too slow");
+    }
+
+    @Test
+    void aClickSelectsTheTubeNearestOrNone() {
+        Gestures gestures = new Gestures(Editor.of(Design.blank(2, 1).withTubes(List.of(
+            Tube.open(0xFF2D95, List.of(Point.sharp(4, 4), Point.sharp(28, 4))),
+            Tube.open(0x2D6BFF, List.of(Point.sharp(4, 12), Point.sharp(28, 12)))))).using(Tool.EDIT));
+        gestures.press(16, 11, Button.LEFT, false, REACH, 0);
+        assertEquals(1, gestures.editor().selected());
+        assertFalse(gestures.isDragging(), "a tube, not a point");
+        gestures.press(16, 8, Button.LEFT, false, REACH, 0);
+        assertEquals(Editor.NONE, gestures.editor().selected());
+    }
+
+    @Test
+    void escapeIsTakenOnlyWhileATubeIsDrawnAndDeleteTakesTheSelectedTube() {
+        Gestures gestures = new Gestures(Editor.of(Design.blank(2, 1)));
+        gestures.press(4, 4, Button.LEFT, false, REACH, 0);
+        assertTrue(gestures.key(Key.ESCAPE), "the tube dropped");
+        assertFalse(gestures.editor().isDrawing());
+        assertFalse(gestures.key(Key.ESCAPE), "nothing to drop: the screen closes");
+        Gestures one = drawn(4, 4, 28, 4);
+        assertTrue(one.key(Key.DELETE));
+        assertTrue(one.editor().design().tubes().isEmpty());
+        assertTrue(one.key(Key.UNDO));
+        assertEquals(1, one.editor().design().tubes().size());
+        assertTrue(one.key(Key.REDO));
+        assertTrue(one.editor().design().tubes().isEmpty());
+    }
+}

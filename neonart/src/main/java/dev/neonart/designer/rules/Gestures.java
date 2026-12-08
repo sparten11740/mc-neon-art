@@ -1,0 +1,131 @@
+package dev.neonart.designer.rules;
+
+import dev.neonart.designer.rules.Editor.Tool;
+import dev.neonart.designer.rules.Hits.PointHit;
+import java.util.Optional;
+
+/**
+ * What the designer's mouse and keys do to its editor, given in the design's pixels, so every version's screen does
+ * the same. Drawing, a click lays a point, snapped (finely with Shift), a right click finishes the tube. Editing, a
+ * click on a point selects its tube and starts dragging it, a second click on it soon after switches it between smooth
+ * and sharp, and a click elsewhere selects the tube nearest, or none. Enter finishes a tube, Escape drops one, Delete
+ * takes the selected tube away, and undo and redo step through the history. Double clicks are told here, by the time
+ * between presses, as not every version's screen tells them.
+ */
+public final class Gestures {
+    /** The longest time between two clicks on a point that make a double click, in milliseconds. */
+    public static final long DOUBLE_CLICK = 250;
+
+    /** A mouse button. */
+    public enum Button {
+        /** The left, or main, button. */
+        LEFT,
+        /** The right button. */
+        RIGHT
+    }
+
+    /** A key the designer takes. */
+    public enum Key {
+        /** Enter: finishes the tube being drawn. */
+        FINISH,
+        /** Escape: drops the tube being drawn. */
+        ESCAPE,
+        /** Delete or Backspace: takes the selected tube away. */
+        DELETE,
+        /** Ctrl+Z. */
+        UNDO,
+        /** Ctrl+Y or Ctrl+Shift+Z. */
+        REDO
+    }
+
+    private Editor editor;
+    // The point being dragged and the editor as its drag began; null while none is.
+    private PointHit dragging;
+    private Editor dragFrom;
+    // The point last clicked, and when, to tell a double click.
+    private PointHit lastClicked;
+    private long lastClickedAt;
+
+    /** Gestures on an editor. */
+    public Gestures(Editor editor) {
+        this.editor = editor;
+    }
+
+    /** The editor as the gestures so far have left it. */
+    public Editor editor() {
+        return editor;
+    }
+
+    /** The editor changed by something other than a gesture, a button say; a drag under way ends. */
+    public void set(Editor changed) {
+        editor = changed;
+        dragging = null;
+    }
+
+    /** Whether a point is being dragged. */
+    public boolean isDragging() {
+        return dragging != null;
+    }
+
+    /**
+     * A mouse button pressed on the grid at a place in the design's pixels, finely snapped or not, a point or tube
+     * found within a reach in pixels, at a time in milliseconds.
+     */
+    public void press(double x, double y, Button button, boolean fine, double reach, long now) {
+        if (editor.tool() == Tool.DRAW) {
+            editor = button == Button.LEFT ? editor.laid(Editor.snapped(editor.design(), x, y, fine))
+                : editor.finished();
+            return;
+        }
+        if (button != Button.LEFT) {
+            return;
+        }
+        Optional<PointHit> point = Hits.point(editor.design(), x, y, reach);
+        if (point.isEmpty()) {
+            editor = editor.selecting(Hits.tube(editor.design(), x, y, reach));
+            lastClicked = null;
+            return;
+        }
+        PointHit hit = point.get();
+        boolean twice = hit.equals(lastClicked) && now - lastClickedAt <= DOUBLE_CLICK;
+        lastClicked = twice ? null : hit;
+        lastClickedAt = now;
+        editor = twice ? editor.toggled(hit.tube(), hit.point()) : editor.selecting(hit.tube());
+        dragging = twice ? null : hit;
+        dragFrom = editor;
+    }
+
+    /**
+     * The mouse moved with its button held, to a place in the design's pixels: the point dragged there, snapped. Where
+     * it merges with its neighbor, the drag ends, its tube now holding fewer points.
+     */
+    public void drag(double x, double y, boolean fine) {
+        if (dragging == null) {
+            return;
+        }
+        int before = editor.design().tubes().get(dragging.tube()).points().size();
+        editor = editor.moved(dragging.tube(), dragging.point(), Editor.snapped(editor.design(), x, y, fine), dragFrom);
+        if (editor.design().tubes().get(dragging.tube()).points().size() != before) {
+            dragging = null;
+        }
+    }
+
+    /** The mouse button let go: a drag under way ends. */
+    public void release() {
+        dragging = null;
+    }
+
+    /** A key pressed; whether the designer took it, Escape not where no tube is being drawn, so the screen closes. */
+    public boolean key(Key key) {
+        Editor was = editor;
+        editor = switch (key) {
+            case FINISH -> editor.finished();
+            case ESCAPE -> editor.dropped();
+            case DELETE -> editor.isDrawing() ? editor : editor.deleted();
+            case UNDO -> editor.undone();
+            case REDO -> editor.redone();
+        };
+        dragging = null;
+        return key != Key.ESCAPE || was.isDrawing();
+    }
+}
