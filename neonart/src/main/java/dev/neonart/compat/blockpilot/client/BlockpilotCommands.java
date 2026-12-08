@@ -132,6 +132,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("brightness", "each tube's brightness at its middle now, from 0 to 1, in order")
             .field("lights", "each light as last cast, effect:intensity, in order; none without a light renderer")
             .field("litFor", "the tick the lights as last cast were set for; -1 for none")
+            .field("detail", "how many stretches the sign's lights are fitted to: 8, 4, 2 or 1; 0 for none")
+            .field("capped", "how many of the lights as last cast the light renderer left out for its cap")
             .field("buzzes", "how many buzzes this client has played, of any sign")
             .field("buzzNext", "the next tick the frames draw a buzz of this sign at, within four minutes; -1 "
                 + "for none"));
@@ -231,8 +233,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             brightness.append(tube == 0 ? "" : " ").append(twoPlaces(Effects.at(each.effect(), tick,
                 Effects.seed(anchor.asLong(), tube), 0.5F, along[along.length - 1])));
         }
-        String lights = SignLights.litBy(sign).stream()
-            .map(light -> named(light.key().effect()) + ":" + twoPlaces(light.intensity()))
+        String lights = SignLights.castBy(sign).stream()
+            .map(light -> named(light.effect()) + ":" + twoPlaces(light.intensity()))
             .collect(Collectors.joining(" "));
         String effects = design.tubes().stream().map(tube -> named(tube.effect())).collect(Collectors.joining(" "));
         long next = -1;
@@ -240,7 +242,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             next = Effects.signBuzzes(design.tubes(), ahead, anchor.asLong()) ? ahead : -1;
         }
         return Result.ok(fields.put("effects", effects).put("brightness", brightness.toString()).put("lights", lights)
-            .put("litFor", SignLights.litFor(sign)).put("buzzNext", next));
+            .put("litFor", SignLights.litFor(sign)).put("detail", SignLights.detailOf(sign))
+            .put("capped", SignLights.cappedOf(sign)).put("buzzNext", next));
     }
 
     // An effect's name as a design saves it.

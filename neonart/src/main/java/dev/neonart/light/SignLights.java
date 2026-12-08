@@ -6,40 +6,53 @@ import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.effects.EffectClock;
 import dev.neonart.effects.rules.Effects;
-import dev.neonart.light.rules.LightFit;
+import dev.neonart.light.rules.DetailLevels;
 import dev.neonart.light.rules.LightFit.Segment;
+import dev.neonart.light.rules.SignDetail;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.sign.Signs;
 import dev.neonart.tube.rules.TubeMesh;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.Supplier;
+import javax.annotation.Nullable;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * Each sign's light, cast through a light renderer where one is installed (Luminel's, by its integration under
- * {@code dev.neonart.compat}): the lights {@link LightFit} fits to its design, placed in the world along its tubes'
- * axis ({@link SignSpace}), in their colors, facing out of its wall, standing in for the game light its blocks give and
- * reaching as far, each as bright as the stretch of its tube it lies along is by that tube's effect then, snapping from
- * tick to tick where the effect snaps ({@link dev.neonart.effects.rules.Effects#snaps}) and eased between ticks
- * otherwise. Handed over whole each client tick of the sign, in view or not, so its light goes on falling on what is in
- * view though the sign is not, and goes soon after the sign stops ticking. A sign casts only while it is lit, holds a
- * design and stands in the client's own level, never a contraption's: otherwise, and once it is gone, its lights are
- * let go. Fitted again only when its design changes. With no light renderer nothing is fitted, handed over or ticked.
- * Client main thread only.
+ * {@code dev.neonart.compat}): the lights {@link DetailLevels} fits to its design at the detail the renderer's cap on
+ * lights a frame leaves it ({@link SignDetail}: 8, 4, 2 or 1, checked every 10 ticks, the signs nearest the player
+ * first), placed in the world along its tubes' axis ({@link SignSpace}), in their colors, facing out of its wall,
+ * standing in for the game light its blocks give and reaching as far, each as bright as the stretch of its tube it lies
+ * along is by that tube's effect then, snapping from tick to tick where the effect snaps
+ * ({@link dev.neonart.effects.rules.Effects#snaps}) and eased between ticks otherwise, and kept by its stretch's key.
+ * Handed over whole each client tick of the sign, in view or not, so its light goes on falling on what is in view
+ * though the sign is not, and goes soon after the sign stops ticking. A sign casts only while it is lit, holds a design
+ * and stands in the client's own level, never a contraption's: otherwise, and once it is gone, its lights are let go,
+ * and it comes back at its most detail. Fitted again only when its design changes. With no light renderer nothing is
+ * fitted, handed over or ticked. Client main thread only.
  */
 public final class SignLights {
+    /** Ticks between two checks of the signs' detail. */
+    static final int CHECK_EVERY = 10;
+    // The first hold before a sign's detail probes back up, in ticks, and the steps signs side by side are set apart.
+    private static final int FIRST_HOLD = 40;
+    private static final int HOLD_STEP = 10;
+    private static final int HOLD_STEPS = 4;
+
     /** What casts the signs' lights: a light renderer's integration. */
     public interface Renderer {
         /**
@@ -55,39 +68,44 @@ public final class SignLights {
          * How strongly a light the sign cast shows in the frame being drawn, by its key, from 0 to 1, so its halo is
          * drawn as strongly as it does not: 0 from a renderer that cannot tell, so the halo shows whole.
          */
-        default float shown(Object sign, Placed light) {
+        default float shown(Object sign, int key) {
             return 0;
         }
-    }
 
-    /**
-     * A light's key among its sign's: its color, its tubes' effect, and its rank among that color's lights of that
-     * effect, longest first.
-     */
-    public record Key(int color, Effect effect, int rank) {
-        /** A steady light's key. */
-        public Key(int color, int rank) {
-            this(color, Effect.STEADY, rank);
+        /**
+         * Whether a light the sign cast, by its key, was left out of the frame drawn for the renderer's cap on lights a
+         * frame: never from a renderer without one.
+         */
+        default boolean pastCap(Object sign, int key) {
+            return false;
         }
     }
 
     /**
-     * A sign's light in the world, in blocks: from one end to the other along its tubes' axis, facing out of the wall
-     * (level, its length one), its color as RGB, the game light it stands in for and its share of that light among the
-     * sign's lights crossing the same cells ({@link dev.neonart.light.rules.StandInShares}), its key among the
-     * sign's lights, how bright it is now, from 0 to 1, and whether it is eased between ticks.
+     * A sign's light in the world, in blocks: its stretch's key among the sign's lights, its tubes' effect, from one
+     * end to the other along its tubes' axis, facing out of the wall (level, its length one), its color as RGB, the
+     * game light it stands in for and its share of that light among the sign's lights crossing the same cells
+     * ({@link dev.neonart.light.rules.StandInShares}), how bright it is now, from 0 to 1, and whether it is eased
+     * between ticks.
      */
-    public record Placed(Key key, double x1, double y1, double z1, double x2, double y2, double z2, double facingX,
-        double facingZ, int color, int light, float share, float intensity, boolean smooth) {
-        /** A light lit whole, eased between ticks: a steady tube's. */
-        public Placed(Key key, double x1, double y1, double z1, double x2, double y2, double z2, double facingX,
+    public record Placed(int key, Effect effect, double x1, double y1, double z1, double x2, double y2, double z2,
+        double facingX, double facingZ, int color, int light, float share, float intensity, boolean smooth) {
+        /** A steady tube's light, lit whole, eased between ticks. */
+        public Placed(int key, double x1, double y1, double z1, double x2, double y2, double z2, double facingX,
             double facingZ, int color, int light, float share) {
-            this(key, x1, y1, z1, x2, y2, z2, facingX, facingZ, color, light, share, 1, true);
+            this(key, Effect.STEADY, x1, y1, z1, x2, y2, z2, facingX, facingZ, color, light, share, 1, true);
         }
 
         /** The same light at another brightness. */
         public Placed withIntensity(float brightness) {
-            return new Placed(key, x1, y1, z1, x2, y2, z2, facingX, facingZ, color, light, share, brightness, smooth);
+            return new Placed(key, effect, x1, y1, z1, x2, y2, z2, facingX, facingZ, color, light, share, brightness,
+                smooth);
+        }
+
+        /** The same light kept by another key. */
+        public Placed withKey(int other) {
+            return new Placed(other, effect, x1, y1, z1, x2, y2, z2, facingX, facingZ, color, light, share, intensity,
+                smooth);
         }
     }
 
@@ -103,33 +121,99 @@ public final class SignLights {
     };
 
     /**
-     * A sign's lights as last cast: its design's fit in hand, and the lights cast until it lands, from its anchor,
-     * facing its way; as fitted in its own space, and as placed in the world lit whole, in the same order.
+     * A sign's lights as last fitted: its design's levels in hand, and the levels cast until they land, from its
+     * anchor, facing its way; each level's lights, most first, placed in the world lit whole stretch by stretch (none
+     * for an empty stretch), and as fitted in its own space, the empty stretches left out; whether every light is of
+     * steady tubes, so it is cast lit whole each tick.
      */
-    private record Cast(Building<List<Segment>> fitting, BlockPos anchor, Direction facing, List<Segment> fitted,
-        List<Placed> lights) {
-        // Whether every light is of steady tubes, so it is cast lit whole each tick.
-        boolean steady() {
-            return fitted.stream().allMatch(segment -> segment.stretch().effect() == Effect.STEADY);
+    private record Cast(Building<DetailLevels> fitting, BlockPos anchor, Direction facing,
+        @Nullable DetailLevels levels, List<List<Placed>> placed, List<List<Segment>> fitted, boolean steady) {
+        // The light of a stretch of so many, as bright as its stretch is for the tick the frames draw; none for an
+        // empty stretch.
+        @Nullable
+        Placed at(int stretches, int stretch, long drawn) {
+            Placed light = placed.get(level(stretches)).get(stretch);
+            return light == null || steady ? light : lit(light, levels.fitted(stretches, stretch), drawn,
+                anchor.asLong());
         }
 
-        // The lights as bright as their stretches are for the tick the coming frames draw.
-        List<Placed> at(long drawn) {
-            return lit(lights, fitted, drawn, anchor.asLong());
+        // The lights of so many stretches as fitted, in stretch order, the empty ones left out.
+        List<Segment> fittedAt(int stretches) {
+            return fitted.get(level(stretches));
+        }
+
+        // Whether it casts any light.
+        boolean lights() {
+            return !fitted.get(level(1)).isEmpty();
+        }
+
+        // The same lights with another fit in hand.
+        Cast fitting(Building<DetailLevels> other) {
+            return new Cast(other, anchor, facing, levels, placed, fitted, steady);
+        }
+    }
+
+    /**
+     * A sign's side of its detail: what fits each stretch's light from its cast, and the group of lights it sets,
+     * through the renderer. It holds its sign weakly, as the maps it lies in do.
+     */
+    private static final class Lamps implements SignDetail.Group<Placed>, SignDetail.Tubes<Placed> {
+        private final WeakReference<SignBlockEntity> sign;
+
+        Lamps(SignBlockEntity sign) {
+            this.sign = new WeakReference<>(sign);
+        }
+
+        @Override
+        public Placed fitted(int stretches, int stretch) {
+            SignBlockEntity at = sign.get();
+            Cast cast = at == null ? null : CAST.get(at);
+            return cast == null || at.getLevel() == null ? null : cast.at(stretches, stretch,
+                EffectClock.drawn(at.getLevel()));
+        }
+
+        @Override
+        public boolean pastCap(int key) {
+            SignBlockEntity at = sign.get();
+            return at != null && renderer.pastCap(at, key);
+        }
+
+        @Override
+        public float shown(int key) {
+            SignBlockEntity at = sign.get();
+            return at == null ? 0 : renderer.shown(at, key);
+        }
+
+        @Override
+        public void set(Map<Integer, Placed> lights) {
+            SignBlockEntity at = sign.get();
+            Cast cast = at == null ? null : CAST.get(at);
+            SignDetail<Placed> detail = at == null ? null : DETAIL.get(at);
+            if (cast == null || detail == null || at.getLevel() == null) {
+                return;
+            }
+            List<Placed> keyed = new ArrayList<>(lights.size());
+            lights.forEach((key, light) -> keyed.add(light.withKey(key)));
+            LIT.put(at, new Lit(EffectClock.drawn(at.getLevel()), keyed, cast.fittedAt(detail.stretches())));
+            renderer.cast(at, at.getLevel(), keyed);
         }
     }
 
     private static final Map<SignBlockEntity, Cast> CAST = new WeakHashMap<>();
-    // Each sign's lights as last handed over, as bright as they were then, and the tick they were set for.
+    private static final Map<SignBlockEntity, SignDetail<Placed>> DETAIL = new WeakHashMap<>();
+    // Each sign's lights as last handed over, as bright as they were then, the tick they were set for, and as fitted.
     private static final Map<SignBlockEntity, Lit> LIT = new WeakHashMap<>();
     private static volatile Renderer renderer = NONE;
     private static volatile Supplier<Object> clientLevel = () -> null;
+    private static volatile Supplier<? extends Entity> viewer = () -> null;
+    // The tick of the client's level the signs' detail was last checked at.
+    private static long checked = Long.MIN_VALUE;
 
     private SignLights() {
     }
 
-    /** A sign's lights as last handed over, and the tick the frames after drew them for. */
-    private record Lit(long drawn, List<Placed> lights) {
+    /** A sign's lights as last handed over, the tick the frames after drew them for, and as fitted, in order. */
+    private record Lit(long drawn, List<Placed> lights, List<Segment> fitted) {
     }
 
     /** Casts the signs' lights through a light renderer from now on, in place of none: as the client starts. */
@@ -140,6 +224,11 @@ public final class SignLights {
     /** Tells the signs which level is the client's own, the only one whose signs cast: as the client starts. */
     public static void inLevel(Supplier<Object> level) {
         clientLevel = level;
+    }
+
+    /** Tells the signs who views them, the nearest checked first for their detail: as the client starts. */
+    public static void viewedBy(Supplier<? extends Entity> player) {
+        viewer = player;
     }
 
     /** Whether a light renderer is installed, so the signs tick on the client to cast through it. */
@@ -163,49 +252,44 @@ public final class SignLights {
         Direction facing = sign.getBlockState().getValue(SignBlock.FACING);
         BlockPos anchor = sign.getBlockPos();
         Cast was = CAST.get(sign);
-        Building<List<Segment>> fitting = Building.of(was == null ? null : was.fitting(), design, LightFit::fit,
+        Building<DetailLevels> fitting = Building.of(was == null ? null : was.fitting(), design, DetailLevels::of,
             Util.backgroundExecutor(), "fit a neon sign's lights");
-        List<Segment> fitted = Objects.requireNonNullElse(fitting.latest(), List.of());
+        DetailLevels levels = fitting.latest();
         Cast cast = was;
-        if (was == null || was.fitted() != fitted || !was.anchor().equals(anchor) || was.facing() != facing) {
-            cast = new Cast(fitting, anchor, facing, fitted, placed(anchor, facing, fitted));
+        if (was == null || was.levels() != levels || !was.anchor().equals(anchor) || was.facing() != facing) {
+            cast = cast(fitting, anchor, facing, levels);
             CAST.put(sign, cast);
         } else if (was.fitting() != fitting) {
-            cast = new Cast(fitting, anchor, facing, fitted, was.lights());
+            cast = was.fitting(fitting);
             CAST.put(sign, cast);
         }
-        if (!cast.lights().isEmpty()) {
-            long drawn = EffectClock.drawn(level);
-            List<Placed> lit = cast.steady() ? cast.lights() : cast.at(drawn);
-            LIT.put(sign, new Lit(drawn, lit));
-            renderer.cast(sign, level, lit);
-        } else if (was != null && !was.lights().isEmpty()) {
-            // Its tubes all taken away: what it cast let go, once.
+        checkDetail(level);
+        if (cast.lights()) {
+            DETAIL.computeIfAbsent(sign, SignLights::detail).tick();
+        } else if (was != null && was.lights()) {
+            // Its tubes all taken away: what it cast let go, once, and its detail with it.
             LIT.remove(sign);
+            DETAIL.remove(sign);
             renderer.gone(sign);
         }
     }
 
     /**
-     * Lights as bright as their stretches are for the tick the coming frames draw ({@link EffectClock#drawn}): a
-     * snapping light as it is at that tick, as it is drawn as set from the next frame; an eased light as it is a tick
-     * later, as the renderer eases toward what it is set to over the next tick, so it runs from one tick's brightness
-     * to the next's as the frames draw its tube. The lights in order with the segments they were placed from; a sign at
-     * a place, packed as a long.
+     * A light as bright as its stretch is for the tick the coming frames draw ({@link EffectClock#drawn}): a snapping
+     * light as it is at that tick, as it is drawn as set from the next frame; an eased light as it is a tick later, as
+     * the renderer eases toward what it is set to over the next tick, so it runs from one tick's brightness to the
+     * next's as the frames draw its tube. The light with the segment it was placed from; a sign at a place, packed as a
+     * long.
      */
-    static List<Placed> lit(List<Placed> lights, List<Segment> fitted, long drawn, long place) {
-        List<Placed> lit = new ArrayList<>(lights.size());
-        for (int i = 0; i < lights.size(); i++) {
-            Placed light = lights.get(i);
-            long ticks = light.smooth() ? drawn + 1 : drawn;
-            lit.add(light.withIntensity(fitted.get(i).stretch().brightness(ticks, place)));
-        }
-        return lit;
+    static Placed lit(Placed light, Segment fitted, long drawn, long place) {
+        long ticks = light.smooth() ? drawn + 1 : drawn;
+        return light.withIntensity(fitted.stretch().brightness(ticks, place));
     }
 
     /** Lets a sign's lights go, where it cast any: gone from its level, or in another level. */
     public static void gone(SignBlockEntity sign) {
         LIT.remove(sign);
+        DETAIL.remove(sign);
         if (CAST.remove(sign) != null) {
             renderer.gone(sign);
         }
@@ -216,14 +300,8 @@ public final class SignLights {
         return Collections.unmodifiableSet(CAST.keySet());
     }
 
-    /** The lights a sign cast last, none where it casts none. */
+    /** The lights a sign cast last, each by its key, as bright as they were then; none where it casts none. */
     public static List<Placed> castBy(SignBlockEntity sign) {
-        Cast cast = CAST.get(sign);
-        return cast == null ? List.of() : cast.lights();
-    }
-
-    /** The lights a sign cast last, as bright as they were then; none where it casts none. */
-    public static List<Placed> litBy(SignBlockEntity sign) {
         Lit lit = LIT.get(sign);
         return lit == null ? List.of() : lit.lights();
     }
@@ -236,29 +314,92 @@ public final class SignLights {
 
     /** The lights a sign cast last as fitted in its own space, in pixels, in the order cast; none if it casts none. */
     public static List<Segment> fittedBy(SignBlockEntity sign) {
-        Cast cast = CAST.get(sign);
-        return cast == null ? List.of() : cast.fitted();
+        Lit lit = LIT.get(sign);
+        return lit == null ? List.of() : lit.fitted();
+    }
+
+    /** How many stretches a sign's lights are fitted to now, 8, 4, 2 or 1; 0 where it casts none. */
+    public static int detailOf(SignBlockEntity sign) {
+        SignDetail<Placed> detail = DETAIL.get(sign);
+        return detail == null ? 0 : detail.stretches();
+    }
+
+    /** How many of the lights a sign cast last the renderer left out for its cap on lights a frame. */
+    public static int cappedOf(SignBlockEntity sign) {
+        return (int) castBy(sign).stream().filter(light -> renderer.pastCap(sign, light.key())).count();
     }
 
     /** How strongly a light a sign cast shows in the frame being drawn, from 0 to 1. */
     public static float shown(SignBlockEntity sign, Placed light) {
-        return renderer.shown(sign, light);
+        return renderer.shown(sign, light.key());
     }
 
-    /** A design's lights as fitted, as a sign anchored at a place, facing a way, casts them in the world. */
-    static List<Placed> placed(BlockPos anchor, Direction facing, List<Segment> fitted) {
+    /** A light as fitted, as a sign anchored at a place, facing a way, casts it in the world, lit whole. */
+    static Placed placed(BlockPos anchor, Direction facing, Segment segment) {
         double axis = TubeMesh.AXIS / Limits.PIXELS;
-        return fitted.stream().map(segment -> placed(anchor, facing, segment, axis)).toList();
-    }
-
-    private static Placed placed(BlockPos anchor, Direction facing, Segment segment, double axis) {
         Vec3 one = SignSpace.inWorld(anchor, facing, segment.x1() / Limits.PIXELS, segment.y1() / Limits.PIXELS,
             axis);
         Vec3 other = SignSpace.inWorld(anchor, facing, segment.x2() / Limits.PIXELS, segment.y2() / Limits.PIXELS,
             axis);
         Effect effect = segment.stretch().effect();
-        return new Placed(new Key(segment.color(), effect, segment.rank()), one.x, one.y, one.z, other.x, other.y,
-            other.z, facing.getStepX(), facing.getStepZ(), segment.color(), Signs.LIGHT, segment.share(), 1,
-            !Effects.snaps(effect));
+        return new Placed(0, effect, one.x, one.y, one.z, other.x, other.y, other.z, facing.getStepX(),
+            facing.getStepZ(), segment.color(), Signs.LIGHT, segment.share(), 1, !Effects.snaps(effect));
+    }
+
+    // A sign's lights at every detail of its levels, placed from its anchor facing its way; none before they land.
+    private static Cast cast(Building<DetailLevels> fitting, BlockPos anchor, Direction facing,
+        @Nullable DetailLevels levels) {
+        List<List<Placed>> placed = new ArrayList<>();
+        List<List<Segment>> fitted = new ArrayList<>();
+        for (int stretches = SignDetail.MOST; stretches >= 1; stretches /= 2) {
+            List<Segment> level = new ArrayList<>();
+            placed.add(placedLevel(anchor, facing, levels, stretches, level));
+            fitted.add(List.copyOf(level));
+        }
+        boolean steady = fitted.stream().flatMap(List::stream).allMatch(light -> light.stretch().effect()
+            == Effect.STEADY);
+        return new Cast(fitting, anchor, facing, levels, List.copyOf(placed), List.copyOf(fitted), steady);
+    }
+
+    // A level's lights placed stretch by stretch, none for an empty one, each fitted one added to those given.
+    private static List<Placed> placedLevel(BlockPos anchor, Direction facing, @Nullable DetailLevels levels,
+        int stretches, List<Segment> fitted) {
+        List<Placed> placed = new ArrayList<>(stretches);
+        for (int stretch = 0; stretch < stretches; stretch++) {
+            Segment segment = levels == null ? null : levels.fitted(stretches, stretch);
+            placed.add(segment == null ? null : placed(anchor, facing, segment));
+            if (segment != null) {
+                fitted.add(segment);
+            }
+        }
+        return Collections.unmodifiableList(placed);
+    }
+
+    // A level's place among a cast's, from the most stretches to one.
+    private static int level(int stretches) {
+        return Integer.numberOfTrailingZeros(SignDetail.MOST / stretches);
+    }
+
+    // A sign's detail, at its most, its first hold set apart from its neighbors' by its place.
+    private static SignDetail<Placed> detail(SignBlockEntity sign) {
+        Lamps lamps = new Lamps(sign);
+        int step = Math.floorMod(Long.hashCode(sign.getBlockPos().asLong()), HOLD_STEPS);
+        return new SignDetail<>(lamps, lamps, FIRST_HOLD + HOLD_STEP * step);
+    }
+
+    // Every 10 ticks of the client's level, the detail of each sign casting in it, the nearest the viewer first.
+    private static void checkDetail(Level level) {
+        long now = level.getGameTime();
+        if (Math.floorDiv(now, CHECK_EVERY) == Math.floorDiv(checked, CHECK_EVERY)) {
+            return;
+        }
+        checked = now;
+        Entity eye = viewer.get();
+        Vec3 from = eye == null ? Vec3.ZERO : eye.position();
+        List<SignDetail<Placed>> nearestFirst = DETAIL.entrySet().stream()
+            .filter(entry -> entry.getKey().getLevel() == level)
+            .sorted(Comparator.comparingDouble(entry -> entry.getKey().getBlockPos().distToCenterSqr(from)))
+            .map(Map.Entry::getValue).toList();
+        SignDetail.checkAll(nearestFirst, now);
     }
 }

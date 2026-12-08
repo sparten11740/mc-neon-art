@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightOwner;
+import dev.luminel.api.LightState;
 import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LuminelApi;
@@ -16,7 +17,6 @@ import dev.luminel.testkit.TestLuminel;
 import dev.luminel.testkit.TestLuminel.Corner;
 import dev.neonart.NeonArt;
 import dev.neonart.design.rules.Effect;
-import dev.neonart.light.SignLights.Key;
 import dev.neonart.light.SignLights.Placed;
 import dev.neonart.light.client.OverLight;
 import java.util.List;
@@ -37,11 +37,11 @@ class LuminelLightsTest {
     private static final int PINK = 0xFF2D95;
     private static final int BLUE = 0x2D6BFF;
     /** A pink light along a sign's tubes facing east, sharing its cells, and a blue one beside it, as placed. */
-    private static final Placed PINK_LIGHT = new Placed(new Key(PINK, 0), 100.1, 64.25, -20.5, 100.1, 65.5, -18.75,
+    private static final Placed PINK_LIGHT = new Placed(0, 100.1, 64.25, -20.5, 100.1, 65.5, -18.75,
         1, 0, PINK, 10, 0.75F);
     /** A halo's corner: pink, faint. */
     private static final int HALO = 0x48FF2D95;
-    private static final Placed BLUE_LIGHT = new Placed(new Key(BLUE, 0), 100.1, 64.5, -17.5, 100.1, 64.5, -16.25,
+    private static final Placed BLUE_LIGHT = new Placed(1, 100.1, 64.5, -17.5, 100.1, 64.5, -16.25,
         1, 0, BLUE, 10, 1);
 
     private TestLuminel luminel;
@@ -60,7 +60,7 @@ class LuminelLightsTest {
     /** A light cast as bright as it is now, and eased between ticks or not, as its tubes' effect has it. */
     @Test
     void aLightIsCastAsBrightAsItIsAndSnapsWhereItsEffectDoes() {
-        Placed blinking = new Placed(new Key(PINK, Effect.BLINK, 0), 100.1, 64.25, -20.5, 100.1, 65.5, -18.75, 1, 0,
+        Placed blinking = new Placed(0, Effect.BLINK, 100.1, 64.25, -20.5, 100.1, 65.5, -18.75, 1, 0,
             PINK, 10, 0.75F, 0.25F, false);
         lights.cast(sign, level, List.of(blinking, BLUE_LIGHT));
         Map<Object, Light> cast = luminel.keyedLights(owner.existingGroup(sign));
@@ -119,14 +119,25 @@ class LuminelLightsTest {
     /** A light's fade read by its key, for its halo: 0, the halo whole, for a sign casting none. */
     @Test
     void eachLightsFadeIsReadByItsKey() {
-        assertEquals(0, lights.shown(sign, PINK_LIGHT), 1e-6, "a sign that never cast");
+        assertEquals(0, lights.shown(sign, PINK_LIGHT.key()), 1e-6, "a sign that never cast");
         lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
         luminel.shownFor(owner.existingGroup(sign), PINK_LIGHT.key(), 0.25F)
             .shownFor(owner.existingGroup(sign), BLUE_LIGHT.key(), 0.75F);
-        assertEquals(0.25, lights.shown(sign, PINK_LIGHT), 1e-6);
-        assertEquals(0.75, lights.shown(sign, BLUE_LIGHT), 1e-6);
+        assertEquals(0.25, lights.shown(sign, PINK_LIGHT.key()), 1e-6);
+        assertEquals(0.75, lights.shown(sign, BLUE_LIGHT.key()), 1e-6);
         lights.gone(sign);
-        assertEquals(0, lights.shown(sign, PINK_LIGHT), 1e-6, "gone, so its halo shows whole");
+        assertEquals(0, lights.shown(sign, PINK_LIGHT.key()), 1e-6, "gone, so its halo shows whole");
+    }
+
+    /** Which of a sign's lights Luminel left out for its cap, read by key, for the sign's detail; none for no sign. */
+    @Test
+    void eachLightPastTheCapIsReadByItsKey() {
+        assertFalse(lights.pastCap(sign, PINK_LIGHT.key()), "a sign that never cast");
+        lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
+        luminel.whyFor(owner.existingGroup(sign), PINK_LIGHT.key(), LightState.PAST_CAP)
+            .whyFor(owner.existingGroup(sign), BLUE_LIGHT.key(), LightState.DRAWN);
+        assertTrue(lights.pastCap(sign, PINK_LIGHT.key()));
+        assertFalse(lights.pastCap(sign, BLUE_LIGHT.key()));
     }
 
     @Test

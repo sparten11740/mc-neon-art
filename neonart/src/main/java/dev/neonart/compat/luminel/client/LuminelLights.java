@@ -3,6 +3,7 @@ package dev.neonart.compat.luminel.client;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightOwner;
+import dev.luminel.api.LightState;
 import dev.luminel.api.LitDrawing;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LitQuads;
@@ -25,21 +26,21 @@ import net.minecraft.world.phys.Vec3;
  * pink heart washing its wall pink and a blue arrow blue beside it. A sign's lights ({@link SignLights}) are one group
  * of Luminel's, kept for the sign ({@link LightOwner#groupFor}), so it goes with the sign, and made for the client's
  * level, so Luminel clears it too as the client leaves; given whole each client tick of the sign, which renews its
- * lease, so the light goes soon after the sign stops ticking; and kept by each light's key, its color and its rank
- * among that color's, so editing one color's tubes leaves the other colors' light steady. Each light lies along its
- * tubes' axis, faces out of the wall, so it lights the room and not the far side of the wall, stands in for the game
- * light its sign gives ({@link Light#standingInFor}), so the floor beside a pink sign reads pink rather than pale, for
- * its share of it among the lights crossing the same cells ({@link Light#standInShare}), so a sign of many tubes lights
- * as one light of its level does, and reaches as far as that light does; as bright as its tubes' effect has it,
- * snapping from tick to tick where that effect does ({@link Light#smooth}), eased between ticks otherwise. Luminel is
- * also what a sign's halo is drawn over ({@link OverLight}): handed to it as quads it blends over its light once it has
- * laid it, by the one drawing handed to {@link LuminelApi#drawAfterLights}, into {@link LitFrame#beforeTranslucents},
- * as Luminel's guide asks of the halo of a light that stands in: where the halo shows, the sign's own game light is
- * still on the wall, which blending tints the halo's color where adding would wash it toward white, as the glow blends
- * in the frame's pass without Luminel. Drawn there while Luminel's handle on that drawing says it calls it in the frame
- * drawn, else within the frame's pass. Where Luminel draws nothing (under a shader pack it leaves alone, say), a sign's
- * lights are let go and its halo shows whole. Entered by {@link dev.neonart.compat.Compat}'s client table where Luminel
- * is loaded.
+ * lease, so the light goes soon after the sign stops ticking; and kept by each light's key, its stretch's under the
+ * sign's detail, which reads back by those keys how much of each Luminel shows and which it left out for its cap. Each
+ * light lies along its tubes' axis, faces out of the wall, so it lights the room and not the far side of the wall,
+ * stands in for the game light its sign gives ({@link Light#standingInFor}), so the floor beside a pink sign reads pink
+ * rather than pale, for its share of it among the lights crossing the same cells ({@link Light#standInShare}), so a
+ * sign of many tubes lights as one light of its level does, and reaches as far as that light does; as bright as its
+ * tubes' effect has it, snapping from tick to tick where that effect does ({@link Light#smooth}), eased between ticks
+ * otherwise. Luminel is also what a sign's halo is drawn over ({@link OverLight}): handed to it as quads it blends over
+ * its light once it has laid it, by the one drawing handed to {@link LuminelApi#drawAfterLights}, into
+ * {@link LitFrame#beforeTranslucents}, as Luminel's guide asks of the halo of a light that stands in: where the halo
+ * shows, the sign's own game light is still on the wall, which blending tints the halo's color where adding would wash
+ * it toward white, as the glow blends in the frame's pass without Luminel. Drawn there while Luminel's handle on that
+ * drawing says it calls it in the frame drawn, else within the frame's pass. Where Luminel draws nothing (under a
+ * shader pack it leaves alone, say), a sign's lights are let go and its halo shows whole. Entered by
+ * {@link dev.neonart.compat.Compat}'s client table where Luminel is loaded.
  */
 public final class LuminelLights implements SignLights.Renderer, OverLight.Renderer, Consumer<ClientPlatform> {
     /** How long a sign's lights outlast its last client tick, in client ticks, should nothing take them away. */
@@ -75,7 +76,7 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
             gone(sign);
             return;
         }
-        Map<SignLights.Key, Light> keyed = new LinkedHashMap<>();
+        Map<Integer, Light> keyed = new LinkedHashMap<>();
         lights.forEach(light -> keyed.put(light.key(), light(light)));
         owner.groupFor(sign, level).lease(LEASE_TICKS).set(keyed);
     }
@@ -86,9 +87,16 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
     }
 
     @Override
-    public float shown(Object sign, Placed light) {
+    public float shown(Object sign, int key) {
         LightGroup group = owner.existingGroup(sign);
-        return group == null ? 0 : group.shownFor(light.key());
+        return group == null ? 0 : group.shownFor(key);
+    }
+
+    /** Whether Luminel left a light the sign cast out of the frame for its cap on lights a frame, by its key. */
+    @Override
+    public boolean pastCap(Object sign, int key) {
+        LightGroup group = owner.existingGroup(sign);
+        return group != null && group.whyFor(key) == LightState.PAST_CAP;
     }
 
     /**

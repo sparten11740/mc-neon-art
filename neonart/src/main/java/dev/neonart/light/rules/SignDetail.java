@@ -1,6 +1,6 @@
 package dev.neonart.light.rules;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
@@ -79,9 +79,9 @@ public final class SignDetail<L> {
         }
     }
 
-    /** Each client tick: a light per stretch, kept by its key. */
+    /** Each client tick: a light per stretch, kept by its key, in stretch order. */
     public void tick() {
-        Map<Integer, L> lights = new HashMap<>();
+        Map<Integer, L> lights = new LinkedHashMap<>();
         for (int stretch = 0; stretch < keys.length; stretch++) {
             L light = tubes.fitted(keys.length, stretch);
             if (light != null) {
