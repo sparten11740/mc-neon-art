@@ -2051,6 +2051,11 @@ function saveAndList(node, folder) {
   }
   must(node, "key press enter; wait 3t");
   const resaved = designer(node);
+  clickButtons(node, "Undo");
+  typeField(node, "Name", "Playtest Loop");
+  must(node, "key press enter; wait 3t");
+  const undoneAsks = designer(node).said;
+  clickButtons(node, "Redo");
   const copies = Array.from({ length: 12 }, (_, i) => `Playtest Copy ${String(i + 1).padStart(2, "0")}`);
   copies.forEach((name) => copyFileSync(file, join(folder, `${name}.json`)));
   typeField(node, "Name", "Playtest Copy 01");
@@ -2063,11 +2068,12 @@ function saveAndList(node, folder) {
   // The hint cuts a long name short, as it does Playtest Copy 01.
   const asks = askedFirst.startsWith("Playtest Copy")
     && askedFirst.endsWith(" is saved already: Save again to replace it");
-  expect(resaved.said === "Saved as Playtest Loop" && asks && late === askedFirst
-    && replaced.startsWith("Replaced Playtest Copy"),
-    "the design just saved saves again unasked; under another saved design's name Save asks, a second Save after the "
-      + "ask has gone asks again, and one while it shows replaces it",
-    `again: "${resaved.said}"; another's name: "${askedFirst}"; 3.5 s later: "${late}"; at once: "${replaced}"`);
+  expect(resaved.said === "Saved as Playtest Loop" && undoneAsks === "Playtest Loop is saved already: Save again to "
+    + "replace it" && asks && late === askedFirst && replaced.startsWith("Replaced Playtest Copy"),
+    "the design just saved saves again unasked, and asks once undone; under another saved design's name Save asks, a "
+      + "second Save after the ask has gone asks again, and one while it shows replaces it",
+    `again: "${resaved.said}"; undone: "${undoneAsks}"; another's name: "${askedFirst}"; 3.5 s later: "${late}"; `
+      + `at once: "${replaced}"`);
   writeFileSync(join(folder, "broken.json"), "{ not a design");
   clickButtons(node, "Clear", "Open");
   const listed = designer(node);

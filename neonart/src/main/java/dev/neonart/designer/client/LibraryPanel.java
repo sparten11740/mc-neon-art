@@ -96,6 +96,11 @@ final class LibraryPanel {
         replacing = null;
     }
 
+    /** The designer's design moved off its own by Undo or Redo: a Save under its name asks again. */
+    void disowned() {
+        own = null;
+    }
+
     /** An entry opened in the designer: a saved one is then the designer's own, which a Save replaces unasked. */
     void opened(Entry entry) {
         own = entry.example() ? null : entry.name();

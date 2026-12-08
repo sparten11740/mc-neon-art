@@ -308,8 +308,8 @@ public final class DesignerScreen extends Screen {
         sizeButton = addRenderableWidget(button(sizeLabel(), this::togglePicker, PAD, PAD, side));
         sizeButton.active = !sizeFixed;
         int edge = width - PAD - 3 * 44 + GAP;
-        undoButton = addRenderableWidget(button(label("undo"), () -> gestures.key(Key.UNDO), edge, PAD, 42));
-        redoButton = addRenderableWidget(button(label("redo"), () -> gestures.key(Key.REDO), edge + 44, PAD, 42));
+        undoButton = addRenderableWidget(button(label("undo"), () -> keyGesture(Key.UNDO), edge, PAD, 42));
+        redoButton = addRenderableWidget(button(label("redo"), () -> keyGesture(Key.REDO), edge + 44, PAD, 42));
         addRenderableWidget(button(label("clear"), () -> edit(gestures.editor().cleared()), edge + 88, PAD, 42));
         int y = top;
         for (Tool tool : List.of(Tool.DRAW, Tool.EDIT)) {
@@ -1106,7 +1106,16 @@ public final class DesignerScreen extends Screen {
             return !discard.closes(!gestures.editor().design().equals(opened), gestures.editor().design(), now());
         }
         Optional<Key> gesture = Gestures.keyOf(named(key), typed, shortcut, shift);
-        return gesture.isPresent() && gestures.key(gesture.get());
+        return gesture.isPresent() && keyGesture(gesture.get());
+    }
+
+    // A key's gesture, by a key or a button: whether the designer took it. Undo and Redo move the design off the one
+    // last saved or opened, so a Save under its name asks again.
+    private boolean keyGesture(Key gesture) {
+        if (gesture == Key.UNDO || gesture == Key.REDO) {
+            library.disowned();
+        }
+        return gestures.key(gesture);
     }
 
     // A key let go: Enter, once let go, saves again from the name field.
