@@ -9,13 +9,20 @@ import dev.blockpilot.api.Result;
 import dev.neonart.NeonArt;
 import dev.neonart.client.ClientPlatform;
 import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.client.DesignerScreen;
 import dev.neonart.designer.rules.Palette;
 import dev.neonart.designer.rules.ShapePicker;
+import dev.neonart.effects.SignBuzz;
+import dev.neonart.effects.rules.Effects;
+import dev.neonart.light.SignLights;
 import dev.neonart.light.client.SignHalos;
 import dev.neonart.shapes.rules.Shape;
 import dev.neonart.sign.SignBlock;
+import dev.neonart.sign.SignBlockEntity;
 import dev.neonart.sign.Signs;
+import dev.neonart.tube.rules.TubePath;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
@@ -44,6 +51,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     private static final String AT = "at";
     // The shape query's argument: a shape's name.
     private static final String NAME = "name";
+    // How far ahead the glow query looks for a sign's next buzz, in ticks: four minutes.
+    private static final int BUZZ_AHEAD = 4 * 60 * 20;
 
     @Override
     public void accept(ClientPlatform platform) {
@@ -111,6 +120,17 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("points", "its design's points")
             .field("colors", "its tubes' colors, as hex, in order")
             .field("backing", "none or board"));
+        BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("glow", (context, args) -> glow(args.position(AT)))
+            .arg(AT, ArgType.POSITION)
+            .help("how bright the tubes of the Neon Sign hung at a block, by any of its cells, are now, and its lights")
+            .field("sign", "whether a Neon Sign holding a design is hung there")
+            .field("tick", "the game's clock, in ticks, as this client keeps it")
+            .field("effects", "its tubes' effects, in order")
+            .field("brightness", "each tube's brightness at its middle now, from 0 to 1, in order")
+            .field("lights", "each light as last cast, effect:intensity, in order; none without a light renderer")
+            .field("buzzes", "how many buzzes this client has played, of any sign")
+            .field("buzzNext", "the next tick the frames draw a buzz of this sign at, within four minutes; -1 "
+                + "for none"));
     }
 
     private static Result designer() {
@@ -180,6 +200,51 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         return fields.put("size", design.width() + "x" + design.height()).put("tubes", design.tubes().size())
             .put("points", design.pointCount()).put("colors", colors)
             .put("backing", design.backing().name().toLowerCase(Locale.ROOT));
+    }
+
+    private static Result glow(Position at) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || minecraft.player == null) {
+            return Result.error("no_world");
+        }
+        BlockPos base = minecraft.player.blockPosition();
+        Position block = at.resolve(base.getX(), base.getY(), base.getZ());
+        BlockPos pos = BlockPos.containing(block.x(), block.y(), block.z());
+        BlockState state = minecraft.level.getBlockState(pos);
+        BlockPos anchor = state.getBlock() instanceof SignBlock ? SignBlock.anchorOf(state, pos) : pos;
+        Design design = state.getBlock() instanceof SignBlock ? SignBlock.designAt(minecraft.level, state, pos) : null;
+        long tick = minecraft.level.getGameTime();
+        Fields fields = new Fields().put("sign", design != null).put("tick", tick).put("buzzes", SignBuzz.played());
+        if (design == null || !(minecraft.level.getBlockEntity(anchor) instanceof SignBlockEntity sign)) {
+            return Result.ok(fields);
+        }
+        StringBuilder brightness = new StringBuilder();
+        for (int tube = 0; tube < design.tubes().size(); tube++) {
+            Tube each = design.tubes().get(tube);
+            float[] along = TubePath.along(TubePath.sample(each, 0.5), each.closed());
+            brightness.append(tube == 0 ? "" : " ").append(twoPlaces(Effects.at(each.effect(), tick,
+                Effects.seed(anchor.asLong(), tube), 0.5F, along[along.length - 1])));
+        }
+        String lights = SignLights.litBy(sign).stream()
+            .map(light -> named(light.key().effect()) + ":" + twoPlaces(light.intensity()))
+            .collect(Collectors.joining(" "));
+        String effects = design.tubes().stream().map(tube -> named(tube.effect())).collect(Collectors.joining(" "));
+        long next = -1;
+        for (long ahead = tick + 1; ahead <= tick + BUZZ_AHEAD && next < 0; ahead++) {
+            next = Effects.signBuzzes(design.tubes(), ahead, anchor.asLong()) ? ahead : -1;
+        }
+        return Result.ok(fields.put("effects", effects).put("brightness", brightness.toString()).put("lights", lights)
+            .put("buzzNext", next));
+    }
+
+    // An effect's name as a design saves it.
+    private static String named(Effect effect) {
+        return effect.name().toLowerCase(Locale.ROOT);
+    }
+
+    // A share, 0 to 1, to two places.
+    private static String twoPlaces(float share) {
+        return String.format(Locale.ROOT, "%.2f", share);
     }
 
     private static Result halos() {

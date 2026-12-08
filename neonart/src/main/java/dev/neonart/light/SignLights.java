@@ -120,6 +120,8 @@ public final class SignLights {
     }
 
     private static final Map<SignBlockEntity, Cast> CAST = new WeakHashMap<>();
+    // Each sign's lights as last handed over, as bright as they were then.
+    private static final Map<SignBlockEntity, List<Placed>> LIT = new WeakHashMap<>();
     private static volatile Renderer renderer = NONE;
     private static volatile Supplier<Object> clientLevel = () -> null;
 
@@ -169,7 +171,9 @@ public final class SignLights {
             CAST.put(sign, cast);
         }
         if (!cast.lights().isEmpty()) {
-            renderer.cast(sign, level, cast.steady() ? cast.lights() : cast.at(EffectClock.drawn(level)));
+            List<Placed> lit = cast.steady() ? cast.lights() : cast.at(EffectClock.drawn(level));
+            LIT.put(sign, lit);
+            renderer.cast(sign, level, lit);
         } else if (was != null && !was.lights().isEmpty()) {
             // Its tubes all taken away: what it cast let go, once.
             renderer.gone(sign);
@@ -195,6 +199,7 @@ public final class SignLights {
 
     /** Lets a sign's lights go, where it cast any: gone from its level, or in another level. */
     public static void gone(SignBlockEntity sign) {
+        LIT.remove(sign);
         if (CAST.remove(sign) != null) {
             renderer.gone(sign);
         }
@@ -209,6 +214,11 @@ public final class SignLights {
     public static List<Placed> castBy(SignBlockEntity sign) {
         Cast cast = CAST.get(sign);
         return cast == null ? List.of() : cast.lights();
+    }
+
+    /** The lights a sign cast last, as bright as they were then; none where it casts none. */
+    public static List<Placed> litBy(SignBlockEntity sign) {
+        return LIT.getOrDefault(sign, List.of());
     }
 
     /** The lights a sign cast last as fitted in its own space, in pixels, in the order cast; none if it casts none. */
