@@ -13,38 +13,29 @@ import dev.neonart.tube.rules.TubeMesh.Layer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.function.Consumer;
-import java.util.function.IntPredicate;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
- * A casting sign's halo, its glow, drawn over the light it casts rather than in the frame's pass, as strongly as its
- * light does not show: each quad of it at {@code 1 - shown} of the light it stands in for ({@link HaloShares}), whole
- * where it stands in for none, so as a light fades in its halo fades out and the two sum without a dip, and a light
- * left out, past the light renderer's cap or waiting, keeps its halo. Quads at no strength are skipped, so a sign whose
- * light all shows writes none. Only the signs drawn this frame with their glow left out are written, the nearest
- * first, each whole or not at all, as the batch holds only so many quads a frame: a sign that finds no room draws its
- * glow in the pass from the next frame, one frame without it, and goes back over the light once there is room again.
+ * A casting sign's halo, its glow, blended over the light it casts rather than drawn in the frame's pass, as strongly
+ * as its light does not show: each quad of it at {@code 1 - shown} of the light it stands in for ({@link HaloShares}),
+ * whole where it stands in for none, so as a light fades in its halo fades out, and a light left out, past the light
+ * renderer's cap or waiting, keeps its halo. Quads at no strength are skipped, so a sign whose light all shows writes
+ * none. Only the signs drawn this frame with their glow left out are written, the nearest first, each whole or not at
+ * all, as the batch holds only so many quads a frame: a sign that finds no room draws its glow in the pass from the
+ * next frame, one frame without it, and goes back over the light once there is room again, no sooner than {@link
+ * Crowding} lets it.
  */
 public final class SignHalos {
-    /** How far off a sign's halo is drawn, in blocks: as far as its renderer draws it. */
-    static final double FARTHEST = 64;
-
     /** Each mesh's quads' lights, for the lights they were worked out for. */
     private record Shares(List<Segment> lights, int[] lightOf) {
-    }
-
-    /** A sign's halo asked for this frame: whether its glow was left out of the pass, and its quads at any strength. */
-    record Wanted<T>(T sign, boolean leftOut, int quads) {
     }
 
     /**
@@ -55,10 +46,10 @@ public final class SignHalos {
     }
 
     private static final Map<TubeMesh, Shares> SHARES = new WeakHashMap<>();
-    // The signs drawn this frame while their halos are drawn over the light, each with whether it left its glow out.
-    private static final Map<SignBlockEntity, Boolean> DRAWN = new WeakHashMap<>();
-    // The signs whose halos found no room, drawing their glow in the pass until there is room again.
-    private static final Set<SignBlockEntity> CROWDED = Collections.newSetFromMap(new WeakHashMap<>());
+    // The signs drawn this frame while their halos are drawn over the light.
+    private static final Set<SignBlockEntity> DRAWN = Collections.newSetFromMap(new WeakHashMap<>());
+    // Which signs' halos find room, frame by frame.
+    private static final Crowding<SignBlockEntity> CROWDING = new Crowding<>();
     private static volatile Frame last = new Frame(0, 0, 0, 0);
 
     private SignHalos() {
@@ -72,25 +63,30 @@ public final class SignHalos {
         if (!OverLight.drawsOverLight() || SignLights.castBy(sign).isEmpty()) {
             return false;
         }
-        boolean leftOut = !CROWDED.contains(sign);
-        DRAWN.put(sign, leftOut);
-        return leftOut;
+        DRAWN.add(sign);
+        return CROWDING.leftOut(sign);
     }
 
-    /** Writes the halos of the signs drawn this frame near the camera into a frame's batch over the light. */
+    /**
+     * Writes the halos of the signs drawn this frame into a frame's batch over the light, each sign's strengths worked
+     * out once.
+     */
     public static void write(OverLight.Batch batch, Vec3 camera) {
-        List<Wanted<SignBlockEntity>> wanted = new ArrayList<>();
-        DRAWN.entrySet().stream()
-            .filter(drawn -> Vec3.atCenterOf(drawn.getKey().getBlockPos()).closerThan(camera, FARTHEST))
-            .sorted(Comparator.comparingDouble(drawn -> Vec3.atCenterOf(drawn.getKey().getBlockPos())
-                .distanceToSqr(camera)))
-            .forEach(drawn -> wanted.add(new Wanted<>(drawn.getKey(), drawn.getValue(), quads(drawn.getKey()))));
+        List<SignBlockEntity> nearestFirst = DRAWN.stream().sorted(Comparator.comparingDouble(
+            (SignBlockEntity sign) -> Vec3.atCenterOf(sign.getBlockPos()).distanceToSqr(camera))).toList();
         DRAWN.clear();
+        Map<SignBlockEntity, Strengths> halos = new IdentityHashMap<>();
+        List<Crowding.Drawn<SignBlockEntity>> drawn = new ArrayList<>();
+        for (SignBlockEntity sign : nearestFirst) {
+            Strengths strengths = strengths(sign);
+            halos.put(sign, strengths);
+            drawn.add(new Crowding.Drawn<>(sign, quads(strengths)));
+        }
+        List<SignBlockEntity> leftOut = nearestFirst.stream().filter(CROWDING::leftOut).toList();
         Set<SignBlockEntity> written = Collections.newSetFromMap(new IdentityHashMap<>());
-        Set<SignBlockEntity> crowded = crowded(wanted, batch::room, sign -> written.add(write(sign, batch, camera)));
-        CROWDED.clear();
-        CROWDED.addAll(crowded);
-        last = frame(wanted, written, crowded.size());
+        int crowded = CROWDING.next(drawn, batch::room,
+            sign -> written.add(write(sign, halos.get(sign), batch, camera))).size();
+        last = frame(leftOut, halos, written, crowded);
     }
 
     /** What the last frame wrote over the light. */
@@ -98,43 +94,20 @@ public final class SignHalos {
         return last;
     }
 
-    private static Frame frame(List<Wanted<SignBlockEntity>> wanted, Set<SignBlockEntity> written, int crowded) {
-        int drawn = 0;
+    private static Frame frame(List<SignBlockEntity> leftOut, Map<SignBlockEntity, Strengths> halos,
+        Set<SignBlockEntity> written, int crowded) {
         int whole = 0;
         int quads = 0;
-        for (Wanted<SignBlockEntity> sign : wanted.stream().filter(Wanted::leftOut).toList()) {
-            Strengths strengths = strengths(sign.sign());
-            drawn++;
+        for (SignBlockEntity sign : leftOut) {
+            Strengths strengths = halos.get(sign);
             whole += strengths == null ? 0 : strengths.glow().count();
-            quads += written.contains(sign.sign()) ? sign.quads() : 0;
+            quads += written.contains(sign) ? quads(strengths) : 0;
         }
-        return new Frame(drawn, whole, quads, crowded);
-    }
-
-    /**
-     * Which halos are written, nearest first, each whole or not at all: each asked for wants room for its quads beyond
-     * those of the nearer ones it was given, written where it left its glow out of the pass, and held for where it drew
-     * it there, so it goes back over the light next frame. The signs that found no room, which draw their glow in the
-     * pass next frame.
-     */
-    static <T> Set<T> crowded(List<Wanted<T>> wanted, IntPredicate room, Consumer<T> write) {
-        Set<T> crowded = new HashSet<>();
-        int held = 0;
-        for (Wanted<T> sign : wanted) {
-            if (!room.test(held + sign.quads())) {
-                crowded.add(sign.sign());
-            } else if (sign.leftOut()) {
-                write.accept(sign.sign());
-            } else {
-                held += sign.quads();
-            }
-        }
-        return crowded;
+        return new Frame(leftOut.size(), whole, quads, crowded);
     }
 
     // A sign's halo quads at any strength this frame.
-    private static int quads(SignBlockEntity sign) {
-        Strengths strengths = strengths(sign);
+    private static int quads(@Nullable Strengths strengths) {
         if (strengths == null) {
             return 0;
         }
@@ -145,9 +118,9 @@ public final class SignHalos {
         return quads;
     }
 
-    // Writes a sign's halo, which the batch has room for; the sign.
-    private static SignBlockEntity write(SignBlockEntity sign, OverLight.Batch batch, Vec3 camera) {
-        Strengths strengths = strengths(sign);
+    // Writes a sign's halo at its strengths, which the batch has room for; the sign.
+    private static SignBlockEntity write(SignBlockEntity sign, @Nullable Strengths strengths, OverLight.Batch batch,
+        Vec3 camera) {
         if (strengths == null) {
             return sign;
         }

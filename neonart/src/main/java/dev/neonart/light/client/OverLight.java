@@ -18,9 +18,9 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class OverLight {
     /**
-     * A frame's batch of quads a light renderer adds over its light, each as strongly as its alpha says, so a halo
-     * fading out as the light fades in sums with it without a dip: the corners of quads, four to a quad in order round
-     * it, each in blocks from the camera along the world's axes, in a color as ARGB.
+     * A frame's batch of quads a light renderer blends over its light, each by its alpha, as the frame's pass blends a
+     * glow: the corners of quads, four to a quad in order round it, each in blocks from the camera along the world's
+     * axes, in a color as ARGB.
      */
     public interface Batch {
         /** Whether that many more whole quads fit in the frame: asked before a quad, which is written whole or not. */
