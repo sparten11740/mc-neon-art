@@ -8,6 +8,7 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import io.netty.buffer.ByteBuf;
@@ -43,7 +44,7 @@ public final class DesignCodecs {
     }
 
     /** A design as saved, before its checks. */
-    private record SavedDesign(int width, int height, List<Tube> tubes, Backing backing) {
+    private record SavedDesign(int width, int height, List<Tube> tubes, Backing backing, Switching switching) {
     }
 
     private static final Codec<Tube> TUBE = RecordCodecBuilder.<SavedTube>create(fields -> fields.group(
@@ -60,7 +61,9 @@ public final class DesignCodecs {
         Codec.INT.fieldOf("width").forGetter(SavedDesign::width),
         Codec.INT.fieldOf("height").forGetter(SavedDesign::height),
         TUBE.listOf(0, Limits.MAX_TUBES).optionalFieldOf("tubes", List.of()).forGetter(SavedDesign::tubes),
-        byName(Backing.class, Backing.NONE).optionalFieldOf("backing", Backing.NONE).forGetter(SavedDesign::backing)
+        byName(Backing.class, Backing.NONE).optionalFieldOf("backing", Backing.NONE).forGetter(SavedDesign::backing),
+        byName(Switching.class, Switching.ALWAYS_ON).optionalFieldOf("switching", Switching.ALWAYS_ON)
+            .forGetter(SavedDesign::switching)
     ).apply(fields, SavedDesign::new)).comapFlatMap(DesignCodecs::design, DesignCodecs::saved);
 
     /**
@@ -129,11 +132,11 @@ public final class DesignCodecs {
     }
 
     private static DataResult<Design> design(SavedDesign saved) {
-        return made(() -> new Design(saved.width(), saved.height(), saved.tubes(), saved.backing()));
+        return made(() -> new Design(saved.width(), saved.height(), saved.tubes(), saved.backing(), saved.switching()));
     }
 
     private static SavedDesign saved(Design design) {
-        return new SavedDesign(design.width(), design.height(), design.tubes(), design.backing());
+        return new SavedDesign(design.width(), design.height(), design.tubes(), design.backing(), design.switching());
     }
 
     /** What a constructor makes, or the reason its checks refused it. */

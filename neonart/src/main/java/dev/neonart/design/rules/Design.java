@@ -4,11 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A neon sign's drawing: its size in blocks across and up, the tubes drawn on its grid and what stands behind them.
+ * A neon sign's drawing: its size in blocks across and up, the tubes drawn on its grid, what stands behind them and how
+ * it answers redstone.
  * Held to {@link Limits} as it is made, so every design the game holds keeps them: its size, its tubes and points
  * counted, and every point on its grid, from 0 to {@link Limits#PIXELS} times its width across and its height up.
  */
-public record Design(int width, int height, List<Tube> tubes, Backing backing) {
+public record Design(int width, int height, List<Tube> tubes, Backing backing, Switching switching) {
     public Design {
         if (!Limits.sizeFits(width, height)) {
             throw new IllegalArgumentException("a design " + width + " by " + height + " blocks, past the limits");
@@ -29,11 +30,14 @@ public record Design(int width, int height, List<Tube> tubes, Backing backing) {
         if (backing == null) {
             throw new IllegalArgumentException("a design with no backing");
         }
+        if (switching == null) {
+            throw new IllegalArgumentException("a design with no switching");
+        }
     }
 
-    /** A design of a size with nothing drawn on it yet. */
+    /** A design of a size with nothing drawn on it yet, always on. */
     public static Design blank(int width, int height) {
-        return new Design(width, height, List.of(), Backing.NONE);
+        return new Design(width, height, List.of(), Backing.NONE, Switching.ALWAYS_ON);
     }
 
     /** The grid's pixels across. */
@@ -63,7 +67,7 @@ public record Design(int width, int height, List<Tube> tubes, Backing backing) {
 
     /** The same design with other tubes. */
     public Design withTubes(List<Tube> newTubes) {
-        return new Design(width, height, newTubes, backing);
+        return new Design(width, height, newTubes, backing, switching);
     }
 
     /** The same design with a tube added at the end, drawn over the others. */
@@ -75,7 +79,12 @@ public record Design(int width, int height, List<Tube> tubes, Backing backing) {
 
     /** The same design with another backing. */
     public Design withBacking(Backing newBacking) {
-        return new Design(width, height, tubes, newBacking);
+        return new Design(width, height, tubes, newBacking, switching);
+    }
+
+    /** The same design answering redstone another way. */
+    public Design withSwitching(Switching newSwitching) {
+        return new Design(width, height, tubes, backing, newSwitching);
     }
 
     /**
@@ -86,6 +95,6 @@ public record Design(int width, int height, List<Tube> tubes, Backing backing) {
         int across = newWidth * Limits.PIXELS;
         int up = newHeight * Limits.PIXELS;
         return new Design(newWidth, newHeight, tubes.stream().filter(tube -> tube.fitsWithin(across, up)).toList(),
-            backing);
+            backing, switching);
     }
 }

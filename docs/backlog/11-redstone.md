@@ -14,7 +14,7 @@ it gives no light.
 
 ## Acceptance criteria
 
-- [ ] The setting saved in the design: always on, on while powered, off while powered.
+- [x] The setting saved in the design: always on, on while powered, off while powered.
 - [ ] Power at any cell of the sign counts; the sign updates within a tick of the signal changing.
 - [ ] Switched off: dark tubes, no game light, no Luminel light.
 

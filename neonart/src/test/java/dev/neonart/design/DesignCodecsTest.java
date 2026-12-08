@@ -15,6 +15,7 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import io.netty.buffer.ByteBuf;
@@ -37,7 +38,8 @@ class DesignCodecsTest {
     /** The most bytes a client may send in one packet of a mod's own (ServerboundCustomPayloadPacket). */
     private static final int MOST_A_CLIENT_SENDS = 32_767;
 
-    private static final Design HEART_AND_LINE = Design.blank(2, 1).withBacking(Backing.BOARD).withTubes(List.of(
+    private static final Design HEART_AND_LINE = Design.blank(2, 1).withBacking(Backing.BOARD)
+        .withSwitching(Switching.ON_WHILE_POWERED).withTubes(List.of(
         new Tube(List.of(Point.sharp(8, 2), Point.smooth(2, 9), Point.sharp(8, 11), Point.smooth(14, 9)), true,
             0xFF2D95, Thickness.BOLD, Effect.STEADY),
         Tube.open(0x40E0FF, List.of(Point.sharp(18, 4), Point.smooth(32, 16)))));
@@ -79,8 +81,8 @@ class DesignCodecsTest {
 
     /**
      * The largest design: 8 by 3 blocks, 64 closed tubes of 16 points making 1,024, every point far out on the grid,
-     * and every field that can be left out as its default set otherwise, each tube's effect the one with the longest
-     * name, as names are saved in full.
+     * and every field that can be left out as its default set otherwise, each tube's effect and its switching the one
+     * with the longest name, as names are saved in full.
      */
     private static Design largest() {
         List<Tube> tubes = new ArrayList<>();
@@ -94,7 +96,9 @@ class DesignCodecsTest {
             }
             tubes.add(new Tube(points, true, 0xFFFFFF - tube, Thickness.BOLD, longest));
         }
-        return Design.blank(8, 3).withBacking(Backing.BOARD).withTubes(tubes);
+        Switching switching = Arrays.stream(Switching.values())
+            .max(Comparator.comparingInt(each -> each.name().length())).orElseThrow();
+        return Design.blank(8, 3).withBacking(Backing.BOARD).withSwitching(switching).withTubes(tubes);
     }
 
     @Test
@@ -132,6 +136,8 @@ class DesignCodecsTest {
     void kindsAreSavedByNameInLowerCaseAndDefaultsLeftOut() {
         JsonObject json = saved(HEART_AND_LINE);
         assertEquals("board", json.get("backing").getAsString());
+        assertEquals("on_while_powered", json.get("switching").getAsString());
+        assertFalse(saved(Design.blank(1, 1)).has("switching"), "always on, the default, is left out");
         assertEquals("bold", tube(json, 0).get("thickness").getAsString());
         assertFalse(tube(json, 0).has("effect"), "steady, the default, is left out");
         assertFalse(tube(json, 1).has("thickness"), "regular is left out");
@@ -154,15 +160,27 @@ class DesignCodecsTest {
     }
 
     @Test
+    void everySwitchingIsSavedByItsNameAndLoadsAsItself() {
+        for (Switching switching : Switching.values()) {
+            Design design = HEART_AND_LINE.withSwitching(switching);
+            JsonObject json = saved(design);
+            assertEquals(design, DesignCodecs.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+            assertTrue(arrives(json), switching + " over the network");
+        }
+    }
+
+    @Test
     void aNameNotKnownReadsAsTheDefaultAndTheRestStillLoads() {
         JsonObject json = saved(HEART_AND_LINE);
         tube(json, 0).addProperty("effect", "disco");
         tube(json, 0).addProperty("thickness", "enormous");
         json.addProperty("backing", "velvet");
+        json.addProperty("switching", "by_moonlight");
         Design loaded = DesignCodecs.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
         assertEquals(Effect.STEADY, loaded.tubes().get(0).effect());
         assertEquals(Thickness.REGULAR, loaded.tubes().get(0).thickness());
         assertEquals(Backing.NONE, loaded.backing());
+        assertEquals(Switching.ALWAYS_ON, loaded.switching());
         assertEquals(HEART_AND_LINE.tubes().get(0).points(), loaded.tubes().get(0).points());
         assertTrue(arrives(json));
     }
