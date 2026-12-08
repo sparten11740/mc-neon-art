@@ -14,13 +14,13 @@ import java.util.stream.IntStream;
  * stand in for their blocks' light ({@code standInShare} in Luminel's): the lights crossing a lit cell share its light
  * by length, so together they light as that cell's own light does, not each as strongly. A light lying in several
  * cells takes its smallest share among them, so no cell's lights add up to more than its light; a light alone in all
- * its cells takes it whole. The cells a light crosses are those it runs through or along, as a light renderer counts
- * the blocks a light lies in, but not one its end only touches; cells giving off no light are passed over.
+ * its cells takes it whole. The cells a light lies in are those it passes within, each shrunk by a sixty-fourth of a
+ * block, as Luminel counts the blocks a light stands in for: a light only touching a cell, or lying along its edge, is
+ * in neither (which {@link LightFit} keeps its lights off). Cells giving off no light are passed over.
  */
 public final class StandInShares {
-    // How far each end of a light is drawn in before the cells it crosses are found, in pixels: so a light ending on a
-    // cell's edge does not count the cell past it.
-    private static final double END = 1e-3;
+    /** How far inside a cell a light must pass to lie in it, in pixels: a sixty-fourth of a block, as Luminel's. */
+    public static final double IN_CELL = Limits.PIXELS / 64.0;
 
     private StandInShares() {
     }
@@ -47,13 +47,10 @@ public final class StandInShares {
         }
     }
 
-    /** Whether a light runs through or along a cell, its ends drawn in so one ending on an edge does not count. */
+    /** Whether a light lies in a cell: passes within it shrunk by {@link #IN_CELL}, its edges included. */
     static boolean crosses(Segment light, Cell cell) {
-        double length = light.length();
-        double inX = length > 2 * END ? (light.x2() - light.x1()) / length * END : 0;
-        double inY = length > 2 * END ? (light.y2() - light.y1()) / length * END : 0;
-        return SignCells.crosses(light.x1() + inX, light.y1() + inY, light.x2() - inX, light.y2() - inY,
-            cell.col() * Limits.PIXELS, cell.row() * Limits.PIXELS, (cell.col() + 1) * Limits.PIXELS,
-            (cell.row() + 1) * Limits.PIXELS);
+        return SignCells.crosses(light.x1(), light.y1(), light.x2(), light.y2(), cell.col() * Limits.PIXELS + IN_CELL,
+            cell.row() * Limits.PIXELS + IN_CELL, (cell.col() + 1) * Limits.PIXELS - IN_CELL,
+            (cell.row() + 1) * Limits.PIXELS - IN_CELL);
     }
 }

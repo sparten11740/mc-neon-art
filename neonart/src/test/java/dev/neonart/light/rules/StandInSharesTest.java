@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Each light's share of its cells' game light: whole where it lies alone, by length among the lights crossing a cell,
  * its smallest share where it lies in several; never a cell's lights adding up to more than its light. A light ending
- * on a cell's edge does not count the cell past it; one running along an edge counts both cells.
+ * on a cell's edge does not count the cell past it, and one lying along an edge counts neither, as Luminel counts them.
  */
 class StandInSharesTest {
     private static final int PINK = 0xFF2D95;
@@ -58,10 +58,10 @@ class StandInSharesTest {
     }
 
     @Test
-    void aLightAlongAnEdgeCountsBothCells() {
+    void aLightAlongAnEdgeLiesInNeitherCell() {
         List<Segment> lights = shared(1, 2, light(PINK, 2, 16, 14, 16), light(BLUE, 4, 24, 8, 24));
-        assertEquals(0.75, lights.get(0).share(), 1e-6, "along the edge, so in the blue's cell too");
-        assertEquals(0.25, lights.get(1).share(), 1e-6);
+        assertEquals(1, lights.get(0).share(), 1e-6, "in no cell, so sharing none");
+        assertEquals(1, lights.get(1).share(), 1e-6, "alone in its cell");
     }
 
     @Test
