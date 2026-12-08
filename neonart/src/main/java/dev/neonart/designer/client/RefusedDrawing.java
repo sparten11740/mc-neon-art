@@ -9,11 +9,11 @@ import javax.annotation.Nullable;
  * down (the player lacking what its bill takes, as the client's view of their inventory lagged the server's, the sign
  * out of reach, its chunk full, or anything else that refuses an edit), one closed while Done waited on its bill, as
  * the player goes to gather what it takes, or one the game closed (the player dying, or another screen taking its
- * place). Done's design waits as sent until the server says it was refused; then it
- * is kept, the latest only, for the next designer opening on the same sign (a hand, or a placed sign by its level and
- * anchor) while that sign still holds the design it held then. A placed sign found holding another forgets it, as it
- * changed; a hand holding another sign leaves it be. Discarded once it is back, or the game leaving its world, it is
- * forgotten. Only ever touched on the client's thread.
+ * place). Done's design waits as sent until the server says it was refused; then it is kept, the latest only, for the
+ * next designer opening on the same sign (a hand, or a placed sign by its level and anchor) while that sign still holds
+ * the design it held then. A placed sign found holding another forgets it, as it changed; a hand holding another sign
+ * leaves it be. Discarded once it is back, or the game leaving its world, it is forgotten. Only ever touched on the
+ * client's thread.
  */
 final class RefusedDrawing {
     /** A drawing sent: for which sign, the design that sign held then, and the design drawn. */
