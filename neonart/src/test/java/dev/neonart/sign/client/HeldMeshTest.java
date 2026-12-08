@@ -81,6 +81,25 @@ class HeldMeshTest {
         assertEquals(TubeMesh.of(BAR).bytes(), held.budgeted().fineBytes());
     }
 
+    /**
+     * Straight tubes, which sample no coarser, are held fine once their coarse mesh lands no smaller, weighed by their
+     * bytes, and never built coarse again.
+     */
+    @Test
+    void aDesignThatDoesNotThinIsHeldFine() {
+        Later later = new Later();
+        HeldMesh held = new HeldMesh(later);
+        held.drawn(BAR, 1);
+        later.runAll();
+        held.budgeted();
+        held.hold(true);
+        later.runAll();
+        assertEquals(TubeMesh.of(BAR).bytes(), held.budgeted().fineBytes());
+        assertFalse(held.coarse(), "held fine, as the fine one it is");
+        held.hold(true);
+        assertFalse(held.coarse(), "never built coarse again");
+    }
+
     /** A mesh not yet measured is not built coarse. */
     @Test
     void aMeshNotYetMeasuredStaysFine() {
