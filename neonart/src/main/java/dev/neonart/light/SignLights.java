@@ -21,6 +21,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.Supplier;
@@ -367,6 +368,16 @@ public final class SignLights {
     public static List<Segment> fittedBy(SignBlockEntity sign) {
         Lit lit = LIT.get(sign);
         return lit == null ? List.of() : lit.fitted();
+    }
+
+    /**
+     * A sign's lights at a detail of its own, 8, 4, 2 or 1 stretches, as its cast places them, whatever detail it casts
+     * at now: for a play test laying them out. None before they land.
+     */
+    public static List<Placed> lightsAt(SignBlockEntity sign, int stretches) {
+        Cast cast = CAST.get(sign);
+        return cast == null ? List.of() : cast.placed().get(level(stretches)).stream().filter(Objects::nonNull)
+            .toList();
     }
 
     /** How many stretches a sign's lights are fitted to now, 8, 4, 2 or 1; 0 where it casts none. */

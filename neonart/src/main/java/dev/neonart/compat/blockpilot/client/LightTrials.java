@@ -7,14 +7,17 @@ import dev.neonart.design.rules.Tube;
 import dev.neonart.light.SignLights;
 import dev.neonart.light.SignLights.Placed;
 import dev.neonart.light.rules.LightFit.Segment;
+import dev.neonart.light.rules.SignDetail;
 import dev.neonart.light.rules.StandInShares;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.stream.Stream;
 import javax.annotation.Nullable;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -30,7 +33,10 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * standing in for every cell of the sign, its box ({@link SignLights#cellsOf}), each light for its share by length of
  * them all: one across at mid height, two across at a quarter and three quarters, or one upright through the tubes'
  * middle from their lowest point to their highest, so it shines on what is above and below the sign from its ends, at
- * full brightness. Laid between the signs and the light renderer, so the sign's detail goes on as it does but for what
+ * full brightness. Or, for the light renderer's question whether a light should count as several (countsAs), the sign's
+ * own lights at a detail of its own: the finest, or its far one, each far light whole or stacked, as many copies at one
+ * point as the finest lights' shares it stands for add up to (or half as many), each at its share, at full brightness
+ * or at half. Laid between the signs and the light renderer, so the sign's detail goes on as it does but for what
  * is cast; its halo given way whole, as to its own light drawn whole. The sign is cast afresh as a layout is set or
  * cleared. Client main thread only.
  */
@@ -41,7 +47,8 @@ final class LightTrials implements SignLights.Renderer {
     /**
      * A layout: how bright each of its lights is, how many block rows each stands in for (0 where they lie by the
      * tubes' height instead), whether each stands in for the sign's every cell, and where each lies, a fraction of
-     * the tubes' height up.
+     * the tubes' height up; or the detail of the sign's own lights it takes (0 for none) and how many copies of each
+     * it stacks, as a part of the finest lights' shares it stands for (0 for one copy).
      */
     enum Layout {
         MIDDLE(1, 0, false, false, 0.5F),
@@ -52,13 +59,21 @@ final class LightTrials implements SignLights.Renderer {
         EDGES(1, 2, false, false),
         BOX1(1, 0, true, false, 0.5F),
         BOX2(1, 0, true, false, 0.25F, 0.75F),
-        BOXV(1, 0, true, true);
+        BOXV(1, 0, true, true),
+        FINEST(SignDetail.MOST, 0, 1),
+        FINEST_DIM(SignDetail.MOST, 0, 0.5F),
+        FAR(1, 0, 1),
+        STACKED(1, 1, 1),
+        STACKED_DIM(1, 1, 0.5F),
+        HALF_STACKED(1, 0.5F, 1);
 
         private final float intensity;
         private final int rowsEach;
         private final boolean boxed;
         private final boolean upright;
         private final float[] heights;
+        private final int detail;
+        private final float stacked;
 
         Layout(float intensity, int rowsEach, boolean boxed, boolean upright, float... heights) {
             this.intensity = intensity;
@@ -66,6 +81,24 @@ final class LightTrials implements SignLights.Renderer {
             this.boxed = boxed;
             this.upright = upright;
             this.heights = heights;
+            this.detail = 0;
+            this.stacked = 0;
+        }
+
+        Layout(int detail, float stacked, float intensity) {
+            this.intensity = intensity;
+            this.rowsEach = 0;
+            this.boxed = false;
+            this.upright = false;
+            this.heights = new float[0];
+            this.detail = detail;
+            this.stacked = stacked;
+        }
+
+        /** Every name a play test may write: the sign's own, then each layout's. */
+        static String[] names() {
+            return Stream.concat(Stream.of("own"), Arrays.stream(values()).map(layout -> layout.name()
+                .toLowerCase(Locale.ROOT))).toArray(String[]::new);
         }
 
         /** The layout of a name, as a play test writes it; null for the sign's own, or a name of none. */
@@ -130,6 +163,9 @@ final class LightTrials implements SignLights.Renderer {
 
     // A sign's lights in a layout: across its tubes' width at each height, sharing its cells' light, numbered in turn.
     private static List<Placed> laidOut(SignBlockEntity sign, Layout layout) {
+        if (layout.detail > 0) {
+            return ownLaidOut(sign, layout);
+        }
         Design design = sign.design();
         if (design == null || design.tubes().isEmpty()) {
             return List.of();
@@ -163,5 +199,25 @@ final class LightTrials implements SignLights.Renderer {
                 .withIntensity(layout.intensity).withBox(box));
         }
         return placed;
+    }
+
+    /**
+     * A sign's own lights at a layout's detail, at its brightness, each repeated where the layout stacks them: as many
+     * copies at one point as the finest level's shares that light stands for add up to, by its share of its level's,
+     * times the layout's part (all, or half), rounded, at least one; each kept by its own key in turn.
+     */
+    private static List<Placed> ownLaidOut(SignBlockEntity sign, Layout layout) {
+        List<Placed> level = SignLights.lightsAt(sign, layout.detail);
+        double finest = SignLights.lightsAt(sign, SignDetail.MOST).stream().mapToDouble(Placed::share).sum();
+        double here = Math.max(1e-6, level.stream().mapToDouble(Placed::share).sum());
+        List<Placed> laid = new ArrayList<>();
+        for (Placed light : level) {
+            long copies = layout.stacked == 0 ? 1
+                : Math.max(1, Math.round(layout.stacked * finest * light.share() / here));
+            for (long copy = 0; copy < copies; copy++) {
+                laid.add(light.withKey(laid.size()).withIntensity(light.intensity() * layout.intensity));
+            }
+        }
+        return laid;
     }
 }
