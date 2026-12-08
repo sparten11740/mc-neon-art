@@ -1,6 +1,7 @@
 package dev.neonart.sign.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.neonart.light.client.SignHalos;
 import dev.neonart.sign.NeonSignBlockEntity;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.tube.rules.TubeMesh;
@@ -32,6 +33,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         @Nullable
         private TubeMesh mesh;
         private Direction facing = Direction.SOUTH;
+        private boolean glowOverLight;
     }
 
     public NeonSignRenderer(BlockEntityRendererProvider.Context context) {
@@ -48,6 +50,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         BlockEntityRenderer.super.extractRenderState(sign, state, partialTick, camera, crumbling);
         state.mesh = SignMeshes.of(sign);
         state.facing = sign.getBlockState().getValue(SignBlock.FACING);
+        state.glowOverLight = SignHalos.overLight(sign);
     }
 
     /** Drawn wherever any of the sign may be seen, though its anchor is not. */
@@ -69,10 +72,11 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         }
         Direction facing = state.facing;
         int light = state.lightCoords;
+        boolean glowOverLight = state.glowOverLight;
         collector.submitCustomGeometry(pose, RenderTypes.entityCutout(SignDrawing.WHITE), (last, consumer) ->
             SignDrawing.drawSolid(consumer, SignDrawing.frame(last.pose(), facing), mesh, light));
         collector.order(SEE_THROUGH_ORDER).submitCustomGeometry(pose,
             RenderTypes.entityTranslucentEmissive(SignDrawing.WHITE), (last, consumer) ->
-                SignDrawing.drawSeeThrough(consumer, SignDrawing.frame(last.pose(), facing), mesh));
+                SignDrawing.drawSeeThrough(consumer, SignDrawing.frame(last.pose(), facing), mesh, glowOverLight));
     }
 }

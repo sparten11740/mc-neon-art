@@ -2,6 +2,8 @@ package dev.neonart.sign.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.neonart.design.rules.Design;
+import dev.neonart.light.client.OverLight;
+import dev.neonart.light.client.SignHalos;
 import dev.neonart.mc.Mc;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
@@ -59,11 +61,51 @@ public final class SignDrawing {
         draw(mesh.layer(Layer.SOLID), frame, vertices(to, LightTexture.FULL_BRIGHT));
     }
 
-    /** Draws a sign's see-through layers, placed by its frame, into a see-through render type's: glow, then glass. */
-    public static void drawSeeThrough(VertexConsumer to, Matrix4f frame, TubeMesh mesh) {
+    /**
+     * Draws a sign's see-through layers, placed by its frame, into a see-through render type's: glow, then glass; the
+     * glass alone where the glow is drawn over a light renderer's light instead ({@link SignHalos}).
+     */
+    public static void drawSeeThrough(VertexConsumer to, Matrix4f frame, TubeMesh mesh, boolean glowOverLight) {
         Corners corners = vertices(to, LightTexture.FULL_BRIGHT);
-        draw(mesh.layer(Layer.GLOW), frame, corners);
+        if (!glowOverLight) {
+            draw(mesh.layer(Layer.GLOW), frame, corners);
+        }
         draw(mesh.layer(Layer.GLASS), frame, corners);
+    }
+
+    /** What gives each quad of a layer the strength it is drawn at, from 0 to 1. */
+    @FunctionalInterface
+    public interface Strength {
+        float of(int quad);
+    }
+
+    /**
+     * Writes a layer's quads into a batch drawn over a light renderer's light, placed by a pose from the camera, each
+     * at its strength, its corners' alpha scaled by it, those at none left out; whether the batch had room for all.
+     */
+    public static boolean drawFaded(OverLight.Batch to, Matrix4f pose, TubeMesh.Quads quads, Strength strength) {
+        float[] corners = quads.corners();
+        int[] colors = quads.colors();
+        Vector3f at = new Vector3f();
+        for (int quad = 0; quad < quads.count(); quad++) {
+            float shown = Math.min(1, strength.of(quad));
+            if (shown <= 0) {
+                continue;
+            }
+            if (!to.room(1)) {
+                return false;
+            }
+            for (int i = 4 * quad; i < 4 * quad + 4; i++) {
+                pose.transformPosition(corners[3 * i], corners[3 * i + 1], corners[3 * i + 2], at);
+                to.corner(at.x, at.y, at.z, faded(colors[i], shown));
+            }
+        }
+        return true;
+    }
+
+    /** A color, ARGB, its alpha scaled by a strength from 0 to 1. */
+    static int faded(int argb, float strength) {
+        return Math.round((argb >>> 24) * strength) << 24 | argb & 0xFFFFFF;
     }
 
     /**

@@ -2,6 +2,8 @@ package dev.neonart.client;
 
 import dev.neonart.compat.Compat;
 import dev.neonart.light.SignLights;
+import dev.neonart.light.client.OverLight;
+import dev.neonart.light.client.SignHalos;
 import dev.neonart.sign.Signs;
 import dev.neonart.sign.client.NeonSignRenderer;
 import net.minecraft.client.Minecraft;
@@ -18,6 +20,7 @@ public final class NeonArtClient {
     public static void init(ClientPlatform platform) {
         platform.blockEntityRenderer(Signs::blockEntityType, NeonSignRenderer::new);
         SignLights.inLevel(() -> Minecraft.getInstance().level);
+        OverLight.writing(SignHalos::write);
         Compat.initClient(platform, platform::isModLoaded);
     }
 }

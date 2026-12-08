@@ -1,6 +1,7 @@
 package dev.neonart.sign.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.neonart.light.client.SignHalos;
 import dev.neonart.sign.NeonSignBlockEntity;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.tube.rules.TubeMesh;
@@ -29,7 +30,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         Matrix4f frame = SignDrawing.frame(pose.last().pose(), sign.getBlockState().getValue(SignBlock.FACING));
         SignDrawing.drawSolid(buffers.getBuffer(RenderType.entityCutout(SignDrawing.WHITE)), frame, mesh, light);
         SignDrawing.drawSeeThrough(buffers.getBuffer(RenderType.entityTranslucentEmissive(SignDrawing.WHITE)), frame,
-            mesh);
+            mesh, SignHalos.overLight(sign));
     }
 
     /** Drawn wherever any of the sign may be seen, though its anchor is not. */

@@ -9,8 +9,10 @@ import dev.neonart.sign.SignBlockEntity;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.sign.Signs;
 import dev.neonart.tube.rules.TubeMesh;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
@@ -40,6 +42,14 @@ public final class SignLights {
 
         /** Lets a sign's lights go, each fading out: the sign gone, dark, blank or out of the client's level. */
         void gone(Object sign);
+
+        /**
+         * How strongly a light the sign cast shows in the frame being drawn, by its key, from 0 to 1, so its halo is
+         * drawn as strongly as it does not: 0 from a renderer that cannot tell, so the halo shows whole.
+         */
+        default float shown(Object sign, Placed light) {
+            return 0;
+        }
     }
 
     /** A light's key among its sign's: its color, and its rank among that color's lights, longest first. */
@@ -65,8 +75,11 @@ public final class SignLights {
         }
     };
 
-    /** A sign's lights as last cast: for its design, from its anchor, facing its way. */
-    private record Cast(Design design, BlockPos anchor, Direction facing, List<Placed> lights) {
+    /**
+     * A sign's lights as last cast: for its design, from its anchor, facing its way; as fitted in its own space, and as
+     * placed in the world, in the same order.
+     */
+    private record Cast(Design design, BlockPos anchor, Direction facing, List<Segment> fitted, List<Placed> lights) {
     }
 
     private static final Map<SignBlockEntity, Cast> CAST = new WeakHashMap<>();
@@ -105,11 +118,12 @@ public final class SignLights {
         Cast cast = CAST.get(sign);
         if (cast == null || !cast.anchor().equals(anchor) || cast.facing() != facing
             || cast.design() != design && !cast.design().equals(design)) {
-            cast = new Cast(design, anchor, facing, placed(anchor, facing, LightFit.fit(design)));
+            List<Segment> fitted = LightFit.fit(design);
+            cast = new Cast(design, anchor, facing, fitted, placed(anchor, facing, fitted));
             CAST.put(sign, cast);
         } else if (cast.design() != design) {
             // The same design sent again, as a chunk's update carries it: kept, nothing fitted again.
-            cast = new Cast(design, anchor, facing, cast.lights());
+            cast = new Cast(design, anchor, facing, cast.fitted(), cast.lights());
             CAST.put(sign, cast);
         }
         renderer.cast(sign, level, cast.lights());
@@ -120,6 +134,28 @@ public final class SignLights {
         if (CAST.remove(sign) != null) {
             renderer.gone(sign);
         }
+    }
+
+    /** Every sign casting its lights now. */
+    public static Set<SignBlockEntity> casting() {
+        return Collections.unmodifiableSet(CAST.keySet());
+    }
+
+    /** The lights a sign cast last, none where it casts none. */
+    public static List<Placed> castBy(SignBlockEntity sign) {
+        Cast cast = CAST.get(sign);
+        return cast == null ? List.of() : cast.lights();
+    }
+
+    /** The lights a sign cast last as fitted in its own space, in pixels, in the order cast; none if it casts none. */
+    public static List<Segment> fittedBy(SignBlockEntity sign) {
+        Cast cast = CAST.get(sign);
+        return cast == null ? List.of() : cast.fitted();
+    }
+
+    /** How strongly a light a sign cast shows in the frame being drawn, from 0 to 1. */
+    public static float shown(SignBlockEntity sign, Placed light) {
+        return renderer.shown(sign, light);
     }
 
     /** A design's lights as fitted, as a sign anchored at a place, facing a way, casts them in the world. */

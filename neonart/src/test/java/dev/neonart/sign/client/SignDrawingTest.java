@@ -1,8 +1,19 @@
 package dev.neonart.sign.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Tube;
+import dev.neonart.light.client.OverLight;
 import dev.neonart.sign.SignSpace;
+import dev.neonart.tube.rules.TubeMesh;
+import dev.neonart.tube.rules.TubeMesh.Layer;
+import dev.neonart.tube.rules.TubeMesh.Quads;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
@@ -60,5 +71,38 @@ class SignDrawingTest {
         assertEquals(x, turned.x, 1e-5, what);
         assertEquals(y, turned.y, 1e-5, what);
         assertEquals(z, turned.z, 1e-5, what);
+    }
+    /**
+     * A layer written over a light renderer's light: each quad at its strength, its alpha scaled by it, those at none
+     * left out, and none begun once the batch has no room.
+     */
+    @Test
+    void aHaloIsWrittenAtEachQuadsStrengthWhileThereIsRoom() {
+        Quads glow = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8),
+            Point.sharp(28, 8))))).layer(Layer.GLOW);
+        List<Integer> written = new ArrayList<>();
+        assertTrue(SignDrawing.drawFaded(batch(Integer.MAX_VALUE, written), new Matrix4f(), glow,
+            quad -> quad % 2 == 0 ? 0 : 0.5F), "room for all of it");
+        assertEquals(4 * (glow.count() / 2), written.size(), "the odd quads only, four corners each");
+        assertEquals(SignDrawing.faded(glow.colors()[4], 0.5F), written.get(0), "the second quad's first corner");
+        assertEquals(0x24FF2D95, SignDrawing.faded(0x48FF2D95, 0.5F), "its alpha halved");
+        written.clear();
+        assertFalse(SignDrawing.drawFaded(batch(2, written), new Matrix4f(), glow, quad -> 1), "out of room");
+        assertEquals(4 * 2, written.size(), "two whole quads, then none begun");
+    }
+
+    // A batch with room for so many quads, keeping the colors of the corners written to it.
+    private static OverLight.Batch batch(int room, List<Integer> written) {
+        return new OverLight.Batch() {
+            @Override
+            public boolean room(int quads) {
+                return written.size() / 4 + quads <= room;
+            }
+
+            @Override
+            public void corner(float dx, float dy, float dz, int argb) {
+                written.add(argb);
+            }
+        };
     }
 }
