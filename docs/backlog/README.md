@@ -51,6 +51,7 @@ the work.
 | F12 | [Saved designs](12-saved-designs.md) | todo | F05 |
 | F13 | [English and German](13-translations.md) | todo | F05 to F12 |
 | F14 | [Release v1](14-release-v1.md) | todo | F01 to F13, F17 |
+| F18 | [Signs in survival](18-survival.md) | todo | F05, F17 |
 
 ### After v1
 
