@@ -1374,6 +1374,7 @@ function checkSignDetail(node) {
   const frozen = details();
   must(node, "wait 200t");
   const stillFrozen = details();
+  const heldBefore = send(node, "?neonart:meshes")[0].held;
   must(node, `server tick unfreeze; camera at ${x - 25},${y + 4.5},${row + 20} look ${x - 60},${y + 4.5},${row + 40}; `
     + "wait 20t");
   const away = details();
@@ -1398,13 +1399,14 @@ function checkSignDetail(node) {
   screenshot(node, "sign-detail-left");
   must(node, "camera reset; server time set noon");
   expect(near.every((each) => each === 8) && far.some((each) => each < 8) && nearCapped === 0
-    && frozen === stillFrozen && away === stillAway && heldAway >= signs.length && left.every((each) => each === 8),
+    && frozen === stillFrozen && away === stillAway && heldAway >= heldBefore && left.every((each) => each === 8),
   "with Luminel, a wall of signs past the cap keeps its near signs whole and cuts its far ones, back to whole once "
     + "the near ones go",
   `detail by column, nearest first: ${byColumn(street, "detail")}; capped: `
     + `${byColumn(street, "capped")}; Luminel: ${luminel}; ${cost}; frozen 200 ticks, the detail `
     + `${frozen === stillFrozen ? "held" : `went from ${frozen} to ${stillFrozen}`}; seen from behind 300 ticks, it `
-    + `${away === stillAway ? "held" : `went from ${away} to ${stillAway}`}, ${heldAway} meshes still held; with the `
+    + `${away === stillAway ? "held" : `went from ${away} to ${stillAway}`}, ${heldAway} of ${heldBefore} meshes still `
+    + "held; with the "
     + "28 nearest taken down, the 12 "
     + "left at "
     + `${left.join(",")} after ${waited} ticks`);
