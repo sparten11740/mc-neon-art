@@ -21,7 +21,7 @@ import java.util.stream.IntStream;
  * pieces of its path those points shape, as they ran and as they run. A design of another size or backing is painted
  * whole.
  */
-public final class Raster {
+public final class Raster implements Picture {
     /** The texels to each of the grid's pixels, across and up. */
     public static final int SCALE = 4;
     /** What stands behind the tubes where the design has no board: a dim wall. */

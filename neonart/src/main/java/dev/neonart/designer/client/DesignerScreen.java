@@ -97,7 +97,7 @@ public final class DesignerScreen extends Screen {
     private Design saved;
     private final Gestures gestures;
     private final Raster raster;
-    private final DesignerTexture texture = new DesignerTexture();
+    private final DesignerTexture texture = new DesignerTexture("designer");
     private final Map<Tool, Button> tools = new EnumMap<>(Tool.class);
     private final Map<Thickness, Button> thicknesses = new EnumMap<>(Thickness.class);
     // The design the picture shows, uploaded; null until the first frame uploads it.
