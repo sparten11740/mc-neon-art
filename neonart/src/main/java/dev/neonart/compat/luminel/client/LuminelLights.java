@@ -99,6 +99,12 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
         return group != null && group.whyFor(key) == LightState.PAST_CAP;
     }
 
+    /** The most lights Luminel draws a frame, by the player's setting where lower than its backend's. */
+    @Override
+    public int maxLights() {
+        return LuminelApi.status().maxLights();
+    }
+
     /**
      * While Luminel calls what is drawn over its light in the frame being drawn, as its handle says: an answer for the
      * whole frame from its start; never before the drawing is handed over, nor once Luminel has stopped calling it,

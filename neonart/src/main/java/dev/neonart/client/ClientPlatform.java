@@ -12,8 +12,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 
 /**
  * What Neon Art's client half asks of the loader it runs on, as {@link dev.neonart.Platform} is for the rest: which
- * mods are loaded beside it, giving the game how its block entities are drawn, and sending and receiving Neon Art's
- * own packets. Each loader's client half (in
+ * mods are loaded beside it, giving the game how its block entities are drawn, running something every client tick,
+ * and sending and receiving Neon Art's own packets. Each loader's client half (in
  * {@code dev.neonart.platform}) is one and hands itself to {@link NeonArtClient#init} on a client only.
  */
 public interface ClientPlatform {
@@ -31,6 +31,9 @@ public interface ClientPlatform {
     <T extends BlockEntity> void blockEntityRenderer(Supplier<BlockEntityType<T>> type,
         BlockEntityRendererProvider<T> provider);
     //?}
+
+    /** Runs something at the end of every client tick, on the client's main thread, in a world or not. */
+    void everyTick(Runnable each);
 
     /** Sends the server one of Neon Art's own packets, registered through {@link dev.neonart.Platform#serverbound}. */
     void sendToServer(CustomPacketPayload payload);

@@ -4,6 +4,7 @@ import dev.neonart.client.ClientPlatform;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
 import net.fabricmc.loader.api.FabricLoader;
@@ -35,6 +36,11 @@ public final class FabricClientPlatform implements ClientPlatform {
         BlockEntityRendererRegistry.register(type.get(), provider);
     }
     //?}
+
+    @Override
+    public void everyTick(Runnable each) {
+        ClientTickEvents.END_CLIENT_TICK.register(client -> each.run());
+    }
 
     @Override
     public void sendToServer(CustomPacketPayload payload) {

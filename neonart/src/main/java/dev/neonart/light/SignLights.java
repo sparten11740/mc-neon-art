@@ -34,20 +34,26 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Each sign's light, cast through a light renderer where one is installed (Luminel's, by its integration under
  * {@code dev.neonart.compat}): the lights {@link DetailLevels} fits to its design at the detail the renderer's cap on
- * lights a frame leaves it ({@link SignDetail}: 8, 4, 2 or 1, checked every 10 ticks, the signs nearest the player
- * first), placed in the world along its tubes' axis ({@link SignSpace}), in their colors, facing out of its wall,
- * standing in for the game light its blocks give and reaching as far, each as bright as the stretch of its tube it lies
- * along is by that tube's effect then, snapping from tick to tick where the effect snaps
- * ({@link dev.neonart.effects.rules.Effects#snaps}) and eased between ticks otherwise, and kept by its stretch's key.
- * Handed over whole each client tick of the sign, in view or not, so its light goes on falling on what is in view
+ * lights a frame leaves it ({@link SignDetail}: 8, 4, 2 or 1, checked every 10 client ticks over the signs drawn in the
+ * last second, the nearest the player first), placed in the world along its tubes' axis ({@link SignSpace}), in their
+ * colors, facing out of its wall, standing in for the game light its blocks give and reaching as far, each as bright as
+ * the stretch of its tube it lies along is by that tube's effect then, snapping from tick to tick where the effect
+ * snaps ({@link dev.neonart.effects.rules.Effects#snaps}) and eased between ticks otherwise, and kept by its stretch's
+ * key. Handed over whole each client tick of the sign, in view or not, so its light goes on falling on what is in view
  * though the sign is not, and goes soon after the sign stops ticking. A sign casts only while it is lit, holds a design
  * and stands in the client's own level, never a contraption's: otherwise, and once it is gone, its lights are let go,
- * and it comes back at its most detail. Fitted again only when its design changes. With no light renderer nothing is
- * fitted, handed over or ticked. Client main thread only.
+ * and it comes back at its most detail, or at 4 under a cap of fewer than 64 lights. Fitted again only when its design
+ * changes. With no light renderer nothing is fitted, handed over or ticked. Client main thread only.
  */
 public final class SignLights {
-    /** Ticks between two checks of the signs' detail. */
+    /** Client ticks between two checks of the signs' detail. */
     static final int CHECK_EVERY = 10;
+    // How long a sign counts as drawn after its last frame, in client ticks, and how far the viewer moves, in blocks,
+    // before the signs' first holds come back.
+    private static final int DRAWN_FOR = 20;
+    private static final double MOVED = 16;
+    // A cap on lights a frame under which a sign starts at half its detail.
+    private static final int FEW_LIGHTS = 64;
     // The first hold before a sign's detail probes back up, in ticks, and the steps signs side by side are set apart.
     private static final int FIRST_HOLD = 40;
     private static final int HOLD_STEP = 10;
@@ -78,6 +84,11 @@ public final class SignLights {
          */
         default boolean pastCap(Object sign, int key) {
             return false;
+        }
+
+        /** The most lights the renderer draws a frame, all mods' together: no cap from a renderer without one. */
+        default int maxLights() {
+            return Integer.MAX_VALUE;
         }
     }
 
@@ -201,13 +212,18 @@ public final class SignLights {
 
     private static final Map<SignBlockEntity, Cast> CAST = new WeakHashMap<>();
     private static final Map<SignBlockEntity, SignDetail<Placed>> DETAIL = new WeakHashMap<>();
+    // The client tick each sign was last drawn in.
+    private static final Map<SignBlockEntity, Long> DRAWN = new WeakHashMap<>();
     // Each sign's lights as last handed over, as bright as they were then, the tick they were set for, and as fitted.
     private static final Map<SignBlockEntity, Lit> LIT = new WeakHashMap<>();
     private static volatile Renderer renderer = NONE;
     private static volatile Supplier<Object> clientLevel = () -> null;
     private static volatile Supplier<? extends Entity> viewer = () -> null;
-    // The tick of the client's level the signs' detail was last checked at.
-    private static long checked = Long.MIN_VALUE;
+    private static long clientTicks;
+    // Where the viewer stood and the renderer's cap as the signs' first holds last came back.
+    @Nullable
+    private static Vec3 heldFrom;
+    private static int heldCap;
 
     private SignLights() {
     }
@@ -263,7 +279,6 @@ public final class SignLights {
             cast = was.fitting(fitting);
             CAST.put(sign, cast);
         }
-        checkDetail(level);
         if (cast.lights()) {
             DETAIL.computeIfAbsent(sign, SignLights::detail).tick();
         } else if (was != null && was.lights()) {
@@ -290,6 +305,7 @@ public final class SignLights {
     public static void gone(SignBlockEntity sign) {
         LIT.remove(sign);
         DETAIL.remove(sign);
+        DRAWN.remove(sign);
         if (CAST.remove(sign) != null) {
             renderer.gone(sign);
         }
@@ -380,26 +396,49 @@ public final class SignLights {
         return Integer.numberOfTrailingZeros(SignDetail.MOST / stretches);
     }
 
-    // A sign's detail, at its most, its first hold set apart from its neighbors' by its place.
+    /** Marks a sign drawn in this frame, so its detail is checked: once a frame by the renderer drawing it. */
+    public static void drawn(SignBlockEntity sign) {
+        DRAWN.put(sign, clientTicks);
+    }
+
+    /**
+     * After each client tick: every 10, the detail of each sign casting in the client's level and drawn in the last
+     * second, the nearest the viewer first, counted in the client's own ticks, as the level's time follows the
+     * server's and jumps; each sign's first hold given back as the viewer moves 16 blocks or the renderer's cap
+     * changes.
+     */
+    public static void clientTick() {
+        clientTicks++;
+        if (clientTicks % CHECK_EVERY != 0 || DETAIL.isEmpty()) {
+            return;
+        }
+        Entity eye = viewer.get();
+        Vec3 from = eye == null ? Vec3.ZERO : eye.position();
+        int cap = renderer.maxLights();
+        if (heldFrom == null || cap != heldCap || from.distanceToSqr(heldFrom) >= MOVED * MOVED) {
+            heldFrom = from;
+            heldCap = cap;
+            DETAIL.values().forEach(SignDetail::holdAnew);
+        }
+        Object level = clientLevel.get();
+        List<SignDetail<Placed>> nearestFirst = DETAIL.entrySet().stream()
+            .filter(entry -> entry.getKey().getLevel() == level && drawnLately(entry.getKey()))
+            .sorted(Comparator.comparingDouble(entry -> entry.getKey().getBlockPos().distToCenterSqr(from)))
+            .map(Map.Entry::getValue).toList();
+        SignDetail.checkAll(nearestFirst, clientTicks);
+    }
+
+    // Whether a sign was drawn in the last second.
+    private static boolean drawnLately(SignBlockEntity sign) {
+        return clientTicks - DRAWN.getOrDefault(sign, Long.MIN_VALUE / 2) <= DRAWN_FOR;
+    }
+
+    // A sign's detail, at its most or at half under a low cap, its first hold set apart from its neighbors' by its
+    // place.
     private static SignDetail<Placed> detail(SignBlockEntity sign) {
         Lamps lamps = new Lamps(sign);
         int step = Math.floorMod(Long.hashCode(sign.getBlockPos().asLong()), HOLD_STEPS);
-        return new SignDetail<>(lamps, lamps, FIRST_HOLD + HOLD_STEP * step);
-    }
-
-    // Every 10 ticks of the client's level, the detail of each sign casting in it, the nearest the viewer first.
-    private static void checkDetail(Level level) {
-        long now = level.getGameTime();
-        if (Math.floorDiv(now, CHECK_EVERY) == Math.floorDiv(checked, CHECK_EVERY)) {
-            return;
-        }
-        checked = now;
-        Entity eye = viewer.get();
-        Vec3 from = eye == null ? Vec3.ZERO : eye.position();
-        List<SignDetail<Placed>> nearestFirst = DETAIL.entrySet().stream()
-            .filter(entry -> entry.getKey().getLevel() == level)
-            .sorted(Comparator.comparingDouble(entry -> entry.getKey().getBlockPos().distToCenterSqr(from)))
-            .map(Map.Entry::getValue).toList();
-        SignDetail.checkAll(nearestFirst, now);
+        int stretches = renderer.maxLights() < FEW_LIGHTS ? SignDetail.MOST / 2 : SignDetail.MOST;
+        return new SignDetail<>(lamps, lamps, FIRST_HOLD + HOLD_STEP * step, stretches);
     }
 }

@@ -25,6 +25,7 @@ public final class NeonArtClient {
         platform.blockEntityRenderer(Signs::blockEntityType, NeonSignRenderer::new);
         SignLights.inLevel(() -> Minecraft.getInstance().level);
         SignLights.viewedBy(() -> Minecraft.getInstance().player);
+        platform.everyTick(SignLights::clientTick);
         SignBuzz.heardBy(() -> Minecraft.getInstance().player);
         OverLight.writing(SignHalos::write);
         SignItem.designedWith((hand, design) -> DesignerScreen.open(hand, design, platform::sendToServer));

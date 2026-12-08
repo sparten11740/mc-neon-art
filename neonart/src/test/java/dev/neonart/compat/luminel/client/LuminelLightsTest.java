@@ -140,6 +140,14 @@ class LuminelLightsTest {
         assertFalse(lights.pastCap(sign, BLUE_LIGHT.key()));
     }
 
+    /** The most lights Luminel draws a frame, as its status gives it. */
+    @Test
+    void theCapIsLuminels() {
+        assertEquals(256, lights.maxLights());
+        luminel.status(LuminelApi.status().maxLights(48));
+        assertEquals(48, lights.maxLights());
+    }
+
     @Test
     void theHaloIsDrawnOverTheLightWhileLuminelLaysIt() {
         assertFalse(lights.drawsOverLight(), "not before its drawing is handed over");

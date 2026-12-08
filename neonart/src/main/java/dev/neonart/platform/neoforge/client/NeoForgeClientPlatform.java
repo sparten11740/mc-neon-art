@@ -13,7 +13,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.common.NeoForge;
 //? if >=1.21.11 {
 /*import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 *///?} else
@@ -50,6 +52,12 @@ public final class NeoForgeClientPlatform implements ClientPlatform {
 
     private void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         renderers.forEach(renderer -> renderer.accept(event));
+    }
+
+    /** On NeoForge's game bus, as each client tick ends. */
+    @Override
+    public void everyTick(Runnable each) {
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> each.run());
     }
 
     /** Sends the server a packet, through NeoForge's client half from 1.21.11. */
