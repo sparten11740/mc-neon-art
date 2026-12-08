@@ -12,9 +12,14 @@ import org.joml.Vector3fc;
 /**
  * The signs as the camera sees them, for their detail: from the camera's place, and in the cone round its picture
  * ({@link ViewCone}) that the field of view setting and the window's shape make, the same on every loader whatever
- * each culls before drawing. Client main thread only.
+ * each culls before drawing. The setting is taken widened as far as the game widens it, half again as the player
+ * flies and sprints, so no sign at the picture's edge is left out then. Client main thread only.
  */
 public final class SignView implements SignLights.View {
+    // The most the game widens the field of view setting, as the player flies and sprints, and the widest a cone is.
+    private static final double MOST_WIDENED = 1.5;
+    private static final double WIDEST = 179;
+
     @Override
     public Vec3 eye() {
         return position(camera());
@@ -27,8 +32,8 @@ public final class SignView implements SignLights.View {
         Vec3 eye = position(camera);
         Vector3fc ahead = ahead(camera);
         double aspect = minecraft.getWindow().getWidth() / (double) Math.max(1, minecraft.getWindow().getHeight());
-        ViewCone cone = ViewCone.of(eye.x, eye.y, eye.z, ahead.x(), ahead.y(), ahead.z(),
-            minecraft.options.fov().get(), aspect);
+        double fov = Math.min(minecraft.options.fov().get() * MOST_WIDENED, WIDEST);
+        ViewCone cone = ViewCone.of(eye.x, eye.y, eye.z, ahead.x(), ahead.y(), ahead.z(), fov, aspect);
         AABB bounds = SignDrawing.bounds(sign);
         Vec3 center = bounds.getCenter();
         double radius = Math.sqrt(bounds.getXsize() * bounds.getXsize() + bounds.getYsize() * bounds.getYsize()
