@@ -1,6 +1,6 @@
 # F05 The designer
 
-Milestone: M1 · Status: doing · Depends on: F03
+Milestone: M1 · Status: done · Depends on: F03
 
 ## Why
 
@@ -22,28 +22,26 @@ placed sign in F17:
   Delete removes the selected tube.
 - **Look**: a palette of neon colors (warm white, cool white, red, orange, amber, yellow, lime, green, mint, ice blue,
   blue, violet, purple, pink, hot pink, UV) and any color by hex; thin, regular or bold; the backing on or off.
-  Changing them changes the selected tube, and the next one drawn.
+  Changing them changes the next tube drawn and, with Edit, the selected tube too; with Draw the tube just finished
+  keeps its look, as a pen's next stroke does.
 - **Undo and redo** of every change; **Clear**; **Done** saves the design into the held item; **Cancel** or Escape
   leaves it as it was.
 
 ## Acceptance criteria
 
-- [ ] Opened from the held item as above.
-- [ ] The grid with its blocks and pixels, tubes previewed with their glow, at every GUI scale.
-- [ ] Size picker.
-- [ ] Draw, close, finish, cancel a tube; select, drag points, toggle smooth, delete.
-- [ ] Palette, hex color, thickness, backing.
-- [ ] Undo and redo; clear.
-- [ ] Done sends the design to the server, which handles it on the server thread and checks it: the codec's limits
+- [x] Opened from the held item as above.
+- [x] The grid with its blocks and pixels, tubes previewed with their glow, at every GUI scale.
+- [x] Size picker.
+- [x] Draw, close, finish, cancel a tube; select, drag points, toggle smooth, delete.
+- [x] Palette, hex color, thickness, backing.
+- [x] Undo and redo; clear.
+- [x] Done sends the design to the server, which handles it on the server thread and checks it: the codec's limits
   (the largest design fits a packet, F02), still a Neon Sign in that hand, a design not the same as the item's, and a
   player's edits at least 10 ticks apart. It then saves it into the item. Anything else is ignored.
-- [ ] Nothing the designer does reaches the server before Done.
-- [ ] The preview is painted again only when the design changes, each tube within its own bounding box: `RasterTest`
+- [x] Nothing the designer does reaches the server before Done.
+- [x] The preview is painted again only when the design changes, each tube within its own bounding box: `RasterTest`
   counts the pixels a repaint writes, held to the changed tubes' boxes, rather than timing it, which a busy build
   machine would make flaky; its texture is released when the screen closes.
-
-Done so far: the pure rules behind the screen, `Editor` (draw, edit, look),
-`History` (undo and redo, 200 steps), `Hits`, `Palette` and `Raster` (repaints held to the changed tubes' boxes).
 
 ## Design
 
@@ -62,4 +60,8 @@ Done so far: the pure rules behind the screen, `Editor` (draw, edit, look),
   paints its pixels, the glow fades, a repaint held to the changed tubes' boxes); the packet's check rule.
 - GameTests: the handler saves a valid design, and ignores one unchanged, too soon after the last, or into another
   item.
-- Played: drawing a closed smooth loop and an open zigzag, picking colors, undo, done, placing it.
+- Played on all 10 nodes: `designer` (a loop and a zigzag drawn in two colors, undo, redo, Done, the sign hung;
+  under `/tick freeze`, two edits of a held sign `Edits.APART` server ticks apart both saved) and `designer-edit`
+  (the size picker, Escape, dragging and bending a point, bold, a hex color, the board, a swatch after the hex field,
+  delete, clear, undo by its shortcut; nothing saved before Done; Cancel and Escape keep the sign; the grid, hint and
+  title fit at GUI scales 1 to 4, its texture let go).
