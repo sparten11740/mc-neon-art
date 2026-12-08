@@ -593,16 +593,20 @@ function alcove(node, design, x, y, row, name) {
 // With Luminel, a tube along the edge between a sign's two rows, both lit by it, stands in for both rows' game light:
 // once the sign is hung, Luminel's status counts one light more, standing in for two blocks more. A tube along a
 // sign's outer edge stands in for no block beyond it: a sign of one block hung over a sea lantern, its tube along its
-// bottom edge, counts one light more for one block more, its own. Screenshotted.
+// bottom edge, counts one light more for one block more, its own. Every count is read from the same place in front of
+// the wall: Luminel stands lights in only so far from the camera (48 blocks at least), so one read from elsewhere
+// counts other checks' signs in or out. Screenshotted.
 function checkSignEdge(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 40;
   must(node, `server fill ${x - 3} ${y} ${row} ${x + 3} ${y + 4} ${row} minecraft:white_concrete; `
-    + "server time set midnight; server weather clear; wait 20t");
+    + "server time set midnight; server weather clear");
+  const view = `server tp @p ${x + 0.5} ${y} ${row + 6.5} 180 0; camera at ${x + 0.5},${y + 2},${row + 5} `
+    + `look ${x + 0.5},${y + 2},${row + 1}`;
+  must(node, `${view}; wait 20t`);
   const before = standIns(node);
   hangSquare(node, PINK_EDGE, x, y + 1, row);
-  must(node, `server tp @p ${x + 0.5} ${y} ${row + 6.5} 180 0; camera at ${x + 0.5},${y + 2},${row + 5} `
-    + `look ${x + 0.5},${y + 2},${row + 1}; wait 60t`);
+  must(node, `${view}; wait 60t`);
   const after = standIns(node);
   screenshot(node, "sign-edge");
   must(node, "camera reset; server time set noon");
