@@ -4,14 +4,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.light.client.OverLight;
+import dev.neonart.sign.client.SignDrawing.CellLights;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.tube.rules.TubeMesh;
 import dev.neonart.tube.rules.TubeMesh.Layer;
 import dev.neonart.tube.rules.TubeMesh.Quads;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -27,6 +32,9 @@ import org.junit.jupiter.api.Test;
  * so the solid layer's quads, which the game culls by their winding, still face out.
  */
 class SignDrawingTest {
+    /** Full brightness as a vertex's light: block and sky light both 15. */
+    private static final int FULL_BRIGHT = 0xF000F0;
+
     @Test
     void aSignsSpaceTurnsToTheWayItFaces() {
         for (Direction facing : Direction.Plane.HORIZONTAL) {
@@ -89,6 +97,57 @@ class SignDrawingTest {
         written.clear();
         assertFalse(SignDrawing.drawFaded(batch(2, written), new Matrix4f(), glow, quad -> 1), "out of room");
         assertEquals(4 * 2, written.size(), "two whole quads, then none begun");
+    }
+
+    /**
+     * A sign's board drawn cell by cell, each quad at the light the world gives the cell it lies in; its cores, glow
+     * and glass at full brightness, whatever the world's light.
+     */
+    @Test
+    void theBoardIsLitByEachCellsLightAndTheTubesAtFullBrightness() {
+        TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withBacking(Backing.BOARD).withTube(Tube.open(0xFF2D95,
+            List.of(Point.sharp(4, 8), Point.sharp(28, 8)))));
+        int left = 0xA000A0;
+        int right = 0x500050;
+        List<Corner> solid = new ArrayList<>();
+        SignDrawing.drawSolid(recording(solid), new Matrix4f(), mesh, new CellLights(2, 1, new int[] {left, right}));
+        int board = mesh.layer(Layer.BOARD).count();
+        assertEquals(4 * (board + mesh.layer(Layer.SOLID).count()), solid.size());
+        for (int quad = 0; quad < board; quad++) {
+            List<Corner> corners = solid.subList(4 * quad, 4 * quad + 4);
+            double x = corners.stream().mapToDouble(Corner::x).average().orElseThrow();
+            int light = x < 1 ? left : right;
+            assertTrue(corners.stream().allMatch(corner -> corner.light() == light), "board quad " + quad);
+        }
+        assertTrue(solid.subList(4 * board, solid.size()).stream().allMatch(corner -> corner.light() == FULL_BRIGHT),
+            "the cores at full brightness");
+        List<Corner> seeThrough = new ArrayList<>();
+        SignDrawing.drawSeeThrough(recording(seeThrough), new Matrix4f(), mesh, false);
+        assertEquals(4 * (mesh.layer(Layer.GLOW).count() + mesh.layer(Layer.GLASS).count()), seeThrough.size());
+        assertTrue(seeThrough.stream().allMatch(corner -> corner.light() == FULL_BRIGHT), "glow and glass");
+    }
+
+    /** A corner written to a vertex consumer: where across it lies, and its light. */
+    private record Corner(float x, int light) {
+    }
+
+    // A vertex consumer keeping each corner written to it, whatever its version's methods: each vertex begun, and the
+    // light it was given.
+    private static VertexConsumer recording(List<Corner> corners) {
+        Object[] self = new Object[1];
+        self[0] = Proxy.newProxyInstance(VertexConsumer.class.getClassLoader(), new Class<?>[] {VertexConsumer.class},
+            (proxy, method, args) -> written(corners, self[0], method, args));
+        return (VertexConsumer) self[0];
+    }
+
+    private static Object written(List<Corner> corners, Object self, Method method, Object[] args) {
+        if (method.getName().equals("addVertex") && args.length == 3) {
+            corners.add(new Corner((Float) args[0], -1));
+        } else if (method.getName().equals("setLight")) {
+            Corner last = corners.remove(corners.size() - 1);
+            corners.add(new Corner(last.x(), (Integer) args[0]));
+        }
+        return method.getReturnType() == VertexConsumer.class ? self : null;
     }
 
     // A batch with room for so many quads, keeping the colors of the corners written to it.

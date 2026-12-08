@@ -158,7 +158,7 @@ public final class TubeMesh {
 
     // The quads the design's tubes are drawn with along these paths, and its board.
     private static int quadsFor(Design design, float[][] paths) {
-        int quads = design.backing() == Backing.BOARD ? 5 : 0;
+        int quads = design.backing() == Backing.BOARD ? boardQuads(design.width(), design.height()) : 0;
         for (int i = 0; i < paths.length; i++) {
             boolean closed = design.tubes().get(i).closed();
             int samples = paths[i].length / 2;
@@ -168,15 +168,30 @@ public final class TubeMesh {
         return quads;
     }
 
-    // A dark slab over the whole grid, its face and its four edges.
+    // How many quads a board of a size is: its face's cells and its edges' lengths, a quad each.
+    private static int boardQuads(int width, int height) {
+        return width * height + 2 * (width + height);
+    }
+
+    // A dark slab over the whole grid: its face, and its bottom, top, left and right edges, a quad for each cell, so
+    // each quad lies in one cell and can be lit as that cell is.
     private static void board(Builder board, int width, int height) {
         float z = BOARD / Limits.PIXELS;
-        float[] face = {0, 0, z, width, 0, z, width, height, z, 0, height, z};
-        board.quad(face, BOARD_COLOR);
-        board.quad(new float[] {0, 0, 0, width, 0, 0, width, 0, z, 0, 0, z}, BOARD_COLOR);
-        board.quad(new float[] {width, height, 0, 0, height, 0, 0, height, z, width, height, z}, BOARD_COLOR);
-        board.quad(new float[] {0, height, 0, 0, 0, 0, 0, 0, z, 0, height, z}, BOARD_COLOR);
-        board.quad(new float[] {width, 0, 0, width, height, 0, width, height, z, width, 0, z}, BOARD_COLOR);
+        for (int row = 0; row < height; row++) {
+            for (int col = 0; col < width; col++) {
+                board.quad(new float[] {col, row, z, col + 1, row, z, col + 1, row + 1, z, col, row + 1, z},
+                    BOARD_COLOR);
+            }
+        }
+        for (int col = 0; col < width; col++) {
+            board.quad(new float[] {col, 0, 0, col + 1, 0, 0, col + 1, 0, z, col, 0, z}, BOARD_COLOR);
+            board.quad(new float[] {col + 1, height, 0, col, height, 0, col, height, z, col + 1, height, z},
+                BOARD_COLOR);
+        }
+        for (int row = 0; row < height; row++) {
+            board.quad(new float[] {0, row + 1, 0, 0, row, 0, 0, row, z, 0, row + 1, z}, BOARD_COLOR);
+            board.quad(new float[] {width, row, 0, width, row + 1, 0, width, row + 1, z, width, row, z}, BOARD_COLOR);
+        }
     }
 
     // One tube along its path: its glass, its core and its glow, each line by line, and its ends where it is open.

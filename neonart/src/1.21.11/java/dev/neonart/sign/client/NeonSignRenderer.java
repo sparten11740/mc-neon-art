@@ -28,11 +28,15 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
      * drawn after the glow and glass, which write no depth, and cover them.
      */
     private static final int SEE_THROUGH_ORDER = 1;
-    /** What a frame draws of a sign: its mesh, none where it carries no design or none is built yet, and its facing. */
+    /**
+     * What a frame draws of a sign: its mesh, none where it carries no design or none is built yet, its facing and the
+     * light the world gives each of its cells.
+     */
     public static final class State extends BlockEntityRenderState {
         @Nullable
         private TubeMesh mesh;
         private Direction facing = Direction.SOUTH;
+        private SignDrawing.CellLights cellLights = SignDrawing.CellLights.all(1, 1, 0);
         private boolean glowOverLight;
     }
 
@@ -50,6 +54,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         BlockEntityRenderer.super.extractRenderState(sign, state, partialTick, camera, crumbling);
         state.mesh = SignMeshes.of(sign);
         state.facing = sign.getBlockState().getValue(SignBlock.FACING);
+        state.cellLights = SignDrawing.cellLights(sign);
         state.glowOverLight = SignHalos.overLight(sign);
     }
 
@@ -71,10 +76,10 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
             return;
         }
         Direction facing = state.facing;
-        int light = state.lightCoords;
+        SignDrawing.CellLights cellLights = state.cellLights;
         boolean glowOverLight = state.glowOverLight;
         collector.submitCustomGeometry(pose, RenderTypes.entityCutout(SignDrawing.WHITE), (last, consumer) ->
-            SignDrawing.drawSolid(consumer, SignDrawing.frame(last.pose(), facing), mesh, light));
+            SignDrawing.drawSolid(consumer, SignDrawing.frame(last.pose(), facing), mesh, cellLights));
         collector.order(SEE_THROUGH_ORDER).submitCustomGeometry(pose,
             RenderTypes.entityTranslucentEmissive(SignDrawing.WHITE), (last, consumer) ->
                 SignDrawing.drawSeeThrough(consumer, SignDrawing.frame(last.pose(), facing), mesh, glowOverLight));

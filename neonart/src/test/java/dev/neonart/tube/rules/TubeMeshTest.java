@@ -58,12 +58,24 @@ class TubeMeshTest {
         return new float[] {least, most};
     }
 
+    /** A board's face and its four edges, a quad for each cell they cover, so each can be lit as its cell is. */
     @Test
-    void aBoardAddsItsFaceAndItsEdges() {
+    void aBoardAddsItsFaceAndItsEdgesCellByCell() {
         Design tube = Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8), Point.sharp(28, 8))));
-        assertEquals(TubeMesh.of(tube).quads() + 5, TubeMesh.of(tube.withBacking(Backing.BOARD)).quads());
-        assertEquals(5, TubeMesh.of(Design.blank(3, 2).withBacking(Backing.BOARD)).quads());
+        assertEquals(TubeMesh.of(tube).quads() + 2 + 2 * 3, TubeMesh.of(tube.withBacking(Backing.BOARD)).quads());
+        assertEquals(6 + 2 * 5, TubeMesh.of(Design.blank(3, 2).withBacking(Backing.BOARD)).quads());
         assertEquals(0, TubeMesh.of(Design.blank(3, 2)).quads());
+        Quads board = TubeMesh.of(Design.blank(3, 2).withBacking(Backing.BOARD)).layer(Layer.BOARD);
+        for (int quad = 0; quad < board.count(); quad++) {
+            float[] middle = center(board, quad);
+            int col = Math.min(2, (int) Math.floor(middle[0]));
+            int row = Math.min(1, (int) Math.floor(middle[1]));
+            for (int corner = 0; corner < 4; corner++) {
+                float[] at = corner(board, quad, corner);
+                assertTrue(at[0] >= col && at[0] <= col + 1 && at[1] >= row && at[1] <= row + 1,
+                    "board quad " + quad + " lies in one cell");
+            }
+        }
     }
 
     @Test

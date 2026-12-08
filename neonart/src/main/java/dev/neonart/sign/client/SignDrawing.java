@@ -10,11 +10,14 @@ import dev.neonart.sign.SignBlockEntity;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.tube.rules.TubeMesh;
 import dev.neonart.tube.rules.TubeMesh.Layer;
+import java.util.Arrays;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -43,7 +46,55 @@ public final class SignDrawing {
         void corner(float x, float y, float z, int argb);
     }
 
+    /**
+     * The light the world gives each of a sign's cells, packed as the game packs it, row by row from the lower left:
+     * what its board is lit by, cell by cell, as a light renderer reads the light, so no cell of it is taken for a
+     * surface lit more or less than it is.
+     */
+    public record CellLights(int width, int height, int[] packed) {
+        /** The same light in every cell of a sign of a size. */
+        public static CellLights all(int width, int height, int light) {
+            int[] packed = new int[width * height];
+            Arrays.fill(packed, light);
+            return new CellLights(width, height, packed);
+        }
+
+        /** The light at a place on the sign's grid, in blocks: its cell's, or the nearest cell's off the grid. */
+        int at(float x, float y) {
+            int col = Math.max(0, Math.min(width - 1, (int) Math.floor(x)));
+            int row = Math.max(0, Math.min(height - 1, (int) Math.floor(y)));
+            return packed[row * width + col];
+        }
+    }
+
     private SignDrawing() {
+    }
+
+    /** The light the world gives each of a sign's cells; full brightness, as one cell, for one in no level or blank. */
+    public static CellLights cellLights(SignBlockEntity sign) {
+        Design design = sign.design();
+        Level level = sign.getLevel();
+        if (design == null || level == null) {
+            return CellLights.all(1, 1, LightTexture.FULL_BRIGHT);
+        }
+        Direction right = SignBlock.right(sign.getBlockState().getValue(SignBlock.FACING));
+        int[] packed = new int[design.width() * design.height()];
+        for (int row = 0; row < design.height(); row++) {
+            for (int col = 0; col < design.width(); col++) {
+                packed[row * design.width() + col] = lightAt(level, sign.getBlockPos().relative(right, col).above(row));
+            }
+        }
+        return new CellLights(design.width(), design.height(), packed);
+    }
+
+    // The light the world gives a block, packed, as the game lights a block entity's.
+    private static int lightAt(Level level, BlockPos pos) {
+        //? if >=26.2 {
+        /*return LightCoordsUtil.getLightCoords(level, pos);
+        *///?} else if >=26.1 {
+        /*return LevelRenderer.getLightCoords(level, pos);
+        *///?} else
+        return LevelRenderer.getLightColor(level, pos);
     }
 
     /** The pose of a sign's own space, from the pose of its anchor's block, turned as {@link SignSpace} turns it. */
@@ -53,11 +104,18 @@ public final class SignDrawing {
     }
 
     /**
-     * Draws a sign's solid layers, placed by its frame, into a solid render type's: its board in the light the world
-     * gives at the sign (packed as the game packs it), its tubes' cores at full brightness.
+     * Draws a sign's solid layers, placed by its frame, into a solid render type's: each quad of its board in the light
+     * the world gives the cell it lies in, its tubes' cores at full brightness.
      */
-    public static void drawSolid(VertexConsumer to, Matrix4f frame, TubeMesh mesh, int light) {
-        draw(mesh.layer(Layer.BOARD), frame, vertices(to, light));
+    public static void drawSolid(VertexConsumer to, Matrix4f frame, TubeMesh mesh, CellLights lights) {
+        TubeMesh.Quads board = mesh.layer(Layer.BOARD);
+        float[] corners = board.corners();
+        for (int quad = 0; quad < board.count(); quad++) {
+            int first = 12 * quad;
+            float x = (corners[first] + corners[first + 3] + corners[first + 6] + corners[first + 9]) / 4;
+            float y = (corners[first + 1] + corners[first + 4] + corners[first + 7] + corners[first + 10]) / 4;
+            draw(board, quad, frame, vertices(to, lights.at(x, y)));
+        }
         draw(mesh.layer(Layer.SOLID), frame, vertices(to, LightTexture.FULL_BRIGHT));
     }
 
@@ -122,10 +180,17 @@ public final class SignDrawing {
 
     /** Writes a layer of a mesh's quads into corners, each corner placed by a pose. */
     private static void draw(TubeMesh.Quads quads, Matrix4f pose, Corners to) {
+        for (int quad = 0; quad < quads.count(); quad++) {
+            draw(quads, quad, pose, to);
+        }
+    }
+
+    /** Writes one of a layer's quads into corners, each corner placed by a pose. */
+    private static void draw(TubeMesh.Quads quads, int quad, Matrix4f pose, Corners to) {
         float[] corners = quads.corners();
         int[] colors = quads.colors();
         Vector3f at = new Vector3f();
-        for (int i = 0; i < colors.length; i++) {
+        for (int i = 4 * quad; i < 4 * quad + 4; i++) {
             pose.transformPosition(corners[3 * i], corners[3 * i + 1], corners[3 * i + 2], at);
             to.corner(at.x, at.y, at.z, colors[i]);
         }
