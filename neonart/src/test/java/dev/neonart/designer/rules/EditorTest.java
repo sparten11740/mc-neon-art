@@ -91,21 +91,40 @@ class EditorTest {
         assertEquals(Thickness.BOLD, second.thickened(Thickness.BOLD).design().tubes().get(1).thickness());
     }
 
-    /** A drag's moves after its first amend it, so the whole drag is undone at once. */
+    /** A drag's moves after its first change amend it, so the whole drag is undone at once. */
     @Test
     void aDraggedPointIsUndoneAtOnce() {
         Editor editor = drawn(Editor.of(BLANK), 4, 4, 28, 4, 16, 24).finished().using(Tool.EDIT);
-        Editor dragged = editor.moved(0, 2, Point.sharp(16, 20), false).moved(0, 2, Point.sharp(20, 16), true);
+        Editor dragged = editor.moved(0, 2, Point.sharp(16, 20), editor);
+        dragged = dragged.moved(0, 2, Point.sharp(20, 16), editor);
         assertEquals(Point.sharp(20, 16), dragged.design().tubes().get(0).points().get(2));
         assertEquals(editor.design(), dragged.undone().design());
+    }
+
+    /** A drag whose first move snaps where the point was changes nothing until it moves: then it is a change alone. */
+    @Test
+    void aDragFirstSnappingInPlaceIsUndoneAloneAfterIt() {
+        Editor two = drawn(drawn(Editor.of(BLANK), 4, 4, 28, 4).finished(), 4, 20, 28, 20).finished()
+            .using(Tool.EDIT);
+        Editor dragged = two.moved(1, 1, Point.sharp(28, 20), two);
+        dragged = dragged.moved(1, 1, Point.sharp(24, 28), two);
+        assertEquals(two.design(), dragged.undone().design(), "the second tube still drawn");
+    }
+
+    /** A drag back to where it began leaves nothing of it to undo. */
+    @Test
+    void aDragBackToWhereItBeganLeavesNothingToUndo() {
+        Editor editor = drawn(Editor.of(BLANK), 4, 4, 28, 4).finished().using(Tool.EDIT);
+        Editor dragged = editor.moved(0, 1, Point.sharp(20, 12), editor).moved(0, 1, Point.sharp(28, 4), editor);
+        assertEquals(editor.history(), dragged.history());
     }
 
     @Test
     void aPointMovedOntoItsNeighborMergesUnlessTooFewAreLeft() {
         Editor three = drawn(Editor.of(BLANK), 4, 4, 28, 4, 16, 24).finished();
-        assertEquals(2, three.moved(0, 2, Point.sharp(28, 4), false).design().tubes().get(0).points().size());
+        assertEquals(2, three.moved(0, 2, Point.sharp(28, 4), three).design().tubes().get(0).points().size());
         Editor two = drawn(Editor.of(BLANK), 4, 4, 28, 4).finished();
-        assertSame(two, two.moved(0, 1, Point.sharp(4, 4), false), "a tube of one point is no tube");
+        assertSame(two, two.moved(0, 1, Point.sharp(4, 4), two), "a tube of one point is no tube");
     }
 
     @Test

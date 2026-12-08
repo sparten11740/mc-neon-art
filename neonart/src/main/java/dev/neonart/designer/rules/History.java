@@ -33,9 +33,12 @@ public record History(List<Design> before, Design now, List<Design> after) {
         return new History(kept.subList(Math.max(0, kept.size() - MOST), kept.size()), changed, List.of());
     }
 
-    /** The design held changed again by the same edit, as a point dragged on: nothing more kept to undo to. */
+    /**
+     * The design held changed again by the same edit, as a point dragged on: nothing more kept to undo to, and nothing
+     * left to redo, as for any change.
+     */
     public History amended(Design changed) {
-        return new History(before, changed, after);
+        return new History(before, changed, List.of());
     }
 
     /** Whether there is a design to undo to. */

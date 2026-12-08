@@ -124,11 +124,13 @@ public record Editor(History history, Tool tool, List<Point> drawing, int select
     }
 
     /**
-     * A tube's point moved, the tube selected: a change of its own, or, amending, more of the move before, as a drag
-     * goes on once its first move changed the design, so the whole drag is undone at once. A point moved onto its
-     * neighbor merges with it; a move that would leave a tube too few points is not made.
+     * A tube's point moved by a drag, the tube selected, given the editor as the drag began: the drag's first change a
+     * change of its own, each after it amending that one, so the whole drag is undone at once, and a drag back to
+     * where it began leaving nothing of it to undo. A move that changes nothing, as one snapping where the point
+     * already was, is no change. A point moved onto its neighbor merges with it; a move that would leave a tube too
+     * few points is not made.
      */
-    public Editor moved(int tube, int point, Point to, boolean amending) {
+    public Editor moved(int tube, int point, Point to, Editor dragFrom) {
         Tube moving = design().tubes().get(tube);
         List<Point> points = new ArrayList<>(moving.points());
         points.set(point, points.get(point).movedTo(to.x(), to.y()));
@@ -137,8 +139,11 @@ public record Editor(History history, Tool tool, List<Point> drawing, int select
             return this;
         }
         Design changed = withTube(tube, moving.withPoints(kept));
-        return new Editor(amending ? history.amended(changed) : history.then(changed), tool, List.of(), tube, color,
-            thickness);
+        // Every change makes a new history, so the drag has changed the design where this is not the one it began with.
+        boolean dragChanged = history != dragFrom.history();
+        History next = !dragChanged ? history.then(changed)
+            : changed.equals(dragFrom.design()) ? dragFrom.history() : history.amended(changed);
+        return new Editor(next, tool, List.of(), tube, color, thickness);
     }
 
     /** A tube's point switched between smooth and sharp. */

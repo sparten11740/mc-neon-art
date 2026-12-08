@@ -48,6 +48,13 @@ class HistoryTest {
         assertEquals(ONE, history.undone().now());
     }
 
+    /** An amended change leaves nothing to redo, as any change does: what was undone no longer follows from it. */
+    @Test
+    void anAmendedChangeLeavesNothingToRedo() {
+        History history = History.of(ONE).then(TWO).undone().amended(THREE);
+        assertFalse(history.canRedo());
+    }
+
     @Test
     void theOldestAreLetGoPastTheMost() {
         History history = History.of(ONE);
