@@ -15,6 +15,7 @@ import dev.luminel.api.SegmentLight;
 import dev.luminel.testkit.TestLuminel;
 import dev.luminel.testkit.TestLuminel.Corner;
 import dev.neonart.NeonArt;
+import dev.neonart.design.rules.Effect;
 import dev.neonart.light.SignLights.Key;
 import dev.neonart.light.SignLights.Placed;
 import dev.neonart.light.client.OverLight;
@@ -54,6 +55,19 @@ class LuminelLightsTest {
         luminel = TestLuminel.start();
         luminel.enterLevel(level);
         lights = new LuminelLights();
+    }
+
+    /** A light cast as bright as it is now, and eased between ticks or not, as its tubes' effect has it. */
+    @Test
+    void aLightIsCastAsBrightAsItIsAndSnapsWhereItsEffectDoes() {
+        Placed blinking = new Placed(new Key(PINK, Effect.BLINK, 0), 100.1, 64.25, -20.5, 100.1, 65.5, -18.75, 1, 0,
+            PINK, 10, 0.75F, 0.25F, false);
+        lights.cast(sign, level, List.of(blinking, BLUE_LIGHT));
+        Map<Object, Light> cast = luminel.keyedLights(owner.existingGroup(sign));
+        assertEquals(0.25, cast.get(blinking.key()).intensity(), 1e-6, "as bright as it is");
+        assertFalse(cast.get(blinking.key()).smooth(), "snapping");
+        assertEquals(1, cast.get(BLUE_LIGHT.key()).intensity(), 1e-6, "a steady light lit whole");
+        assertTrue(cast.get(BLUE_LIGHT.key()).smooth(), "and eased");
     }
 
     @Test

@@ -1,8 +1,11 @@
 package dev.neonart.light;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.light.SignLights.Key;
@@ -41,6 +44,19 @@ class SignLightsTest {
         assertEquals(new Key(PINK, 0), light.key());
         assertEquals(PINK, light.color());
         assertEquals(Signs.LIGHT, light.light(), "standing in for the sign's game light");
+    }
+
+    /** A blinking bar's light is keyed by its effect, placed lit whole, and snaps from tick to tick; a steady eases. */
+    @Test
+    void aLightIsKeyedByItsEffectAndSnapsWhereItDoes() {
+        Design blinking = BAR.withTubes(List.of(BAR.tubes().get(0).withEffect(Effect.BLINK)));
+        Placed light = SignLights.placed(ANCHOR, Direction.SOUTH, LightFit.fit(blinking)).get(0);
+        assertEquals(new Key(PINK, Effect.BLINK, 0), light.key());
+        assertEquals(1, light.intensity());
+        assertFalse(light.smooth(), "snapping");
+        assertEquals(0.25F, light.withIntensity(0.25F).intensity());
+        Placed steady = SignLights.placed(ANCHOR, Direction.SOUTH, LightFit.fit(BAR)).get(0);
+        assertTrue(steady.smooth() && steady.intensity() == 1, "eased, lit whole");
     }
 
     /** Facing any way, a sign's light lies where SignSpace puts its tube and faces the way the sign does. */

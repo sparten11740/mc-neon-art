@@ -4,11 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.ExampleDesigns;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.effects.rules.Effects;
 import dev.neonart.light.rules.LightFit.Segment;
+import dev.neonart.light.rules.LightFit.Stretch;
 import dev.neonart.tube.rules.TubePath;
 import java.util.ArrayList;
 import java.util.List;
@@ -151,15 +154,45 @@ class LightFitTest {
         assertEquals(LightFit.MOST_ONE_BLOCK, LightFit.fit(oneBlock).size());
     }
 
-    /** Each light knows its rank among its own color's, longest first, whatever the other colors cast. */
+    /**
+     * An L of write-on tube is two lights, each knowing the stretch of the tube it lies along, so the first is lit as
+     * the tube writes on and the second only once it reaches it; a steady light knows its stretch as steady. Two close
+     * flickering tubes of one color are two lights, as each flickers its own way; two blinking ones are one.
+     */
+    @Test
+    void eachLightKnowsTheStretchOfItsTubeAndItsEffect() {
+        Design ell = Design.blank(2, 2).withTube(Tube.open(PINK, List.of(Point.sharp(4, 28), Point.sharp(4, 4),
+            Point.sharp(28, 4))).withEffect(Effect.WRITE_ON));
+        List<Segment> lights = LightFit.fit(ell);
+        assertEquals(2, lights.size());
+        Stretch down = lights.stream().filter(light -> light.x1() == light.x2()).findFirst().orElseThrow().stretch();
+        Stretch across = lights.stream().filter(light -> light.y1() == light.y2()).findFirst().orElseThrow()
+            .stretch();
+        assertEquals(new Stretch(Effect.WRITE_ON, 0, 0, 0.5F, 48), down);
+        assertEquals(new Stretch(Effect.WRITE_ON, 0, 0.5F, 1, 48), across);
+        double quarter = Effects.WRITING / 4.0;
+        assertTrue(down.brightness(quarter, 0) > 0.4 && across.brightness(quarter, 0) == 0, "written down to here");
+        assertEquals(1, across.brightness(Effects.WRITING, 0), 1e-6, "held lit once written");
+        assertEquals(Stretch.STEADY.effect(), LightFit.fit(ExampleDesigns.ALL.get(0)).get(0).stretch().effect());
+        Design two = Design.blank(2, 1).withTubes(List.of(
+            Tube.open(PINK, List.of(Point.sharp(4, 6), Point.sharp(28, 6))).withEffect(Effect.FLICKER),
+            Tube.open(PINK, List.of(Point.sharp(4, 9), Point.sharp(28, 9))).withEffect(Effect.FLICKER)));
+        assertEquals(List.of(0, 1), LightFit.fit(two).stream().map(light -> light.stretch().tube()).sorted().toList(),
+            "a light for each flickering tube");
+        assertEquals(List.of(0, 1), LightFit.fit(two).stream().map(Segment::rank).toList(), "ranked among its effect");
+        Design blinking = two.withTubes(two.tubes().stream().map(tube -> tube.withEffect(Effect.BLINK)).toList());
+        assertEquals(1, LightFit.fit(blinking).size(), "one for both blinking tubes");
+    }
+
+    /** Each light knows its rank among its own color's of its effect, longest first, whatever the others cast. */
     @Test
     void eachLightIsRankedAmongItsColor() {
         for (Design design : ExampleDesigns.ALL) {
             List<Segment> lights = LightFit.fit(design);
             assertTrue(!lights.isEmpty() && lights.size() <= LightFit.mostFor(design), design + " casts " + lights);
             for (Segment light : lights) {
-                long before = lights.stream().takeWhile(other -> other != light)
-                    .filter(other -> other.color() == light.color()).count();
+                long before = lights.stream().takeWhile(other -> other != light).filter(other -> other.color()
+                    == light.color() && other.stretch().effect() == light.stretch().effect()).count();
                 assertEquals(before, light.rank());
             }
         }

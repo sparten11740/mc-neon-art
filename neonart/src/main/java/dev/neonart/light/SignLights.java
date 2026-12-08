@@ -2,7 +2,9 @@ package dev.neonart.light;
 
 import dev.neonart.design.Building;
 import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
+import dev.neonart.effects.rules.Effects;
 import dev.neonart.light.rules.LightFit;
 import dev.neonart.light.rules.LightFit.Segment;
 import dev.neonart.sign.SignBlock;
@@ -10,6 +12,7 @@ import dev.neonart.sign.SignBlockEntity;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.sign.Signs;
 import dev.neonart.tube.rules.TubeMesh;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -26,12 +29,14 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Each sign's light, cast through a light renderer where one is installed (Luminel's, by its integration under
  * {@code dev.neonart.compat}): the lights {@link LightFit} fits to its design, placed in the world along its tubes'
- * axis ({@link SignSpace}), in their colors, facing out of its wall, standing in for the game light its blocks give
- * and reaching as far. Handed over whole each client tick of the sign, in view or not, so its light goes on falling on
- * what is in view though the sign is not, and goes soon after the sign stops ticking. A sign casts only while it is
- * lit, holds a design and stands in the client's own level, never a contraption's: otherwise, and once it is gone,
- * its lights are let go. Fitted again only when its design changes. With no light renderer nothing is fitted, handed
- * over or ticked. Client main thread only.
+ * axis ({@link SignSpace}), in their colors, facing out of its wall, standing in for the game light its blocks give and
+ * reaching as far, each as bright as the stretch of its tube it lies along is by that tube's effect then, snapping from
+ * tick to tick where the effect snaps ({@link dev.neonart.effects.rules.Effects#snaps}) and eased between ticks
+ * otherwise. Handed over whole each client tick of the sign, in view or not, so its light goes on falling on what is in
+ * view though the sign is not, and goes soon after the sign stops ticking. A sign casts only while it is lit, holds a
+ * design and stands in the client's own level, never a contraption's: otherwise, and once it is gone, its lights are
+ * let go. Fitted again only when its design changes. With no light renderer nothing is fitted, handed over or ticked.
+ * Client main thread only.
  */
 public final class SignLights {
     /** What casts the signs' lights: a light renderer's integration. */
@@ -54,18 +59,35 @@ public final class SignLights {
         }
     }
 
-    /** A light's key among its sign's: its color, and its rank among that color's lights, longest first. */
-    public record Key(int color, int rank) {
+    /**
+     * A light's key among its sign's: its color, its tubes' effect, and its rank among that color's lights of that
+     * effect, longest first.
+     */
+    public record Key(int color, Effect effect, int rank) {
+        /** A steady light's key. */
+        public Key(int color, int rank) {
+            this(color, Effect.STEADY, rank);
+        }
     }
 
     /**
      * A sign's light in the world, in blocks: from one end to the other along its tubes' axis, facing out of the wall
      * (level, its length one), its color as RGB, the game light it stands in for and its share of that light among the
-     * sign's lights crossing the same cells ({@link dev.neonart.light.rules.StandInShares}), and its key among the
-     * sign's lights.
+     * sign's lights crossing the same cells ({@link dev.neonart.light.rules.StandInShares}), its key among the
+     * sign's lights, how bright it is now, from 0 to 1, and whether it is eased between ticks.
      */
     public record Placed(Key key, double x1, double y1, double z1, double x2, double y2, double z2, double facingX,
-        double facingZ, int color, int light, float share) {
+        double facingZ, int color, int light, float share, float intensity, boolean smooth) {
+        /** A light lit whole, eased between ticks: a steady tube's. */
+        public Placed(Key key, double x1, double y1, double z1, double x2, double y2, double z2, double facingX,
+            double facingZ, int color, int light, float share) {
+            this(key, x1, y1, z1, x2, y2, z2, facingX, facingZ, color, light, share, 1, true);
+        }
+
+        /** The same light at another brightness. */
+        public Placed withIntensity(float brightness) {
+            return new Placed(key, x1, y1, z1, x2, y2, z2, facingX, facingZ, color, light, share, brightness, smooth);
+        }
     }
 
     /** The light renderer that casts nothing, as where none is installed. */
@@ -81,10 +103,23 @@ public final class SignLights {
 
     /**
      * A sign's lights as last cast: its design's fit in hand, and the lights cast until it lands, from its anchor,
-     * facing its way; as fitted in its own space, and as placed in the world, in the same order.
+     * facing its way; as fitted in its own space, and as placed in the world lit whole, in the same order.
      */
     private record Cast(Building<List<Segment>> fitting, BlockPos anchor, Direction facing, List<Segment> fitted,
         List<Placed> lights) {
+        // Whether every light is of steady tubes, so it is cast lit whole each tick.
+        boolean steady() {
+            return fitted.stream().allMatch(segment -> segment.stretch().effect() == Effect.STEADY);
+        }
+
+        // The lights as bright as their stretches are at a moment of the game's clock, in ticks.
+        List<Placed> at(long ticks) {
+            List<Placed> lit = new ArrayList<>(lights.size());
+            for (int i = 0; i < lights.size(); i++) {
+                lit.add(lights.get(i).withIntensity(fitted.get(i).stretch().brightness(ticks, anchor.asLong())));
+            }
+            return lit;
+        }
     }
 
     private static final Map<SignBlockEntity, Cast> CAST = new WeakHashMap<>();
@@ -137,7 +172,7 @@ public final class SignLights {
             CAST.put(sign, cast);
         }
         if (!cast.lights().isEmpty()) {
-            renderer.cast(sign, level, cast.lights());
+            renderer.cast(sign, level, cast.steady() ? cast.lights() : cast.at(level.getGameTime()));
         } else if (was != null && !was.lights().isEmpty()) {
             // Its tubes all taken away: what it cast let go, once.
             renderer.gone(sign);
@@ -184,7 +219,9 @@ public final class SignLights {
             axis);
         Vec3 other = SignSpace.inWorld(anchor, facing, segment.x2() / Limits.PIXELS, segment.y2() / Limits.PIXELS,
             axis);
-        return new Placed(new Key(segment.color(), segment.rank()), one.x, one.y, one.z, other.x, other.y, other.z,
-            facing.getStepX(), facing.getStepZ(), segment.color(), Signs.LIGHT, segment.share());
+        Effect effect = segment.stretch().effect();
+        return new Placed(new Key(segment.color(), effect, segment.rank()), one.x, one.y, one.z, other.x, other.y,
+            other.z, facing.getStepX(), facing.getStepZ(), segment.color(), Signs.LIGHT, segment.share(), 1,
+            !Effects.snaps(effect));
     }
 }

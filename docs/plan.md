@@ -21,8 +21,8 @@ Rules the code keeps. The work is in the backlog. A change's commit body says wh
     about 0.25 to 0.5 block, and close parallel strokes are merged.
   - Lights are kept by Neon Art's own keys (sign, stroke, piece), not by place, so a stroke growing tick by tick
     keeps its light.
-  - Animation is a `set()` each tick. A flickering stroke goes in a second group with `smooth(false)` until Luminel
-    has per-light smoothing.
+  - Animation is a `set()` each tick of each light's intensity, never a light removed and added again. A light of a
+    snapping effect (flicker, blink) is `smooth(false)` on its own, as Luminel 1.0.0-alpha.1 allows per light.
   - Where `LuminelApi.drawing()` is false, the signs keep their own glow.
 - Design limits only ever loosen: both codecs refuse a design past them, so a tighter limit would lose saved signs.
   The largest design takes at most 12 KiB, and a chunk holds at most 256 KiB of designs.

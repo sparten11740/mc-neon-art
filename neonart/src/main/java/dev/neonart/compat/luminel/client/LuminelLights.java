@@ -30,14 +30,16 @@ import net.minecraft.world.phys.Vec3;
  * tubes' axis, faces out of the wall, so it lights the room and not the far side of the wall, stands in for the game
  * light its sign gives ({@link Light#standingInFor}), so the floor beside a pink sign reads pink rather than pale, for
  * its share of it among the lights crossing the same cells ({@link Light#standInShare}), so a sign of many tubes lights
- * as one light of its level does, and reaches as far as that light does. Luminel is also what a sign's halo is drawn
- * over ({@link OverLight}): handed to it as quads it blends over its light once it has laid it, by the one drawing
- * handed to {@link LuminelApi#drawAfterLights}, into {@link LitFrame#beforeTranslucents}, as Luminel's guide asks of
- * the halo of a light that stands in: where the halo shows, the sign's own game light is still on the wall, which
- * blending tints the halo's color where adding would wash it toward white, as the glow blends in the frame's pass
- * without Luminel. Drawn there while Luminel's handle on that drawing says it calls it in the frame drawn, else within
- * the frame's pass. Where Luminel draws nothing (under a shader pack it leaves alone, say), a sign's lights are let go
- * and its halo shows whole. Entered by {@link dev.neonart.compat.Compat}'s client table where Luminel is loaded.
+ * as one light of its level does, and reaches as far as that light does; as bright as its tubes' effect has it,
+ * snapping from tick to tick where that effect does ({@link Light#smooth}), eased between ticks otherwise. Luminel is
+ * also what a sign's halo is drawn over ({@link OverLight}): handed to it as quads it blends over its light once it has
+ * laid it, by the one drawing handed to {@link LuminelApi#drawAfterLights}, into {@link LitFrame#beforeTranslucents},
+ * as Luminel's guide asks of the halo of a light that stands in: where the halo shows, the sign's own game light is
+ * still on the wall, which blending tints the halo's color where adding would wash it toward white, as the glow blends
+ * in the frame's pass without Luminel. Drawn there while Luminel's handle on that drawing says it calls it in the frame
+ * drawn, else within the frame's pass. Where Luminel draws nothing (under a shader pack it leaves alone, say), a sign's
+ * lights are let go and its halo shows whole. Entered by {@link dev.neonart.compat.Compat}'s client table where Luminel
+ * is loaded.
  */
 public final class LuminelLights implements SignLights.Renderer, OverLight.Renderer, Consumer<ClientPlatform> {
     /** How long a sign's lights outlast its last client tick, in client ticks, should nothing take them away. */
@@ -133,11 +135,13 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
 
     /**
      * A sign's light as Luminel's: along its tubes' axis end to end, in its color, facing out of the wall, standing in
-     * for its share of its sign's game light and reaching as far as that light does.
+     * for its share of its sign's game light and reaching as far as that light does, as bright as it is now, and eased
+     * between ticks or not.
      */
     static SegmentLight light(Placed light) {
         return SegmentLight.between(light.x1(), light.y1(), light.z1(), light.x2(), light.y2(), light.z2())
             .color(light.color()).facing(light.facingX(), 0, light.facingZ()).standingInFor(light.light())
-            .standInShare(light.share()).reach(Light.reachOfLevel(light.light()));
+            .standInShare(light.share()).reach(Light.reachOfLevel(light.light())).intensity(light.intensity())
+            .smooth(light.smooth());
     }
 }
