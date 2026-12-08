@@ -71,6 +71,21 @@ class CrowdingTest {
         assertEquals(Set.of(), crowded);
     }
 
+    /** A crowded sign out of view for a frame, as at the edge of the screen, keeps its dwell. */
+    @Test
+    void aCrowdedSignOutOfViewKeepsItsDwell() {
+        List<Drawn<String>> sign = List.of(new Drawn<>("sign", 20));
+        frame(10, sign);
+        frame(100, List.of());
+        frame(100, sign);
+        assertEquals(Set.of("sign"), crowded, "still in the pass");
+        for (int frame = 3; frame < Crowding.DWELL; frame++) {
+            frame(100, List.of());
+        }
+        frame(100, sign);
+        assertEquals(Set.of(), crowded, "back once the dwell is over, out of view or not");
+    }
+
     /** A sign going back over the light holds its room, so a farther one waits. */
     @Test
     void aSignGoingBackHoldsItsRoom() {

@@ -13,8 +13,8 @@ import java.util.function.IntPredicate;
  * each whole or not at all. A sign finding no room is crowded: it draws its glow in the frame's pass from the next
  * frame, for at least {@link #DWELL} frames, and goes back over the light only where its quads fit with a quarter more
  * to spare, held for meanwhile so a farther sign does not take its room. So a sign at the edge of the room moves at
- * most once a second or so, not each frame the room or its own quads change. A sign with nothing to write is never
- * crowded. Signs are known weakly, by identity.
+ * most once a second or so, not each frame the room or its own quads change; a crowded sign out of view for a while
+ * keeps its dwell. A sign with nothing to write is never crowded. Signs are known weakly, by identity.
  *
  * @param <T> what a sign is known by
  */
@@ -53,9 +53,11 @@ final class Crowding<T> {
                 held += sign.quads();
             }
         }
-        Map<T, Long> was = Map.copyOf(crowded);
-        crowded.clear();
-        now.forEach(sign -> crowded.put(sign, was.getOrDefault(sign, frame)));
+        Set<T> asked = new HashSet<>();
+        drawn.forEach(sign -> asked.add(sign.sign()));
+        crowded.entrySet().removeIf(sign -> asked.contains(sign.getKey()) ? !now.contains(sign.getKey())
+            : !waiting(sign.getValue()));
+        now.forEach(sign -> crowded.putIfAbsent(sign, frame));
         return now;
     }
 
