@@ -140,7 +140,7 @@ class TubeMeshTest {
     void aSharpTipsGlowDoesNotSpike() {
         Tube star = ExampleDesigns.FRAMED_STAR.tubes().get(1);
         Quads glow = TubeMesh.of(Design.blank(3, 2).withTube(star)).layer(Layer.GLOW);
-        float reach = (star.thickness().pixels() / 2 + TubeMesh.GLOW) * 1.25F + 1e-3F;
+        float reach = (star.thickness().pixels() / 2 + TubeLook.GLOW) * 1.25F + 1e-3F;
         for (int quad = 0; quad < glow.count(); quad++) {
             for (int corner = 0; corner < 4; corner++) {
                 float[] at = corner(glow, quad, corner);
@@ -245,7 +245,7 @@ class TubeMeshTest {
 
     /** Every corner within the grid grown by a tube's glow and radius, and no deeper off the wall than its blocks. */
     private static void assertWithinSign(Design design, TubeMesh mesh) {
-        float margin = (TubeMesh.GLOW + Thickness.BOLD.pixels() / 2) * PX + 1e-4F;
+        float margin = (TubeLook.GLOW + Thickness.BOLD.pixels() / 2) * PX + 1e-4F;
         for (Layer layer : Layer.values()) {
             float[] corners = mesh.layer(layer).corners();
             for (int i = 0; i < corners.length; i += 3) {

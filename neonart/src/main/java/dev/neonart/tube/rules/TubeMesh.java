@@ -24,12 +24,8 @@ public final class TubeMesh {
     public static final float BOARD = 0.5F;
     /** How far a tube's axis stands off the wall, in pixels: a bold tube's back at the board's face. */
     public static final float AXIS = 1.5F;
-    /** How far the glow reaches beyond the glass, in pixels. */
-    public static final float GLOW = 3F;
     // How far the glow lies in front of what it lies on, in pixels, so neither flickers through the other.
     private static final float LIFT = 0.1F;
-    // The core's radius as a share of the glass's.
-    private static final float CORE = 0.4F;
     // How far short of its glass an open tube's core ends, in pixels: a cap in the plane of the glass's cap in front of
     // it would fight it for depth, the glass flickering between tinting the core and not.
     private static final float CORE_SHORT = 0.05F;
@@ -41,9 +37,6 @@ public final class TubeMesh {
     private static final float OUTER_MITER = 1.25F;
     // How finely a path is sampled, in pixels, finest first; the last leaves each piece one line.
     private static final double[] TOLERANCES = {0.1, 0.2, 0.4, 0.8, 1.6, Double.MAX_VALUE};
-    private static final int BOARD_COLOR = 0xFF15141A;
-    private static final int GLASS_ALPHA = 0xA0;
-    private static final int GLOW_ALPHA = 0x48;
     // The glass's faces round the front half of the tube, and the core's.
     private static final int GLASS_FACES = 3;
     private static final int CORE_FACES = 2;
@@ -177,20 +170,19 @@ public final class TubeMesh {
     // each quad lies in one cell and can be lit as that cell is.
     private static void board(Builder board, int width, int height) {
         float z = BOARD / Limits.PIXELS;
+        int color = TubeLook.BOARD_COLOR;
         for (int row = 0; row < height; row++) {
             for (int col = 0; col < width; col++) {
-                board.quad(new float[] {col, row, z, col + 1, row, z, col + 1, row + 1, z, col, row + 1, z},
-                    BOARD_COLOR);
+                board.quad(new float[] {col, row, z, col + 1, row, z, col + 1, row + 1, z, col, row + 1, z}, color);
             }
         }
         for (int col = 0; col < width; col++) {
-            board.quad(new float[] {col, 0, 0, col + 1, 0, 0, col + 1, 0, z, col, 0, z}, BOARD_COLOR);
-            board.quad(new float[] {col + 1, height, 0, col, height, 0, col, height, z, col + 1, height, z},
-                BOARD_COLOR);
+            board.quad(new float[] {col, 0, 0, col + 1, 0, 0, col + 1, 0, z, col, 0, z}, color);
+            board.quad(new float[] {col + 1, height, 0, col, height, 0, col, height, z, col + 1, height, z}, color);
         }
         for (int row = 0; row < height; row++) {
-            board.quad(new float[] {0, row + 1, 0, 0, row, 0, 0, row, z, 0, row + 1, z}, BOARD_COLOR);
-            board.quad(new float[] {width, row, 0, width, row + 1, 0, width, row + 1, z, width, row, z}, BOARD_COLOR);
+            board.quad(new float[] {0, row + 1, 0, 0, row, 0, 0, row, z, 0, row + 1, z}, color);
+            board.quad(new float[] {width, row, 0, width, row + 1, 0, width, row + 1, z, width, row, z}, color);
         }
     }
 
@@ -199,11 +191,11 @@ public final class TubeMesh {
         int samples = path.length / 2;
         boolean closed = tube.closed();
         float glassRadius = tube.thickness().pixels() / 2;
-        float coreRadius = glassRadius * CORE;
+        float coreRadius = glassRadius * TubeLook.CORE;
         int color = tube.color() & 0xFFFFFF;
-        int core = 0xFF000000 | towardWhite(color, 0.65F);
-        int glassColor = GLASS_ALPHA << 24 | color;
-        int glowInner = GLOW_ALPHA << 24 | color;
+        int core = 0xFF000000 | TubeLook.core(color);
+        int glassColor = TubeLook.GLASS_ALPHA << 24 | color;
+        int glowInner = TubeLook.GLOW_ALPHA << 24 | color;
         int glowOuter = color;
         float[][] joins = new float[samples][];
         for (int i = 0; i < samples; i++) {
@@ -340,8 +332,8 @@ public final class TubeMesh {
     /**
      * The glow each side of a tube between two samples, on the wall or the board: from under the tube's axis out to the
      * glass's edge at full strength, so no wall shows between the glass and its glow seen from aside, the glass
-     * standing off the wall, then fading out over {@link #GLOW}. On the inside of a bend tighter than that, it reaches
-     * no further out than the bend's radius, so it never folds back over itself.
+     * standing off the wall, then fading out over {@link TubeLook#GLOW}. On the inside of a bend tighter than that, it
+     * reaches no further out than the bend's radius, so it never folds back over itself.
      */
     private static void band(Builder to, float[] path, int i, int j, float[][] joins, float radius, float at,
         int inner, int outer) {
@@ -350,7 +342,7 @@ public final class TubeMesh {
         for (int side = -1; side <= 1; side += 2) {
             float edgeAtI = held(radius * joins[i][2], joins[i], side);
             float edgeAtJ = held(radius * joins[j][2], joins[j], side);
-            float far = radius + GLOW;
+            float far = radius + TubeLook.GLOW;
             float farAtI = Math.max(edgeAtI, held(far * Math.min(joins[i][2], OUTER_MITER), joins[i], side));
             float farAtJ = Math.max(edgeAtJ, held(far * Math.min(joins[j][2], OUTER_MITER), joins[j], side));
             float[] edgeI = beside(path, i, joins[i], side * edgeAtI, at);
@@ -430,15 +422,16 @@ public final class TubeMesh {
         float ny = join[1];
         float ax = join[3] * facing;
         float ay = join[4] * facing;
-        float far = glassRadius + GLOW;
+        float reach = TubeLook.GLOW;
+        float far = glassRadius + reach;
         float[] innerLeft = block(x + nx * glassRadius, y + ny * glassRadius, glowAt);
         float[] innerRight = block(x - nx * glassRadius, y - ny * glassRadius, glowAt);
         float[] outerLeft = block(x + nx * far, y + ny * far, glowAt);
         float[] outerRight = block(x - nx * far, y - ny * far, glowAt);
-        float[] beyondLeft = block(x + nx * glassRadius + ax * GLOW, y + ny * glassRadius + ay * GLOW, glowAt);
-        float[] beyondRight = block(x - nx * glassRadius + ax * GLOW, y - ny * glassRadius + ay * GLOW, glowAt);
-        float[] cornerLeft = block(x + nx * far + ax * GLOW, y + ny * far + ay * GLOW, glowAt);
-        float[] cornerRight = block(x - nx * far + ax * GLOW, y - ny * far + ay * GLOW, glowAt);
+        float[] beyondLeft = block(x + nx * glassRadius + ax * reach, y + ny * glassRadius + ay * reach, glowAt);
+        float[] beyondRight = block(x - nx * glassRadius + ax * reach, y - ny * glassRadius + ay * reach, glowAt);
+        float[] cornerLeft = block(x + nx * far + ax * reach, y + ny * far + ay * reach, glowAt);
+        float[] cornerRight = block(x - nx * far + ax * reach, y - ny * far + ay * reach, glowAt);
         int[] fade = {glowInner, glowInner, glowOuter, glowOuter};
         int[] corner = {glowInner, glowOuter, glowOuter, glowOuter};
         if (facing > 0) {
@@ -461,16 +454,6 @@ public final class TubeMesh {
         return new float[] {a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]};
     }
 
-    // A color moved a share of the way toward white.
-    private static int towardWhite(int rgb, float share) {
-        int r = rgb >> 16 & 0xFF;
-        int g = rgb >> 8 & 0xFF;
-        int b = rgb & 0xFF;
-        r += Math.round((255 - r) * share);
-        g += Math.round((255 - g) * share);
-        b += Math.round((255 - b) * share);
-        return r << 16 | g << 8 | b;
-    }
 
     /** Gathers quads into arrays as they come. */
     private static final class Builder {
@@ -497,7 +480,7 @@ public final class TubeMesh {
          * which only a hairpin turn's join passes.
          */
         Quads build(Design design) {
-            float margin = (GLOW + Thickness.BOLD.pixels() / 2) / Limits.PIXELS;
+            float margin = (TubeLook.GLOW + Thickness.BOLD.pixels() / 2) / Limits.PIXELS;
             float[] held = Arrays.copyOf(corners, 12 * quads);
             for (int i = 0; i < held.length; i += 3) {
                 held[i] = Math.max(-margin, Math.min(design.width() + margin, held[i]));
