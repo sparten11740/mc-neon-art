@@ -14,12 +14,12 @@ sign, what the edit adds and what it gives back. Nothing in creative, or where t
 
 ## Acceptance criteria
 
-- [ ] The bill of a design: a copper ingot for each block past the first, a glass pane for each block of tube (all
+- [x] The bill of a design: a copper ingot for each block past the first, a glass pane for each block of tube (all
   its tubes together, rounded up), one of each dye its colors are nearest, a black concrete for each block its board
   covers, a redstone dust for each tube that is not steady.
-- [ ] A color's dye: the nearest of the game's 16 dyes, by a fixed table for the palette's swatches and by nearest
+- [x] A color's dye: the nearest of the game's 16 dyes, by a fixed table for the palette's swatches and by nearest
   color for any other hex.
-- [ ] The bill of an edit: the design's whole bill after less its whole bill before, item by item, never a bill of
+- [x] The bill of an edit: the design's whole bill after less its whole bill before, item by item, never a bill of
   the parts changed, whose rounding would mint glass. What is more is paid (a larger size, more tube, a new dye, the
   board turned on, a tube given an effect); what is less is given back. So any run of edits nets the last design's
   bill less the first's.
