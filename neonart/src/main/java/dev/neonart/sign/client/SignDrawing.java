@@ -3,15 +3,18 @@ package dev.neonart.sign.client;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
+import dev.neonart.effects.rules.Brightness;
 import dev.neonart.light.client.OverLight;
 import dev.neonart.light.client.SignHalos;
 import dev.neonart.mc.Mc;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
 import dev.neonart.sign.SignSpace;
+import dev.neonart.tube.rules.TubeLook;
 import dev.neonart.tube.rules.TubeMesh;
 import dev.neonart.tube.rules.TubeMesh.Layer;
 import java.util.Arrays;
+import javax.annotation.Nullable;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -33,7 +36,8 @@ import org.joml.Vector3fc;
  * (its own light would wash a dark board pale), and the cores at full brightness, both into a solid layer; the glow
  * and then the glass over it, at full brightness, into a see-through one, which writes no depth and culls nothing, so
  * they need no sorting among themselves. So the tubes keep their colors at midnight and at noon and in the Nether.
- * And the box round the blocks it covers.
+ * Each tube is drawn as bright as its effect has it in the frame drawn ({@link Brightness}): its core and glass dulled
+ * and its glow faded ({@link TubeLook#dimmed}, {@link TubeLook#faded}). And the box round the blocks it covers.
  */
 public final class SignDrawing {
     /** The texture every layer is drawn on: white, its color all in its vertices. */
@@ -45,6 +49,12 @@ public final class SignDrawing {
     @FunctionalInterface
     private interface Corners {
         void corner(float x, float y, float z, int argb);
+    }
+
+    /** How a layer's color, as ARGB, shows at a brightness from 0 to 1. */
+    @FunctionalInterface
+    private interface Shade {
+        int shaded(int argb, float brightness);
     }
 
     /**
@@ -101,6 +111,20 @@ public final class SignDrawing {
         return LevelRenderer.getLightColor(level, pos);
     }
 
+    /**
+     * How bright a sign's tubes are in the frame drawn, by its level's clock and the share of the next tick the frame
+     * stands at, for its mesh's tubes' effects: lit whole where every tube is steady, it has no mesh, or it stands in
+     * no level.
+     */
+    public static Brightness brightness(SignBlockEntity sign, @Nullable TubeMesh mesh, float partialTick) {
+        Level level = sign.getLevel();
+        if (mesh == null || mesh.steady() || level == null) {
+            return Brightness.STEADY;
+        }
+        return Brightness.at(mesh.effects(), mesh.lengths(), level.getGameTime() + partialTick,
+            sign.getBlockPos().asLong());
+    }
+
     /** The pose of a sign's own space, from the pose of its anchor's block, turned as {@link SignSpace} turns it. */
     public static Matrix4f frame(Matrix4f anchor, Direction facing) {
         return new Matrix4f(anchor).translate(0.5F, 0, 0.5F).rotateY(SignSpace.turn(facing))
@@ -109,30 +133,33 @@ public final class SignDrawing {
 
     /**
      * Draws a sign's solid layers, placed by its frame, into a solid render type's: each quad of its board in the light
-     * the world gives the cell it lies in, its tubes' cores at full brightness.
+     * the world gives the cell it lies in, its tubes' cores at full brightness, each as bright as its tube is.
      */
-    public static void drawSolid(VertexConsumer to, Matrix4f frame, TubeMesh mesh, CellLights lights) {
+    public static void drawSolid(VertexConsumer to, Matrix4f frame, TubeMesh mesh, CellLights lights,
+        Brightness lit) {
         TubeMesh.Quads board = mesh.layer(Layer.BOARD);
         float[] corners = board.corners();
         for (int quad = 0; quad < board.count(); quad++) {
             int first = 12 * quad;
             float x = (corners[first] + corners[first + 3] + corners[first + 6] + corners[first + 9]) / 4;
             float y = (corners[first + 1] + corners[first + 4] + corners[first + 7] + corners[first + 10]) / 4;
-            draw(board, quad, frame, vertices(to, lights.at(x, y)));
+            draw(board, quad, frame, vertices(to, lights.at(x, y)), Brightness.STEADY, TubeLook::dimmed);
         }
-        draw(mesh.layer(Layer.SOLID), frame, vertices(to, LightTexture.FULL_BRIGHT));
+        draw(mesh.layer(Layer.SOLID), frame, vertices(to, LightTexture.FULL_BRIGHT), lit, TubeLook::dimmed);
     }
 
     /**
-     * Draws a sign's see-through layers, placed by its frame, into a see-through render type's: glow, then glass; the
-     * glass alone where the glow is drawn over a light renderer's light instead ({@link SignHalos}).
+     * Draws a sign's see-through layers, placed by its frame, into a see-through render type's: glow, then glass, each
+     * as bright as its tube is; the glass alone where the glow is drawn over a light renderer's light instead
+     * ({@link SignHalos}).
      */
-    public static void drawSeeThrough(VertexConsumer to, Matrix4f frame, TubeMesh mesh, boolean glowOverLight) {
+    public static void drawSeeThrough(VertexConsumer to, Matrix4f frame, TubeMesh mesh, boolean glowOverLight,
+        Brightness lit) {
         Corners corners = vertices(to, LightTexture.FULL_BRIGHT);
         if (!glowOverLight) {
-            draw(mesh.layer(Layer.GLOW), frame, corners);
+            draw(mesh.layer(Layer.GLOW), frame, corners, lit, TubeLook::faded);
         }
-        draw(mesh.layer(Layer.GLASS), frame, corners);
+        draw(mesh.layer(Layer.GLASS), frame, corners, lit, TubeLook::dimmed);
     }
 
     /** What gives each quad of a layer the strength it is drawn at, from 0 to 1. */
@@ -143,9 +170,11 @@ public final class SignDrawing {
 
     /**
      * Writes a layer's quads into a batch drawn over a light renderer's light, placed by a pose from the camera, each
-     * at its strength, its corners' alpha scaled by it, those at none left out; whether the batch had room for all.
+     * at its strength, its corners' alpha scaled by it and by how bright its tube is there, those at none left out;
+     * whether the batch had room for all.
      */
-    public static boolean drawFaded(OverLight.Batch to, Matrix4f pose, TubeMesh.Quads quads, Strength strength) {
+    public static boolean drawFaded(OverLight.Batch to, Matrix4f pose, TubeMesh.Quads quads, Strength strength,
+        Brightness lit) {
         float[] corners = quads.corners();
         int[] colors = quads.colors();
         Vector3f at = new Vector3f();
@@ -159,15 +188,10 @@ public final class SignDrawing {
             }
             for (int i = 4 * quad; i < 4 * quad + 4; i++) {
                 pose.transformPosition(corners[3 * i], corners[3 * i + 1], corners[3 * i + 2], at);
-                to.corner(at.x, at.y, at.z, faded(colors[i], shown));
+                to.corner(at.x, at.y, at.z, TubeLook.faded(colors[i], shown * brightness(quads, quad, i, lit)));
             }
         }
         return true;
-    }
-
-    /** A color, ARGB, its alpha scaled by a strength from 0 to 1. */
-    static int faded(int argb, float strength) {
-        return Math.round((argb >>> 24) * strength) << 24 | argb & 0xFFFFFF;
     }
 
     /**
@@ -182,22 +206,28 @@ public final class SignDrawing {
             .setNormal(TOWARD_LIGHT.x(), TOWARD_LIGHT.y(), TOWARD_LIGHT.z());
     }
 
-    /** Writes a layer of a mesh's quads into corners, each corner placed by a pose. */
-    private static void draw(TubeMesh.Quads quads, Matrix4f pose, Corners to) {
+    /** Writes a layer of a mesh's quads into corners, each corner placed by a pose and shaded as bright as it is. */
+    private static void draw(TubeMesh.Quads quads, Matrix4f pose, Corners to, Brightness lit, Shade shade) {
         for (int quad = 0; quad < quads.count(); quad++) {
-            draw(quads, quad, pose, to);
+            draw(quads, quad, pose, to, lit, shade);
         }
     }
 
-    /** Writes one of a layer's quads into corners, each corner placed by a pose. */
-    private static void draw(TubeMesh.Quads quads, int quad, Matrix4f pose, Corners to) {
+    /** Writes one of a layer's quads into corners, each corner placed by a pose and shaded as bright as it is. */
+    private static void draw(TubeMesh.Quads quads, int quad, Matrix4f pose, Corners to, Brightness lit, Shade shade) {
         float[] corners = quads.corners();
         int[] colors = quads.colors();
         Vector3f at = new Vector3f();
         for (int i = 4 * quad; i < 4 * quad + 4; i++) {
             pose.transformPosition(corners[3 * i], corners[3 * i + 1], corners[3 * i + 2], at);
-            to.corner(at.x, at.y, at.z, colors[i]);
+            float brightness = brightness(quads, quad, i, lit);
+            to.corner(at.x, at.y, at.z, brightness >= 1 ? colors[i] : shade.shaded(colors[i], brightness));
         }
+    }
+
+    // How bright a quad's corner is: its tube's brightness at its place along it.
+    private static float brightness(TubeMesh.Quads quads, int quad, int corner, Brightness lit) {
+        return lit.steady() ? 1 : lit.of(quads.tubes()[quad], quads.along()[corner]);
     }
 
     /**

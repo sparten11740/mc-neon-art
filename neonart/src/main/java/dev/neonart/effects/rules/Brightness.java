@@ -1,0 +1,60 @@
+package dev.neonart.effects.rules;
+
+import dev.neonart.design.rules.Effect;
+import java.util.List;
+
+/**
+ * How bright each of a design's tubes is at one moment, at each place along it ({@link Effects}): what a frame draws a
+ * sign or the designer's picture at. Each tube's effect, its length in pixels and its seed, from the sign's place, are
+ * taken once, as a frame reads every corner of a tube.
+ */
+public final class Brightness {
+    /** Every tube lit whole, as a design of steady tubes is at every moment. */
+    public static final Brightness STEADY = new Brightness(new Effect[0], new float[0], new long[0], 0);
+
+    private final Effect[] effects;
+    private final float[] lengths;
+    private final long[] seeds;
+    private final double ticks;
+    private final boolean steady;
+
+    private Brightness(Effect[] effects, float[] lengths, long[] seeds, double ticks) {
+        this.effects = effects;
+        this.lengths = lengths;
+        this.seeds = seeds;
+        this.ticks = ticks;
+        boolean all = true;
+        for (Effect effect : effects) {
+            all &= effect == Effect.STEADY;
+        }
+        this.steady = all;
+    }
+
+    /**
+     * The tubes' brightness at a moment, in ticks of the game's clock, of a sign at a place, packed as a long: each
+     * tube's effect and length in pixels, in the design's order.
+     */
+    public static Brightness at(List<Effect> effects, float[] lengths, double ticks, long place) {
+        long[] seeds = new long[effects.size()];
+        for (int tube = 0; tube < seeds.length; tube++) {
+            seeds[tube] = Effects.seed(place, tube);
+        }
+        return new Brightness(effects.toArray(Effect[]::new), lengths.clone(), seeds, ticks);
+    }
+
+    /** Whether every tube is lit whole, as steady tubes are: nothing to dim. */
+    public boolean steady() {
+        return steady;
+    }
+
+    /**
+     * How bright a tube is, by its place among the design's tubes, at a share of its length from its start, 0 to 1;
+     * lit whole for a place past the tubes, as the board's.
+     */
+    public float of(int tube, float along) {
+        if (tube < 0 || tube >= effects.length) {
+            return 1;
+        }
+        return Effects.at(effects[tube], ticks, seeds[tube], along, lengths[tube]);
+    }
+}

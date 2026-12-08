@@ -2,10 +2,12 @@ package dev.neonart.tube.rules;
 
 import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * The quads a design is drawn as, in its sign's own space, in blocks: x to the right and y up from the design's lower
@@ -13,7 +15,9 @@ import java.util.Arrays;
  * as the front half of a six-sided glass tube round a bright core, both standing off the wall, with a glow of its color
  * on the wall each side of it, fading out; an open tube's ends are capped. Where the design has a board, it stands
  * behind the tubes, a dark slab over the whole grid. Built once a design, and sampled as finely as keeps it within
- * {@value #MOST_QUADS} quads.
+ * {@value #MOST_QUADS} quads. Each quad knows its tube, and each corner how far along it it lies, so a frame can draw
+ * each tube as bright as its effect has it then ({@link dev.neonart.effects.rules.Brightness}) without building it
+ * again.
  *
  * <p>Each quad's corners wind counterclockwise seen from the side it faces, which is the side drawn.
  */
@@ -24,6 +28,8 @@ public final class TubeMesh {
     public static final float BOARD = 0.5F;
     /** How far a tube's axis stands off the wall, in pixels: a bold tube's back at the board's face. */
     public static final float AXIS = 1.5F;
+    /** The tube a quad of the board is of: none. */
+    public static final int NO_TUBE = -1;
     // How far the glow lies in front of what it lies on, in pixels, so neither flickers through the other.
     private static final float LIFT = 0.1F;
     // How far short of its glass an open tube's core ends, in pixels: a cap in the plane of the glass's cap in front of
@@ -56,9 +62,11 @@ public final class TubeMesh {
     }
 
     /**
-     * The quads of one layer: each one's four corners in turn, x, y and z each, and each corner's color as ARGB.
+     * The quads of one layer: each one's four corners in turn, x, y and z each, and each corner's color as ARGB; the
+     * tube each quad is of, by its place among the design's tubes ({@link #NO_TUBE} for the board's); and how far along
+     * that tube each corner lies, as a share of its length from its start, 0 to 1 (0 on the board).
      */
-    public record Quads(float[] corners, int[] colors) {
+    public record Quads(float[] corners, int[] colors, int[] tubes, float[] along) {
         /** How many quads there are. */
         public int count() {
             return colors.length / 4;
@@ -69,12 +77,18 @@ public final class TubeMesh {
     private final Quads solid;
     private final Quads glass;
     private final Quads glow;
+    private final List<Effect> effects;
+    private final float[] lengths;
+    private final boolean steady;
 
-    private TubeMesh(Quads board, Quads solid, Quads glass, Quads glow) {
+    private TubeMesh(Quads board, Quads solid, Quads glass, Quads glow, List<Effect> effects, float[] lengths) {
         this.board = board;
         this.solid = solid;
         this.glass = glass;
         this.glow = glow;
+        this.effects = effects;
+        this.lengths = lengths;
+        this.steady = effects.stream().allMatch(effect -> effect == Effect.STEADY);
     }
 
     /** The quads a design is drawn as, sampled as finely as keeps them within {@link #MOST_QUADS}. */
@@ -94,10 +108,20 @@ public final class TubeMesh {
             board(board, design.width(), design.height());
         }
         float glowAt = (design.backing() == Backing.BOARD ? BOARD : 0) + LIFT;
+        float[] lengths = new float[paths.length];
         for (int i = 0; i < paths.length; i++) {
-            tube(design.tubes().get(i), paths[i], glowAt, solid, glass, glow);
+            float[] along = TubePath.along(paths[i], design.tubes().get(i).closed());
+            lengths[i] = along[along.length - 1];
+            for (int sample = 0; sample < along.length; sample++) {
+                along[sample] /= lengths[i];
+            }
+            solid.tube(i);
+            glass.tube(i);
+            glow.tube(i);
+            tube(design.tubes().get(i), paths[i], along, glowAt, solid, glass, glow);
         }
-        return new TubeMesh(board.build(design), solid.build(design), glass.build(design), glow.build(design));
+        return new TubeMesh(board.build(design), solid.build(design), glass.build(design), glow.build(design),
+            design.tubes().stream().map(Tube::effect).toList(), lengths);
     }
 
     /** The quads drawn as a layer. */
@@ -108,6 +132,21 @@ public final class TubeMesh {
             case GLASS -> glass;
             case GLOW -> glow;
         };
+    }
+
+    /** Each tube's effect, in the design's order. */
+    public List<Effect> effects() {
+        return effects;
+    }
+
+    /** Each tube's length along its path as drawn, in pixels, in the design's order. */
+    public float[] lengths() {
+        return lengths.clone();
+    }
+
+    /** Whether every tube is steady, so every frame draws it as built. */
+    public boolean steady() {
+        return steady;
     }
 
     /** How many quads it is drawn with, in every layer together. */
@@ -186,8 +225,10 @@ public final class TubeMesh {
         }
     }
 
-    // One tube along its path: its glass, its core and its glow, each line by line, and its ends where it is open.
-    private static void tube(Tube tube, float[] path, float glowAt, Builder solid, Builder glass, Builder glow) {
+    // One tube along its path: its glass, its core and its glow, each line by line, and its ends where it is open;
+    // each corner as far along it as the sample it stands at, as a share of its length.
+    private static void tube(Tube tube, float[] path, float[] along, float glowAt, Builder solid, Builder glass,
+        Builder glow) {
         int samples = path.length / 2;
         boolean closed = tube.closed();
         float glassRadius = tube.thickness().pixels() / 2;
@@ -206,13 +247,20 @@ public final class TubeMesh {
         int lines = closed ? samples : samples - 1;
         for (int i = 0; i < lines; i++) {
             int j = (i + 1) % samples;
-            ring(glass, path, i, j, joins, glassRadius, GLASS_FACES, glassColor);
-            ring(solid, corePath, i, j, joins, coreRadius, CORE_FACES, core);
-            band(glow, path, i, j, joins, glassRadius, glowAt, glowInner, glowOuter);
+            float[] span = {along[i], along[i + 1]};
+            ring(glass, path, i, j, joins, glassRadius, GLASS_FACES, glassColor, span);
+            ring(solid, corePath, i, j, joins, coreRadius, CORE_FACES, core, span);
+            band(glow, path, i, j, joins, glassRadius, glowAt, glowInner, glowOuter, span);
         }
         if (!closed) {
+            for (Builder layer : List.of(solid, glass, glow)) {
+                layer.at(0);
+            }
             end(path, corePath, 0, joins[0], -1, glassRadius, coreRadius, glowAt, glassColor, core, glowInner,
                 glowOuter, solid, glass, glow);
+            for (Builder layer : List.of(solid, glass, glow)) {
+                layer.at(1);
+            }
             end(path, corePath, samples - 1, joins[samples - 1], 1, glassRadius, coreRadius, glowAt, glassColor, core,
                 glowInner, glowOuter, solid, glass, glow);
         }
@@ -304,10 +352,11 @@ public final class TubeMesh {
 
     /**
      * The faces round the front half of a tube between two samples, from its left side over its front to its right,
-     * at a radius, each a quad from one sample's cross section to the next's.
+     * at a radius, each a quad from one sample's cross section to the next's, each sample as far along the tube as its
+     * span has it.
      */
     private static void ring(Builder to, float[] path, int i, int j, float[][] joins, float radius, int faces,
-        int argb) {
+        int argb, float[] span) {
         for (int face = 0; face < faces; face++) {
             double from = Math.PI * face / faces;
             double next = Math.PI * (face + 1) / faces;
@@ -315,7 +364,8 @@ public final class TubeMesh {
             float[] b = around(path, i, joins[i], radius, next);
             float[] c = around(path, j, joins[j], radius, next);
             float[] d = around(path, j, joins[j], radius, from);
-            to.quad(corners(a, b, c, d), argb);
+            to.quad(corners(a, b, c, d), new int[] {argb, argb, argb, argb},
+                new float[] {span[0], span[0], span[1], span[1]});
         }
     }
 
@@ -336,7 +386,7 @@ public final class TubeMesh {
      * reaches no further out than the bend's radius, so it never folds back over itself.
      */
     private static void band(Builder to, float[] path, int i, int j, float[][] joins, float radius, float at,
-        int inner, int outer) {
+        int inner, int outer, float[] span) {
         float[] axisI = beside(path, i, joins[i], 0, at);
         float[] axisJ = beside(path, j, joins[j], 0, at);
         for (int side = -1; side <= 1; side += 2) {
@@ -347,9 +397,9 @@ public final class TubeMesh {
             float farAtJ = Math.max(edgeAtJ, held(far * Math.min(joins[j][2], OUTER_MITER), joins[j], side));
             float[] edgeI = beside(path, i, joins[i], side * edgeAtI, at);
             float[] edgeJ = beside(path, j, joins[j], side * edgeAtJ, at);
-            strip(to, side, axisI, axisJ, edgeI, edgeJ, inner, inner);
+            strip(to, side, axisI, axisJ, edgeI, edgeJ, new int[] {inner, inner}, span);
             strip(to, side, edgeI, edgeJ, beside(path, i, joins[i], side * farAtI, at),
-                beside(path, j, joins[j], side * farAtJ, at), inner, outer);
+                beside(path, j, joins[j], side * farAtJ, at), new int[] {inner, outer}, span);
         }
     }
 
@@ -366,18 +416,22 @@ public final class TubeMesh {
      * A strip of glow between two samples on one side of a tube (1 its left, -1 its right), from an edge nearer its
      * axis to one farther out, each in a color, winding counterclockwise seen off the wall. Where its far edge would
      * still fold back across its near one, at a bend as tight as a thin tube's smallest ring, it is drawn as a strip of
-     * no width, losing only its faintest glow.
+     * no width, losing only its faintest glow. Its near and far colors, and how far along the tube each sample lies.
      */
     private static void strip(Builder to, int side, float[] nearI, float[] nearJ, float[] farI, float[] farJ,
-        int near, int far) {
+        int[] nearFar, float[] span) {
         float[][] at = side > 0 ? new float[][] {nearI, nearJ, farJ, farI} : new float[][] {nearI, farI, farJ, nearJ};
         if (facesTheWall(at[0], at[1], at[2]) || facesTheWall(at[0], at[2], at[3])) {
             farI = nearI;
             farJ = nearJ;
             at = side > 0 ? new float[][] {nearI, nearJ, farJ, farI} : new float[][] {nearI, farI, farJ, nearJ};
         }
+        int near = nearFar[0];
+        int far = nearFar[1];
         int[] colors = side > 0 ? new int[] {near, near, far, far} : new int[] {near, far, far, near};
-        to.quad(corners(at[0], at[1], at[2], at[3]), colors);
+        float[] along = side > 0 ? new float[] {span[0], span[1], span[1], span[0]}
+            : new float[] {span[0], span[0], span[1], span[1]};
+        to.quad(corners(at[0], at[1], at[2], at[3]), colors, along);
     }
 
     // Whether three points on the wall's plane wind clockwise seen off it.
@@ -455,23 +509,48 @@ public final class TubeMesh {
     }
 
 
-    /** Gathers quads into arrays as they come. */
+    /**
+     * Gathers quads into arrays as they come, each of the tube last named, its corners as far along it as given, or
+     * all at the share last named.
+     */
     private static final class Builder {
         private float[] corners = new float[12 * 64];
         private int[] colors = new int[4 * 64];
+        private int[] tubes = new int[64];
+        private float[] along = new float[4 * 64];
         private int quads;
+        private int tube = NO_TUBE;
+        private float at;
 
-        void quad(float[] at, int argb) {
-            quad(at, new int[] {argb, argb, argb, argb});
+        // The tube the quads from now on are of.
+        void tube(int index) {
+            tube = index;
         }
 
-        void quad(float[] at, int[] argb) {
-            if (12 * (quads + 1) > corners.length) {
+        // How far along their tube the corners of the quads from now on lie, where not given.
+        void at(float share) {
+            at = share;
+        }
+
+        void quad(float[] points, int argb) {
+            quad(points, new int[] {argb, argb, argb, argb});
+        }
+
+        void quad(float[] points, int[] argb) {
+            quad(points, argb, new float[] {at, at, at, at});
+        }
+
+        void quad(float[] points, int[] argb, float[] shares) {
+            if (quads + 1 > tubes.length) {
                 corners = Arrays.copyOf(corners, corners.length * 2);
                 colors = Arrays.copyOf(colors, colors.length * 2);
+                tubes = Arrays.copyOf(tubes, tubes.length * 2);
+                along = Arrays.copyOf(along, along.length * 2);
             }
-            System.arraycopy(at, 0, corners, 12 * quads, 12);
+            System.arraycopy(points, 0, corners, 12 * quads, 12);
             System.arraycopy(argb, 0, colors, 4 * quads, 4);
+            System.arraycopy(shares, 0, along, 4 * quads, 4);
+            tubes[quads] = tube;
             quads++;
         }
 
@@ -486,7 +565,8 @@ public final class TubeMesh {
                 held[i] = Math.max(-margin, Math.min(design.width() + margin, held[i]));
                 held[i + 1] = Math.max(-margin, Math.min(design.height() + margin, held[i + 1]));
             }
-            return new Quads(held, Arrays.copyOf(colors, 4 * quads));
+            return new Quads(held, Arrays.copyOf(colors, 4 * quads), Arrays.copyOf(tubes, quads),
+                Arrays.copyOf(along, 4 * quads));
         }
     }
 }

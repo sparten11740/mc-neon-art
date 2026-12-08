@@ -7,11 +7,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.effects.rules.Brightness;
+import dev.neonart.effects.rules.Effects;
 import dev.neonart.light.client.OverLight;
 import dev.neonart.sign.client.SignDrawing.CellLights;
 import dev.neonart.sign.SignSpace;
+import dev.neonart.tube.rules.TubeLook;
 import dev.neonart.tube.rules.TubeMesh;
 import dev.neonart.tube.rules.TubeMesh.Layer;
 import dev.neonart.tube.rules.TubeMesh.Quads;
@@ -90,12 +94,13 @@ class SignDrawingTest {
             Point.sharp(28, 8))))).layer(Layer.GLOW);
         List<Integer> written = new ArrayList<>();
         assertTrue(SignDrawing.drawFaded(batch(Integer.MAX_VALUE, written), new Matrix4f(), glow,
-            quad -> quad % 2 == 0 ? 0 : 0.5F), "room for all of it");
+            quad -> quad % 2 == 0 ? 0 : 0.5F, Brightness.STEADY), "room for all of it");
         assertEquals(4 * (glow.count() / 2), written.size(), "the odd quads only, four corners each");
-        assertEquals(SignDrawing.faded(glow.colors()[4], 0.5F), written.get(0), "the second quad's first corner");
-        assertEquals(0x24FF2D95, SignDrawing.faded(0x48FF2D95, 0.5F), "its alpha halved");
+        assertEquals(TubeLook.faded(glow.colors()[4], 0.5F), written.get(0), "the second quad's first corner");
+        assertEquals(0x24FF2D95, TubeLook.faded(0x48FF2D95, 0.5F), "its alpha halved");
         written.clear();
-        assertFalse(SignDrawing.drawFaded(batch(2, written), new Matrix4f(), glow, quad -> 1), "out of room");
+        assertFalse(SignDrawing.drawFaded(batch(2, written), new Matrix4f(), glow, quad -> 1, Brightness.STEADY),
+            "out of room");
         assertEquals(4 * 2, written.size(), "two whole quads, then none begun");
     }
 
@@ -110,7 +115,8 @@ class SignDrawingTest {
         int left = 0xA000A0;
         int right = 0x500050;
         List<Corner> solid = new ArrayList<>();
-        SignDrawing.drawSolid(recording(solid), new Matrix4f(), mesh, new CellLights(2, 1, new int[] {left, right}));
+        SignDrawing.drawSolid(recording(solid), new Matrix4f(), mesh, new CellLights(2, 1, new int[] {left, right}),
+            Brightness.STEADY);
         int board = mesh.layer(Layer.BOARD).count();
         assertEquals(4 * (board + mesh.layer(Layer.SOLID).count()), solid.size());
         for (int quad = 0; quad < board; quad++) {
@@ -122,13 +128,54 @@ class SignDrawingTest {
         assertTrue(solid.subList(4 * board, solid.size()).stream().allMatch(corner -> corner.light() == FULL_BRIGHT),
             "the cores at full brightness");
         List<Corner> seeThrough = new ArrayList<>();
-        SignDrawing.drawSeeThrough(recording(seeThrough), new Matrix4f(), mesh, false);
+        SignDrawing.drawSeeThrough(recording(seeThrough), new Matrix4f(), mesh, false, Brightness.STEADY);
         assertEquals(4 * (mesh.layer(Layer.GLOW).count() + mesh.layer(Layer.GLASS).count()), seeThrough.size());
         assertTrue(seeThrough.stream().allMatch(corner -> corner.light() == FULL_BRIGHT), "glow and glass");
     }
 
-    /** A corner written to a vertex consumer: where across it lies, and its light. */
-    private record Corner(float x, int light) {
+    /**
+     * A blinking tube drawn as built while it is on, and while it is off, its core and glass dulled to unlit glass and
+     * its glow gone, its halo too; its steady neighbor as built throughout.
+     */
+    @Test
+    void aTubeIsDrawnAsBrightAsItsEffectHasIt() {
+        TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 4),
+            Point.sharp(28, 4))).withEffect(Effect.BLINK)).withTube(Tube.open(0x40E0FF, List.of(Point.sharp(4, 12),
+            Point.sharp(28, 12)))));
+        Brightness on = Brightness.at(mesh.effects(), mesh.lengths(), 1, 0);
+        Brightness off = Brightness.at(mesh.effects(), mesh.lengths(), Effects.BLINK + 1, 0);
+        List<Corner> lit = new ArrayList<>();
+        List<Corner> unlit = new ArrayList<>();
+        SignDrawing.drawSolid(recording(lit), new Matrix4f(), mesh, CellLights.all(2, 1, FULL_BRIGHT), on);
+        SignDrawing.drawSeeThrough(recording(lit), new Matrix4f(), mesh, false, on);
+        SignDrawing.drawSolid(recording(unlit), new Matrix4f(), mesh, CellLights.all(2, 1, FULL_BRIGHT), off);
+        SignDrawing.drawSeeThrough(recording(unlit), new Matrix4f(), mesh, false, off);
+        List<Integer> built = new ArrayList<>();
+        List<Integer> dimmed = new ArrayList<>();
+        for (Layer layer : List.of(Layer.SOLID, Layer.GLOW, Layer.GLASS)) {
+            Quads quads = mesh.layer(layer);
+            for (int corner = 0; corner < 4 * quads.count(); corner++) {
+                int argb = quads.colors()[corner];
+                boolean blinking = quads.tubes()[corner / 4] == 0;
+                built.add(argb);
+                dimmed.add(!blinking ? argb : layer == Layer.GLOW ? TubeLook.faded(argb, 0)
+                    : TubeLook.dimmed(argb, 0));
+            }
+        }
+        assertEquals(built, lit.stream().map(Corner::argb).toList(), "on: as built");
+        assertEquals(dimmed, unlit.stream().map(Corner::argb).toList(), "off: dulled, its glow gone");
+        assertEquals(0xFF4D0E2D, TubeLook.dimmed(0xFFFF2D95, 0), "unlit glass: three tenths of its color");
+        List<Integer> halo = new ArrayList<>();
+        SignDrawing.drawFaded(batch(Integer.MAX_VALUE, halo), new Matrix4f(), mesh.layer(Layer.GLOW), quad -> 1, off);
+        Quads glow = mesh.layer(Layer.GLOW);
+        for (int corner = 0; corner < halo.size(); corner++) {
+            boolean blinking = glow.tubes()[corner / 4] == 0;
+            assertEquals(blinking ? 0 : glow.colors()[corner] >>> 24, halo.get(corner) >>> 24, "halo corner " + corner);
+        }
+    }
+
+    /** A corner written to a vertex consumer: where across it lies, its light, and its color as ARGB. */
+    private record Corner(float x, int light, int argb) {
     }
 
     // A vertex consumer keeping each corner written to it, whatever its version's methods: each vertex begun, and the
@@ -142,10 +189,13 @@ class SignDrawingTest {
 
     private static Object written(List<Corner> corners, Object self, Method method, Object[] args) {
         if (method.getName().equals("addVertex") && args.length == 3) {
-            corners.add(new Corner((Float) args[0], -1));
+            corners.add(new Corner((Float) args[0], -1, 0));
         } else if (method.getName().equals("setLight")) {
             Corner last = corners.remove(corners.size() - 1);
-            corners.add(new Corner(last.x(), (Integer) args[0]));
+            corners.add(new Corner(last.x(), (Integer) args[0], last.argb()));
+        } else if (method.getName().equals("setColor") && args.length == 1) {
+            Corner last = corners.remove(corners.size() - 1);
+            corners.add(new Corner(last.x(), last.light(), (Integer) args[0]));
         }
         return method.getReturnType() == VertexConsumer.class ? self : null;
     }

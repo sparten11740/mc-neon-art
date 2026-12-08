@@ -1,5 +1,6 @@
 package dev.neonart.light.client;
 
+import dev.neonart.effects.rules.Brightness;
 import dev.neonart.light.SignLights;
 import dev.neonart.light.SignLights.Placed;
 import dev.neonart.light.rules.HaloShares;
@@ -31,7 +32,7 @@ import org.joml.Matrix4f;
  * none. Only the signs drawn this frame with their glow left out are written, the nearest first, each whole or not at
  * all, as the batch holds only so many quads a frame: a sign that finds no room draws its glow in the pass from the
  * next frame, one frame without it, and goes back over the light once there is room again, no sooner than {@link
- * Crowding} lets it.
+ * Crowding} lets it. Each quad is faded too by how bright its tube is in the frame, as its renderer drew it.
  */
 public final class SignHalos {
     /** Each mesh's quads' lights, for the lights they were worked out for. */
@@ -46,8 +47,8 @@ public final class SignHalos {
     }
 
     private static final Map<TubeMesh, Shares> SHARES = new WeakHashMap<>();
-    // The signs drawn this frame while their halos are drawn over the light.
-    private static final Set<SignBlockEntity> DRAWN = Collections.newSetFromMap(new WeakHashMap<>());
+    // The signs drawn this frame while their halos are drawn over the light, and how bright their tubes are.
+    private static final Map<SignBlockEntity, Brightness> DRAWN = new WeakHashMap<>();
     // Which signs' halos find room, frame by frame.
     private static final Crowding<SignBlockEntity> CROWDING = new Crowding<>();
     private static volatile Frame last = new Frame(0, 0, 0, 0);
@@ -57,13 +58,13 @@ public final class SignHalos {
 
     /**
      * Whether a sign's halo is drawn over its light this frame, so its renderer leaves its glow out: asked once a frame
-     * by the renderer drawing it, which this keeps to know the signs drawn.
+     * by the renderer drawing it, which this keeps to know the signs drawn, with how bright their tubes are.
      */
-    public static boolean overLight(SignBlockEntity sign) {
+    public static boolean overLight(SignBlockEntity sign, Brightness lit) {
         if (!OverLight.drawsOverLight() || SignLights.castBy(sign).isEmpty()) {
             return false;
         }
-        DRAWN.add(sign);
+        DRAWN.put(sign, lit);
         return CROWDING.leftOut(sign);
     }
 
@@ -72,13 +73,14 @@ public final class SignHalos {
      * out once.
      */
     public static void write(OverLight.Batch batch, Vec3 camera) {
-        List<SignBlockEntity> nearestFirst = DRAWN.stream().sorted(Comparator.comparingDouble(
+        Map<SignBlockEntity, Brightness> lit = new IdentityHashMap<>(DRAWN);
+        List<SignBlockEntity> nearestFirst = lit.keySet().stream().sorted(Comparator.comparingDouble(
             (SignBlockEntity sign) -> Vec3.atCenterOf(sign.getBlockPos()).distanceToSqr(camera))).toList();
         DRAWN.clear();
         Map<SignBlockEntity, Strengths> halos = new IdentityHashMap<>();
         List<Crowding.Drawn<SignBlockEntity>> drawn = new ArrayList<>();
         for (SignBlockEntity sign : nearestFirst) {
-            Strengths strengths = strengths(sign);
+            Strengths strengths = strengths(sign, lit.get(sign));
             halos.put(sign, strengths);
             drawn.add(new Crowding.Drawn<>(sign, quads(strengths)));
         }
@@ -128,12 +130,13 @@ public final class SignHalos {
         Matrix4f frame = SignDrawing.frame(new Matrix4f().translation((float) (anchor.getX() - camera.x),
             (float) (anchor.getY() - camera.y), (float) (anchor.getZ() - camera.z)),
             sign.getBlockState().getValue(SignBlock.FACING));
-        SignDrawing.drawFaded(batch, frame, strengths.glow(), strengths);
+        SignDrawing.drawFaded(batch, frame, strengths.glow(), strengths, strengths.lit());
         return sign;
     }
 
-    /** A sign's glow, and the strength each of its quads is drawn at this frame. */
-    private record Strengths(TubeMesh.Quads glow, int[] lightOf, float[] strength) implements SignDrawing.Strength {
+    /** A sign's glow, the strength each of its quads is drawn at this frame, and how bright its tubes are. */
+    private record Strengths(TubeMesh.Quads glow, int[] lightOf, float[] strength, Brightness lit)
+        implements SignDrawing.Strength {
         @Override
         public float of(int quad) {
             return lightOf[quad] == HaloShares.NONE ? 1 : strength[lightOf[quad]];
@@ -142,7 +145,7 @@ public final class SignHalos {
 
     // A sign's glow and its quads' strengths this frame; null where it has no mesh or casts no light.
     @Nullable
-    private static Strengths strengths(SignBlockEntity sign) {
+    private static Strengths strengths(SignBlockEntity sign, Brightness lit) {
         TubeMesh mesh = SignMeshes.of(sign);
         List<Placed> lights = SignLights.castBy(sign);
         if (mesh == null || lights.isEmpty()) {
@@ -152,7 +155,7 @@ public final class SignHalos {
         for (int i = 0; i < strength.length; i++) {
             strength[i] = 1 - SignLights.shown(sign, lights.get(i));
         }
-        return new Strengths(mesh.layer(Layer.GLOW), sharesOf(mesh, SignLights.fittedBy(sign)), strength);
+        return new Strengths(mesh.layer(Layer.GLOW), sharesOf(mesh, SignLights.fittedBy(sign)), strength, lit);
     }
 
     private static int[] sharesOf(TubeMesh mesh, List<Segment> lights) {

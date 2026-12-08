@@ -1,6 +1,7 @@
 package dev.neonart.sign.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.neonart.effects.rules.Brightness;
 import dev.neonart.light.client.SignHalos;
 import dev.neonart.sign.NeonSignBlockEntity;
 import dev.neonart.sign.SignBlock;
@@ -29,8 +30,8 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
      */
     private static final int SEE_THROUGH_ORDER = 1;
     /**
-     * What a frame draws of a sign: its mesh, none where it carries no design or none is built yet, its facing and the
-     * light the world gives each of its cells.
+     * What a frame draws of a sign: its mesh, none where it carries no design or none is built yet, its facing, the
+     * light the world gives each of its cells and how bright its tubes are.
      */
     public static final class State extends BlockEntityRenderState {
         @Nullable
@@ -38,6 +39,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         private Direction facing = Direction.SOUTH;
         private SignDrawing.CellLights cellLights = SignDrawing.CellLights.all(1, 1, 0);
         private boolean glowOverLight;
+        private Brightness brightness = Brightness.STEADY;
     }
 
     public NeonSignRenderer(BlockEntityRendererProvider.Context context) {
@@ -55,7 +57,8 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         state.mesh = SignMeshes.of(sign);
         state.facing = sign.getBlockState().getValue(SignBlock.FACING);
         state.cellLights = SignDrawing.cellLights(sign);
-        state.glowOverLight = SignHalos.overLight(sign);
+        state.brightness = SignDrawing.brightness(sign, state.mesh, partialTick);
+        state.glowOverLight = SignHalos.overLight(sign, state.brightness);
     }
 
     /** Drawn wherever any of the sign may be seen, though its anchor is not. */
@@ -78,10 +81,12 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         Direction facing = state.facing;
         SignDrawing.CellLights cellLights = state.cellLights;
         boolean glowOverLight = state.glowOverLight;
+        Brightness lit = state.brightness;
         collector.submitCustomGeometry(pose, RenderTypes.entityCutout(SignDrawing.WHITE), (last, consumer) ->
-            SignDrawing.drawSolid(consumer, SignDrawing.frame(last.pose(), facing), mesh, cellLights));
+            SignDrawing.drawSolid(consumer, SignDrawing.frame(last.pose(), facing), mesh, cellLights, lit));
         collector.order(SEE_THROUGH_ORDER).submitCustomGeometry(pose,
             RenderTypes.entityTranslucentEmissive(SignDrawing.WHITE), (last, consumer) ->
-                SignDrawing.drawSeeThrough(consumer, SignDrawing.frame(last.pose(), facing), mesh, glowOverLight));
+                SignDrawing.drawSeeThrough(consumer, SignDrawing.frame(last.pose(), facing), mesh, glowOverLight,
+                    lit));
     }
 }

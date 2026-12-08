@@ -14,6 +14,7 @@ import dev.neonart.design.rules.Tube;
 import dev.neonart.tube.rules.TubeMesh.Layer;
 import dev.neonart.tube.rules.TubeMesh.Quads;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -31,6 +32,44 @@ class TubeMeshTest {
         assertEquals(3 + 2 * 2, mesh.layer(Layer.GLASS).count(), "the glass's three faces and two caps each end");
         assertEquals(4 + 2 * 3, mesh.layer(Layer.GLOW).count(), "the glow, two strips each side, and three each end");
         assertEquals(21, mesh.quads());
+    }
+
+    /**
+     * Each quad knows its tube, the board's none, and each corner how far along it it lies: along a straight tube, as
+     * far as across it; round a loop, from its start back to it, the length all the way round.
+     */
+    @Test
+    void eachQuadKnowsItsTubeAndHowFarAlongItItLies() {
+        Tube line = Tube.open(PINK, List.of(Point.sharp(4, 8), Point.sharp(28, 8)));
+        Tube square = new Tube(List.of(Point.sharp(36, 4), Point.sharp(44, 4), Point.sharp(44, 12),
+            Point.sharp(36, 12)), true, PINK, Thickness.REGULAR, Effect.BLINK);
+        TubeMesh mesh = TubeMesh.of(Design.blank(3, 1).withBacking(Backing.BOARD).withTube(line).withTube(square));
+        assertEquals(List.of(Effect.STEADY, Effect.BLINK), mesh.effects());
+        assertEquals(24, mesh.lengths()[0], 1e-4);
+        assertEquals(32, mesh.lengths()[1], 1e-4);
+        assertTrue(!mesh.steady() && TubeMesh.of(Design.blank(2, 1).withTube(line)).steady());
+        Quads board = mesh.layer(Layer.BOARD);
+        assertTrue(Arrays.stream(board.tubes()).allMatch(tube -> tube == TubeMesh.NO_TUBE), "the board's quads");
+        for (Layer layer : List.of(Layer.SOLID, Layer.GLASS, Layer.GLOW)) {
+            Quads quads = mesh.layer(layer);
+            for (int quad = 0; quad < quads.count(); quad++) {
+                assertTrue(quads.tubes()[quad] == 0 || quads.tubes()[quad] == 1, layer + " quad " + quad);
+            }
+        }
+        Quads glass = mesh.layer(Layer.GLASS);
+        float least = 1;
+        float most = 0;
+        for (int corner = 0; corner < 4 * glass.count(); corner++) {
+            float along = glass.along()[corner];
+            if (glass.tubes()[corner / 4] == 0) {
+                assertEquals((glass.corners()[3 * corner] / PX - 4) / 24, along, 1e-4, "across the line");
+            } else {
+                least = Math.min(least, along);
+                most = Math.max(most, along);
+            }
+        }
+        assertEquals(0, least, 1e-6, "round the loop from its start");
+        assertEquals(1, most, 1e-6, "back to it");
     }
 
     /** An open tube's core ends a hair short of its glass, so the glass's cap does not fight the core's for depth. */

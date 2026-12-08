@@ -44,6 +44,21 @@ public final class TubePath {
         return out.toArray();
     }
 
+    /**
+     * How far along a sampled path ({@link #sample}) each of its samples lies from its first, in pixels, and for a
+     * closed path, last, how far back round to its first: its length.
+     */
+    public static float[] along(float[] path, boolean closed) {
+        int samples = path.length / 2;
+        float[] along = new float[closed ? samples + 1 : samples];
+        for (int i = 1; i < along.length; i++) {
+            int from = 2 * (i - 1);
+            int to = 2 * (i % samples);
+            along[i] = along[i - 1] + (float) Math.hypot(path[to] - path[from], path[to + 1] - path[from + 1]);
+        }
+        return along;
+    }
+
     /** One piece of the tube's polyline, x and y in turn, from the piece's first point to its second, both included. */
     public static float[] piece(Tube tube, int piece, double tolerance) {
         Point from = point(tube, piece);
