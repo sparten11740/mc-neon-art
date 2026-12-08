@@ -7,9 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Design;
-import dev.neonart.design.rules.ExampleDesigns;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.examples.rules.ExampleDesigns;
 import dev.neonart.light.rules.LightFit.Segment;
 import java.util.ArrayList;
 import java.util.List;

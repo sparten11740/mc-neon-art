@@ -5,11 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
-import dev.neonart.design.rules.ExampleDesigns;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.effects.rules.Effects;
+import dev.neonart.examples.rules.ExampleDesigns;
 import dev.neonart.light.rules.LightFit.Segment;
 import dev.neonart.light.rules.LightFit.Stretch;
 import dev.neonart.tube.rules.TubePath;

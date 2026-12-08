@@ -5,10 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Design;
-import dev.neonart.design.rules.ExampleDesigns;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.examples.rules.ExampleDesigns;
 import dev.neonart.sign.rules.SignCells.Cell;
 import dev.neonart.sign.rules.SignCells.Side;
 import java.util.ArrayList;

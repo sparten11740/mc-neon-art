@@ -3,7 +3,7 @@ package dev.neonart.sign;
 import dev.neonart.Platform;
 import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
-import dev.neonart.design.rules.ExampleDesigns;
+import dev.neonart.examples.rules.ExampleDesigns;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;

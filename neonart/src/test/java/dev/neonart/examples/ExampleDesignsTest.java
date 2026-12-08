@@ -1,12 +1,13 @@
-package dev.neonart.design;
+package dev.neonart.examples;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.serialization.JsonOps;
+import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
-import dev.neonart.design.rules.ExampleDesigns;
+import dev.neonart.examples.rules.ExampleDesigns;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import java.util.List;

@@ -1,5 +1,9 @@
-package dev.neonart.design.rules;
+package dev.neonart.examples.rules;
 
+import dev.neonart.design.rules.Backing;
+import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Tube;
 import java.util.ArrayList;
 import java.util.List;
 
