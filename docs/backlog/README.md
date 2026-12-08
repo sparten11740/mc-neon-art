@@ -30,9 +30,10 @@ the work.
 | F02 | [Design model](02-design-model.md) | done | F00 |
 | F03 | [Sign block and item](03-sign-block-and-item.md) | done | F02 |
 | F04 | [Tubes in the world](04-tubes-in-the-world.md) | done | F03 |
-| F05 | [The designer](05-designer.md) | todo | F03 |
+| F05 | [The designer](05-designer.md) | doing | F03 |
 | F06 | [Shapes](06-shapes.md) | todo | F05 |
 | F07 | [Neon lettering](07-lettering.md) | todo | F05 |
+| F17 | [Editing a placed sign](17-editing-placed-signs.md) | todo | F05 |
 
 **M2, colored light**
 
@@ -49,7 +50,7 @@ the work.
 | F11 | [Redstone](11-redstone.md) | todo | F03 |
 | F12 | [Saved designs](12-saved-designs.md) | todo | F05 |
 | F13 | [English and German](13-translations.md) | todo | F05 to F12 |
-| F14 | [Release v1](14-release-v1.md) | todo | F01 to F13 |
+| F14 | [Release v1](14-release-v1.md) | todo | F01 to F13, F17 |
 
 ### After v1
 
