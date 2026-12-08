@@ -237,8 +237,7 @@ public final class DesignerScreen extends Screen {
         addRenderableWidget(button(label("clear"), () -> edit(gestures.editor().cleared()), edge + 88, PAD, 42));
         int y = top;
         for (Tool tool : List.of(Tool.DRAW, Tool.EDIT)) {
-            tools.put(tool, addRenderableWidget(button(label(tool.name()), () -> edit(gestures.editor().using(tool)),
-                PAD, y, SIDE)));
+            tools.put(tool, addRenderableWidget(button(label(tool.name()), () -> take(tool), PAD, y, SIDE)));
             y += BUTTON_HEIGHT + GAP;
         }
         y += PAD;
@@ -345,6 +344,12 @@ public final class DesignerScreen extends Screen {
         gestures.set(changed);
     }
 
+    // Draw or Edit taken up, to work on the grid: the shapes panel shut off it.
+    private void take(Tool tool) {
+        shapesOpen = false;
+        edit(gestures.editor().using(tool));
+    }
+
     private void toggleShapes() {
         shapesOpen = !shapesOpen;
         picker = null;
@@ -449,7 +454,7 @@ public final class DesignerScreen extends Screen {
         Optional<ShapePicker> shapes = shapesShown();
         Shape hoveredShape = shapes.flatMap(panel -> panel.shapeAt(mouseX, mouseY)).orElse(null);
         Component hint = hoveredShape != null ? label("shape." + hoveredShape.name())
-            : hovered != null && shapes.isEmpty() ? Component.translatable(KEY + "color." + hovered.name())
+            : hovered != null ? Component.translatable(KEY + "color." + hovered.name())
             .append(" " + Palette.hex(hovered.rgb())) : toolHint(editor.tool());
         hintSaid = hint.getString();
         List<FormattedCharSequence> lines = hintLines(hint);
@@ -615,15 +620,10 @@ public final class DesignerScreen extends Screen {
         graphics.fill(x1 - 1, y0 + 1, x1, y1 - 1, argb);
     }
 
-    // A press the buttons and hex field did not take: the size picker's or the shapes panel's while either is open,
-    // closing it, a swatch's, or the grid's.
+    // A press the buttons and hex field did not take: the size picker's while it is open, closing it; a swatch's,
+    // leaving the shapes panel open to show the shapes in the color; the shapes panel's while it is open, closing it;
+    // or the grid's.
     private boolean pressed(double x, double y, int button, boolean shift) {
-        if (shapesOpen) {
-            shapesShown().flatMap(panel -> panel.shapeAt(x, y))
-                .ifPresent(shape -> edit(gestures.editor().holding(shape)));
-            shapesOpen = false;
-            return true;
-        }
         if (picker != null) {
             picker.sizeAt(x, y).ifPresent(size -> edit(gestures.editor().resized(size.width(), size.height())));
             picker = null;
@@ -635,6 +635,12 @@ public final class DesignerScreen extends Screen {
                 color(Palette.SWATCHES.get(i).rgb());
                 return true;
             }
+        }
+        if (shapesOpen) {
+            shapesShown().flatMap(panel -> panel.shapeAt(x, y))
+                .ifPresent(shape -> edit(gestures.editor().holding(shape)));
+            shapesOpen = false;
+            return true;
         }
         Grid grid = grid();
         boolean known = button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT;
@@ -704,7 +710,7 @@ public final class DesignerScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (picker == null && !shapesOpen && super.mouseClicked(event, doubleClick)) {
+        if (picker == null && super.mouseClicked(event, doubleClick)) {
             return true;
         }
         return pressed(event.x(), event.y(), event.button(), event.hasShiftDown());
@@ -737,7 +743,7 @@ public final class DesignerScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (picker == null && !shapesOpen && super.mouseClicked(mouseX, mouseY, button)) {
+        if (picker == null && super.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }
         return pressed(mouseX, mouseY, button, hasShiftDown());

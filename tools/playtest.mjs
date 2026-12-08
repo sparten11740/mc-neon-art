@@ -1024,11 +1024,12 @@ function placeShapes(node, sized) {
 
 // The shapes panel (F06), at midnight on a white wall: a blank Neon Sign used in the air opens the designer, made 8 × 3
 // by the size picker. The Shapes button opens the panel over the grid, each shape a glowing picture in the next tube's
-// look, and the mouse resting on the heart says its name in the hint. Every frame, then the heart, the star and the
+// look, and the mouse resting on the heart says its name in the hint; a swatch and Bold picked with it open leave it
+// open, its pictures painted again in the look. Every frame, then the heart, the star and the
 // arrow, picked from the panel and placed by dragging a box, each in a swatch of its own, the arrow dragged leftward
 // so it points left; the arrow undone in one step and redone. In Edit, the rectangle and the heart selected and
 // recolored blue. Done saves every tube into the sign, which then hangs on the wall. Screenshotted with the panel open,
-// with the shapes placed, and hung.
+// in the first look and in blue and bold, with the shapes placed, and hung.
 function checkShapes(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 88;
@@ -1050,6 +1051,11 @@ function checkShapes(node) {
   must(node, `cursor ${shapeCell(node, "heart")}; wait 3t`);
   const named = designer(node);
   screenshot(node, "shapes-panel");
+  clickSwatch(node, sized, 10);
+  clickButtons(node, "Bold");
+  const restyled = designer(node);
+  screenshot(node, "shapes-panel-blue");
+  clickButtons(node, "Regular");
   must(node, "key press escape; wait 3t");
   const shut = designer(node);
   expect(sized.pixels === "128,48" && panel.shapes !== "" && named.said === "Heart" && shut.shapes === "",
@@ -1057,6 +1063,9 @@ function checkShapes(node) {
       + "shuts it",
     `${sized.pixels} pixels; the panel at ${panel.shapes || "none"}; the hint on the heart says "${named.said}"; `
       + `after Escape the panel is ${shut.shapes ? "open" : "shut"}`);
+  expect(restyled.shapes !== "" && restyled.color === "#2D6BFF" && restyled.thickness === "bold",
+    "a swatch and a thickness picked with the panel open leave it open, its pictures in the look",
+    `the panel ${restyled.shapes ? "open" : "shut"}, the look ${restyled.color} ${restyled.thickness}`);
   const { missed, tubes, arrowHead } = placeShapes(node, sized);
   const arrowTip = arrowHead.split(" ")[1] ?? "";
   clickButtons(node, "Undo");
