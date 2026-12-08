@@ -487,6 +487,23 @@ function seenInNether(node, x, row, [backX, backY, backZ]) {
 }
 
 /**
+ * Takes a check's build down so that none stands in a later check's sight, as every check starts from the same place:
+ * each box, from one corner to the other, filled in turn with a block, air unless given (a sign's cells before the wall
+ * it hangs on), then every item lying in the world taken away, as a sign's cells drop it when their wall goes. A box
+ * holding only that block already fills nothing, which the game answers as a failure, so each fill may fail; that
+ * each box's first corner then holds its block is checked, so a build left standing ends the check.
+ */
+function takeDown(node, boxes) {
+  for (const [from, to, block = "minecraft:air"] of boxes) {
+    send(node, `?server fill ${from.join(" ")} ${to.join(" ")} ${block}`);
+  }
+  send(node, "?server kill @e[type=minecraft:item]");
+  for (const [from, , block = "minecraft:air"] of boxes) {
+    must(node, `server execute if block ${from.join(" ")} ${block}`);
+  }
+}
+
+/**
  * A design hung by a creative player with its anchor, its lower left cell, in front of the wall block at x y row, its
  * cells running east and up: clicked from three blocks south on the wall block its middle cell takes, as a sign lands
  * (SignCells.clicked), which is the anchor's own up to two blocks across and up.
@@ -1802,7 +1819,7 @@ const SWITCHING_LABELS = ["Always on", "On while powered", "Off while powered"];
 // again. The lights are told only with a light renderer, which casts them. Each time read 60 ticks after it is set,
 // as a daylight sensor looks at the sky once a second; screenshotted at both. In the designer, the switching button
 // steps from always on through on while powered to off while powered, which Done saves into the sign in hand;
-// screenshotted.
+// screenshotted. The build is taken down after, as it stands in the billboard's sight of its rows street.
 function checkRedstone(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 192;
@@ -1817,6 +1834,8 @@ function checkRedstone(node) {
   must(node, "camera reset");
   send(node, "?server time set noon");
   const set = switchingSet(node, x, y, row + 10);
+  takeDown(node, [[[x - 6, y, row + 1], [x + 7, y + 4, row + 1]], [[x - 6, y, row], [x + 7, y + 4, row]],
+    [[x - 6, y - 1, row + 1], [x + 7, y - 1, row + 9], "minecraft:grass_block"]]);
   const told = (at) => `server ${at.server ? "on" : "off"}, client ${at.night.on ? "on" : "off"}, `
     + `${Math.round(at.lumas.night)} luma against ${Math.round(at.lumas.day)}, lights "${at.night.lights}" against `
     + `"${at.day.lights}"`;
