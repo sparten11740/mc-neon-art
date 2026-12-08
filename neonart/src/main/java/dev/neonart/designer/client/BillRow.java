@@ -31,7 +31,8 @@ final class BillRow {
     // An icon's room across, in the screen's units: 16 and a gap.
     private static final int STEP = 18;
     private static final int ICON = 16;
-    // A count wider than any bill's, for the hint's room: 1024 points across a 6 × 4 sign make under 8000 panes.
+    // A count wider than any bill's, for the hint's room: 1024 points bouncing across an 8 × 3 sign's diagonal, the
+    // longest a sign has, make under 9000 panes, drawn at most as +8k. More points allowed may need a wider slot.
     private static final int WIDEST = 99_999;
 
     /** An item the bill shows: how many it takes, or gives back, and how many of those the player lacks. */
