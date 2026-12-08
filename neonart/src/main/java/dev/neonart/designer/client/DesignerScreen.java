@@ -25,6 +25,7 @@ import dev.neonart.designer.rules.Raster;
 import dev.neonart.designer.rules.ShapeIcons;
 import dev.neonart.designer.rules.ShapePicker;
 import dev.neonart.designer.rules.SizePicker;
+import dev.neonart.examples.rules.ExampleDesigns;
 import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.lettering.rules.Lettering.Fit;
 import dev.neonart.lettering.rules.TubeFont;
@@ -141,7 +142,9 @@ public final class DesignerScreen extends Screen {
     // Whether the shapes panel is open.
     private boolean shapesOpen;
     // The library panel, over the grid while it is open.
-    private final LibraryPanel library = new LibraryPanel(kept, List.of());
+    private final LibraryPanel library = new LibraryPanel(kept, ExampleDesigns.NAMED.stream()
+        .map(example -> new LibraryPanel.Entry(label("example." + example.id()).getString(), example.design(), true))
+        .toList());
     // The name to save the design under, typed.
     private EditBox nameBox;
     // What was last said of the library, and until when it shows in the hint; null while nothing is.

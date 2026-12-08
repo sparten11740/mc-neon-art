@@ -1331,7 +1331,8 @@ function checkSignTab(node) {
     screenshot(node, "sign-tab");
   }
   must(node, "key press escape; wait 5t; option hud off");
-  expect(tab !== null && signs.length === 4, "the creative inventory's Neon Art tab lists four signs",
+  expect(tab !== null && signs.length === 1 + EXAMPLES.length,
+    "the creative inventory's Neon Art tab lists the blank sign and the examples",
     tab ? `${signs.length} signs listed` : "no Neon Art tab on any page");
 }
 
@@ -1977,6 +1978,7 @@ const CHECKS = {
   "designer-edit": { run: checkDesignerEdit, about: "the designer's size picker, editing tools, look and GUI scales" },
   "sign-copy": { run: checkSignCopy, about: "a blank sign sneak-used on a hung sign copies its design" },
   "sign-edit": { run: checkSignEdit, about: "a hung sign sneak-used opens the designer, recolored, saved on the wall" },
+  examples: { run: checkExamples, about: "each example design opened from the library and hung on a wall" },
   library: { run: checkLibrary,
     about: "the designer saves a design by name, and lists, scrolls, opens and deletes the saved ones" },
   shapes: { run: checkShapes, about: "the shapes panel; every frame and three symbols placed and recolored" },
@@ -2104,6 +2106,73 @@ function saveAndList(node, folder) {
       + `${existsSync(file) ? "kept" : "gone"}; after Escape the designer ${shut.open ? "open" : "shut"}, the panel `
       + `${shut.libraryPanel ? "open" : "shut"}`);
   clickButtons(node, "Cancel");
+}
+
+/** The examples that come with the mod, by the names the library lists them by, with their size. */
+const EXAMPLES = [["OPEN", 4, 2], ["Heart", 1, 1], ["Cocktail glass", 2, 2], ["Arrow", 2, 1], ["Shop frame", 4, 2],
+  ["Framed star", 3, 2]];
+
+// The examples (docs/backlog/12-saved-designs.md), played at midnight on a white wall: for each, a blank sign used in
+// the air opens the designer, the example clicked in the library opens it, Done keeps it in the sign, and the sign is
+// hung, a block apart from the one before, its placed design the same as the one Done kept. Screenshotted together,
+// then taken down.
+function checkExamples(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 152;
+  const from = x - 12;
+  const width = EXAMPLES.reduce((sum, [, across]) => sum + across + 1, -1);
+  must(node, `server fill ${from - 1} ${y} ${row} ${from + width} ${y + 3} ${row} minecraft:white_concrete; `
+    + "server time set midnight; server weather clear");
+  const lines = [];
+  let left = from;
+  try {
+    for (const [name, across, up] of EXAMPLES) {
+      lines.push(hangExample(node, name, [across, up], [left, y + 1, row], x));
+      left += across + 1;
+    }
+    must(node, `server tp @p ${from + width / 2} ${y} ${row + 13.5} 180 0; wait 40t`);
+    screenshot(node, "examples-hung");
+  } finally {
+    takeDown(node, [[[from - 1, y, row], [from + width, y + 3, row + 1]]]);
+  }
+  expect(lines.every((line) => line.endsWith("same")),
+    "each example opens from the library, is kept by Done and hangs on the wall as it was opened",
+    lines.join("; "));
+}
+
+/**
+ * An example opened from the library of a designer a blank sign opens in the air, by its name; Done; the sign hung with
+ * its anchor in front of a wall block. What came of it, in a line ending "same" where the hung design is the one the
+ * library opened.
+ */
+function hangExample(node, name, [across, up], [left, bottom, row], x) {
+  send(node, "?server clear @p");
+  must(node, `server give @p ${SIGN} 1; wait 5t; select 0`);
+  const opened = openDesigner(node, x, bottom - 1, row - 12);
+  if (opened.open !== true) {
+    return `${name}: no designer`;
+  }
+  clickButtons(node, "Open");
+  const listed = designer(node);
+  const index = listed.library.split("|").indexOf(`${name}*`);
+  if (index < 0) {
+    must(node, "key press escape; wait 3t; key press escape; wait 3t");
+    return `${name}: not listed in ${listed.library}`;
+  }
+  must(node, `click ${cellMiddle(listed, index)}; wait 3t`);
+  const shown = designer(node);
+  clickButtons(node, "Done");
+  must(node, "wait 10t");
+  const kept = held(node);
+  const clickX = left + Math.floor((across - 1) / 2);
+  const clickY = bottom + Math.floor((up - 1) / 2);
+  must(node, `server tp @p ${clickX + 0.5} ${bottom - 1} ${row + 3.5} 180 0; wait 5t; use ${clickX},${clickY},${row}; `
+    + "wait 10t");
+  const hung = placed(node, [left, bottom, row + 1]);
+  const same = hung.size === kept.size && hung.tubes === kept.tubes && hung.points === kept.points
+    && kept.size === `${across}x${up}` && shown.tubes === kept.tubes && kept.tubes > 0;
+  return `${name}: opened with ${shown.tubes} tubes, kept ${kept.size} with ${kept.tubes} (${kept.points} points), `
+    + `hung ${hung.size} with ${hung.tubes} (${hung.points} points)${same ? ", the same" : ""}`;
 }
 
 /** The middle of a design's cell in the library panel, by its place among those listed, as the report has it. */
