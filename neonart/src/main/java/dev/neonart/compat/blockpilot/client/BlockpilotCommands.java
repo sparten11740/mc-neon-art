@@ -85,7 +85,10 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("line", "the line typed for the text tool")
             .field("letters", "the line's letters' height, in pixels")
             .field("lettering", "where a click would set the line, x,y, and whether it fits there: set, empty, "
-                + "off_grid or past_limits; nothing unless the mouse is over the grid with the text tool"));
+                + "off_grid or past_limits; nothing unless the mouse is over the grid with the text tool")
+            .field("effect", "steady, flicker, blink, pulse, chase or write_on, of the next tube")
+            .field("effects", "each tube's effect, in order")
+            .field("painted", "the tick of the game's clock the picture was painted at"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("shape", (context, args) -> shape(args.word(NAME)))
             .arg(NAME, ArgType.WORD)
             .help("where a shape's cell lies in the open designer's shapes panel, by its name, as heart or arc")
@@ -128,7 +131,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("backing", report.backing()).put("picker", report.picker()).put("hint", report.hint())
             .put("title", report.title()).put("fixed", report.sizeFixed()).put("holding", report.holding())
             .put("shapes", report.shapes()).put("said", report.said()).put("hidden", report.hidden())
-            .put("line", report.line()).put("letters", report.letters()).put("lettering", report.lettering()));
+            .put("line", report.line()).put("letters", report.letters()).put("lettering", report.lettering())
+            .put("effect", report.effect()).put("effects", report.effects()).put("painted", report.painted()));
     }
 
     private static Result shape(String name) {

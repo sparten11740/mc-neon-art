@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
@@ -114,6 +115,30 @@ class EditorTest {
         Editor second = drawn(red, 28, 20).finished().using(Tool.EDIT);
         assertEquals(RED, second.design().tubes().get(1).color());
         assertEquals(Thickness.BOLD, second.thickened(Thickness.BOLD).design().tubes().get(1).thickness());
+    }
+
+    /**
+     * An effect picked is the next tube's, drawn, shaped or lettered; drawing, the tube just finished keeps its own;
+     * editing, the selected tube takes it too, undone in one step; taking up Edit shows the selected tube's own.
+     */
+    @Test
+    void anEffectPickedIsTheNextTubesAndEditingTheSelectedTubesToo() {
+        Editor pen = drawn(Editor.of(BLANK).animated(Effect.BLINK), 4, 4, 28, 4).finished();
+        assertEquals(Effect.STEADY, Editor.of(BLANK).effect(), "steady to begin with");
+        assertEquals(Effect.BLINK, pen.design().tubes().get(0).effect(), "drawn");
+        Editor holding = pen.holding(Shape.RECTANGLE);
+        assertEquals(Effect.BLINK, holding.shaped(new Box(0, 32, 16, 16), holding).design().tubes().get(1).effect(),
+            "shaped");
+        Editor lettered = pen.writing("A").lettered(Point.sharp(4, 28));
+        assertTrue(lettered.design().tubes().size() > 1 && lettered.design().tubes().stream()
+            .allMatch(tube -> tube.effect() == Effect.BLINK), "lettered");
+        assertEquals(Effect.BLINK, pen.animated(Effect.PULSE).design().tubes().get(0).effect(), "drawing: kept");
+        Editor chasing = pen.using(Tool.EDIT).animated(Effect.CHASE);
+        assertEquals(Effect.CHASE, chasing.design().tubes().get(0).effect(), "editing: the selected tube's too");
+        assertEquals(Effect.CHASE, chasing.effect());
+        assertEquals(Effect.BLINK, chasing.undone().design().tubes().get(0).effect(), "undone in one step");
+        Editor steady = drawn(Editor.of(BLANK), 4, 4, 28, 4).finished().animated(Effect.CHASE).using(Tool.EDIT);
+        assertEquals(Effect.STEADY, steady.effect(), "taking up Edit shows the selected tube's own");
     }
 
     /** A drag's moves after its first change amend it, so the whole drag is undone at once. */

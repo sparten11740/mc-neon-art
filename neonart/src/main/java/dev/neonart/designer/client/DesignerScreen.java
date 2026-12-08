@@ -5,6 +5,7 @@ import com.mojang.blaze3d.platform.Window;
 import dev.neonart.NeonArt;
 import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
@@ -47,6 +48,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.util.FormattedCharSequence;
@@ -61,12 +63,13 @@ import net.minecraft.client.input.MouseButtonEvent;
 /**
  * The designer (docs/backlog/05-designer.md), opened by a Neon Sign used in the air, or on a block while blank: the
  * design's grid in the middle, painted as it looks lit ({@link Raster}, uploaded by {@link DesignerTexture}), its
- * blocks and snapping lines over it; the size picker and undo, redo and clear along the top; the tools, thicknesses
- * and backing down the left; the palette, a hex color and the shapes down the right, the shapes panel opening over the
- * grid ({@link ShapePicker}, its pictures painted by {@link ShapeIcons}); Done and Cancel at the bottom, with a hint
- * of what the tool does. The mouse and keys go through {@link Gestures}, the same on every version; only the screen's
- * own calls differ, in {@code //? if} blocks. Nothing reaches the server before Done, which sends the design for the
- * sign in that hand ({@link EditHeldSign}) where it changed.
+ * blocks and snapping lines over it, each tube as bright as its effect has it by the game's clock, painted again each
+ * tick while any tube is not steady; the size picker and undo, redo and clear along the top; the tools, thicknesses,
+ * backing and effect down the left; the palette, a hex color and the shapes down the right, the shapes panel opening
+ * over the grid ({@link ShapePicker}, its pictures painted by {@link ShapeIcons}); Done and Cancel at the bottom, with
+ * a hint of what the tool does. The mouse and keys go through {@link Gestures}, the same on every version; only the
+ * screen's own calls differ, in {@code //? if} blocks. Nothing reaches the server before Done, which sends the design
+ * for the sign in that hand ({@link EditHeldSign}) where it changed.
  */
 public final class DesignerScreen extends Screen {
     private static final String KEY = NeonArt.MOD_ID + ".designer.";
@@ -136,6 +139,7 @@ public final class DesignerScreen extends Screen {
     private Button undoButton;
     private Button redoButton;
     private Button boardButton;
+    private Button effectButton;
     private EditBox hex;
     // The line typed for the text tool, and the buttons stepping its letters' height down and up.
     private EditBox lineBox;
@@ -176,14 +180,14 @@ public final class DesignerScreen extends Screen {
      * where it is left out), whether the size is fixed, as a placed sign's is, the shape in hand, the shapes panel's
      * top left and cell (x,y,cell) while it is open, the hint's words as last drawn, the widgets hidden, as the
      * size picker hides those it lies over, by their labels, the line typed for the text tool and its letters' height,
-     * and where a click would set it and whether it fits there (x,y,fit) while the mouse is over the grid with the
-     * tool.
+     * where a click would set it and whether it fits there (x,y,fit) while the mouse is over the grid with the tool,
+     * the next tube's effect, each tube's effect in order, and the tick of the game's clock the picture was painted at.
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
         int selected, String selectedPoints, String color, String hex, String thickness, String backing,
         String picker, String hint, String title, boolean sizeFixed, String holding, String shapes, String said,
-        String hidden, String line, int letters, String lettering) {
+        String hidden, String line, int letters, String lettering, String effect, String effects, long painted) {
     }
 
     /** How many of the designer's textures are made and not yet let go: none once every designer has closed. */
@@ -213,7 +217,9 @@ public final class DesignerScreen extends Screen {
             showing.titleReport(), showing.sizeFixed, editor.shape().name().toLowerCase(Locale.ROOT),
             showing.shapesShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.cell()).orElse(""),
             showing.hintSaid, showing.hiddenReport(), editor.line().text(), editor.line().height(),
-            showing.letteringSaid));
+            showing.letteringSaid, editor.effect().name().toLowerCase(Locale.ROOT), editor.design().tubes().stream()
+                .map(tube -> tube.effect().name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(" ")),
+            (long) showing.raster.moment()));
     }
 
     /** The shapes panel of the designer open now, for a play test to find a shape's cell; none while it is shut. */
@@ -270,6 +276,8 @@ public final class DesignerScreen extends Screen {
             y += BUTTON_HEIGHT + GAP;
         }
         boardButton = addRenderableWidget(button(boardLabel(), this::toggleBoard, PAD, y + PAD, SIDE));
+        effectButton = addRenderableWidget(button(effectLabel(), this::nextEffect, PAD, y + PAD + BUTTON_HEIGHT + GAP,
+            SIDE));
         int paletteLeft = width - PAD - PALETTE;
         int hexTop = top + paletteRows() * (SWATCH + GAP) + PAD;
         hex = addRenderableWidget(new EditBox(font, paletteLeft, hexTop, PALETTE, 16, label("hex")));
@@ -364,6 +372,11 @@ public final class DesignerScreen extends Screen {
         return label(gestures.editor().design().backing() == Backing.BOARD ? "board.on" : "board.off");
     }
 
+    // The effect of the next tube, and of the selected one while editing, which the effect button shows.
+    private Component effectLabel() {
+        return label("effect." + gestures.editor().effect().name());
+    }
+
     private static int paletteRows() {
         return (Palette.SWATCHES.size() + SWATCHES_ACROSS - 1) / SWATCHES_ACROSS;
     }
@@ -441,6 +454,12 @@ public final class DesignerScreen extends Screen {
             : new SizePicker(sizeButton.getX(), sizeButton.getY() + BUTTON_HEIGHT + GAP, PICKER_CELL);
     }
 
+    // The next effect in turn, after the last the first again.
+    private void nextEffect() {
+        Effect[] effects = Effect.values();
+        edit(gestures.editor().animated(effects[(gestures.editor().effect().ordinal() + 1) % effects.length]));
+    }
+
     private void toggleBoard() {
         Backing now = gestures.editor().design().backing();
         edit(gestures.editor().backed(now == Backing.BOARD ? Backing.NONE : Backing.BOARD));
@@ -499,18 +518,30 @@ public final class DesignerScreen extends Screen {
         if (editor.drawing().size() < Limits.MIN_TUBE_POINTS) {
             return editor.design();
         }
-        Tube drawn = Tube.open(editor.color(), editor.drawing()).withThickness(editor.thickness());
+        Tube drawn = Tube.open(editor.color(), editor.drawing()).withThickness(editor.thickness())
+            .withEffect(editor.effect());
         return editor.design().hasRoomFor(drawn) ? editor.design().withTube(drawn) : editor.design();
     }
 
-    // Paints and uploads the picture again where the design shown changed, only then.
+    // Paints and uploads the picture again where the design shown changed, or the game's clock moved on to another tick
+    // while a tube in it is not steady; only then.
     private void refresh(@Nullable Point letteringAt) {
         Design now = shownNow(letteringAt);
-        if (shown == null || !shown.equals(now)) {
+        boolean changed = shown == null || !shown.equals(now);
+        if (changed) {
             raster.paint(now);
-            texture.upload(raster);
             shown = now;
         }
+        boolean moved = !raster.steady() && raster.at(gameTicks()) > 0;
+        if (changed || moved) {
+            texture.upload(raster);
+        }
+    }
+
+    // The game's clock, in ticks, as the level the designer is opened in keeps it; 0 in none.
+    private static long gameTicks() {
+        ClientLevel level = Minecraft.getInstance().level;
+        return level == null ? 0 : level.getGameTime();
     }
 
     // The designer drawn with the background, under the buttons: drawn any earlier, the background's blur would smear
@@ -528,6 +559,7 @@ public final class DesignerScreen extends Screen {
         larger.active = editor.line().height() < Lettering.HEIGHTS.get(Lettering.HEIGHTS.size() - 1);
         sizeButton.setMessage(sizeLabel());
         boardButton.setMessage(boardLabel());
+        effectButton.setMessage(effectLabel());
         if (!hex.isFocused() && !Palette.hex(editor.color()).equalsIgnoreCase(hex.getValue())) {
             hex.setValue(Palette.hex(editor.color()));
         }

@@ -2,7 +2,9 @@ package dev.neonart.designer.rules;
 
 import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.effects.rules.Effects;
 import dev.neonart.tube.rules.TubeLook;
 import dev.neonart.tube.rules.TubePath;
 import java.util.ArrayList;
@@ -17,9 +19,10 @@ import java.util.stream.IntStream;
  * each of the grid's pixels, as ARGB, row by row from the top, the wall or the board behind, and each tube as it looks
  * lit: its glow fading out over what is behind, its glass, its bright core. Painted again only where tubes changed:
  * within the boxes of those taken away and of those put in, every tube that reaches into them painted again there, in
- * order. A tube reshaped in its place, as a point dragged or switched leaves it, is painted again only round the
- * pieces of its path those points shape, as they ran and as they run. A design of another size or backing is painted
- * whole.
+ * order. A tube reshaped in its place, as a point dragged or switched leaves it, is painted again only round the pieces
+ * of its path those points shape, as they ran and as they run. A design of another size or backing is painted whole.
+ * Each tube is painted as bright as its effect has it at the moment painted ({@link Effects}), as the world draws it,
+ * its seed its place among the design's tubes; at a new moment, only the tubes that are not steady are painted again.
  */
 public final class Raster implements Picture {
     /** The texels to each of the grid's pixels, across and up. */
@@ -33,6 +36,8 @@ public final class Raster implements Picture {
     private int width;
     private int height;
     private int[] pixels;
+    // The moment painted, in ticks of the game's clock.
+    private double ticks;
 
     private Raster(Design design) {
         paintWhole(design);
@@ -77,6 +82,30 @@ public final class Raster implements Picture {
         }
         design = next;
         return paintWithin(boxes);
+    }
+
+    /** The moment painted, in ticks of the game's clock: 0 until another is painted. */
+    public double moment() {
+        return ticks;
+    }
+
+    /** Whether every tube is steady, so the picture is the same at every moment. */
+    public boolean steady() {
+        return design.tubes().stream().allMatch(tube -> tube.effect() == Effect.STEADY);
+    }
+
+    /**
+     * Paints the tubes as bright as their effects have them at another moment, in ticks of the game's clock: only
+     * within the boxes of those that are not steady. How many texels it wrote.
+     */
+    public int at(double moment) {
+        if (moment == ticks) {
+            return 0;
+        }
+        ticks = moment;
+        List<int[]> boxes = design.tubes().stream().filter(tube -> tube.effect() != Effect.STEADY)
+            .map(this::boxOf).toList();
+        return boxes.isEmpty() ? 0 : paintWithin(boxes);
     }
 
     /**
@@ -142,10 +171,11 @@ public final class Raster implements Picture {
         for (int[] box : boxes) {
             written += mark(box, dirty, bounds, behind);
         }
-        for (Tube tube : design.tubes()) {
+        for (int index = 0; index < design.tubes().size(); index++) {
+            Tube tube = design.tubes().get(index);
             int[] box = within(boxOf(tube), bounds);
             if (box[0] < box[2] && box[1] < box[3]) {
-                paintTube(tube, box, dirty);
+                paintTube(tube, index, box, dirty);
             }
         }
         return written;
@@ -201,43 +231,52 @@ public final class Raster implements Picture {
         return tube.thickness().pixels() / 2 + TubeLook.GLOW;
     }
 
-    // Paints a tube over the marked texels within a box, from each texel's distance to its curve, those within its
-    // reach.
-    private void paintTube(Tube tube, int[] box, boolean[] dirty) {
+    // Paints a tube, at its place among the design's, over the marked texels within a box, from each texel's distance
+    // to its curve, those within its reach, as bright as its effect has it there now: for an effect that varies along
+    // a tube, as bright as the place along it nearest the texel is.
+    private void paintTube(Tube tube, int index, int[] box, boolean[] dirty) {
         int across = box[2] - box[0];
         float[] distance = new float[across * (box[3] - box[1])];
         Arrays.fill(distance, Float.MAX_VALUE);
         float[] path = TubePath.sample(tube, TRACED);
+        float[] along = TubePath.along(path, tube.closed());
+        float length = along[along.length - 1];
+        float[] shares = Effects.alongTube(tube.effect()) ? new float[distance.length] : null;
         int samples = path.length / 2;
         int pieces = tube.closed() ? samples : samples - 1;
         double reach = reach(tube);
         for (int i = 0; i < pieces; i++) {
             int j = (i + 1) % samples;
-            nearer(path[2 * i], path[2 * i + 1], path[2 * j], path[2 * j + 1], reach, box, distance);
+            nearer(new Piece(path[2 * i], path[2 * i + 1], path[2 * j], path[2 * j + 1], along[i] / length,
+                along[i + 1] / length), reach, box, distance, shares);
         }
         int rgb = tube.color() & 0xFFFFFF;
         int core = TubeLook.core(rgb);
         float glass = tube.thickness().pixels() / 2;
+        long seed = Effects.seed(0, index);
+        float whole = Effects.at(tube.effect(), ticks, seed, 0, length);
         for (int i = 0; i < distance.length; i++) {
             int at = (box[1] + i / across) * width + box[0] + i % across;
+            float brightness = shares == null ? whole : Effects.at(tube.effect(), ticks, seed, shares[i], length);
             pixels[at] = dirty[at] && distance[i] < reach * reach
-                ? lit(pixels[at], rgb, core, glass, Math.sqrt(distance[i])) : pixels[at];
+                ? lit(pixels[at], rgb, core, glass, Math.sqrt(distance[i]), brightness) : pixels[at];
         }
     }
 
     /**
-     * A texel's color with a tube painted over it, at a distance from the tube's curve, in the order the world draws
-     * it: its glow over what is behind, whole under the glass and fading out to its reach; its core; its glass over
-     * the core. Each edge is softened across a texel.
+     * A texel's color with a tube painted over it, at a distance from the tube's curve, as bright as its effect has it
+     * there, in the order the world draws it: its glow over what is behind, whole under the glass and fading out to its
+     * reach, faded by the brightness; its core and its glass over it, dulled by it ({@link TubeLook#dimmed}). Each edge
+     * is softened across a texel.
      */
-    static int lit(int behind, int rgb, int core, float glass, double distance) {
+    static int lit(int behind, int rgb, int core, float glass, double distance, float brightness) {
         double glowing = distance <= glass ? 1 : Math.max(0, 1 - (distance - glass) / TubeLook.GLOW);
-        int out = over(behind, rgb, TubeLook.GLOW_ALPHA / 255.0 * glowing);
+        int out = over(behind, rgb, TubeLook.GLOW_ALPHA / 255.0 * glowing * brightness);
         if (distance >= glass + 0.5 / SCALE) {
             return out;
         }
-        out = over(out, core, covered(glass * TubeLook.CORE, distance));
-        return over(out, rgb, TubeLook.GLASS_ALPHA / 255.0 * covered(glass, distance));
+        out = over(out, TubeLook.dimmed(core, brightness), covered(glass * TubeLook.CORE, distance));
+        return over(out, TubeLook.dimmed(rgb, brightness), TubeLook.GLASS_ALPHA / 255.0 * covered(glass, distance));
     }
 
     // How much of a texel a disc's edge covers, at a distance from its middle, softened across a texel.
@@ -260,9 +299,28 @@ public final class Raster implements Picture {
         return (int) (from + (to - from) * share + 0.5);
     }
 
+    /**
+     * A piece of a tube's curve, from one place to another, in pixels, and how far along the tube each lies, as a share
+     * of its length.
+     */
+    private record Piece(double ax, double ay, double bx, double by, float from, float to) {
+        // How far along the piece the place on it nearest a point lies, from 0 at its start to 1 at its end.
+        double nearest(double x, double y) {
+            double dx = bx - ax;
+            double dy = by - ay;
+            double length = dx * dx + dy * dy;
+            return length == 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / length));
+        }
+    }
+
     // Lowers each texel's squared distance within a box to that to a piece of the curve, row by row, only across the
-    // texels of each row within reach of the piece: those beside the part of it within reach of the row.
-    private void nearer(double ax, double ay, double bx, double by, double reach, int[] box, float[] distance) {
+    // texels of each row within reach of the piece: those beside the part of it within reach of the row; and where
+    // shares are kept, how far along the tube the place nearest it lies.
+    private void nearer(Piece piece, double reach, int[] box, float[] distance, float[] shares) {
+        double ax = piece.ax();
+        double ay = piece.ay();
+        double bx = piece.bx();
+        double by = piece.by();
         int up = design.pixelsUp();
         int y0 = Math.max(box[1], (int) Math.floor((up - Math.max(ay, by) - reach) * SCALE));
         int y1 = Math.min(box[3], (int) Math.ceil((up - Math.min(ay, by) + reach) * SCALE));
@@ -278,7 +336,7 @@ public final class Raster implements Picture {
             int x1 = Math.min(box[2], (int) Math.ceil((Math.max(from, to) + reach) * SCALE));
             int row = (y - box[1]) * (box[2] - box[0]) - box[0];
             for (int x = x0; x < x1; x++) {
-                distance[row + x] = Math.min(distance[row + x], squared((x + 0.5) / SCALE, gy, ax, ay, bx, by));
+                closer(piece, (x + 0.5) / SCALE, gy, row + x, distance, shares);
             }
         }
     }
@@ -297,14 +355,18 @@ public final class Raster implements Picture {
         return from <= to ? new double[] {from, to} : null;
     }
 
-    // How far a place lies from a piece, squared.
-    private static float squared(double x, double y, double ax, double ay, double bx, double by) {
-        double dx = bx - ax;
-        double dy = by - ay;
-        double length = dx * dx + dy * dy;
-        double t = length == 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / length));
-        double ox = x - ax - t * dx;
-        double oy = y - ay - t * dy;
-        return (float) (ox * ox + oy * oy);
+    // Lowers a texel's squared distance to how far a place lies from a piece, squared, where it lies nearer; and where
+    // shares are kept, keeps how far along the tube the place on the piece nearest it lies.
+    private static void closer(Piece piece, double x, double y, int at, float[] distance, float[] shares) {
+        double t = piece.nearest(x, y);
+        double ox = x - piece.ax() - t * (piece.bx() - piece.ax());
+        double oy = y - piece.ay() - t * (piece.by() - piece.ay());
+        float squared = (float) (ox * ox + oy * oy);
+        if (squared < distance[at]) {
+            distance[at] = squared;
+            if (shares != null) {
+                shares[at] = (float) (piece.from() + (piece.to() - piece.from()) * t);
+            }
+        }
     }
 }

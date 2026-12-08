@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.effects.rules.Effects;
 import dev.neonart.tube.rules.TubeLook;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +35,39 @@ class RasterTest {
 
     private static double luma(int argb) {
         return 0.2126 * (argb >> 16 & 0xFF) + 0.7152 * (argb >> 8 & 0xFF) + 0.0722 * (argb & 0xFF);
+    }
+
+    /**
+     * A blinking tube painted lit while it is on and dull while it is off, its glow gone, then as it was once on again,
+     * only its own boxes painted again; a write-on tube half written lit at its start and dark at its end; a steady
+     * design painted at no new moment at all.
+     */
+    @Test
+    void aTubeIsPaintedAsBrightAsItsEffectHasItAtTheMomentPainted() {
+        Design blinking = Design.blank(2, 1).withTubes(List.of(LEFT.withEffect(Effect.BLINK), RIGHT));
+        Raster raster = Raster.of(blinking);
+        int[] on = raster.pixels().clone();
+        int lit = at(raster, blinking, 6, 8);
+        int glow = at(raster, blinking, 6, 10.5);
+        assertTrue(raster.at(Effects.BLINK) > 0, "painted again, off");
+        assertTrue(luma(at(raster, blinking, 6, 8)) < 0.5 * luma(lit), "its core dull");
+        assertTrue(luma(at(raster, blinking, 6, 10.5)) < luma(glow), "its glow gone");
+        assertEquals(Raster.WALL, at(raster, blinking, 6, 10.5), "the wall behind it");
+        assertEquals(on[at(raster.width(), blinking, 26, 8)], raster.pixels()[at(raster.width(), blinking, 26, 8)],
+            "the steady tube as it was");
+        raster.at(2 * Effects.BLINK);
+        assertArrayEquals(on, raster.pixels(), "on again, as it was");
+        Design writing = Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(2, 8), Point.sharp(30, 8)))
+            .withEffect(Effect.WRITE_ON));
+        Raster written = Raster.of(writing);
+        written.at(Effects.WRITING / 2.0);
+        assertTrue(luma(at(written, writing, 4, 8)) > 2 * luma(at(written, writing, 28, 8)), "lit to halfway");
+        assertEquals(0, Raster.of(BOTH).at(5), "a steady design painted at no new moment");
+    }
+
+    // The place of the texel nearest a place on the grid, in pixels, in a picture so many texels wide.
+    private static int at(int width, Design design, double x, double y) {
+        return (int) Math.floor((design.pixelsUp() - y) * Raster.SCALE) * width + (int) Math.floor(x * Raster.SCALE);
     }
 
     @Test
