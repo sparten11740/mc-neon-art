@@ -1,5 +1,6 @@
 package dev.neonart.light;
 
+import dev.neonart.design.Building;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.light.rules.LightFit;
@@ -12,9 +13,11 @@ import dev.neonart.tube.rules.TubeMesh;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.Supplier;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
@@ -75,10 +78,11 @@ public final class SignLights {
     };
 
     /**
-     * A sign's lights as last cast: for its design, from its anchor, facing its way; as fitted in its own space, and as
-     * placed in the world, in the same order.
+     * A sign's lights as last cast: its design's fit in hand, and the lights cast until it lands, from its anchor,
+     * facing its way; as fitted in its own space, and as placed in the world, in the same order.
      */
-    private record Cast(Design design, BlockPos anchor, Direction facing, List<Segment> fitted, List<Placed> lights) {
+    private record Cast(Building<List<Segment>> fitting, BlockPos anchor, Direction facing, List<Segment> fitted,
+        List<Placed> lights) {
     }
 
     private static final Map<SignBlockEntity, Cast> CAST = new WeakHashMap<>();
@@ -105,7 +109,9 @@ public final class SignLights {
 
     /**
      * Casts a sign's lights for this client tick, or lets them go where it casts none. Whether its anchor's cell is lit
-     * says nothing: that cell may have no tube through it while the sign's others do.
+     * says nothing: that cell may have no tube through it while the sign's others do. A design is fitted on the game's
+     * background workers, as its mesh is built (a large one takes milliseconds); until its fit lands, the sign casts
+     * what it cast before, or nothing.
      */
     public static void tick(SignBlockEntity sign) {
         Level level = sign.getLevel();
@@ -117,15 +123,15 @@ public final class SignLights {
         Direction facing = sign.getBlockState().getValue(SignBlock.FACING);
         BlockPos anchor = sign.getBlockPos();
         Cast was = CAST.get(sign);
+        Building<List<Segment>> fitting = Building.of(was == null ? null : was.fitting(), design, LightFit::fit,
+            Util.backgroundExecutor(), "fit a neon sign's lights");
+        List<Segment> fitted = Objects.requireNonNullElse(fitting.latest(), List.of());
         Cast cast = was;
-        if (cast == null || !cast.anchor().equals(anchor) || cast.facing() != facing
-            || cast.design() != design && !cast.design().equals(design)) {
-            List<Segment> fitted = LightFit.fit(design);
-            cast = new Cast(design, anchor, facing, fitted, placed(anchor, facing, fitted));
+        if (was == null || was.fitted() != fitted || !was.anchor().equals(anchor) || was.facing() != facing) {
+            cast = new Cast(fitting, anchor, facing, fitted, placed(anchor, facing, fitted));
             CAST.put(sign, cast);
-        } else if (cast.design() != design) {
-            // The same design sent again, as a chunk's update carries it: kept, nothing fitted again.
-            cast = new Cast(design, anchor, facing, cast.fitted(), cast.lights());
+        } else if (was.fitting() != fitting) {
+            cast = new Cast(fitting, anchor, facing, fitted, was.lights());
             CAST.put(sign, cast);
         }
         if (!cast.lights().isEmpty()) {
