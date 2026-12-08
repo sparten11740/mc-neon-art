@@ -73,7 +73,7 @@ export function lintText(path, text, checkedIn) {
   const findings = [];
   const found = (line, rule, what) => findings.push({ path, line, rule, what });
   const lines = text.split("\n");
-  if (/\.(java|kts|mjs)$/.test(path)) {
+  if (/\.(java|kts|mjs|md)$/.test(path)) {
     lines.forEach((line, index) => {
       if (line.length > WIDTH) {
         found(index + 1, "width", `${line.length} columns, more than ${WIDTH}`);

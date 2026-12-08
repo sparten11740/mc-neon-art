@@ -6,7 +6,7 @@ set -eu
 if [ -x "$HOME/.config/git/hooks/unslop-staged" ]; then "$HOME/.config/git/hooks/unslop-staged" || exit 1; fi
 staged=$(mktemp -d)
 trap 'rm -rf "$staged"' EXIT INT TERM
-git ls-files -z -- '*.java' '*.kts' '*.mjs' '.githooks/*' 'neonart/versions/*/gradle.properties' \
+git ls-files -z -- '*.java' '*.kts' '*.mjs' '*.md' '.githooks/*' 'neonart/versions/*/gradle.properties' \
     | git checkout-index -z --stdin --prefix="$staged/"
 node "$staged/tools/lint.mjs" --root "$staged"
 if ! git diff --cached --quiet -- tools .githooks settings.gradle.kts; then

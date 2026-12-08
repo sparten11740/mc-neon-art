@@ -73,6 +73,14 @@ test("a staged loop three deep is refused, naming the rule and the line", () => 
   assert.match(commit.output, /Planted\.java:7 nesting/);
 });
 
+test("a staged line of the docs past 120 columns is refused", () => {
+  write("docs/Wide.md", `${"x".repeat(121)}\n`);
+  git("add", "docs/Wide.md");
+  const commit = git("commit", "-m", "docs: a wide line");
+  assert.notEqual(commit.status, 0);
+  assert.match(commit.output, /docs\/Wide\.md:1 width/);
+});
+
 test("the staged file is linted, not the working tree's", () => {
   write(PLANTED, NESTED);
   git("add", PLANTED);

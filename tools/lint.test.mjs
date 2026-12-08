@@ -25,6 +25,10 @@ test("a line one column past 120, not one at it", () => {
   assert.deepEqual(findings("Wide.java"), ["width@3"]);
 });
 
+test("a line of the docs one column past 120, not one at it", () => {
+  assert.deepEqual(findings("Wide.md"), ["width@3"]);
+});
+
 test("a tab, which indents off the grid too", () => {
   assert.deepEqual(findings("Tabbed.java"), ["indent@3", "tabs@3"]);
 });
