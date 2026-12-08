@@ -18,6 +18,7 @@ import dev.neonart.designer.rules.Palette.Swatch;
 import dev.neonart.designer.rules.Raster;
 import dev.neonart.designer.rules.SizePicker;
 import dev.neonart.net.DesignPackets.EditHeldSign;
+import dev.neonart.net.DesignPackets.EditPlacedSign;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
@@ -26,6 +27,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
@@ -84,9 +86,15 @@ public final class DesignerScreen extends Screen {
     // The designer open now, for the play tests' report; null while none is.
     private static DesignerScreen showing;
 
-    private final InteractionHand hand;
     private final Design opened;
+    // Whether the design's size is fixed, as a placed sign's is: the size picker shut.
+    private final boolean sizeFixed;
+    // What the server is sent as the screen closes, if anything, given the design Done saved, or none.
+    private final Function<Optional<Design>, Optional<CustomPacketPayload>> closing;
     private final Consumer<CustomPacketPayload> server;
+    // The design Done saved, changed from the one opened; none until then.
+    @Nullable
+    private Design saved;
     private final Gestures gestures;
     private final Raster raster;
     private final DesignerTexture texture = new DesignerTexture();
@@ -104,13 +112,15 @@ public final class DesignerScreen extends Screen {
     private int hintRows = 1;
 
     /**
-     * The designer for the sign in a hand, carrying a design or blank (a new design of two blocks across), sending
-     * Done's design to the server through what is given.
+     * The designer on a design, or a blank one (a new design of two blocks across), its size fixed or not, sending the
+     * server, through what is given, the packet closing makes of the design Done saved or of none, as it closes.
      */
-    public DesignerScreen(InteractionHand hand, @Nullable Design design, Consumer<CustomPacketPayload> server) {
+    private DesignerScreen(@Nullable Design design, boolean sizeFixed,
+        Function<Optional<Design>, Optional<CustomPacketPayload>> closing, Consumer<CustomPacketPayload> server) {
         super(Component.translatable(KEY + "title"));
-        this.hand = hand;
         this.opened = design == null ? Design.blank(2, 1) : design;
+        this.sizeFixed = sizeFixed;
+        this.closing = closing;
         this.server = server;
         Editor editor = Editor.of(opened);
         gestures = new Gestures(opened.tubes().isEmpty() ? editor : editor.using(Tool.EDIT));
@@ -123,13 +133,13 @@ public final class DesignerScreen extends Screen {
      * step to the next, the tool, the design's tubes and points, the points of the tube being drawn, the tube selected
      * and its points (x,y each, ~ after a smooth one), the color, the hex field's text, the thickness and backing,
      * the size picker's top left and cell (x,y,cell) while it is open, the hint's rows, widest line and top
-     * (rows,widest,top), and the title's span and the room for it between the buttons (left,right,from,to; the span
-     * 0,0 where it is left out).
+     * (rows,widest,top), the title's span and the room for it between the buttons (left,right,from,to; the span 0,0
+     * where it is left out), and whether the size is fixed, as a placed sign's is.
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
         int selected, String selectedPoints, String color, String hex, String thickness, String backing,
-        String picker, String hint, String title) {
+        String picker, String hint, String title, boolean sizeFixed) {
     }
 
     /** How many of the designer's textures are made and not yet let go: none once every designer has closed. */
@@ -156,15 +166,29 @@ public final class DesignerScreen extends Screen {
             editor.thickness().name().toLowerCase(Locale.ROOT),
             editor.design().backing().name().toLowerCase(Locale.ROOT), picker == null ? ""
                 : picker.left() + "," + picker.top() + "," + picker.cell(), showing.hintReport(),
-            showing.titleReport()));
+            showing.titleReport(), showing.sizeFixed));
     }
 
     /** Opens the designer for the sign in a hand, carrying a design or blank, sending Done's design through that. */
     public static void open(InteractionHand hand, @Nullable Design design, Consumer<CustomPacketPayload> server) {
+        boolean offHand = hand == InteractionHand.OFF_HAND;
+        show(new DesignerScreen(design, false, saved -> saved.map(changed -> new EditHeldSign(offHand, changed)),
+            server));
+    }
+
+    /**
+     * Opens the designer on a placed sign's design, as the server asked, its size fixed: closing, it sends the design
+     * Done saved, or none, which closes the server's editing session either way.
+     */
+    public static void openPlaced(Design design, Consumer<CustomPacketPayload> server) {
+        show(new DesignerScreen(design, true, saved -> Optional.of(new EditPlacedSign(saved)), server));
+    }
+
+    private static void show(DesignerScreen screen) {
         //? if >=26.2 {
-        /*Minecraft.getInstance().gui.setScreen(new DesignerScreen(hand, design, server));
+        /*Minecraft.getInstance().gui.setScreen(screen);
         *///?} else {
-        Minecraft.getInstance().setScreen(new DesignerScreen(hand, design, server));
+        Minecraft.getInstance().setScreen(screen);
         //?}
     }
 
@@ -176,6 +200,7 @@ public final class DesignerScreen extends Screen {
         thicknesses.clear();
         int top = PAD + BUTTON_HEIGHT + PAD;
         sizeButton = addRenderableWidget(button(sizeLabel(), this::togglePicker, PAD, PAD, SIDE));
+        sizeButton.active = !sizeFixed;
         int edge = width - PAD - 3 * 44 + GAP;
         undoButton = addRenderableWidget(button(label("undo"), () -> gestures.key(Key.UNDO), edge, PAD, 42));
         redoButton = addRenderableWidget(button(label("redo"), () -> gestures.key(Key.REDO), edge + 44, PAD, 42));
@@ -272,7 +297,7 @@ public final class DesignerScreen extends Screen {
     }
 
     private void togglePicker() {
-        picker = picker != null ? null
+        picker = picker != null || sizeFixed ? null
             : new SizePicker(sizeButton.getX(), sizeButton.getY() + BUTTON_HEIGHT + GAP, PICKER_CELL);
     }
 
@@ -298,15 +323,19 @@ public final class DesignerScreen extends Screen {
     // Done: a tube being drawn finished, as Enter would, and the design sent for the sign where it changed.
     private void done() {
         Design design = gestures.editor().finished().design();
-        if (!design.equals(opened)) {
-            server.accept(new EditHeldSign(hand == InteractionHand.OFF_HAND, design));
-        }
+        saved = design.equals(opened) ? null : design;
         onClose();
     }
 
-    /** The picture's texture let go as the screen closes, whether by Done, Cancel or anything else. */
+    /**
+     * Closing, whether by Done, Cancel or anything else: the server sent what closing makes of the design Done saved,
+     * while the client is still connected, and the picture's texture let go.
+     */
     @Override
     public void removed() {
+        if (minecraft != null && minecraft.getConnection() != null) {
+            closing.apply(Optional.ofNullable(saved)).ifPresent(server);
+        }
         texture.release();
         showing = showing == this ? null : showing;
         super.removed();
