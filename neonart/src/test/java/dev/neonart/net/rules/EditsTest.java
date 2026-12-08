@@ -13,7 +13,8 @@ import org.junit.jupiter.api.Test;
  * Whether the server takes a design sent for a held sign: saved where a Neon Sign is in that hand, the design differs
  * from the one it carries (a blank sign carrying none) and the player's last saved edit is at least ten ticks back, or
  * they have none; otherwise ignored, saying why. For a placed sign, besides: ignored with no session open, the sign
- * gone, it or the design of another size, the player out of reach or not allowed, or its chunk full.
+ * gone or no longer holding the design the session opened on, the design of another size, the player out of reach or
+ * not allowed, or its chunk full.
  */
 class EditsTest {
     private static final Design CARRIED = Design.blank(1, 1)
@@ -56,7 +57,7 @@ class EditsTest {
     }
 
     // A placed 1×1 sign carrying CARRIED, as a session opened it, the player within reach and allowed, its chunk room.
-    private static final Edits.AtSign ON_WALL = new Edits.AtSign(1, 1, CARRIED, true, true, true);
+    private static final Edits.AtSign ON_WALL = new Edits.AtSign(CARRIED, CARRIED, true, true, true);
 
     @Test
     void aChangedDesignForAPlacedSignIsSaved() {
@@ -67,32 +68,38 @@ class EditsTest {
     @Test
     void aPlacedSignsEditIsIgnoredWithoutASessionOrTheSign() {
         assertEquals(Outcome.NO_SESSION, Edits.placed(null, SENT, 100, null));
-        assertEquals(Outcome.NOT_A_SIGN, Edits.placed(new Edits.AtSign(1, 1, null, true, true, true), SENT, 100,
+        assertEquals(Outcome.NOT_A_SIGN, Edits.placed(new Edits.AtSign(CARRIED, null, true, true, true), SENT, 100,
             null));
     }
 
     @Test
-    void aPlacedSignsEditIsIgnoredWhereTheSignOrTheDesignIsOfAnotherSize() {
-        assertEquals(Outcome.RESIZED, Edits.placed(new Edits.AtSign(2, 1, CARRIED, true, true, true), SENT, 100,
-            null));
+    void aPlacedSignsEditIsIgnoredWhereItsDesignChangedSinceTheSessionOpened() {
+        assertEquals(Outcome.CHANGED, Edits.placed(new Edits.AtSign(CARRIED, SENT, true, true, true), SENT, 100, null),
+            "another player saved first, the same design even");
+        assertEquals(Outcome.CHANGED, Edits.placed(new Edits.AtSign(CARRIED, Design.blank(2, 1), true, true, true),
+            SENT, 100, null), "another sign, of another size, hung in its place");
+    }
+
+    @Test
+    void aPlacedSignsEditIsIgnoredWhereTheDesignIsOfAnotherSize() {
         assertEquals(Outcome.RESIZED, Edits.placed(ON_WALL, Design.blank(2, 1), 100, null));
     }
 
     @Test
     void aPlacedSignsEditIsIgnoredOutOfReachNotAllowedOrPastTheChunksBudget() {
-        assertEquals(Outcome.TOO_FAR, Edits.placed(new Edits.AtSign(1, 1, CARRIED, false, true, true), SENT, 100,
+        assertEquals(Outcome.TOO_FAR, Edits.placed(new Edits.AtSign(CARRIED, CARRIED, false, true, true), SENT, 100,
             null));
-        assertEquals(Outcome.NOT_ALLOWED, Edits.placed(new Edits.AtSign(1, 1, CARRIED, true, false, true), SENT, 100,
-            null));
-        assertEquals(Outcome.CHUNK_FULL, Edits.placed(new Edits.AtSign(1, 1, CARRIED, true, true, false), SENT, 100,
-            null));
+        assertEquals(Outcome.NOT_ALLOWED, Edits.placed(new Edits.AtSign(CARRIED, CARRIED, true, false, true), SENT,
+            100, null));
+        assertEquals(Outcome.CHUNK_FULL, Edits.placed(new Edits.AtSign(CARRIED, CARRIED, true, true, false), SENT,
+            100, null));
     }
 
     @Test
     void aPlacedSignsEditIsIgnoredUnchangedOrTooSoon() {
         assertEquals(Outcome.UNCHANGED, Edits.placed(ON_WALL, CARRIED, 100, null));
-        assertEquals(Outcome.UNCHANGED, Edits.placed(new Edits.AtSign(1, 1, CARRIED, true, true, false), CARRIED, 100,
-            null), "an unchanged design is no matter to the chunk");
+        assertEquals(Outcome.UNCHANGED, Edits.placed(new Edits.AtSign(CARRIED, CARRIED, true, true, false), CARRIED,
+            100, null), "an unchanged design is no matter to the chunk");
         assertEquals(Outcome.TOO_SOON, Edits.placed(ON_WALL, SENT, 100, 91L));
     }
 }

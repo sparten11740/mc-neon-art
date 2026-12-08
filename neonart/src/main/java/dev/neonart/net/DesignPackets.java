@@ -42,8 +42,8 @@ public final class DesignPackets {
     @Nullable
     private static Platform platform;
 
-    /** A placed sign a player's designer is open on: the level it hangs in, its anchor, and its size as it opened. */
-    private record Session(Level level, BlockPos anchor, int width, int height) {
+    /** A placed sign a player's designer is open on: the level it hangs in, its anchor, and the design it opened on. */
+    private record Session(Level level, BlockPos anchor, Design opened) {
     }
 
     /** A design for the Neon Sign in a player's main hand, or their off hand. */
@@ -137,7 +137,7 @@ public final class DesignPackets {
         if (design == null || platform == null || !allowed(player, level, anchor, state)) {
             return false;
         }
-        SESSIONS.put(player, new Session(level, anchor, design.width(), design.height()));
+        SESSIONS.put(player, new Session(level, anchor, design));
         platform.sendToPlayer(player, new OpenPlacedSign(design));
         return true;
     }
@@ -169,14 +169,14 @@ public final class DesignPackets {
         boolean anchored = state != null && state.getBlock() instanceof SignBlock && SignBlock.isAnchor(state);
         Design onWall = anchored ? SignBlock.designAt(level, state, anchor) : null;
         if (onWall == null) {
-            return new Edits.AtSign(session.width(), session.height(), null, false, false, false);
+            return new Edits.AtSign(session.opened(), null, false, false, false);
         }
         Direction facing = state.getValue(SignBlock.FACING);
         boolean inReach = player.level() == level && SignCells.cells(onWall.width(), onWall.height()).stream()
             .anyMatch(cell -> Mc.inReach(player, SignBlock.cellPos(anchor, facing, cell)));
         int bytes = SignPlacing.bytesInChunk(level, anchor) - DesignCodecs.bytes(onWall) + DesignCodecs.bytes(sent);
-        return new Edits.AtSign(session.width(), session.height(), onWall, inReach,
-            allowed(player, level, anchor, state), bytes <= SignPlacing.CHUNK_BUDGET);
+        return new Edits.AtSign(session.opened(), onWall, inReach, allowed(player, level, anchor, state),
+            bytes <= SignPlacing.CHUNK_BUDGET);
     }
 
     /**

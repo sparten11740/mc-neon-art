@@ -38,7 +38,8 @@ import net.minecraft.world.phys.Vec3;
  * with both hands empty opens an editing session, and the designer closing, as the packet's handler takes it, saves a
  * changed design into the sign, its cells lit anew. One is ignored, the sign left as it was, with no session open (none
  * opened by a use without sneaking, with something in hand, or by a player who may not build, or the last closed), the
- * sign gone or of another size, the player too far, past the chunk's budget, unchanged, or too soon after the last.
+ * sign gone or changed since it opened (another's edit saved, or another sign hung in its place), the design of another
+ * size, the player too far, past the chunk's budget, unchanged, or too soon after the last.
  */
 final class PlacedEditGameTests {
     private static final int WALL_Z = 5;
@@ -64,6 +65,8 @@ final class PlacedEditGameTests {
         tests.put("a designer closed without a design closes its session", PlacedEditGameTests::closedWithout);
         tests.put("a placed sign's edit from too far is ignored", PlacedEditGameTests::tooFar);
         tests.put("a placed sign's edit for a sign gone is ignored", PlacedEditGameTests::gone);
+        tests.put("a placed sign's edit after another's saved is ignored", PlacedEditGameTests::savedByAnother);
+        tests.put("a placed sign's edit after another sign hung in place is ignored", PlacedEditGameTests::replaced);
         tests.put("a placed sign's edit of another size is ignored", PlacedEditGameTests::resized);
         tests.put("a placed sign's edit past the chunk's budget is ignored", PlacedEditGameTests::pastBudget);
         tests.put("a placed sign's unchanged edit is ignored", PlacedEditGameTests::unchanged);
@@ -175,17 +178,43 @@ final class PlacedEditGameTests {
         helper.succeed();
     }
 
-    /** A design of another size than the sign's; then a sign of another size hung where the session's was. */
-    private static void resized(GameTestHelper helper) {
+    /** Another player's edit saved while this one's designer is open, as the server saves one. */
+    private static void savedByAnother(GameTestHelper helper) {
         BlockPos anchor = hung(helper, LEFT);
         ServerPlayer player = opened(helper, anchor);
-        checkClosed(helper, player, anchor, Design.blank(1, 1).withTube(PINK), Outcome.RESIZED, LEFT);
+        SignBlock.redesign(helper.getLevel(), anchor, RIGHT);
+        checkClosed(helper, player, anchor, BOTH, Outcome.CHANGED, RIGHT);
+        helper.succeed();
+    }
+
+    /** The sign taken down and another hung at its anchor while the designer is open: of its size, then of another. */
+    private static void replaced(GameTestHelper helper) {
+        BlockPos anchor = hung(helper, LEFT);
+        ServerPlayer player = opened(helper, anchor);
+        takenDown(helper, anchor);
+        check(hung(helper, RIGHT).equals(anchor), "the other sign should hang at the same anchor");
+        checkClosed(helper, player, anchor, BOTH, Outcome.CHANGED, RIGHT);
         use(helper, player, anchor, true);
-        helper.getLevel().setBlockAndUpdate(anchor, Blocks.AIR.defaultBlockState());
+        takenDown(helper, anchor);
         Design small = Design.blank(1, 1).withTube(PINK);
         check(hung(helper, small).equals(anchor), "the small sign should hang at the same anchor");
-        checkClosed(helper, player, anchor, BOTH, Outcome.RESIZED, small);
+        checkClosed(helper, player, anchor, BOTH, Outcome.CHANGED, small);
         helper.succeed();
+    }
+
+    /** A design of another size than the sign's. */
+    private static void resized(GameTestHelper helper) {
+        BlockPos anchor = hung(helper, LEFT);
+        checkClosed(helper, opened(helper, anchor), anchor, Design.blank(1, 1).withTube(PINK), Outcome.RESIZED, LEFT);
+        helper.succeed();
+    }
+
+    /** Every cell of the 2×1 sign hung at an anchor taken away. */
+    private static void takenDown(GameTestHelper helper, BlockPos anchor) {
+        for (int col = 0; col < 2; col++) {
+            helper.getLevel().setBlockAndUpdate(SignBlock.cellPos(anchor, Direction.NORTH, new Cell(col, 0)),
+                Blocks.AIR.defaultBlockState());
+        }
     }
 
     /**
