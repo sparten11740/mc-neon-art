@@ -1,6 +1,7 @@
 package dev.neonart.light.rules;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -72,6 +73,26 @@ class DetailLevelsTest {
         assertEquals(0.5F, most.get(0).share(), 1e-4, "two lights, a cell's light between them");
         assertEquals(0.5F, most.get(1).share(), 1e-4);
         assertEquals(1, levels.fitted(1, 0).share(), 1e-4, "one light, the cell's light whole");
+    }
+
+    /**
+     * A level whose merged lights leave a lit cell to the game light stands in for the sign's every cell, each light
+     * by length among them all, so its shares add up to one; a level covering every lit cell keeps its cells' shares: a
+     * board of eight rows of tubes, two a block row, cut to one light a row, then two, then one.
+     */
+    @Test
+    void aLevelLeavingALitCellUncoveredStandsInForTheSignsBox() {
+        List<Tube> rows = new ArrayList<>();
+        for (int row = 0; row < 8; row++) {
+            rows.add(Tube.open(PINK, List.of(Point.sharp(4, 4 + 8 * row), Point.sharp(92, 4 + 8 * row))));
+        }
+        DetailLevels levels = DetailLevels.of(Design.blank(6, 4).withTubes(rows));
+        assertFalse(levels.boxed(8), "every tube's own light");
+        assertFalse(levels.boxed(4), "one light through each block row");
+        assertTrue(levels.boxed(2), "two lights crossing half the rows");
+        assertTrue(levels.boxed(1));
+        assertEquals(1, lights(levels, 2).stream().mapToDouble(Segment::share).sum(), 1e-4, "sharing the box's light");
+        assertEquals(4, lights(levels, 4).stream().mapToDouble(Segment::share).sum(), 1e-4, "each its row's light");
     }
 
     /**

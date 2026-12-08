@@ -51,7 +51,8 @@ the player walks.
   leaves Luminel to drop the farthest signs' lights whole. Luminel 1.0.0-alpha.3 adds a light standing in for a box:
   the billboard's box1 and box2 give every light the sign's cells. That ends the wash: a rows board cut to one light
   reads 103 to 112% of its own (middle: 133 to 160%) and pops by 12 to 16 luma, half of middle's, though less red and
-  dim under the awning (36%). Columns and lettering pop as before (about 24 and 15).
+  dim under the awning (36%). Columns and lettering pop as before (about 24 and 15). A sign's merged lights now take
+  the box wherever they leave a lit cell uncovered, so keeping merging no longer washes out.
 
 ## Tests
 

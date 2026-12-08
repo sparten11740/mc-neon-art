@@ -400,7 +400,7 @@ public final class SignLights {
     /** The blocks a sign of a design anchored at a place, facing a way, takes: its cells, corner to corner. */
     public static BoundingBox cellsOf(BlockPos anchor, Direction facing, Design design) {
         return BoundingBox.fromCorners(anchor,
-            SignBlock.cellPos(anchor, facing, new Cell(design.width() - 1, design.height() - 1)));
+            SignSpace.cellPos(anchor, facing, new Cell(design.width() - 1, design.height() - 1)));
     }
 
     /** A sign's lights at every detail of its levels, placed from its anchor facing its way; none before they land. */
@@ -422,9 +422,10 @@ public final class SignLights {
     private static List<Placed> placedLevel(BlockPos anchor, Direction facing, @Nullable DetailLevels levels,
         int stretches, List<Segment> fitted) {
         List<Placed> placed = new ArrayList<>(stretches);
+        BoundingBox box = levels != null && levels.boxed(stretches) ? cellsOf(anchor, facing, levels.design()) : null;
         for (int stretch = 0; stretch < stretches; stretch++) {
             Segment segment = levels == null ? null : levels.fitted(stretches, stretch);
-            placed.add(segment == null ? null : placed(anchor, facing, segment));
+            placed.add(segment == null ? null : placed(anchor, facing, segment).withBox(box));
             if (segment != null) {
                 fitted.add(segment);
             }

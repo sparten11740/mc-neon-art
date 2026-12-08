@@ -2,6 +2,7 @@ package dev.neonart.light;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Design;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
@@ -122,6 +124,24 @@ class SignLightsTest {
                 .toList();
             assertEquals(placed, cast(cast, stretches), stretches + " stretches");
         }
+    }
+
+    /**
+     * The lights of a level standing in for its sign's every cell are cast with the sign's cells as their box, and the
+     * others with none: a 6×4 board facing south, its cells running east and up from the anchor, cut to two lights.
+     */
+    @Test
+    void aBoxedLevelsLightsStandInForTheSignsCells() {
+        List<Tube> rows = new ArrayList<>();
+        for (int row = 0; row < 8; row++) {
+            rows.add(Tube.open(PINK, List.of(Point.sharp(4, 4 + 8 * row), Point.sharp(92, 4 + 8 * row))));
+        }
+        DetailLevels levels = DetailLevels.of(Design.blank(6, 4).withTubes(rows));
+        SignLights.Cast cast = SignLights.cast(null, ANCHOR, Direction.SOUTH, levels);
+        BoundingBox cells = new BoundingBox(100, 64, -20, 105, 67, -20);
+        assertTrue(levels.boxed(2));
+        assertEquals(List.of(cells, cells), cast(cast, 2).stream().map(Placed::box).toList(), "the sign's cells");
+        cast(cast, SignDetail.MOST).forEach(light -> assertNull(light.box(), "every tube's own light, none"));
     }
 
     // The lights a cast gives at so many stretches, stretch by stretch, the empty ones left out.

@@ -39,6 +39,14 @@ public final class StandInShares {
     }
 
     /**
+     * Whether lights leave none of a design's lit cells to the game light: each crossed by one of them at least, as
+     * Luminel counts a light's blocks ({@link #crosses}).
+     */
+    public static boolean coverEveryLitCell(Design design, List<Segment> lights) {
+        return SignCells.lit(design).stream().allMatch(cell -> lights.stream().anyMatch(light -> crosses(light, cell)));
+    }
+
+    /**
      * Lights each standing in for every lit cell of their sign, as a light given its sign's box does, each with its
      * share by length of the light of them all, so every cell's lights add up to its light; alike where none has a
      * length.

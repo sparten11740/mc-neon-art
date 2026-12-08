@@ -19,17 +19,22 @@ import javax.annotation.Nullable;
  * cutting across what lies between, which nearest pairing keeps short; it keeps the color, effect and rank of its
  * longer part, and its reach and brightness are a part's, never wider. Each level's lights take their shares of the
  * game light of the cells they cross afresh ({@link StandInShares}), so a sign stands in for its own game light as one
- * light of its level does at every detail.
+ * light of its level does at every detail; a level whose lights leave a lit cell to the game light, as merged lights
+ * cutting across a board may, stands in for the sign's every cell instead, its box, each light by length.
  */
 public final class DetailLevels {
+    private final Design design;
     private final List<List<Segment>> levels;
+    private final List<Boolean> boxed;
 
     /** A part of the tree: a light, none for an empty stretch, and the two it was merged from, none for a leaf. */
     private record Node(@Nullable Segment light, List<Node> parts) {
     }
 
-    private DetailLevels(List<List<Segment>> levels) {
+    private DetailLevels(Design design, List<List<Segment>> levels, List<Boolean> boxed) {
+        this.design = design;
         this.levels = levels;
+        this.boxed = boxed;
     }
 
     /** A design's lights at every detail, from its own fit. */
@@ -47,15 +52,32 @@ public final class DetailLevels {
             nodes = paired(nodes);
         }
         List<List<Segment>> levels = new ArrayList<>();
+        List<Boolean> boxed = new ArrayList<>();
         List<Node> level = nodes;
         while (true) {
-            levels.add(0, shared(design, level));
+            List<Segment> lights = level.stream().map(Node::light).filter(Objects::nonNull).toList();
+            boolean box = !StandInShares.coverEveryLitCell(design, lights);
+            levels.add(0, inPlace(level, box ? StandInShares.boxed(lights) : StandInShares.shared(design, lights)));
+            boxed.add(0, box);
             if (level.get(0).parts().isEmpty()) {
                 break;
             }
             level = level.stream().flatMap(node -> node.parts().stream()).toList();
         }
-        return new DetailLevels(List.copyOf(levels));
+        return new DetailLevels(design, List.copyOf(levels), List.copyOf(boxed));
+    }
+
+    /** The design the levels are of. */
+    public Design design() {
+        return design;
+    }
+
+    /**
+     * Whether the lights of so many stretches, 8, 4, 2 or 1, stand in for the sign's every cell, its box, as they
+     * leave a lit cell to the game light otherwise; their shares then by length among them all.
+     */
+    public boolean boxed(int stretches) {
+        return boxed.get(Integer.numberOfTrailingZeros(SignDetail.MOST / stretches));
     }
 
     /**
@@ -67,10 +89,8 @@ public final class DetailLevels {
         return levels.get(level).get(stretch);
     }
 
-    // The lights of a level, each sharing its cells' game light with the others of the level, in order, none kept none.
-    private static List<Segment> shared(Design design, List<Node> level) {
-        List<Segment> lights = level.stream().map(Node::light).filter(Objects::nonNull).toList();
-        List<Segment> shares = StandInShares.shared(design, lights);
+    // The lights of a level with their shares, in its stretches' order, none kept none.
+    private static List<Segment> inPlace(List<Node> level, List<Segment> shares) {
         List<Segment> placed = new ArrayList<>(level.size());
         int next = 0;
         for (Node node : level) {
