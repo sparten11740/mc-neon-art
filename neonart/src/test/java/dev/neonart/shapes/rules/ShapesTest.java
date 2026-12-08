@@ -152,6 +152,14 @@ class ShapesTest {
     }
 
     @Test
+    void aShapeCenteredIsAsLargeAsFitsAtItsProportionsInTheMiddle() {
+        assertEquals(new Box(0, 16, 16, 0), Shapes.centered(Shape.HEART, 16, 16), "a square shape, the whole grid");
+        assertEquals(new Box(0, 10, 16, 5), Shapes.centered(Shape.BANNER, 16, 16), "a wide one, nearer the bottom");
+        assertEquals(new Box(1, 16, 15, 0), Shapes.centered(Shape.COCKTAIL_GLASS, 16, 16), "a tall one, 14 across");
+        assertEquals(new Box(8, 16, 24, 0), Shapes.centered(Shape.HEART, 32, 16), "in the middle of a wide grid");
+    }
+
+    @Test
     void shiftsBoxKeepsTheShapesProportionsWithinTheGrid() {
         assertEquals(new Box(0, 0, 12, 12), Shapes.proportioned(Shape.HEART, 0, 0, 12, 4, 128, 96),
             "as wide as the drag went across");

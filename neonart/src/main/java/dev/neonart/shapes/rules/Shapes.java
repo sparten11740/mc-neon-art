@@ -72,6 +72,19 @@ public final class Shapes {
             toY < fromY ? fromY - boxUp : fromY + boxUp);
     }
 
+    /**
+     * The box a shape fills in a grid so many pixels across and up, as a picture of it does: at the shape's own
+     * proportions, as large as fits, in the middle, a pixel nearer the bottom left where the room left is odd.
+     */
+    public static Box centered(Shape shape, int across, int up) {
+        double aspect = (double) shape.width() / shape.height();
+        int boxAcross = (int) Math.round(Math.min(across, up * aspect));
+        int boxUp = (int) Math.round(Math.min(up, across / aspect));
+        int left = (across - boxAcross) / 2;
+        int bottom = (up - boxUp) / 2;
+        return new Box(left, bottom + boxUp, left + boxAcross, bottom);
+    }
+
     // A key point's place in the box: scaled, snapped, then mirrored or turned over as the drag went.
     private static Point placed(Shape shape, Box box, Shape.Key key) {
         int x = scaled(key.x(), shape.width(), box.left(), box.right());
