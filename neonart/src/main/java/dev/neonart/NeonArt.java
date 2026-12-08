@@ -1,5 +1,6 @@
 package dev.neonart;
 
+import dev.neonart.net.DesignPackets;
 import dev.neonart.sign.Signs;
 import javax.annotation.Nullable;
 import org.slf4j.Logger;
@@ -30,6 +31,7 @@ public final class NeonArt {
      */
     public static void init(Platform platform) {
         Signs.register(platform);
+        DesignPackets.register(platform);
         loadedOn = platform.name();
         LOG.info("Neon Art loaded on {}", platform.name());
     }

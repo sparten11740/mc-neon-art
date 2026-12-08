@@ -1,5 +1,6 @@
 package dev.neonart.gametest;
 
+import dev.neonart.net.DesignPackets;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -27,13 +28,20 @@ final class GameTestKit {
     private GameTestKit() {
     }
 
+    /** Fails saying why, where something that should hold does not. */
+    static void check(boolean holds, String why) {
+        if (!holds) {
+            throw new IllegalStateException(why);
+        }
+    }
+
     /** Where on the site the make-believe player stands as each test takes it: before the middle, facing south. */
     static final Vec3 STANDS_AT = new Vec3(4.5, 1, 1.5);
 
     /**
      * The loader's make-believe player on the test's level, in a game mode, carrying nothing, as it stood before any
-     * test: the loader keeps one for each level, so where the test before left it, crouching, under an effect or with
-     * another slot selected, is put right.
+     * test: the loader keeps one for each level, so where the test before left it, crouching, under an effect, with
+     * another slot selected or just after an edit of a held sign, is put right.
      */
     static ServerPlayer player(GameTestHelper helper, GameType mode) {
         ServerPlayer player = serverPlayers.apply(helper.getLevel());
@@ -41,6 +49,7 @@ final class GameTestKit {
         player.getInventory().clearContent();
         player.setShiftKeyDown(false);
         player.removeAllEffects();
+        DesignPackets.forget(player);
         Vec3 at = helper.absoluteVec(STANDS_AT);
         //? if >1.21.1 {
         /*player.snapTo(at.x, at.y, at.z, 0, 0);
