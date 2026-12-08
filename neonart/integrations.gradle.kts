@@ -42,6 +42,23 @@ if (luminelNode && luminelApiHere && luminelTestKitHere) {
     the<SourceSetContainer>().named("test") { java.exclude("dev/neonart/compat/luminel/**") }
 }
 
+// Blockpilot, which plays the development client in the play tests (tools/playtest.mjs), takes commands other mods add
+// through its API jar, dev.blockpilot:blockpilot-api, which holds nothing of Minecraft's or a loader's and is in no
+// public repository: compat/blockpilot adds Neon Art's (neonart:halos, what the eye cannot tell from a frame), compiled
+// against it from the local Maven repository, where `./gradlew :blockpilot-api:publishToMavenLocal` in Blockpilot's
+// repository puts it, and left out without it there, as on CI. Entered only where Blockpilot is loaded.
+val blockpilotApiVersion = parent!!.property("blockpilot_api_version").toString()
+if (file("$mavenLocalRepository/dev/blockpilot/blockpilot-api/$blockpilotApiVersion").isDirectory) {
+    repositories {
+        mavenLocal {
+            content { includeGroup("dev.blockpilot") }
+        }
+    }
+    dependencies { add("compileOnly", "dev.blockpilot:blockpilot-api:$blockpilotApiVersion") }
+} else {
+    the<SourceSetContainer>().named("main") { java.exclude("dev/neonart/compat/blockpilot/**") }
+}
+
 // Other mods to run beside Neon Art in a node's development runs for a while: Sodium and Iris for a look under
 // shaders, say, or Luminel's jar for the node, built locally, for its integration's play test.
 // -Pneonart.runMods=<Modrinth project>:<version> or <a jar's whole path>,... (tools/playtest.mjs --mods) names them;

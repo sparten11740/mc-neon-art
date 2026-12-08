@@ -23,7 +23,9 @@ if (blockpilotVersion != null) {
                     metadataSources { artifact() }
                 }
             }
-            filter { includeGroup("dev.blockpilot") }
+            // Blockpilot's own jar alone: its API, which compat/blockpilot compiles against, comes from the local Maven
+            // repository (integrations.gradle.kts).
+            filter { includeModule("dev.blockpilot", "blockpilot") }
         }
     }
 }
