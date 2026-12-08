@@ -437,8 +437,16 @@ public final class SignLights {
     // place.
     private static SignDetail<Placed> detail(SignBlockEntity sign) {
         Lamps lamps = new Lamps(sign);
-        int step = Math.floorMod(Long.hashCode(sign.getBlockPos().asLong()), HOLD_STEPS);
         int stretches = renderer.maxLights() < FEW_LIGHTS ? SignDetail.MOST / 2 : SignDetail.MOST;
-        return new SignDetail<>(lamps, lamps, FIRST_HOLD + HOLD_STEP * step, stretches);
+        return new SignDetail<>(lamps, lamps, firstHold(sign.getBlockPos()), stretches);
+    }
+
+    /**
+     * A sign's first hold, 40, 50, 60 or 70 ticks, mixed from its place, so signs in a row probe apart at any spacing
+     * along any axis: a block's packed place keeps only its height and z's sign in its low bits, so they alone set a
+     * hold taken from them.
+     */
+    static int firstHold(BlockPos place) {
+        return FIRST_HOLD + HOLD_STEP * Math.floorMod(Effects.seed(place.asLong(), 0), HOLD_STEPS);
     }
 }

@@ -15,7 +15,9 @@ import dev.neonart.light.rules.LightFit.Segment;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.sign.Signs;
 import dev.neonart.tube.rules.TubeMesh;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
@@ -75,6 +77,26 @@ class SignLightsTest {
         Placed pulses = SignLights.placed(ANCHOR, Direction.SOUTH, pulsing);
         assertEquals(pulsing.stretch().brightness(31, place), SignLights.lit(pulses, pulsing, 30, place).intensity(),
             "eased toward how it is a tick on");
+    }
+
+    /** Signs in a row along any axis, at any spacing up to eight blocks, take at least three first holds of four. */
+    @Test
+    void signsInARowProbeApart() {
+        for (Direction along : Direction.values()) {
+            for (int spacing = 1; spacing <= 8; spacing++) {
+                Set<Integer> holds = holdsInARow(along, spacing);
+                assertTrue(holds.size() >= 3, along + " every " + spacing + ": " + holds);
+            }
+        }
+    }
+
+    // The first holds of eight signs in a row from the anchor, so many blocks apart along a direction.
+    private static Set<Integer> holdsInARow(Direction along, int spacing) {
+        Set<Integer> holds = new HashSet<>();
+        for (int sign = 0; sign < 8; sign++) {
+            holds.add(SignLights.firstHold(ANCHOR.relative(along, spacing * sign)));
+        }
+        return holds;
     }
 
     /** Facing any way, a sign's light lies where SignSpace puts its tube and faces the way the sign does. */
