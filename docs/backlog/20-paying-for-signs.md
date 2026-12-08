@@ -17,8 +17,9 @@ and a game rule makes signs free for a server.
 
 - [ ] The server works out the bill from the design it receives, never the client's figure, and takes it all or
   nothing.
-- [ ] A held blank sign pays its design's bill; a placed sign's edit pays what the edit adds; a saved design (F12)
-  put on a blank sign pays in full.
+- [ ] A blank sign pays its design's bill in full, a saved design (F12) put on one too. Any sign carrying a design,
+  held (taken down, or copied) or placed, pays and is given back its bill after less its bill before (F19), the
+  design before read on the server, from the held item or the block entity (F17), never from the client.
 - [ ] An edit gives back what it takes away, however the sign was hung, into the inventory, dropped at the
   player's feet where it is full. In creative or with the game rule, nothing changes hands.
 - [ ] Refused with what is missing; nothing taken, the design unchanged.

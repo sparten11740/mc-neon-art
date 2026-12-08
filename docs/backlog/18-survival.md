@@ -16,12 +16,12 @@ designer as it is drawn and taken from the inventory as Done saves.
 
 - Size: the blank sign held covers the first block; each block more costs a copper ingot.
 - Tubes: a glass pane for each block of tube, all of a sign's tubes together, rounded up, whatever their thickness.
-- Colors: a dye for each color used, the dye nearest it.
+- Colors: one of each dye the colors used are nearest; two colors nearest the same dye cost one.
 - Board: a black concrete for each block it covers.
 - Effects: a redstone dust for each tube that is not steady.
 - Anything may be drawn: the bill names what is missing, and Done waits until the player carries it.
 - An edit (F17) pays for what it adds and gives back what it takes away, however the sign was hung; changed by Jan
-  the same day. A sign taken down drops with its design, nothing lost. A saved design (F12) put on a blank sign pays
+  the same day. Both are the design's whole bill after less its bill before (F19). A sign taken down drops with its design, nothing lost. A saved design (F12) put on a blank sign pays
   in full.
 - Creative is free, and a game rule turns the costs off for a server. Every cost is checked on the server.
 
