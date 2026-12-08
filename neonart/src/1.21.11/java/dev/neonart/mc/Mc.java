@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -54,8 +55,8 @@ public final class Mc {
         return player.isWithinBlockInteractionRange(pos, 1.0);
     }
 
-    /** The server's tick count, which counts on while /tick freeze stops the levels'. */
-    public static long serverTicks(ServerPlayer player) {
-        return player.level().getServer().getTickCount();
+    /** The server a player plays on. */
+    public static MinecraftServer server(ServerPlayer player) {
+        return player.level().getServer();
     }
 }

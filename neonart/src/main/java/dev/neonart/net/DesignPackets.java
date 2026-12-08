@@ -19,6 +19,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -36,14 +37,15 @@ public final class DesignPackets {
     // Each player's last saved edit, by the server's tick, which counts on while /tick freeze stops the levels'.
     private static final Map<ServerPlayer, Long> LAST_SAVED = new WeakHashMap<>();
     // Each player's open editing session: closed as their designer closes, as a new one opens, or as they leave, a
-    // player coming back being another ServerPlayer.
+    // player coming back being another ServerPlayer. A session keeps its level's dimension, not the level, so one left
+    // by a player who dropped holds no stopped world.
     private static final Map<ServerPlayer, Session> SESSIONS = new WeakHashMap<>();
     // The platform the packets were registered through, which sends the client theirs and asks the loader's checks.
     @Nullable
     private static Platform platform;
 
-    /** A placed sign a player's designer is open on: the level it hangs in, its anchor, and the design it opened on. */
-    private record Session(Level level, BlockPos anchor, Design opened) {
+    /** A placed sign a player's designer is open on: the dimension it hangs in, its anchor, the design it opened on. */
+    private record Session(ResourceKey<Level> dimension, BlockPos anchor, Design opened) {
     }
 
     /** A design for the Neon Sign in a player's main hand, or their off hand. */
@@ -116,7 +118,8 @@ public final class DesignPackets {
     /** Saves a design sent into the sign in the player's hand, where {@link Edits} takes it; what became of it. */
     public static Edits.Outcome editHeldSign(EditHeldSign edit, ServerPlayer player) {
         ItemStack stack = player.getItemInHand(edit.hand());
-        long now = Mc.serverTicks(player);
+        // The server's tick, which counts on while /tick freeze stops the levels'.
+        long now = Mc.server(player).getTickCount();
         Edits.Outcome outcome = Edits.held(stack.is(Signs.item()), stack.get(Signs.designComponent()), edit.design(),
             now, LAST_SAVED.get(player));
         if (outcome == Edits.Outcome.SAVED) {
@@ -137,7 +140,7 @@ public final class DesignPackets {
         if (design == null || platform == null || !allowed(player, level, anchor, state)) {
             return false;
         }
-        SESSIONS.put(player, new Session(level, anchor, design));
+        SESSIONS.put(player, new Session(level.dimension(), anchor, design));
         platform.sendToPlayer(player, new OpenPlacedSign(design));
         return true;
     }
@@ -152,20 +155,21 @@ public final class DesignPackets {
             return session == null ? Edits.Outcome.NO_SESSION : Edits.Outcome.UNCHANGED;
         }
         Design sent = edit.design().get();
-        long now = Mc.serverTicks(player);
-        Edits.Outcome outcome = Edits.placed(atSign(player, session, sent), sent, now, LAST_SAVED.get(player));
+        // The server's tick, which counts on while /tick freeze stops the levels'.
+        long now = Mc.server(player).getTickCount();
+        Level level = Mc.server(player).getLevel(session.dimension());
+        Edits.Outcome outcome = Edits.placed(atSign(player, level, session, sent), sent, now, LAST_SAVED.get(player));
         if (outcome == Edits.Outcome.SAVED) {
-            SignBlock.redesign(session.level(), session.anchor(), sent);
+            SignBlock.redesign(level, session.anchor(), sent);
             LAST_SAVED.put(player, now);
         }
         return outcome;
     }
 
-    // What the server finds of a session's sign as a design for it arrives.
-    private static Edits.AtSign atSign(ServerPlayer player, Session session, Design sent) {
-        Level level = session.level();
+    // What the server finds of a session's sign in its level, none where that is not loaded, as a design arrives.
+    private static Edits.AtSign atSign(ServerPlayer player, @Nullable Level level, Session session, Design sent) {
         BlockPos anchor = session.anchor();
-        BlockState state = level.isLoaded(anchor) ? level.getBlockState(anchor) : null;
+        BlockState state = level != null && level.isLoaded(anchor) ? level.getBlockState(anchor) : null;
         boolean anchored = state != null && state.getBlock() instanceof SignBlock && SignBlock.isAnchor(state);
         Design onWall = anchored ? SignBlock.designAt(level, state, anchor) : null;
         if (onWall == null) {
