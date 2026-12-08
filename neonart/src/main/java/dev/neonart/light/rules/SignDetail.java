@@ -13,6 +13,9 @@ import javax.annotation.Nullable;
  * and with it that part's place, so the light shown stays and the rest fade out); a quiet hold, 40 to 70 ticks set
  * apart for signs side by side, probes it back up by halves, and a probe that loses merges back and doubles the hold,
  * up to 640. Changes come at least 30 ticks apart, past the second in which a light moving twice stands in for nothing.
+ * Where a merged light looks as its first part does (DetailLevels puts the longer first), a split keeps each key's
+ * look, and so does a merge but where the second part was shown more: its key then takes the merged light's look, a
+ * color eased or an effect changed under a kept key.
  * Reviewed by Luminel's panel against its 1.1 API; the light group is a stand-in here, so the rule reaches no Luminel
  * class.
  */

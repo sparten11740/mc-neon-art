@@ -74,6 +74,29 @@ class DetailLevelsTest {
         assertEquals(1, levels.fitted(1, 0).share(), 1e-4, "one light, the cell's light whole");
     }
 
+    /**
+     * Each merged pair puts its longer part first, so splitting it leaves its key on the light that looks as it did:
+     * two short tubes paired first and two long ones after, the long pair comes first at 2.
+     */
+    @Test
+    void theLongerPartOfAPairComesFirst() {
+        Design design = Design.blank(6, 1).withTubes(List.of(
+            Tube.open(PINK, List.of(Point.sharp(2, 4), Point.sharp(40, 4))),
+            Tube.open(BLUE, List.of(Point.sharp(2, 12), Point.sharp(40, 12))),
+            Tube.open(GREEN, List.of(Point.sharp(80, 6), Point.sharp(84, 6))),
+            Tube.open(WHITE, List.of(Point.sharp(80, 8), Point.sharp(84, 8)))));
+        List<Design> designs = new ArrayList<>(ExampleDesigns.ALL);
+        designs.add(stripes(12));
+        designs.add(design);
+        for (Design each : designs) {
+            DetailLevels levels = DetailLevels.of(each);
+            for (int stretches = 4; stretches >= 1; stretches /= 2) {
+                assertLongerFirst(levels, stretches);
+            }
+        }
+        assertEquals(PINK, DetailLevels.of(design).fitted(2, 0).color(), "the long pair first");
+    }
+
     /** A merged light keeps the color and effect of its longer part. */
     @Test
     void aMergedLightKeepsItsLongerPartsColor() {
@@ -112,6 +135,17 @@ class DetailLevelsTest {
             Segment second = levels.fitted(2 * stretches, 2 * stretch + 1);
             assertEquals(first == null && second == null, merged == null, stretches + " stretches");
             assertTrue(merged == null || endsAmong(merged, first, second), merged + " from " + first + " and "
+                + second);
+        }
+    }
+
+    // Each light of so many merged from two lights has its longer part first.
+    private static void assertLongerFirst(DetailLevels levels, int stretches) {
+        for (int stretch = 0; stretch < stretches; stretch++) {
+            Segment first = levels.fitted(2 * stretches, 2 * stretch);
+            Segment second = levels.fitted(2 * stretches, 2 * stretch + 1);
+            assertTrue(first != null || second == null, "a light before an empty stretch");
+            assertTrue(first == null || second == null || first.length() >= second.length(), first + " before "
                 + second);
         }
     }

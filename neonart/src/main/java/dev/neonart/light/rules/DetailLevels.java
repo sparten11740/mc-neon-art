@@ -15,11 +15,11 @@ import javax.annotation.Nullable;
  * A design's lights at each detail its sign steps through under the cap ({@link SignDetail}): 8, 4, 2 and 1. The 8 are
  * the design's own fit ({@link LightFit}), as many as it has, and each coarser level pairs the nearest lights of the
  * one before, once for the design, so stretch k of n lights is exactly stretches 2k and 2k + 1 of 2n, as the detail
- * merges and splits them. A merged light runs between the farthest ends of its pair, cutting across what lies between,
- * which nearest pairing keeps short; it keeps the color, effect and rank of its longer part, and its reach and
- * brightness are a part's, never wider. Each level's lights take their shares of the game light of the cells they cross
- * afresh ({@link StandInShares}), so a sign stands in for its own game light as one light of its level does at every
- * detail.
+ * merges and splits them, the longer of a pair first. A merged light runs between the farthest ends of its pair,
+ * cutting across what lies between, which nearest pairing keeps short; it keeps the color, effect and rank of its
+ * longer part, and its reach and brightness are a part's, never wider. Each level's lights take their shares of the
+ * game light of the cells they cross afresh ({@link StandInShares}), so a sign stands in for its own game light as one
+ * light of its level does at every detail.
  */
 public final class DetailLevels {
     private final List<List<Segment>> levels;
@@ -90,7 +90,7 @@ public final class DetailLevels {
             int[] nearest = nearest(lights, taken);
             taken[nearest[0]] = true;
             taken[nearest[1]] = true;
-            paired.add(pair(lights.get(nearest[0]), lights.get(nearest[1])));
+            paired.add(longerFirst(lights.get(nearest[0]), lights.get(nearest[1])));
         }
         for (int light = 0; light < lights.size(); light++) {
             if (!taken[light]) {
@@ -106,6 +106,12 @@ public final class DetailLevels {
     // Two nodes as one, their lights merged.
     private static Node pair(Node first, Node second) {
         return new Node(merged(first.light(), second.light()), List.of(first, second));
+    }
+
+    // Two lights as one, the longer first: the merged light looks as its longer part does, so the detail's splitting
+    // it, which leaves its key on the first, keeps the key's look.
+    private static Node longerFirst(Node one, Node other) {
+        return one.light().length() >= other.light().length() ? pair(one, other) : pair(other, one);
     }
 
     // The two lights not yet taken lying nearest each other, by their places, first by place.
