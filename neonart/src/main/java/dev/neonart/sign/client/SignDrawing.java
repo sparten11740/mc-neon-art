@@ -1,6 +1,7 @@
 package dev.neonart.sign.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.light.client.OverLight;
 import dev.neonart.light.client.SignHalos;
@@ -70,11 +71,14 @@ public final class SignDrawing {
     private SignDrawing() {
     }
 
-    /** The light the world gives each of a sign's cells; full brightness, as one cell, for one in no level or blank. */
+    /**
+     * The light the world gives each of a sign's cells, for its board; full brightness, as one cell, for a sign in no
+     * level, blank, or with no board to light, read for nothing.
+     */
     public static CellLights cellLights(SignBlockEntity sign) {
         Design design = sign.design();
         Level level = sign.getLevel();
-        if (design == null || level == null) {
+        if (design == null || level == null || design.backing() != Backing.BOARD) {
             return CellLights.all(1, 1, LightTexture.FULL_BRIGHT);
         }
         Direction right = SignBlock.right(sign.getBlockState().getValue(SignBlock.FACING));
