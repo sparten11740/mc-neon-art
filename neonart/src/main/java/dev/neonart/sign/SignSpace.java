@@ -1,5 +1,6 @@
 package dev.neonart.sign;
 
+import dev.neonart.sign.rules.SignCells.Cell;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
@@ -13,6 +14,16 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class SignSpace {
     private SignSpace() {
+    }
+
+    /** To the viewer's right, seen from the front of a sign facing one way: its space's x in the world. */
+    public static Direction right(Direction facing) {
+        return facing.getCounterClockWise();
+    }
+
+    /** Where a sign's cell is, from its anchor: its column to the sign's right, its row up. */
+    public static BlockPos cellPos(BlockPos anchor, Direction facing, Cell cell) {
+        return anchor.relative(right(facing), cell.col()).above(cell.row());
     }
 
     /** The turn about the vertical, in radians, counterclockwise seen from above, that takes south to a facing. */

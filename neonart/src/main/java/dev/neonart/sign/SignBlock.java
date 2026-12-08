@@ -98,9 +98,9 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
         builder.add(FACING, COL, ROW, RIGHT, UP, LIT, ON, WATERLOGGED);
     }
 
-    /** To the viewer's right, seen from the front of a sign facing one way. */
+    /** To the viewer's right, seen from the front of a sign facing one way ({@link SignSpace#right}). */
     public static Direction right(Direction facing) {
-        return facing.getCounterClockWise();
+        return SignSpace.right(facing);
     }
 
     /** A cell's place in its sign. */
@@ -113,9 +113,9 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
         return state.getValue(COL) == 0 && state.getValue(ROW) == 0;
     }
 
-    /** Where a sign's cell is, from its anchor. */
+    /** Where a sign's cell is, from its anchor ({@link SignSpace#cellPos}). */
     public static BlockPos cellPos(BlockPos anchor, Direction facing, Cell cell) {
-        return anchor.relative(right(facing), cell.col()).above(cell.row());
+        return SignSpace.cellPos(anchor, facing, cell);
     }
 
     /** Where a cell's anchor is. */
