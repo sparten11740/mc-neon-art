@@ -176,6 +176,7 @@ public final class SignLights {
             renderer.cast(sign, level, lit);
         } else if (was != null && !was.lights().isEmpty()) {
             // Its tubes all taken away: what it cast let go, once.
+            LIT.remove(sign);
             renderer.gone(sign);
         }
     }
