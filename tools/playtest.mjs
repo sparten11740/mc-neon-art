@@ -267,11 +267,11 @@ const PINK_BOTTOM = {
  * A sign carrying a design, as a command names the item: the design written out as its component, each tube's points
  * a list of ints, as the `[I;` of an int array would end a Blockpilot command at its `;`.
  */
-function signOf({ width, height, backing, tubes }) {
+function signOf({ width, height, backing, switching, tubes }) {
   const tube = ({ points, closed, color, effect }) =>
     `{points:[${points.map(packed).join(",")}],closed:${closed},color:${color}${effect ? `,effect:"${effect}"` : ""}}`;
   return `${SIGN}[${MOD_ID}:design={width:${width},height:${height},backing:"${backing}",`
-    + `tubes:[${tubes.map(tube).join(",")}]}]`;
+    + `${switching ? `switching:"${switching}",` : ""}tubes:[${tubes.map(tube).join(",")}]}]`;
 }
 
 /** How many items matching an item predicate a command's target holds in its slots, as `execute if items` counts. */
@@ -1785,6 +1785,68 @@ function checkEffectsLit(node) {
     + `light ${off.lights || "none"}`);
 }
 
+// A pink bar two blocks across, always on, and F11's night sign: the same bar set off while powered, so a daylight
+// sensor beside it lights it only by night.
+const DAY_BAR = {
+  width: 2, height: 1, backing: "none", tubes: [{ points: [[4, 8], [28, 8]], closed: false, color: PINK }],
+};
+const NIGHT_BAR = { ...DAY_BAR, switching: "off_while_powered" };
+
+// A night sign (off while powered) hung on a white wall beside a daylight sensor, an always-on bar beside it out of
+// the sensor's reach, across a day (F11): at noon, the sensor powered, the night sign is switched off, its cells (on
+// the server) and this client agreeing, its tube dull glass beside the other's (at most 0.6 as bright, read on the
+// tubes' axis), and it casts no light; at midnight it is on again, lit as the other is (at least 0.8 as bright, as
+// Luminel on 1.21.1 draws one of two like bars brighter than the other, whichever switched), and casts its lights
+// again. The lights are told only with a light renderer, which casts them. Each time read 60 ticks after it
+// is set, as a daylight sensor looks at the sky once a second; screenshotted at both.
+function checkRedstone(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 192;
+  must(node, `server fill ${x - 6} ${y} ${row} ${x + 7} ${y + 4} ${row} minecraft:white_concrete; `
+    + `server fill ${x - 6} ${y - 1} ${row + 1} ${x + 7} ${y - 1} ${row + 9} minecraft:white_concrete; `
+    + "server weather clear");
+  hangSquare(node, NIGHT_BAR, x - 3, y + 1, row);
+  hangSquare(node, DAY_BAR, x + 2, y + 1, row);
+  must(node, `server setblock ${x - 4} ${y + 1} ${row + 1} minecraft:daylight_detector`);
+  const noon = nightSignAt(node, x, y, row, "noon");
+  const midnight = nightSignAt(node, x, y, row, "midnight");
+  must(node, "camera reset");
+  send(node, "?server time set noon");
+  const told = (at) => `server ${at.server ? "on" : "off"}, client ${at.night.on ? "on" : "off"}, `
+    + `${Math.round(at.lumas.night)} luma against ${Math.round(at.lumas.day)}, lights "${at.night.lights}" against `
+    + `"${at.day.lights}"`;
+  const casts = noon.day.lights !== "";
+  expect(noon.server === false && noon.night.on === false && noon.day.on === true
+    && noon.lumas.night <= noon.lumas.day * 0.6 && noon.night.lights === "",
+    "a sign set off while powered beside a daylight sensor is switched off by day, dull and casting no light",
+    told(noon));
+  expect(midnight.server === true && midnight.night.on === true
+    && midnight.lumas.night >= midnight.lumas.day * 0.8
+    && (!casts || midnight.night.lights !== ""),
+    `at midnight it is switched on, lit as an always-on sign is${casts ? ", casting its lights again" : ""}`,
+    told(midnight));
+}
+
+/**
+ * The night sign and the always-on one at a time of day, 60 ticks after it is set: whether the night sign's anchor is
+ * on as the server has it, both signs as neonart:glow tells them, and how bright each looks from in front;
+ * screenshotted.
+ */
+function nightSignAt(node, x, y, row, time) {
+  // From 26.1 on, setting the clock to the time it already shows is refused.
+  send(node, `?server time set ${time}`);
+  must(node, `server tp @p ${x + 0.5} ${y} ${row + 10.5} 180 0; `
+    + `camera at ${x + 0.5},${y + 2},${row + 8} look ${x + 0.5},${y + 2},${row + 1}; wait 60t`);
+  const [onServer] = send(node, `?server execute if block ${x - 3} ${y + 1} ${row + 1} ${MOD_ID}:neon_sign[on=true]`);
+  const bar = (anchor) => `@${onSign(anchor + 1, y, row, 16, 8, 1.5)}`;
+  const seen = must(node, `pixels night=${bar(x - 3)} day=${bar(x + 2)} r=0.04`);
+  screenshot(node, `redstone-${time}`);
+  return {
+    server: onServer.ok !== false, night: glow(node, x - 3, y + 1, row + 1), day: glow(node, x + 2, y + 1, row + 1),
+    lumas: { night: seen.night.luma, day: seen.day.luma },
+  };
+}
+
 const CHECKS = {
   loads: { run: checkLoads, smoke: true, about: "the game starts with Neon Art loaded on the node's loader" },
   "in-world": { run: checkInWorld, smoke: true, about: "a fresh flat world is made and joined" },
@@ -1801,6 +1863,8 @@ const CHECKS = {
   "sign-edit": { run: checkSignEdit, about: "a hung sign sneak-used opens the designer, recolored, saved on the wall" },
   shapes: { run: checkShapes, about: "the shapes panel; every frame and three symbols placed and recolored" },
   lettering: { run: checkLettering, about: "the text tool; OPEN and a two-line name set, previewed and refused" },
+  redstone: { run: checkRedstone,
+    about: "a sign set off while powered by a daylight sensor is dark by day and lit by night" },
   "sign-edge": { run: checkSignEdge, needs: "luminel",
     about: "with Luminel, a tube along the edge between a sign's rows stands in for both" },
   effects: { run: checkEffects, about: "each tube's effect drawn by the game's clock, its buzz, and in the designer" },
