@@ -23,6 +23,7 @@ import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
 import dev.neonart.sign.Signs;
 import dev.neonart.sign.client.SignDrawing;
+import dev.neonart.sign.client.SignMeshes;
 import dev.neonart.tube.rules.TubePath;
 import java.util.Arrays;
 import java.util.Locale;
@@ -65,7 +66,10 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("crowded", "signs whose halos found no room, drawing their glow in the pass"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("meshes", (context, args) -> meshes())
             .help("what the signs' meshes have cost the frames so far")
-            .field("quads", "the board and tube quads drawn in the frames' passes since the client started"));
+            .field("quads", "the board and tube quads drawn in the frames' passes since the client started")
+            .field("held", "the signs' meshes held now")
+            .field("bytes", "the bytes those meshes take")
+            .field("coarse", "how many of them are built coarser, for the cap on the meshes' bytes"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("designer", (context, args) -> designer())
             .help("where the open designer's grid and palette lie, GUI-scaled, and what its editor holds")
             .field("open", "whether the designer is open")
@@ -261,7 +265,9 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     }
 
     private static Result meshes() {
-        return Result.ok(new Fields().put("quads", SignDrawing.quadsDrawn()));
+        SignMeshes.Holding holding = SignMeshes.holding();
+        return Result.ok(new Fields().put("quads", SignDrawing.quadsDrawn()).put("held", holding.meshes())
+            .put("bytes", holding.bytes()).put("coarse", holding.coarse()));
     }
 
     private static Result halos() {

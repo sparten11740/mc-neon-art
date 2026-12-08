@@ -1409,19 +1409,21 @@ function checkSignDetail(node) {
 
 /**
  * What a street costs the frames over five seconds: frames a second and the slowest 1%, frame and GPU time, the signs'
- * drawing a frame and ticking a tick, and their board and tube quads drawn a frame.
+ * drawing a frame and ticking a tick, their board and tube quads drawn a frame, and the meshes held then.
  */
 function streetCost(node) {
-  const quads = () => send(node, "?neonart:meshes")[0].quads;
-  const before = quads();
+  const meshes = () => send(node, "?neonart:meshes")[0];
+  const before = meshes().quads;
   const { client } = must(node, "perf 5s sign-detail").summary;
-  const drawn = (quads() - before) / Math.max(1, client.frames);
+  const after = meshes();
+  const drawn = (after.quads - before) / Math.max(1, client.frames);
   const signs = (rows = [], unit) => rows.filter((row) => row.type.includes("neonart")).map((row) => row[unit])
     .reduce((sum, each) => sum + each, 0);
   return `${client.fps.avg} fps (1% low ${client.fps.low_1pct}), ${client.frame_ms.avg} ms a frame `
     + `(p95 ${client.frame_ms.p95}), GPU ${client.gpu_ms?.avg ?? "untimed"} ms, signs drawn in `
     + `${signs(client.block_entity_renderers, "ms_per_frame").toFixed(2)} ms a frame and ticked in `
-    + `${signs(client.block_entity_ticks, "ms_per_tick").toFixed(2)} ms a tick, ${Math.round(drawn)} quads a frame`;
+    + `${signs(client.block_entity_ticks, "ms_per_tick").toFixed(2)} ms a tick, ${Math.round(drawn)} quads a frame, `
+    + `${after.held} meshes held in ${(after.bytes / (1 << 20)).toFixed(2)} MiB, ${after.coarse} coarse`;
 }
 
 /** What Luminel says of Neon Art's lights (placed, drawn, waiting, set aside) and of the most it draws a frame. */
