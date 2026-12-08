@@ -1,6 +1,7 @@
 package dev.neonart.platform.neoforge.client;
 
 import dev.neonart.client.ClientPlatform;
+import dev.neonart.platform.neoforge.NeoForgePlatform;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -57,5 +58,11 @@ public final class NeoForgeClientPlatform implements ClientPlatform {
         /*ClientPacketDistributor.sendToServer(payload);
         *///?} else
         PacketDistributor.sendToServer(payload);
+    }
+
+    /** Handed to the packet's registration, made on both sides as the mod starts ({@link NeoForgePlatform}). */
+    @Override
+    public <T extends CustomPacketPayload> void receive(CustomPacketPayload.Type<T> type, Consumer<T> handler) {
+        NeoForgePlatform.onClient(type, handler);
     }
 }

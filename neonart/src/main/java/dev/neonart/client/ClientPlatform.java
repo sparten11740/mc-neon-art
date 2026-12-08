@@ -1,5 +1,6 @@
 package dev.neonart.client;
 
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -10,8 +11,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 
 /**
  * What Neon Art's client half asks of the loader it runs on, as {@link dev.neonart.Platform} is for the rest: which
- * mods are loaded beside it, giving the game how its block entities are drawn, and sending the server Neon Art's own
- * packets. Each loader's client half (in
+ * mods are loaded beside it, giving the game how its block entities are drawn, and sending and receiving Neon Art's
+ * own packets. Each loader's client half (in
  * {@code dev.neonart.platform}) is one and hands itself to {@link NeonArtClient#init} on a client only.
  */
 public interface ClientPlatform {
@@ -32,4 +33,10 @@ public interface ClientPlatform {
 
     /** Sends the server one of Neon Art's own packets, registered through {@link dev.neonart.Platform#serverbound}. */
     void sendToServer(CustomPacketPayload payload);
+
+    /**
+     * What the client does on receiving one of Neon Art's own packets from the server, registered through {@link
+     * dev.neonart.Platform#clientbound}: handled on the client's main thread. Asked as the client starts.
+     */
+    <T extends CustomPacketPayload> void receive(CustomPacketPayload.Type<T> type, Consumer<T> handler);
 }

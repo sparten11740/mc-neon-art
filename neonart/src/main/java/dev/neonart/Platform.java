@@ -68,6 +68,16 @@ public interface Platform {
     <T extends CustomPacketPayload> void serverbound(CustomPacketPayload.Type<T> type,
         StreamCodec<? super RegistryFriendlyByteBuf, T> codec, BiConsumer<T, ServerPlayer> handler);
 
+    /**
+     * Registers a packet of Neon Art's own that the server sends a player's client, read by its codec; what the client
+     * does on receiving it, {@link dev.neonart.client.ClientPlatform#receive} says, on a client only.
+     */
+    <T extends CustomPacketPayload> void clientbound(CustomPacketPayload.Type<T> type,
+        StreamCodec<? super RegistryFriendlyByteBuf, T> codec);
+
+    /** Sends a player's client one of Neon Art's own packets, registered through {@link #clientbound}. */
+    void sendToPlayer(ServerPlayer player, CustomPacketPayload payload);
+
     /** Hears a player about to break a block, on the server, before it breaks: a check saying no keeps the block. */
     void beforeBreaking(BreakCheck check);
 

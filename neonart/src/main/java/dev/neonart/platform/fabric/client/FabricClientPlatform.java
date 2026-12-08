@@ -1,6 +1,7 @@
 package dev.neonart.platform.fabric.client;
 
 import dev.neonart.client.ClientPlatform;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
@@ -36,5 +37,11 @@ public final class FabricClientPlatform implements ClientPlatform {
     @Override
     public void sendToServer(CustomPacketPayload payload) {
         ClientPlayNetworking.send(payload);
+    }
+
+    /** Through Fabric's client networking, whose receivers run on the client's main thread. */
+    @Override
+    public <T extends CustomPacketPayload> void receive(CustomPacketPayload.Type<T> type, Consumer<T> handler) {
+        ClientPlayNetworking.registerGlobalReceiver(type, (payload, context) -> handler.accept(payload));
     }
 }

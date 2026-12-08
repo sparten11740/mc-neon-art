@@ -132,4 +132,22 @@ final class FabricPlatform implements Platform {
         ServerPlayNetworking.registerGlobalReceiver(type,
             (payload, context) -> handler.accept(payload, context.player()));
     }
+
+    /**
+     * Registers a packet the server sends players' clients, as Fabric's networking reads it; the client half registers
+     * what the client does with it. Fabric names its registry for that direction clientbound from 26.1.
+     */
+    @Override
+    public <T extends CustomPacketPayload> void clientbound(CustomPacketPayload.Type<T> type,
+        StreamCodec<? super RegistryFriendlyByteBuf, T> codec) {
+        //? if >=26.1 {
+        /*PayloadTypeRegistry.clientboundPlay().register(type, codec);
+        *///?} else
+        PayloadTypeRegistry.playS2C().register(type, codec);
+    }
+
+    @Override
+    public void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
+        ServerPlayNetworking.send(player, payload);
+    }
 }

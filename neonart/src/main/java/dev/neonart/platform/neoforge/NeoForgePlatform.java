@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -38,6 +39,7 @@ import net.neoforged.bus.api.ICancellableEvent;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 //? if >=26.1
@@ -48,7 +50,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  * Neon Art's platform on NeoForge, which registers through deferred registers the mod's event bus fills when the game
  * is ready, Neon Art's own creative menu tab among them.
  */
-final class NeoForgePlatform implements Platform {
+public final class NeoForgePlatform implements Platform {
     private final DeferredRegister<Block> blocks = DeferredRegister.create(Registries.BLOCK, NeonArt.MOD_ID);
     private final DeferredRegister<Item> items = DeferredRegister.create(Registries.ITEM, NeonArt.MOD_ID);
     private final DeferredRegister<BlockEntityType<?>> blockEntities =
@@ -60,10 +62,15 @@ final class NeoForgePlatform implements Platform {
     /** The mod's event bus, and the deferred registers for the game's other registries, made as each is first asked. */
     private final IEventBus modBus;
     private final Map<ResourceKey<?>, DeferredRegister<?>> others = new HashMap<>();
-    /** The packets players' clients send, each registered as the mod's event bus asks for its payloads. */
-    private final List<Consumer<PayloadRegistrar>> serverbound = new ArrayList<>();
+    /** Neon Art's packets, both ways, each registered as the mod's event bus asks for its payloads. */
+    private final List<Consumer<PayloadRegistrar>> packets = new ArrayList<>();
     /** Whether the mod's event bus has asked for the payloads, after which one asked for would never be registered. */
     private boolean payloadsRegistered;
+    /**
+     * What the client does with each packet the server sends it, as the client half gives it ({@link #onClient}): on
+     * NeoForge a packet's handler is registered with the packet, where the client half's is not yet known.
+     */
+    private static final Map<CustomPacketPayload.Type<?>, Consumer<?>> CLIENT_HANDLERS = new ConcurrentHashMap<>();
 
     /** The platform, registering through the mod's event bus. */
     NeoForgePlatform(IEventBus modBus) {
@@ -79,7 +86,7 @@ final class NeoForgePlatform implements Platform {
     /** Registers every packet asked for, under Neon Art's protocol version. */
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(NeonArt.PROTOCOL);
-        serverbound.forEach(packet -> packet.accept(registrar));
+        packets.forEach(packet -> packet.accept(registrar));
         payloadsRegistered = true;
     }
 
@@ -90,12 +97,46 @@ final class NeoForgePlatform implements Platform {
     @Override
     public <T extends CustomPacketPayload> void serverbound(CustomPacketPayload.Type<T> type,
         StreamCodec<? super RegistryFriendlyByteBuf, T> codec, BiConsumer<T, ServerPlayer> handler) {
+        asked(type, registrar -> registrar.playToServer(type, codec,
+            (payload, context) -> received(payload, context.player(), handler)));
+    }
+
+    /**
+     * Registers a packet the server sends players' clients, handled on the client's main thread, as NeoForge does by
+     * default, by what the client half gave for it; refused once NeoForge has asked for the payloads.
+     */
+    @Override
+    public <T extends CustomPacketPayload> void clientbound(CustomPacketPayload.Type<T> type,
+        StreamCodec<? super RegistryFriendlyByteBuf, T> codec) {
+        asked(type, registrar -> registrar.playToClient(type, codec, (payload, context) -> onClient(payload)));
+    }
+
+    // A packet's registration kept for the payloads event; refused once it has passed, as it would never be made.
+    private void asked(CustomPacketPayload.Type<?> type, Consumer<PayloadRegistrar> registration) {
         if (payloadsRegistered) {
             throw new IllegalStateException("Neon Art's packet " + type.id() + " was asked for after NeoForge "
                 + "registered the payloads; register packets as the mod starts");
         }
-        serverbound.add(registrar -> registrar.playToServer(type, codec,
-            (payload, context) -> received(payload, context.player(), handler)));
+        packets.add(registration);
+    }
+
+    /** What the client does with a packet the server sends, given by the client half as the client starts. */
+    public static <T extends CustomPacketPayload> void onClient(CustomPacketPayload.Type<T> type, Consumer<T> handler) {
+        CLIENT_HANDLERS.put(type, handler);
+    }
+
+    // A packet from the server, handed to what the client half gave for its type, if it gave anything.
+    @SuppressWarnings("unchecked")
+    private static <T extends CustomPacketPayload> void onClient(T payload) {
+        Consumer<T> handler = (Consumer<T>) CLIENT_HANDLERS.get(payload.type());
+        if (handler != null) {
+            handler.accept(payload);
+        }
+    }
+
+    @Override
+    public void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
+        PacketDistributor.sendToPlayer(player, payload);
     }
 
     /** A packet received from a client: handled where it came from a player on the server, as a client's always do. */
