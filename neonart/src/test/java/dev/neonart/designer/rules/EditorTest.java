@@ -276,6 +276,8 @@ class EditorTest {
         assertEquals(1, editor.design().tubes().size(), "the tube drawn, finished");
         assertEquals(new Lettering.Line("open", 8), editor.writing("open").using(Tool.DRAW).line(), "kept for later");
         assertEquals(new Lettering.Line("", 12), Editor.of(BLANK).line(), "none at first, 12 high");
+        assertSame(editor, editor.lettersHigh(7), "a height between the steps");
+        assertSame(editor, editor.lettersHigh(0), "no height");
     }
 
     @Test

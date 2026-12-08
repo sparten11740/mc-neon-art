@@ -102,8 +102,14 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
             next.selected, next.color, next.thickness);
     }
 
-    /** The text tool taken up, as {@link #using} takes it, with the line's letters so many pixels high. */
+    /**
+     * The text tool taken up, as {@link #using} takes it, with the line's letters so many pixels high: one of
+     * {@link Lettering#HEIGHTS}, any other height leaving the editor as it was.
+     */
     public Editor lettersHigh(int height) {
+        if (!Lettering.HEIGHTS.contains(height)) {
+            return this;
+        }
         Editor next = using(Tool.TEXT);
         return new Editor(next.history, next.tool, next.shape, new Line(line.text(), height), next.drawing,
             next.selected, next.color, next.thickness);
