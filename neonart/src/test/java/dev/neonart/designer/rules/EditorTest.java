@@ -145,6 +145,22 @@ class EditorTest {
         assertEquals(editor.design(), deleted.undone().design());
     }
 
+    /**
+     * Undoing a tube's deleting keeps the same tube selected, though the one put back shifts it along; undoing a
+     * tube's recoloring keeps it selected where it is.
+     */
+    @Test
+    void theSelectionFollowsItsTubeThroughUndo() {
+        Editor three = drawn(drawn(drawn(Editor.of(BLANK), 4, 4, 28, 4).finished(), 4, 12, 28, 12).finished(), 4, 20,
+            28, 20).finished();
+        Editor last = three.selecting(1).deleted().selecting(1);
+        Tube selected = last.design().tubes().get(1);
+        Editor undone = last.undone();
+        assertEquals(selected, undone.design().tubes().get(undone.selected()), "the third tube, now at 2");
+        Editor recolored = three.selecting(1).colored(RED).undone();
+        assertEquals(1, recolored.selected());
+    }
+
     @Test
     void theBackingTheSizeAndClearingAreEachUndone() {
         Editor editor = drawn(Editor.of(BLANK), 4, 4, 28, 4).finished();

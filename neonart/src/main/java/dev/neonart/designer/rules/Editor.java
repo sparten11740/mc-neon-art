@@ -207,8 +207,15 @@ public record Editor(History history, Tool tool, List<Point> drawing, int select
         return afterHistory(history.redone());
     }
 
+    /**
+     * The editor holding another design of its history, the tube selected kept: by its place where the design has as
+     * many tubes, as a tube moved or recolored; otherwise, as a tube put back or taken away shifts those after it, the
+     * same tube found again, or none.
+     */
     private Editor afterHistory(History moved) {
-        int kept = selected < moved.now().tubes().size() ? selected : NONE;
+        List<Tube> tubes = moved.now().tubes();
+        int kept = selected == NONE || tubes.size() == design().tubes().size() ? selected
+            : tubes.indexOf(selectedTube());
         return new Editor(moved, tool, List.of(), kept, color, thickness);
     }
 
