@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import dev.neonart.design.rules.Effect;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -23,5 +24,24 @@ class BrightnessTest {
         assertNotEquals(whole, half, "half a tick on");
         assertEquals(Effects.at(Effect.PULSE, late + 0.5, Effects.seed(PLACE, 0), 0, LENGTH), half,
             "as the rules have it");
+    }
+
+    /** Each tube as bright as the rules have it at every place along it, whether its effect varies along it or not. */
+    @Test
+    void eachTubeIsAsBrightAsTheRulesHaveItAllAlongIt() {
+        List<Effect> effects = List.of(Effect.values());
+        float[] lengths = new float[effects.size()];
+        Arrays.fill(lengths, LENGTH);
+        for (double ticks = 0; ticks < 200; ticks += 3.25) {
+            Brightness now = Brightness.at(effects, lengths, (long) Math.floor(ticks), (float) (ticks % 1), PLACE);
+            for (int at = 0; at < 4 * effects.size(); at++) {
+                int tube = at / 4;
+                // Unevenly along, so no two places are a whole number of chase's bands apart.
+                float along = (at % 4) * 0.29F;
+                assertEquals(Effects.at(effects.get(tube), ticks, Effects.seed(PLACE, tube), along, LENGTH),
+                    now.of(tube, along), effects.get(tube) + " at " + ticks + ", " + along + " along");
+            }
+        }
+        assertEquals(1, Brightness.at(effects, lengths, 0, 0, PLACE).of(effects.size(), 0.5F), "past the tubes");
     }
 }
