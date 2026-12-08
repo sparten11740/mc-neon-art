@@ -596,7 +596,8 @@ function alcove(node, design, x, y, row, name) {
 // sign's outer edge stands in for no block beyond it: a sign of one block hung over a sea lantern, its tube along its
 // bottom edge, counts one light more for one block more, its own. Every count is read from the same place in front of
 // the wall: Luminel stands lights in only so far from the camera (48 blocks at least), so one read from elsewhere
-// counts other checks' signs in or out. Screenshotted.
+// counts other checks' signs in or out; and each 60 ticks after the camera comes there, as the first comes from
+// furthest off. Screenshotted.
 function checkSignEdge(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 144;
@@ -604,7 +605,7 @@ function checkSignEdge(node) {
     + "server time set midnight; server weather clear");
   const view = `server tp @p ${x + 0.5} ${y} ${row + 6.5} 180 0; camera at ${x + 0.5},${y + 2},${row + 5} `
     + `look ${x + 0.5},${y + 2},${row + 1}`;
-  must(node, `${view}; wait 20t`);
+  must(node, `${view}; wait 60t`);
   const before = standIns(node);
   hangSquare(node, PINK_EDGE, x, y + 1, row);
   must(node, `${view}; wait 60t`);
