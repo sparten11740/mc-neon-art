@@ -7,9 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Executor;
 import org.junit.jupiter.api.Test;
 
 /** Work done for a design off the thread asking: what was done before kept until it lands, none done twice. */
@@ -17,22 +15,6 @@ class BuildingTest {
     private static final Design BAR = Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8),
         Point.sharp(28, 8))));
     private static final Design OTHER = Design.blank(1, 1);
-
-    /** An executor that runs what it is given only when told to, as a background worker gets to it. */
-    private static final class Later implements Executor {
-        private final List<Runnable> waiting = new ArrayList<>();
-
-        @Override
-        public void execute(Runnable task) {
-            waiting.add(task);
-        }
-
-        void runAll() {
-            List<Runnable> now = List.copyOf(waiting);
-            waiting.clear();
-            now.forEach(Runnable::run);
-        }
-    }
 
     @Test
     void nothingIsThereUntilTheWorkLands() {
@@ -66,6 +48,18 @@ class BuildingTest {
         assertEquals("coarse", again.latest());
         assertSame(again.work(), Building.of(again, BAR, design -> "fine", later, "test").work(),
             "asked again for the design, the work done again is kept");
+    }
+
+    /** What the work came to once it lands, and nothing before, whatever was done before it. */
+    @Test
+    void whatLandedIsTheWorksOwn() {
+        Later later = new Later();
+        Building<String> first = Building.of(null, BAR, design -> "bar", later, "test");
+        later.runAll();
+        Building<String> next = Building.of(first, OTHER, design -> "other", later, "test");
+        assertNull(next.landed(), "not the bar done before");
+        later.runAll();
+        assertEquals("other", next.landed());
     }
 
     /** What was done before is let go once the new work has landed, as the design is next asked for. */

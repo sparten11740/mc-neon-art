@@ -56,7 +56,13 @@ public record Building<T>(Design design, CompletableFuture<T> work, @Nullable T 
     /** What was done last: for the design asked for once it lands, for the one before until then; null for neither. */
     @Nullable
     public T latest() {
-        T done = work.getNow(null);
+        T done = landed();
         return done != null ? done : before;
+    }
+
+    /** What the work asked for came to, once it lands; null until then, or where it failed. */
+    @Nullable
+    public T landed() {
+        return work.getNow(null);
     }
 }
