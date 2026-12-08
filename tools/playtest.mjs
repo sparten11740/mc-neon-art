@@ -734,7 +734,11 @@ function checkDesigner(node) {
   must(node, "server time set noon");
 }
 
-/** The platform's shortcut modifier as the game names it: Cmd (the game's left.win) on a Mac, Ctrl elsewhere. */
+/**
+ * The platform's shortcut modifier as the game names it: Cmd (the game's left.win) on a Mac, Ctrl elsewhere. A chord
+ * with it presses keys by the game's names, their places on a US keyboard, while the designer reads the letter the
+ * host's layout types: `z` undoes only where the layout types Z at the US Z (US and UK; not German or French).
+ */
 const SHORTCUT = process.platform === "darwin" ? "left.win" : "left.control";
 
 /** Opens the designer for the sign in hand by using it in the air, looking straight up; what it then reports. */
