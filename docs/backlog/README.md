@@ -47,7 +47,7 @@ the work.
 
 | ID | Feature | Status | Depends on |
 |---|---|---|---|
-| F11 | [Redstone](11-redstone.md) | todo | F03 |
+| F11 | [Redstone](11-redstone.md) | done | F03 |
 | F12 | [Saved designs](12-saved-designs.md) | todo | F05 |
 | F13 | [English and German](13-translations.md) | todo | F05 to F12, F19, F20 |
 | F14 | [Release v1](14-release-v1.md) | todo | F01 to F13, F17, F19, F20 |
