@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.luminel.api.BlockBox;
 import dev.luminel.api.Light;
-import dev.luminel.api.LightGroup;
+import dev.luminel.api.KeyedLightGroup;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightState;
 import dev.luminel.api.LightStatus;
@@ -65,7 +65,7 @@ class LuminelLightsTest {
         Placed blinking = new Placed(0, Effect.BLINK, 100.1, 64.25, -20.5, 100.1, 65.5, -18.75, 1, 0,
             PINK, 10, 0.75F, 0.25F, false, null);
         lights.cast(sign, level, List.of(blinking, BLUE_LIGHT));
-        Map<Object, Light> cast = luminel.keyedLights(owner.existingGroup(sign));
+        Map<Object, Light> cast = luminel.keyedLights(owner.existingKeyedGroup(sign));
         assertEquals(0.25, cast.get(blinking.key()).intensity(), 1e-6, "as bright as it is");
         assertFalse(cast.get(blinking.key()).smooth(), "snapping");
         assertEquals(1, cast.get(BLUE_LIGHT.key()).intensity(), 1e-6, "a steady light lit whole");
@@ -75,7 +75,7 @@ class LuminelLightsTest {
     @Test
     void aSignsLightsAreCastAsPlaced() {
         lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
-        LightGroup group = owner.existingGroup(sign);
+        KeyedLightGroup group = owner.existingKeyedGroup(sign);
         Map<Object, Light> cast = luminel.keyedLights(group);
         assertEquals(2, cast.size());
         SegmentLight pink = (SegmentLight) cast.get(PINK_LIGHT.key());
@@ -97,7 +97,7 @@ class LuminelLightsTest {
     void aBoxedLightStandsInForItsBoxAndAnotherForItsOwnBlocksAlone() {
         BoundingBox cells = new BoundingBox(100, 64, -21, 100, 65, -18);
         lights.cast(sign, level, List.of(PINK_LIGHT.withBox(cells), BLUE_LIGHT));
-        Map<Object, Light> cast = luminel.keyedLights(owner.existingGroup(sign));
+        Map<Object, Light> cast = luminel.keyedLights(owner.existingKeyedGroup(sign));
         assertEquals(SegmentLight.between(100.1, 64.25, -20.5, 100.1, 65.5, -18.75).color(PINK).facing(1, 0, 0)
             .standingInFor(10).standInShare(0.75F).reach(Light.reachOfLevel(10))
             .standInBox(BlockBox.of(100, 64, -21, 100, 65, -18)), cast.get(PINK_LIGHT.key()),
@@ -109,12 +109,12 @@ class LuminelLightsTest {
     @Test
     void anEditLeavesTheOtherLightsShown() {
         lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
-        LightGroup group = owner.existingGroup(sign);
-        luminel.shownFor(group, BLUE_LIGHT.key(), 1).shownFor(group, PINK_LIGHT.key(), 1);
+        KeyedLightGroup group = owner.existingKeyedGroup(sign);
+        luminel.shown(group, BLUE_LIGHT.key(), 1).shown(group, PINK_LIGHT.key(), 1);
         Placed edited = new Placed(PINK_LIGHT.key(), 100.1, 64.25, -21.5, 100.1, 65.5, -18.75, 1, 0, PINK, 10, 0.75F);
         lights.cast(sign, level, List.of(edited, BLUE_LIGHT));
-        assertEquals(1, group.shownFor(BLUE_LIGHT.key()), 1e-6, "the blue light shown as it was");
-        assertEquals(1, group.shownFor(PINK_LIGHT.key()), 1e-6, "the pink light moved, not lit anew");
+        assertEquals(1, group.shown(BLUE_LIGHT.key()), 1e-6, "the blue light shown as it was");
+        assertEquals(1, group.shown(PINK_LIGHT.key()), 1e-6, "the pink light moved, not lit anew");
         assertEquals(LuminelLights.light(edited), luminel.keyedLights(group).get(PINK_LIGHT.key()),
             "the pink light where the edit put it");
     }
@@ -123,7 +123,7 @@ class LuminelLightsTest {
     void aSignsLightsGoWithIt() {
         lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
         lights.gone(sign);
-        assertNull(owner.existingGroup(sign), "its group forgotten");
+        assertNull(owner.existingKeyedGroup(sign), "its group forgotten");
         assertEquals(List.of(), luminel.lights(owner), "its lights taken away");
     }
 
@@ -139,8 +139,8 @@ class LuminelLightsTest {
     void eachLightsFadeIsReadByItsKey() {
         assertEquals(0, lights.shown(sign, PINK_LIGHT.key()), 1e-6, "a sign that never cast");
         lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
-        luminel.shownFor(owner.existingGroup(sign), PINK_LIGHT.key(), 0.25F)
-            .shownFor(owner.existingGroup(sign), BLUE_LIGHT.key(), 0.75F);
+        luminel.shown(owner.existingKeyedGroup(sign), PINK_LIGHT.key(), 0.25F)
+            .shown(owner.existingKeyedGroup(sign), BLUE_LIGHT.key(), 0.75F);
         assertEquals(0.25, lights.shown(sign, PINK_LIGHT.key()), 1e-6);
         assertEquals(0.75, lights.shown(sign, BLUE_LIGHT.key()), 1e-6);
         lights.gone(sign);
@@ -152,8 +152,8 @@ class LuminelLightsTest {
     void eachLightPastTheCapIsReadByItsKey() {
         assertFalse(lights.pastCap(sign, PINK_LIGHT.key()), "a sign that never cast");
         lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
-        luminel.whyFor(owner.existingGroup(sign), PINK_LIGHT.key(), LightState.PAST_CAP)
-            .whyFor(owner.existingGroup(sign), BLUE_LIGHT.key(), LightState.DRAWN);
+        luminel.why(owner.existingKeyedGroup(sign), PINK_LIGHT.key(), LightState.PAST_CAP)
+            .why(owner.existingKeyedGroup(sign), BLUE_LIGHT.key(), LightState.DRAWN);
         assertTrue(lights.pastCap(sign, PINK_LIGHT.key()));
         assertFalse(lights.pastCap(sign, BLUE_LIGHT.key()));
     }
@@ -163,8 +163,8 @@ class LuminelLightsTest {
     void eachLightInSightIsReadByItsKey() {
         assertFalse(lights.inSight(sign, PINK_LIGHT.key()), "a sign that never cast");
         lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
-        luminel.inSightFor(owner.existingGroup(sign), PINK_LIGHT.key(), true)
-            .inSightFor(owner.existingGroup(sign), BLUE_LIGHT.key(), false);
+        luminel.inSight(owner.existingKeyedGroup(sign), PINK_LIGHT.key(), true)
+            .inSight(owner.existingKeyedGroup(sign), BLUE_LIGHT.key(), false);
         assertTrue(lights.inSight(sign, PINK_LIGHT.key()));
         assertFalse(lights.inSight(sign, BLUE_LIGHT.key()));
     }

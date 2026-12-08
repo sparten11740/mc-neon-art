@@ -2,7 +2,7 @@ package dev.neonart.compat.luminel.client;
 
 import dev.luminel.api.BlockBox;
 import dev.luminel.api.Light;
-import dev.luminel.api.LightGroup;
+import dev.luminel.api.KeyedLightGroup;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightState;
 import dev.luminel.api.LightStatus;
@@ -27,9 +27,9 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Neon Art with Luminel: while Luminel draws, each sign casts real light in its tubes' colors on what is round it, a
  * pink heart washing its wall pink and a blue arrow blue beside it. A sign's lights ({@link SignLights}) are one group
- * of Luminel's, kept for the sign ({@link LightOwner#groupFor}), so it goes with the sign, and made for the client's
- * level, so Luminel clears it too as the client leaves; given whole each client tick of the sign, which renews its
- * lease, so the light goes soon after the sign stops ticking; and kept by each light's key, its stretch's under the
+ * of Luminel's, kept for the sign ({@link LightOwner#keyedGroupFor}), so it goes with the sign, and made for the
+ * client's level, so Luminel clears it too as the client leaves; given whole each client tick of the sign, which renews
+ * its lease, so the light goes soon after the sign stops ticking; and kept by each light's key, its stretch's under the
  * sign's detail, which reads back by those keys how much of each Luminel shows and which it left out for its cap. Each
  * light lies along its tubes' axis, faces out of the wall, so it lights the room and not the far side of the wall,
  * stands in for the game light its sign gives ({@link Light#standingInFor}), so the floor beside a pink sign reads pink
@@ -81,7 +81,7 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
         }
         Map<Integer, Light> keyed = new LinkedHashMap<>();
         lights.forEach(light -> keyed.put(light.key(), light(light)));
-        owner.groupFor(sign, level).lease(LEASE_TICKS).set(keyed);
+        owner.keyedGroupFor(sign, level).lease(LEASE_TICKS).set(keyed);
     }
 
     @Override
@@ -91,22 +91,22 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
 
     @Override
     public float shown(Object sign, int key) {
-        LightGroup group = owner.existingGroup(sign);
-        return group == null ? 0 : group.shownFor(key);
+        KeyedLightGroup group = owner.existingKeyedGroup(sign);
+        return group == null ? 0 : group.shown(key);
     }
 
     /** Whether a light the sign cast, by its key, was in sight in Luminel's last frame, as its cap ranks lights. */
     @Override
     public boolean inSight(Object sign, int key) {
-        LightGroup group = owner.existingGroup(sign);
-        return group != null && group.inSightFor(key);
+        KeyedLightGroup group = owner.existingKeyedGroup(sign);
+        return group != null && group.inSight(key);
     }
 
     /** Whether Luminel left a light the sign cast out of the frame for its cap on lights a frame, by its key. */
     @Override
     public boolean pastCap(Object sign, int key) {
-        LightGroup group = owner.existingGroup(sign);
-        return group != null && group.whyFor(key) == LightState.PAST_CAP;
+        KeyedLightGroup group = owner.existingKeyedGroup(sign);
+        return group != null && group.why(key) == LightState.PAST_CAP;
     }
 
     /**
