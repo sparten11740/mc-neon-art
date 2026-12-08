@@ -5,6 +5,7 @@ import dev.neonart.compat.Compat;
 import dev.neonart.design.DesignLibrary;
 import dev.neonart.designer.client.DesignerScreen;
 import dev.neonart.effects.SignBuzz;
+import dev.neonart.net.DesignPackets.EditRefused;
 import dev.neonart.net.DesignPackets.OpenPlacedSign;
 import dev.neonart.light.SignLights;
 import dev.neonart.light.client.OverLight;
@@ -36,7 +37,9 @@ public final class NeonArtClient {
         OverLight.writing(SignHalos::write);
         SignItem.designedWith((hand, design) -> DesignerScreen.open(hand, design, platform::sendToServer));
         DesignerScreen.keptIn(DesignLibrary.in(platform.configDir().resolve(NeonArt.MOD_ID).resolve("designs")));
-        platform.receive(OpenPlacedSign.TYPE, open -> DesignerScreen.openPlaced(open.design(), platform::sendToServer));
+        platform.receive(OpenPlacedSign.TYPE,
+            open -> DesignerScreen.openPlaced(open.anchor(), open.design(), platform::sendToServer));
+        platform.receive(EditRefused.TYPE, refused -> DesignerScreen.refused());
         platform.receive(SignCosts.FreeSigns.TYPE, told -> DesignerScreen.toldFree(told.free()));
         Compat.initClient(platform, platform::modVersion);
     }

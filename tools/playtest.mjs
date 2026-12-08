@@ -2002,6 +2002,8 @@ const CHECKS = {
   examples: { run: checkExamples, about: "each example design opened from the library and hung on a wall" },
   bill: { run: checkBill, about: "in survival the designer shows what Done would take, and what an edit gives back" },
   paying: { run: checkPaying, about: "a survival player crafts signs and pays for each as Done saves it" },
+  "drawing-kept": { run: checkDrawingKept,
+    about: "a drawing the server turned down comes back as the designer opens on the same sign again" },
   library: { run: checkLibrary,
     about: "the designer saves a design by name, and lists, scrolls, opens and deletes the saved ones" },
   shapes: { run: checkShapes, about: "the shapes panel; every frame and three symbols placed and recolored" },
@@ -2362,6 +2364,66 @@ function drawnAndDone(node, x, y, row, shot) {
   const { tubes } = held(node);
   must(node, "server item replace entity @p weapon.mainhand with minecraft:air; wait 3t");
   return { bill, tubes };
+}
+
+// A drawing the server turned down kept for the player, so a Done that did not save loses nothing: a creative player
+// draws on a blank sign in hand, a command takes the sign out of their hand while the designer is open, and Done's edit
+// is turned down (no sign in that hand); a blank sign in hand again, the designer opens on the drawing, saying so, a
+// change Undo takes back. Discarded by Escape, it is gone at the next opening. Turned down again and brought back, it
+// saves by Done, and another blank sign then opens blank, nothing brought back. Played in the air: nothing is built.
+function checkDrawingKept(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 192;
+  send(node, "?server clear @p");
+  must(node, `server gamemode creative @p; server give @p ${SIGN} 1; wait 5t; select 0`);
+  try {
+    keptRefused(node, x, y, row);
+    must(node, `server give @p ${SIGN} 1; wait 5t; select 0`);
+    const back = openDesigner(node, x, y, row);
+    clickButtons(node, "Undo");
+    const undone = designer(node);
+    clickButtons(node, "Redo");
+    // Escape asks first where the design changed, and closes at once where it did not, as with nothing brought back.
+    must(node, "key press escape; wait 3t");
+    if (designer(node).open !== false) {
+      must(node, "key press escape; wait 3t");
+    }
+    const discarded = openDesigner(node, x, y, row);
+    must(node, "key press escape; wait 3t");
+    expect(back.tubes === 1 && back.said.startsWith("Back as you left it") && undone.tubes === 0
+      && discarded.open !== false && discarded.tubes === 0 && !discarded.said.startsWith("Back"),
+    "a drawing the server turned down comes back as the designer opens on the same sign, Undo taking it back; "
+      + "discarded by Escape, it stays gone",
+    `back: ${back.tubes} tube, "${back.said}"; undone: ${undone.tubes}; after discarding: ${discarded.tubes} tubes, `
+      + `"${discarded.said}"`);
+    keptRefused(node, x, y, row);
+    must(node, `server give @p ${SIGN} 2; wait 5t; select 0`);
+    const again = openDesigner(node, x, y, row);
+    clickButtons(node, "Done");
+    must(node, "wait 5t");
+    const saved = held(node);
+    send(node, "?server clear @p");
+    must(node, `server give @p ${SIGN} 1; wait 5t; select 0`);
+    const next = openDesigner(node, x, y, row);
+    must(node, "key press escape; wait 3t");
+    expect(again.tubes === 1 && saved.tubes === 1 && next.tubes === 0 && !next.said.startsWith("Back"),
+      "turned down again, the drawing brought back saves by Done; another blank sign then opens blank",
+      `brought back: ${again.tubes} tube; saved: ${saved.tubes} tube; the next blank sign: ${next.tubes} tubes, `
+        + `"${next.said}"`);
+  } finally {
+    send(node, "?close");
+    send(node, "?server clear @p");
+  }
+}
+
+// A tube drawn on the blank sign in hand, the sign taken out of the hand while the designer is open, and Done pressed:
+// the server turns the edit down, and the designer is shut.
+function keptRefused(node, x, y, row) {
+  openDesigner(node, x, y, row);
+  clickPixels(node, [[4, 8], [28, 8]]);
+  must(node, "key press enter; wait 3t; server item replace entity @p weapon.mainhand with minecraft:air; wait 5t");
+  clickButtons(node, "Done");
+  must(node, "wait 10t");
 }
 
 // --- Library ---------------------------------------------------------------------------------------------------------

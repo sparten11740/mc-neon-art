@@ -111,4 +111,14 @@ class EditsTest {
             100, null), "an unchanged design is no matter to the chunk");
         assertEquals(Outcome.TOO_SOON, Edits.placed(ON_WALL, SENT, 100, 91L));
     }
+
+    @Test
+    void everyOutcomeButASaveOrNothingToSaveIsARefusal() {
+        List.of(Outcome.SAVED, Outcome.UNCHANGED, Outcome.NO_SESSION)
+            .forEach(outcome -> assertFalse(outcome.refused(), outcome.name()));
+        List.of(Outcome.NOT_A_SIGN, Outcome.TOO_SOON, Outcome.CHANGED, Outcome.RESIZED, Outcome.TOO_FAR,
+            Outcome.NOT_ALLOWED, Outcome.CHUNK_FULL, Outcome.UNPAID)
+            .forEach(outcome -> assertTrue(outcome.refused(), outcome.name()));
+        assertEquals(11, Outcome.values().length, "a new outcome named here as refused or not");
+    }
 }

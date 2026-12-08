@@ -42,7 +42,15 @@ public final class Edits {
         /** Ignored: the sign's chunk past its budget of designs with this one. */
         CHUNK_FULL,
         /** Ignored: the player, paying for signs, lacking some of what the edit's bill takes. */
-        UNPAID
+        UNPAID;
+
+        /**
+         * Whether a design sent was turned down, so the player's drawing is worth keeping for them: neither saved, nor
+         * the same as the sign's, nor sent with no designer open.
+         */
+        public boolean refused() {
+            return this != SAVED && this != UNCHANGED && this != NO_SESSION;
+        }
     }
 
     /**

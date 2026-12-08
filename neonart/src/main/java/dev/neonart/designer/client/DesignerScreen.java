@@ -56,6 +56,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.util.FormattedCharSequence;
@@ -124,6 +125,10 @@ public final class DesignerScreen extends Screen {
     private static DesignLibrary kept;
 
     private final Design opened;
+    // Which sign the designer is open on, a hand's or a placed one by its anchor, as RefusedDrawing knows it.
+    private final String sign;
+    // Whether the designer opened on a drawing the server turned down, brought back.
+    private final boolean broughtBack;
     // Whether the design's size is fixed, as a placed sign's is: the size picker shut.
     private final boolean sizeFixed;
     // What the server is sent as the screen closes, if anything, given the design Done saved, or none.
@@ -187,12 +192,15 @@ public final class DesignerScreen extends Screen {
     private int hintRows = 1;
 
     /**
-     * The designer on a design, or a blank one (a new design of two blocks across), its size fixed or not, sending the
-     * server, through what is given, the packet closing makes of the design Done saved or of none, as it closes.
+     * The designer on a sign's design, or a blank one (a new design of two blocks across), its size fixed or not,
+     * sending the server, through what is given, the packet closing makes of the design Done saved or of none, as it
+     * closes. A drawing the server turned down for the same sign, still holding that design, is brought back as a
+     * change Undo takes back, and the hint says so.
      */
-    private DesignerScreen(@Nullable Design design, boolean sizeFixed,
+    private DesignerScreen(String sign, @Nullable Design design, boolean sizeFixed,
         Function<Optional<Design>, Optional<CustomPacketPayload>> closing, Consumer<CustomPacketPayload> server) {
         super(Component.translatable(KEY + "title"));
+        this.sign = sign;
         this.opened = design == null ? Design.blank(2, 1) : design;
         this.bill = new BillRow(design, this.opened);
         this.sizeFixed = sizeFixed;
@@ -201,6 +209,12 @@ public final class DesignerScreen extends Screen {
         Editor editor = Editor.of(opened);
         gestures = new Gestures(opened.tubes().isEmpty() ? editor : editor.using(Tool.EDIT));
         raster = Raster.of(opened);
+        Optional<Design> back = RefusedDrawing.back(sign, opened);
+        broughtBack = back.isPresent();
+        if (broughtBack) {
+            gestures.set(gestures.editor().replaced(back.get()));
+            tell(label("brought_back"));
+        }
     }
 
     /** A look the next tube is drawn in, as the shapes panel's pictures show it. */
@@ -284,8 +298,13 @@ public final class DesignerScreen extends Screen {
     /** Opens the designer for the sign in a hand, carrying a design or blank, sending Done's design through that. */
     public static void open(InteractionHand hand, @Nullable Design design, Consumer<CustomPacketPayload> server) {
         boolean offHand = hand == InteractionHand.OFF_HAND;
-        show(new DesignerScreen(design, false, saved -> saved.map(changed -> new EditHeldSign(offHand, changed)),
-            server));
+        show(new DesignerScreen(offHand ? "off_hand" : "main_hand", design, false,
+            saved -> saved.map(changed -> new EditHeldSign(offHand, changed)), server));
+    }
+
+    /** What the server says of the design Done last sent: turned down, so the drawing is kept for the player. */
+    public static void refused() {
+        RefusedDrawing.refused();
     }
 
     /** What the server says, as the player joins and as it changes: whether signs are free where they stand. */
@@ -294,11 +313,12 @@ public final class DesignerScreen extends Screen {
     }
 
     /**
-     * Opens the designer on a placed sign's design, as the server asked, its size fixed: closing, it sends the design
-     * Done saved, or none, which closes the server's editing session either way.
+     * Opens the designer on a placed sign's design, the sign by its anchor, as the server asked, its size fixed:
+     * closing, it sends the design Done saved, or none, which closes the server's editing session either way.
      */
-    public static void openPlaced(Design design, Consumer<CustomPacketPayload> server) {
-        show(new DesignerScreen(design, true, saved -> Optional.of(new EditPlacedSign(saved)), server));
+    public static void openPlaced(BlockPos anchor, Design design, Consumer<CustomPacketPayload> server) {
+        show(new DesignerScreen("sign " + anchor.toShortString(), design, true,
+            saved -> Optional.of(new EditPlacedSign(saved)), server));
     }
 
     private static void show(DesignerScreen screen) {
@@ -390,7 +410,8 @@ public final class DesignerScreen extends Screen {
     private static List<Component> hints() {
         return Stream.concat(Stream.concat(Arrays.stream(Tool.values()).map(DesignerScreen::toolHint),
             Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(DesignerScreen::refusal)),
-            Stream.concat(Stream.concat(Stream.of(label("hint.discard")), libraryHints()), BillRow.hints())).toList();
+            Stream.concat(Stream.concat(Stream.of(label("hint.discard"), label("brought_back")), libraryHints()),
+                BillRow.hints())).toList();
     }
 
     // Everything said of the library in the hint, of the widest name it shows, for the room it may take.
@@ -695,6 +716,9 @@ public final class DesignerScreen extends Screen {
     public void removed() {
         if (minecraft != null && minecraft.getConnection() != null) {
             closing.apply(Optional.ofNullable(saved)).ifPresent(server);
+            if (saved != null) {
+                RefusedDrawing.sent(sign, opened, saved);
+            }
         }
         texture.release();
         icons.release();
@@ -702,6 +726,18 @@ public final class DesignerScreen extends Screen {
         iconsLook = null;
         showing = showing == this ? null : showing;
         super.removed();
+    }
+
+    /**
+     * Closed by the player, by Done, Cancel or Escape, rather than by the game: a drawing brought back and closed
+     * without Done is discarded, so it is not brought back again.
+     */
+    @Override
+    public void onClose() {
+        if (broughtBack && saved == null) {
+            RefusedDrawing.discarded();
+        }
+        super.onClose();
     }
 
     /** The game goes on behind the designer, as it does behind a sign being written. */

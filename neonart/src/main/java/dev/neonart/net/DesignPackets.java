@@ -74,16 +74,37 @@ public final class DesignPackets {
         }
     }
 
-    /** The server opening the designer on a placed sign's design, its size fixed, for the client to show. */
-    public record OpenPlacedSign(Design design) implements CustomPacketPayload {
+    /**
+     * The server opening the designer on a placed sign's design, its size fixed, for the client to show: the sign by
+     * its anchor, which the client knows it by again, and its design.
+     */
+    public record OpenPlacedSign(BlockPos anchor, Design design) implements CustomPacketPayload {
         /** The packet's type. */
         public static final Type<OpenPlacedSign> TYPE = new Type<>(Mc.id("open_placed_sign"));
-        /** How it is written: the design as a sign's item carries it. */
-        public static final StreamCodec<ByteBuf, OpenPlacedSign> CODEC = DesignCodecs.STREAM_CODEC
-            .map(OpenPlacedSign::new, OpenPlacedSign::design);
+        /** How it is written: the anchor, then the design as a sign's item carries it. */
+        public static final StreamCodec<ByteBuf, OpenPlacedSign> CODEC = StreamCodec.composite(BlockPos.STREAM_CODEC,
+            OpenPlacedSign::anchor, DesignCodecs.STREAM_CODEC, OpenPlacedSign::design, OpenPlacedSign::new);
 
         @Override
         public Type<OpenPlacedSign> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * The server telling a player's client that the design their Done last sent was turned down
+     * ({@link Edits.Outcome#refused}), so the client keeps the drawing for the next designer opening on the same sign.
+     */
+    public record EditRefused() implements CustomPacketPayload {
+        /** The packet's type. */
+        public static final Type<EditRefused> TYPE = new Type<>(Mc.id("edit_refused"));
+        /** The one there is: the packet says nothing more. */
+        public static final EditRefused REFUSED = new EditRefused();
+        /** How it is written: as nothing. */
+        public static final StreamCodec<ByteBuf, EditRefused> CODEC = StreamCodec.unit(REFUSED);
+
+        @Override
+        public Type<EditRefused> type() {
             return TYPE;
         }
     }
@@ -108,9 +129,19 @@ public final class DesignPackets {
     /** Registers the designer's packets through the loader's platform. */
     public static void register(Platform platform) {
         DesignPackets.platform = platform;
-        platform.serverbound(EditHeldSign.TYPE, EditHeldSign.CODEC, DesignPackets::editHeldSign);
+        platform.serverbound(EditHeldSign.TYPE, EditHeldSign.CODEC,
+            (edit, player) -> answer(player, editHeldSign(edit, player)));
         platform.clientbound(OpenPlacedSign.TYPE, OpenPlacedSign.CODEC);
-        platform.serverbound(EditPlacedSign.TYPE, EditPlacedSign.CODEC, DesignPackets::editPlacedSign);
+        platform.serverbound(EditPlacedSign.TYPE, EditPlacedSign.CODEC,
+            (edit, player) -> answer(player, editPlacedSign(edit, player)));
+        platform.clientbound(EditRefused.TYPE, EditRefused.CODEC);
+    }
+
+    // The player's client told where their Done's design was turned down, so it keeps their drawing.
+    private static void answer(ServerPlayer player, Edits.Outcome outcome) {
+        if (outcome.refused() && platform != null) {
+            platform.sendToPlayer(player, EditRefused.REFUSED);
+        }
     }
 
     /**
@@ -169,7 +200,7 @@ public final class DesignPackets {
         }
         SESSIONS.put(player, new Session(level.dimension(), anchor, design));
         LAST_OPENED.put(player, now);
-        platform.sendToPlayer(player, new OpenPlacedSign(design));
+        platform.sendToPlayer(player, new OpenPlacedSign(anchor, design));
         return true;
     }
 
