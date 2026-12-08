@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join, relative } from "node:path";
 import { ROOT, TREE, treeProperties } from "./nodes.mjs";
 import { designerResources } from "./resources/designer.mjs";
+import { effectsResources } from "./resources/effects.mjs";
 import { gameTestResources } from "./resources/gametest.mjs";
 import { signResources } from "./resources/sign.mjs";
 
@@ -88,7 +89,7 @@ function ingredientObject(ref) {
 }
 
 // Every feature's resources, each written for every format.
-const FEATURES = [gameTestResources, signResources, designerResources];
+const FEATURES = [gameTestResources, signResources, designerResources, effectsResources];
 
 // Where each kind of output goes, by format below it: the mod's own resources, and those only its GameTests read.
 const OUTPUTS = {

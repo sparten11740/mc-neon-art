@@ -1,0 +1,6 @@
+{
+  "sign.buzz": {
+    "sounds": [{"name": "neonart:sign/buzz", "attenuation_distance": 8}],
+    "subtitle": "subtitles.neonart.sign.buzz"
+  }
+}

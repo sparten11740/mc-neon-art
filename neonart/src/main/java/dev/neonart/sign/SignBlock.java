@@ -1,6 +1,7 @@
 package dev.neonart.sign;
 
 import dev.neonart.design.rules.Design;
+import dev.neonart.effects.SignBuzz;
 import dev.neonart.light.SignLights;
 import dev.neonart.mc.Mc;
 import dev.neonart.net.DesignPackets;
@@ -128,17 +129,25 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
     }
 
     /**
-     * On a client with a light renderer installed, the anchor's block entity ticks to cast the sign's light
-     * ({@link SignLights}); nowhere else does a sign tick.
+     * On a client, the anchor's block entity ticks, to cast the sign's light where a light renderer is installed
+     * ({@link SignLights}) and to buzz where a tube flickers ({@link SignBuzz}); nowhere else does a sign tick.
      */
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state,
         BlockEntityType<T> type) {
-        if (!level.isClientSide() || type != Signs.blockEntityType() || !SignLights.casts()) {
+        if (!level.isClientSide() || type != Signs.blockEntityType()) {
             return null;
         }
-        return (tickLevel, pos, tickState, sign) -> SignLights.tick((SignBlockEntity) sign);
+        return (tickLevel, pos, tickState, sign) -> clientTick((SignBlockEntity) sign);
+    }
+
+    // A sign's client tick: its light cast where a light renderer is installed, and flicker's buzz.
+    private static void clientTick(SignBlockEntity sign) {
+        if (SignLights.casts()) {
+            SignLights.tick(sign);
+        }
+        SignBuzz.tick(sign);
     }
 
     /** Hung where a solid face of the block behind it, its wall, looks out the way it faces. */
