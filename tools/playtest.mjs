@@ -1345,9 +1345,9 @@ function glow(node, x, y, z) {
 // farthest are cut to fewer, and none of the near half's lights are left out for the cap; a far sign may be caught
 // probing up, some of its lights past the cap until it merges back. With the 28 nearest taken down, the 12 left come
 // back to eight, each probing up once its hold is over: the setup leaves no hold past 320 ticks, so 800 cover the climb
-// back. While the game's ticks are frozen, or the camera looks away from the street, no sign's detail changes, and the
-// street's signs keep their meshes, within the renderers' 64 blocks. Luminel's own count of Neon Art's lights and what
-// the street costs the frames are reported. Screenshotted both ways.
+// back. While the game's ticks are frozen, or the camera looks away from the street from past its lights' reach, no
+// sign's detail changes, and the street's signs keep their meshes, within the renderers' 64 blocks. Luminel's own
+// count of Neon Art's lights and what the street costs the frames are reported. Screenshotted both ways.
 function checkSignDetail(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 168;
@@ -1374,7 +1374,7 @@ function checkSignDetail(node) {
   const frozen = details();
   must(node, "wait 200t");
   const stillFrozen = details();
-  must(node, `server tick unfreeze; camera at ${x - 5},${y + 4.5},${row + 7} look ${x - 40},${y + 4.5},${row + 14}; `
+  must(node, `server tick unfreeze; camera at ${x - 25},${y + 4.5},${row + 20} look ${x - 60},${y + 4.5},${row + 40}; `
     + "wait 20t");
   const away = details();
   must(node, "wait 300t");

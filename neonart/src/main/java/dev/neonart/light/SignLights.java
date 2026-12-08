@@ -87,6 +87,11 @@ public final class SignLights {
         default int maxLights() {
             return Integer.MAX_VALUE;
         }
+
+        /** How far a light of a game light level reaches, in blocks, as the renderer draws it: none without one. */
+        default float reach(int level) {
+            return 0;
+        }
     }
 
     /**
@@ -259,6 +264,11 @@ public final class SignLights {
     /** Tells the signs which level is the client's own, the only one whose signs cast: as the client starts. */
     public static void inLevel(Supplier<Object> level) {
         clientLevel = level;
+    }
+
+    /** How far a sign's light reaches, in blocks, as the light renderer draws it: none without one. */
+    public static float reach() {
+        return renderer.reach(Signs.LIGHT);
     }
 
     /** Tells the signs where they are seen from, for their detail: as the client starts. */

@@ -13,7 +13,9 @@ import org.joml.Vector3fc;
  * The signs as the camera sees them, for their detail: from the camera's place, and in the cone round its picture
  * ({@link ViewCone}) that the field of view setting and the window's shape make, the same on every loader whatever
  * each culls before drawing. The setting is taken widened as far as the game widens it, half again as the player
- * flies and sprints, so no sign at the picture's edge is left out then. Client main thread only.
+ * flies and sprints, so no sign at the picture's edge is left out then. A sign is seen where its bounds, grown by
+ * how far its light reaches, cross the cone, as the light renderer ranks lights in sight by what they light: a sign
+ * just behind the camera lighting what it sees is seen, and its detail checked with the rest. Client main thread only.
  */
 public final class SignView implements SignLights.View {
     // The most the game widens the field of view setting, as the player flies and sprints, and the widest a cone is.
@@ -37,7 +39,7 @@ public final class SignView implements SignLights.View {
         AABB bounds = SignDrawing.bounds(sign);
         Vec3 center = bounds.getCenter();
         double radius = Math.sqrt(bounds.getXsize() * bounds.getXsize() + bounds.getYsize() * bounds.getYsize()
-            + bounds.getZsize() * bounds.getZsize()) / 2;
+            + bounds.getZsize() * bounds.getZsize()) / 2 + SignLights.reach();
         return cone.sees(center.x, center.y, center.z, radius);
     }
 

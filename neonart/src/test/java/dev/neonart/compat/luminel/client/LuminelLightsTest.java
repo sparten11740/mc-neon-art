@@ -151,6 +151,11 @@ class LuminelLightsTest {
     }
 
     @Test
+    void aSignsLightReachesAsFarAsLuminelsOfItsLevel() {
+        assertEquals(Light.reachOfLevel(10), lights.reach(10));
+    }
+
+    @Test
     void theHaloIsDrawnOverTheLightWhileLuminelLaysIt() {
         assertFalse(lights.drawsOverLight(), "not before its drawing is handed over");
         lights.drawingOverLight((batch, camera) -> {

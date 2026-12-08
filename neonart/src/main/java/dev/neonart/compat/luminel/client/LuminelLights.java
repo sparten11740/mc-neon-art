@@ -110,6 +110,12 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
         return status.drawing() ? status.maxLights() : Integer.MAX_VALUE;
     }
 
+    /** How far a light of a game light level reaches, in blocks, as Luminel reaches it. */
+    @Override
+    public float reach(int level) {
+        return Light.reachOfLevel(level);
+    }
+
     /**
      * While Luminel calls what is drawn over its light in the frame being drawn, as its handle says: an answer for the
      * whole frame from its start; never before the drawing is handed over, nor once Luminel has stopped calling it,
