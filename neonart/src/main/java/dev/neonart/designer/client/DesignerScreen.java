@@ -7,8 +7,8 @@ import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
-import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.rules.DiscardAsk;
@@ -182,18 +182,17 @@ public final class DesignerScreen extends Screen {
     }
 
     /**
-     * What a play test reads of the designer open now, the screen's units GUI-scaled: the screen's size, the grid's
-     * top left corner and the units a pixel takes, the design's size in pixels, the first swatch's top left and the
-     * step to the next, the tool, the design's tubes and points, the points of the tube being drawn, the tube selected
-     * and its points (x,y each, ~ after a smooth one), the color, the hex field's text, the thickness, backing and
-     * switching,
+     * What a play test reads of the designer open now, the screen's units GUI-scaled: the screen's size, the grid's top
+     * left corner and the units a pixel takes, the design's size in pixels, the first swatch's top left and the step to
+     * the next, the tool, the design's tubes and points, the points of the tube being drawn, the tube selected and its
+     * points (x,y each, ~ after a smooth one), the color, the hex field's text, the thickness, backing and switching,
      * the size picker's top left and cell (x,y,cell) while it is open, the hint's rows, widest line and top
      * (rows,widest,top), the title's span and the room for it between the buttons (left,right,from,to; the span 0,0
      * where it is left out), whether the size is fixed, as a placed sign's is, the shape in hand, the shapes panel's
-     * top left and cell (x,y,cell) while it is open, the hint's words as last drawn, the widgets hidden, as the
-     * size picker hides those it lies over, by their labels, the line typed for the text tool and its letters' height,
-     * where a click would set it and whether it fits there (x,y,fit) while the mouse is over the grid with the tool,
-     * the next tube's effect, each tube's effect in order, and the tick of the game's clock the picture was painted at.
+     * top left and cell (x,y,cell) while it is open, the hint's words as last drawn, the widgets hidden, as the size
+     * picker hides those it lies over, by their labels, the line typed for the text tool and its letters' height, where
+     * a click would set it and whether it fits there (x,y,fit) while the mouse is over the grid with the tool, the next
+     * tube's effect, each tube's effect in order, and the tick of the game's clock the picture was painted at.
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,

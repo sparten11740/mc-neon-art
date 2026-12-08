@@ -170,8 +170,7 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
      * Whether a cell stays, told the block beside it the way given changed: its wall still stands, where it is the wall
      * that changed; else, where its state puts a neighbor of the sign that way, that neighbor is still that cell, the
      * same way, at the place next to its own (its light, whether it is on and its water being no matter). A change in
-     * front of it, or
-     * beside it where the sign ends, is no matter.
+     * front of it, or beside it where the sign ends, is no matter.
      */
     protected boolean stays(BlockState state, LevelReader level, BlockPos pos, Direction toward, BlockState there) {
         Direction facing = state.getValue(FACING);
