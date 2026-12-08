@@ -82,7 +82,7 @@ export function designerResources(out) {
     [`${key}.bill.redstone`]: "%s × %s: one for each tube with an effect",
     [`${key}.bill.lacking`]: "%s; %s more needed",
     [`${key}.bill.back`]: "%s × %s given back",
-    [`${key}.bill.waiting`]: "Gather what the bill shows in red, then press Done",
+    [`${key}.bill.waiting`]: "Gather what the bill shows in red, then press Done; closing keeps your drawing",
     [`${key}.example.open`]: "OPEN",
     [`${key}.example.heart`]: "Heart",
     [`${key}.example.cocktail_glass`]: "Cocktail glass",

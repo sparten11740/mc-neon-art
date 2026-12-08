@@ -40,6 +40,7 @@ public final class NeonArtClient {
         platform.receive(OpenPlacedSign.TYPE,
             open -> DesignerScreen.openPlaced(open.anchor(), open.design(), platform::sendToServer));
         platform.receive(EditRefused.TYPE, refused -> DesignerScreen.refused());
+        platform.everyTick(DesignerScreen::clientTick);
         platform.receive(SignCosts.FreeSigns.TYPE, told -> DesignerScreen.toldFree(told.free()));
         Compat.initClient(platform, platform::modVersion);
     }

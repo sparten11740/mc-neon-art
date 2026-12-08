@@ -125,7 +125,7 @@ public final class DesignerScreen extends Screen {
     private static DesignLibrary kept;
 
     private final Design opened;
-    // Which sign the designer is open on, a hand's or a placed one by its anchor, as RefusedDrawing knows it.
+    // Which sign the designer is open on, a hand's or a placed one by its level and anchor, as RefusedDrawing knows it.
     private final String sign;
     // Whether the designer opened on a drawing the server turned down, brought back.
     private final boolean broughtBack;
@@ -209,7 +209,7 @@ public final class DesignerScreen extends Screen {
         Editor editor = Editor.of(opened);
         gestures = new Gestures(opened.tubes().isEmpty() ? editor : editor.using(Tool.EDIT));
         raster = Raster.of(opened);
-        Optional<Design> back = RefusedDrawing.back(sign, opened);
+        Optional<Design> back = RefusedDrawing.back(sign, opened, sizeFixed);
         broughtBack = back.isPresent();
         if (broughtBack) {
             gestures.set(gestures.editor().replaced(back.get()));
@@ -307,6 +307,13 @@ public final class DesignerScreen extends Screen {
         RefusedDrawing.refused();
     }
 
+    /** Each client tick: out of any world, as between one server and the next, no drawing is kept. */
+    public static void clientTick() {
+        if (Minecraft.getInstance().level == null) {
+            RefusedDrawing.forgotten();
+        }
+    }
+
     /** What the server says, as the player joins and as it changes: whether signs are free where they stand. */
     public static void toldFree(boolean free) {
         BillRow.toldFree(free);
@@ -317,8 +324,9 @@ public final class DesignerScreen extends Screen {
      * closing, it sends the design Done saved, or none, which closes the server's editing session either way.
      */
     public static void openPlaced(BlockPos anchor, Design design, Consumer<CustomPacketPayload> server) {
-        show(new DesignerScreen("sign " + anchor.toShortString(), design, true,
-            saved -> Optional.of(new EditPlacedSign(saved)), server));
+        ClientLevel level = Minecraft.getInstance().level;
+        String sign = "sign " + (level == null ? "" : level.dimension()) + " " + anchor.toShortString();
+        show(new DesignerScreen(sign, design, true, saved -> Optional.of(new EditPlacedSign(saved)), server));
     }
 
     private static void show(DesignerScreen screen) {
@@ -729,15 +737,23 @@ public final class DesignerScreen extends Screen {
     }
 
     /**
-     * Closed by the player, by Done, Cancel or Escape, rather than by the game: a drawing brought back and closed
+     * Closed by the player, by Done, Cancel or Escape, rather than by the game: a drawing closed while Done waits on
+     * its bill is kept for this sign, as the player goes to gather what it takes; one brought back and closed otherwise
      * without Done is discarded, so it is not brought back again.
      */
     @Override
     public void onClose() {
-        if (broughtBack && saved == null) {
-            RefusedDrawing.discarded();
+        if (saved == null && waitingOnBill()) {
+            RefusedDrawing.keep(sign, opened, gestures.editor().finished().design());
+        } else if (broughtBack && saved == null) {
+            RefusedDrawing.forgotten();
         }
         super.onClose();
+    }
+
+    // Whether Done would wait on the bill: the design changed, and the player lacks some of what its bill takes.
+    private boolean waitingOnBill() {
+        return !gestures.editor().finished().design().equals(opened) && BillRow.waiting(billed());
     }
 
     /** The game goes on behind the designer, as it does behind a sign being written. */
@@ -1172,7 +1188,9 @@ public final class DesignerScreen extends Screen {
             return true;
         }
         if (escape && !gestures.editor().isDrawing()) {
-            return !discard.closes(!gestures.editor().design().equals(opened), gestures.editor().design(), now());
+            // Nothing is thrown away while Done waits on the bill: closing keeps the drawing, so Escape asks nothing.
+            boolean losing = !gestures.editor().design().equals(opened) && !waitingOnBill();
+            return !discard.closes(losing, gestures.editor().design(), now());
         }
         Optional<Key> gesture = Gestures.keyOf(named(key), typed, shortcut, shift);
         return gesture.isPresent() && keyGesture(gesture.get());

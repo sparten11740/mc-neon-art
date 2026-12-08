@@ -23,8 +23,9 @@ and a game rule makes signs free for a server.
 - [ ] An edit gives back what it takes away, however the sign was hung, into the inventory, dropped at the
   player's feet where it is full. In creative or with the game rule, nothing changes hands.
 - [ ] Refused with what is missing; nothing taken, the design unchanged. The drawing is kept: the designer opening on
-  the same sign again brings it back, after any refusal, so a client's view of the inventory lagging the server's
-  loses no work.
+  the same sign again brings it back, after any refusal, and after closing it while Done waits on the bill, as the
+  player goes to gather what it takes; so neither a red bill nor a client's view of the inventory lagging the
+  server's loses work.
 - [ ] Creative and the game rule pay nothing.
 - [ ] Done designs one sign of a stack held, which stays in the hand, the rest given back as they were, so a bill is
   always one sign's. Copying a hung sign's design into a blank one pays the design's bill in full, as a design drawn
@@ -38,7 +39,8 @@ and a game rule makes signs free for a server.
 - `survival/PlayerPurse`: the inventory as that purse, every slot alike; the designer's bill counts through it too,
   so the client and the server count what a player carries alike.
 - `designer/client/RefusedDrawing`: the drawing Done sent, kept once the server answers that it turned it down
-  (`EditRefused`), for the next designer on the same hand or anchor while that sign holds what it held.
+  (`EditRefused`), or closed while Done waits on the bill, for the next designer on the same hand or anchor while
+  that sign holds what it held; forgotten out of any world.
 - `survival/SignCosts`: who pays (not creative, nor where `/gamerule neonart:free_signs true`), paying, and telling
   each client whether signs are free where its player stands. The rule is registered through the platform: the
   game's registry of rules from 1.21.11, the loader's way before.

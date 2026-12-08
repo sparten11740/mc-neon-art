@@ -2257,8 +2257,8 @@ function payingHung(node, x, y, row) {
   must(node, "wait 5t");
   const one = { held: held(node), blanks: carriedBy(node, SIGN) - 1, panes: carriedBy(node, "minecraft:glass_pane") };
   expect(billed.bill === "glass_pane=1/1 white_dye=1/1" && waited.open === true
-    && waited.said === "Gather what the bill shows in red, then press Done" && one.held.size === "1x1"
-    && one.blanks === 2 && one.panes === 0,
+    && waited.said === "Gather what the bill shows in red, then press Done; closing keeps your drawing"
+    && one.held.size === "1x1" && one.blanks === 2 && one.panes === 0,
     "Done on a 1 × 1 sign billing a pane and a dye the player lacks waits, saying why; given them, it takes them and "
       + "designs one sign of the three, the other two given back",
     `bill "${billed.bill}"; Done: ${waited.open ? "open" : "closed"}, "${waited.said}"; then ${one.held.size}, `
@@ -2341,7 +2341,8 @@ function payingFree(node, x, y, row) {
   clickPixels(node, [[2, 8], [14, 8]]);
   must(node, "key press enter; wait 3t");
   const billedAgain = designer(node).bill;
-  clickButtons(node, "Cancel");
+  // Undone before Cancel: a drawing closed while Done waits on its bill would be kept for the next blank sign.
+  clickButtons(node, "Undo", "Cancel");
   expect(creative.bill === "" && creative.tubes === 1 && free.bill === "" && free.tubes === 1
     && billedAgain === "copper_ingot=1/1 glass_pane=1/1 white_dye=1/1",
     "in creative, and with the game rule neonart:free_signs on, the designer bills nothing and Done saves with "
@@ -2370,13 +2371,22 @@ function drawnAndDone(node, x, y, row, shot) {
 // draws on a blank sign in hand, a command takes the sign out of their hand while the designer is open, and Done's edit
 // is turned down (no sign in that hand); a blank sign in hand again, the designer opens on the drawing, saying so, a
 // change Undo takes back. Discarded by Escape, it is gone at the next opening. Turned down again and brought back, it
-// saves by Done, and another blank sign then opens blank, nothing brought back. Played in the air: nothing is built.
+// saves by Done, and another blank sign then opens blank, nothing brought back. Then in survival, the bill red: Done
+// waits, and one Escape closes the designer, keeping the drawing; another sign opened in that hand leaves it kept, and
+// given what the bill takes, the blank sign opens on the drawing, which Done pays for and saves. Played in the air:
+// nothing is built.
 function checkDrawingKept(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 192;
   send(node, "?server clear @p");
   must(node, `server gamemode creative @p; server give @p ${SIGN} 1; wait 5t; select 0`);
   try {
+    // A drawing an earlier check left kept for the hand, as one closed while Done waited on a bill, undone and
+    // discarded first.
+    if (openDesigner(node, x, y, row).said.startsWith("Back")) {
+      clickButtons(node, "Undo");
+    }
+    clickButtons(node, "Cancel");
     keptRefused(node, x, y, row);
     must(node, `server give @p ${SIGN} 1; wait 5t; select 0`);
     const back = openDesigner(node, x, y, row);
@@ -2410,10 +2420,46 @@ function checkDrawingKept(node) {
       "turned down again, the drawing brought back saves by Done; another blank sign then opens blank",
       `brought back: ${again.tubes} tube; saved: ${saved.tubes} tube; the next blank sign: ${next.tubes} tubes, `
         + `"${next.said}"`);
+    keptWaiting(node, x, y, row);
   } finally {
     send(node, "?close");
     send(node, "?server clear @p");
+    must(node, "server gamemode creative @p");
   }
+}
+
+// In survival with nothing carried, a tube drawn on a blank sign: Done waits on the bill, one Escape closes the
+// designer, the drawing kept; a framed star opened in the same hand meanwhile leaves it kept; with a copper ingot, the
+// glass and a white dye, the blank sign opens on the drawing, and Done saves it.
+function keptWaiting(node, x, y, row) {
+  send(node, "?server clear @p");
+  must(node, `server gamemode survival @p; server give @p ${SIGN} 1; wait 5t; select 0`);
+  openDesigner(node, x, y, row);
+  clickPixels(node, [[4, 8], [28, 8]]);
+  must(node, "key press enter; wait 3t");
+  clickButtons(node, "Done");
+  const waiting = designer(node);
+  must(node, "key press escape; wait 3t");
+  const closed = designer(node).open === false;
+  must(node, `server item replace entity @p hotbar.1 with ${signOf(FRAMED_STAR)}; wait 5t; select 1`);
+  const star = held(node);
+  const other = openDesigner(node, x, y, row);
+  clickButtons(node, "Cancel");
+  const bill = ["copper_ingot", "glass_pane", "white_dye"];
+  must(node, `${bill.map((item, at) => `server item replace entity @p container.${9 + at} with minecraft:${item} 8`)
+    .join("; ")}; wait 5t; select 0`);
+  const back = openDesigner(node, x, y, row);
+  clickButtons(node, "Done");
+  must(node, "wait 5t");
+  const saved = held(node);
+  expect(waiting.open === true && waiting.said.startsWith("Gather") && closed && other.tubes === star.tubes
+    && !other.said.startsWith("Back") && back.tubes === 1 && back.said.startsWith("Back as you left it")
+    && saved.tubes === 1,
+  "in survival, a drawing closed while Done waits on the bill is kept, one Escape closing; another sign in that "
+    + "hand leaves it kept; given the bill, the drawing is back and Done saves it",
+  `waiting: ${waiting.open ? "open" : "closed"}, "${waiting.said}"; after one Escape ${closed ? "closed" : "open"}; `
+    + `a framed star of ${star.tubes} tubes opened with ${other.tubes}; back: ${back.tubes} tube, "${back.said}"; `
+    + `saved: ${saved.tubes} tube`);
 }
 
 // A tube drawn on the blank sign in hand, the sign taken out of the hand while the designer is open, and Done pressed:
