@@ -305,6 +305,9 @@ public final class DesignerScreen extends Screen {
         redoButton.active = editor.history().canRedo();
         sizeButton.setMessage(sizeLabel());
         boardButton.setMessage(boardLabel());
+        if (!hex.isFocused() && !Palette.hex(editor.color()).equalsIgnoreCase(hex.getValue())) {
+            hex.setValue(Palette.hex(editor.color()));
+        }
         Grid grid = grid();
         graphics.fill(grid.left() - 2, grid.top() - 2, grid.left() + grid.width() + 2, grid.top() + grid.height() + 2,
             FRAME);
