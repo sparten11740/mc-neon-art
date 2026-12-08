@@ -120,8 +120,6 @@ public final class DesignerScreen extends Screen {
     // The player's library of saved designs, set as the client starts; null before.
     @Nullable
     private static DesignLibrary kept;
-    // How long something said of the library shows in the hint, in milliseconds.
-    private static final long NOTICE_MILLIS = 3000;
 
     private final Design opened;
     // Whether the design's size is fixed, as a placed sign's is: the size picker shut.
@@ -151,6 +149,9 @@ public final class DesignerScreen extends Screen {
     @Nullable
     private Component notice;
     private long noticeUntil;
+    // Whether Enter is held since it saved from the name field: its repeats save nothing, so holding it never confirms
+    // a Save's ask to replace.
+    private boolean enterHeld;
     // The hint's words as last drawn, for the play tests.
     private String hintSaid = "";
     // The widget taking up each tool, which an outline marks while the tool is in hand.
@@ -383,8 +384,7 @@ public final class DesignerScreen extends Screen {
     private static Stream<Component> libraryHints() {
         String name = "W".repeat(DesignLibrary.LONGEST_NAME);
         return Stream.of("saved", "replace", "replaced", "not_saved", "no_name", "no_library", "deleted", "not_deleted",
-            "example_kept",
-            "empty", "hint.example", "hint.saved", "hint.asking", "opened", "wrong_size")
+            "example_kept", "empty", "hint.example", "hint.saved", "hint.asking", "opened", "wrong_size")
             .map(said -> LibraryPanel.said(said, name, 8, 6, 8, 6));
     }
 
@@ -596,13 +596,13 @@ public final class DesignerScreen extends Screen {
 
     // The design saved in the library under the name typed, what came of it said in the hint.
     private void saveDesign() {
-        tell(library.save(nameBox.getValue(), gestures.editor().finished().design()));
+        tell(library.save(nameBox.getValue(), gestures.editor().finished().design(), now()));
     }
 
     // Something said of the library, shown in the hint a while.
     private void tell(Component said) {
         notice = said;
-        noticeUntil = now() + NOTICE_MILLIS;
+        noticeUntil = now() + LibraryPanel.SAID_MILLIS;
     }
 
     // What was said of the library, while it still shows.
@@ -1014,6 +1014,7 @@ public final class DesignerScreen extends Screen {
     // or the grid's.
     private boolean pressed(double x, double y, int button, boolean shift) {
         notice = null;
+        library.dropAsk();
         if (picker != null) {
             picker.sizeAt(x, y).ifPresent(size -> edit(gestures.editor().resized(size.width(), size.height())));
             picker = null;
@@ -1069,6 +1070,7 @@ public final class DesignerScreen extends Screen {
             return;
         }
         edit(gestures.editor().replaced(design));
+        library.opened(entry.get());
         library.close();
         tell(LibraryPanel.said("opened", entry.get().name()));
     }
@@ -1086,7 +1088,10 @@ public final class DesignerScreen extends Screen {
     private boolean keyed(int key, @Nullable String typed, boolean shortcut, boolean shift) {
         boolean escape = key == InputConstants.KEY_ESCAPE;
         if (nameBox.isFocused() && named(key).equals("enter")) {
-            saveDesign();
+            if (!enterHeld) {
+                enterHeld = true;
+                saveDesign();
+            }
             return true;
         }
         if (hex.isFocused() || lineBox.isFocused() || nameBox.isFocused()) {
@@ -1102,6 +1107,13 @@ public final class DesignerScreen extends Screen {
         }
         Optional<Key> gesture = Gestures.keyOf(named(key), typed, shortcut, shift);
         return gesture.isPresent() && gestures.key(gesture.get());
+    }
+
+    // A key let go: Enter, once let go, saves again from the name field.
+    private void released(int key) {
+        if (named(key).equals("enter")) {
+            enterHeld = false;
+        }
     }
 
     // Escape in the hex or the line's field: the keyboard back from it, a half-typed line dropped, the hex showing the
@@ -1180,6 +1192,12 @@ public final class DesignerScreen extends Screen {
         return keyed(event.key(), typed(event), event.hasControlDownWithQuirk(), event.hasShiftDown())
             || super.keyPressed(event);
     }
+
+    @Override
+    public boolean keyReleased(KeyEvent event) {
+        released(event.key());
+        return super.keyReleased(event);
+    }
     *///?} else {
     private boolean hasShift() {
         return hasShiftDown();
@@ -1212,6 +1230,12 @@ public final class DesignerScreen extends Screen {
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         return keyed(keyCode, GLFW.glfwGetKeyName(keyCode, -1), hasControlDown(), hasShiftDown())
             || super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+        released(keyCode);
+        return super.keyReleased(keyCode, scanCode, modifiers);
     }
     //?}
 

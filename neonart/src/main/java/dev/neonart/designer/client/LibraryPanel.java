@@ -21,11 +21,13 @@ import net.minecraft.network.chat.Component;
  * grid as a panel of their pictures ({@link LibraryPicker}, painted by {@link LibraryIcons}), each named under its
  * picture, the examples that come with the mod first. A click opens one in the designer; a right click on a saved one
  * asks, over the hint, and a second on the same one deletes it. Saving keeps the design open under a typed name; under
- * a saved design's name, the first Save asks and a second replaces it. The library is read afresh as the panel opens
- * and after each save or delete. Without a library, as before the client has set one, it lists only the examples and
- * saves nothing.
+ * another saved design's name, the first Save asks and a second while the ask shows replaces it, and the design last
+ * saved or opened is replaced unasked. The library is read afresh as the panel opens and after each save or delete.
+ * Without a library, as before the client has set one, it lists only the examples and saves nothing.
  */
 final class LibraryPanel {
+    /** How long something said of the library shows in the hint, and a Save's ask to replace stays, in milliseconds. */
+    static final long SAID_MILLIS = 3000;
     private static final String KEY = NeonArt.MOD_ID + ".designer.library.";
     // The largest side of a cell, in the screen's units.
     private static final int CELL = 48;
@@ -56,9 +58,13 @@ final class LibraryPanel {
     // The saved design a right click asks to delete, by name; null while none is asked.
     @Nullable
     private String asking;
-    // The saved design a Save asked to replace, by name; null while none is asked.
+    // The saved design a Save asked to replace, by name, and until when the ask stands; null while none is asked.
     @Nullable
     private String replacing;
+    private long replacingUntil;
+    // The saved design the designer holds, by name: the one last saved, or opened from the library; null for none.
+    @Nullable
+    private String own;
 
     LibraryPanel(@Nullable DesignLibrary library, List<Entry> examples) {
         this.library = library;
@@ -73,6 +79,7 @@ final class LibraryPanel {
     void toggle() {
         open = !open;
         asking = null;
+        replacing = null;
         if (open) {
             read();
         }
@@ -81,6 +88,17 @@ final class LibraryPanel {
     void close() {
         open = false;
         asking = null;
+        replacing = null;
+    }
+
+    /** A Save's ask to replace dropped, as the designer moves on to something else. */
+    void dropAsk() {
+        replacing = null;
+    }
+
+    /** An entry opened in the designer: a saved one is then the designer's own, which a Save replaces unasked. */
+    void opened(Entry entry) {
+        own = entry.example() ? null : entry.name();
     }
 
     /** The entries, in the panel's order. */
@@ -133,10 +151,11 @@ final class LibraryPanel {
     }
 
     /**
-     * Saves a design under a typed name; what to say of it. Where a saved design has that name, case aside, the first
-     * Save asks, and a second, until one under another name, replaces it.
+     * Saves a design under a typed name, at a moment in milliseconds; what to say of it. Where another saved design
+     * has that name, case aside, the first Save asks, and a second while the ask shows replaces it; the designer's own
+     * design, last saved or opened, is replaced unasked.
      */
-    Component save(String typed, Design design) {
+    Component save(String typed, Design design, long now) {
         if (library == null) {
             return Component.translatable(KEY + "no_library");
         }
@@ -145,14 +164,17 @@ final class LibraryPanel {
         }
         try {
             Optional<String> kept = library.savedAs(typed);
-            if (kept.isPresent() && !kept.get().equals(replacing)) {
+            boolean another = kept.isPresent() && !kept.get().equals(own);
+            if (another && !(kept.get().equals(replacing) && now < replacingUntil)) {
                 replacing = kept.get();
+                replacingUntil = now + SAID_MILLIS;
                 return said("replace", kept.get());
             }
             replacing = null;
             String name = library.save(typed, design);
+            own = name;
             read();
-            return said(kept.isPresent() ? "replaced" : "saved", name);
+            return said(another ? "replaced" : "saved", name);
         } catch (IOException e) {
             NeonArt.LOG.warn("Couldn't save the design as {}: {}", typed, e.toString());
             return said("not_saved", typed);

@@ -1171,14 +1171,14 @@ function typeLine(node, text) {
   return typeField(node, "Text", text);
 }
 
-/** Types into one of the open designer's fields, by its label, clearing what it held first. */
+/** Types into one of the open designer's fields, by its label, clearing what it held first: up to 40 letters. */
 function typeField(node, label, text) {
   const rows = must(node, "screen").rows ?? [];
   const field = rows.find((one) => one.label === label);
   if (!field) {
     throw new Error(`no ${label} field among ${rows.map((one) => `${one.kind}:${one.label}`).join(", ")}`);
   }
-  must(node, `click ${field.key}; wait 2t; key press end; ${"key press backspace; ".repeat(12)}type ${text}; wait 3t`);
+  must(node, `click ${field.key}; wait 2t; key press end; ${"key press backspace; ".repeat(40)}type ${text}; wait 3t`);
   return designer(node);
 }
 
@@ -2051,14 +2051,23 @@ function saveAndList(node, folder) {
   }
   must(node, "key press enter; wait 3t");
   const resaved = designer(node);
-  must(node, "key press enter; wait 3t");
-  const replaced = designer(node);
-  expect(resaved.said === "Playtest Loop is saved already: Save again to replace it"
-    && replaced.said === "Replaced Playtest Loop" && existsSync(file),
-    "a save under a saved design's name asks first, and a second replaces it",
-    `first: "${resaved.said}"; second: "${replaced.said}"`);
   const copies = Array.from({ length: 12 }, (_, i) => `Playtest Copy ${String(i + 1).padStart(2, "0")}`);
   copies.forEach((name) => copyFileSync(file, join(folder, `${name}.json`)));
+  typeField(node, "Name", "Playtest Copy 01");
+  must(node, "key press enter; wait 3t");
+  const askedFirst = designer(node).said;
+  must(node, "wait 70t; key press enter; wait 3t");
+  const late = designer(node).said;
+  must(node, "key press enter; wait 3t");
+  const replaced = designer(node).said;
+  // The hint cuts a long name short, as it does Playtest Copy 01.
+  const asks = askedFirst.startsWith("Playtest Copy")
+    && askedFirst.endsWith(" is saved already: Save again to replace it");
+  expect(resaved.said === "Saved as Playtest Loop" && asks && late === askedFirst
+    && replaced.startsWith("Replaced Playtest Copy"),
+    "the design just saved saves again unasked; under another saved design's name Save asks, a second Save after the "
+      + "ask has gone asks again, and one while it shows replaces it",
+    `again: "${resaved.said}"; another's name: "${askedFirst}"; 3.5 s later: "${late}"; at once: "${replaced}"`);
   writeFileSync(join(folder, "broken.json"), "{ not a design");
   clickButtons(node, "Clear", "Open");
   const listed = designer(node);
