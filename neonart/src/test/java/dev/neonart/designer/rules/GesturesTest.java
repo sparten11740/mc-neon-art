@@ -19,7 +19,8 @@ import org.junit.jupiter.api.Test;
  * The designer's mouse and keys on its editor: points laid snapped, finely with Shift, and a tube finished by a right
  * click; a point dragged and undone at once, merging into its neighbor ending the drag; a double click, and only one,
  * switching a point; a click selecting the tube nearest or none; a shape's box dragged from a snapped corner, Shift
- * keeping the shape's proportions, and undone at once; and the keys, Escape taken only while drawing.
+ * snapping both corners to every pixel and keeping the shape's proportions, and undone at once; and the keys, Escape
+ * taken only while drawing.
  */
 class GesturesTest {
     private static final double REACH = 1.5;
@@ -171,13 +172,14 @@ class GesturesTest {
     }
 
     @Test
-    void shiftKeepsTheShapesProportionsAndARightPressPlacesNothing() {
+    void shiftSnapsBothCornersToEveryPixelKeepingTheShapesProportionsAndARightPressPlacesNothing() {
         Gestures gestures = new Gestures(Editor.of(Design.blank(2, 1)).holding(Shape.HEART));
-        gestures.press(0, 16, Button.LEFT, false, REACH, 0);
-        gestures.drag(10.6, 13, true);
+        gestures.press(1.2, 14.8, Button.LEFT, true, REACH, 0);
+        gestures.drag(11.6, 13, true);
         List<Point> heart = points(gestures);
-        assertEquals(11, heart.stream().mapToInt(Point::x).max().orElseThrow(), "as wide as the drag across");
-        assertEquals(5, heart.stream().mapToInt(Point::y).min().orElseThrow(), "and as tall, down from 16");
+        assertEquals(1, heart.stream().mapToInt(Point::x).min().orElseThrow(), "from the pixel pressed, not snapped");
+        assertEquals(12, heart.stream().mapToInt(Point::x).max().orElseThrow(), "as wide as the drag across");
+        assertEquals(4, heart.stream().mapToInt(Point::y).min().orElseThrow(), "and as tall, down from 15");
         gestures.release();
         gestures.press(4, 4, Button.RIGHT, false, REACH, 0);
         gestures.drag(20, 0, false);

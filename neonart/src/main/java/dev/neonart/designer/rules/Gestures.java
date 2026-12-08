@@ -15,7 +15,8 @@ import javax.annotation.Nullable;
  * the same. Drawing, a click lays a point, snapped (finely with Shift), a right click finishes the tube. Editing, a
  * click on a point selects its tube and starts dragging it, a second click on it soon after switches it between smooth
  * and sharp, and a click elsewhere selects the tube nearest, or none. With the shape tool, a drag from a corner,
- * snapped, fills the box it makes with the shape in hand, Shift keeping the shape's proportions. Enter finishes a tube,
+ * snapped, fills the box it makes with the shape in hand, Shift snapping both corners to every pixel and keeping the
+ * shape's proportions. Enter finishes a tube,
  * Escape drops one, Delete takes the selected tube away while editing (drawing, the selection is not shown), and undo
  * and redo step through the history. Double clicks are told here, by the time between presses, as not every version's
  * screen tells them.
@@ -113,7 +114,7 @@ public final class Gestures {
      */
     public void press(double x, double y, Button button, boolean fine, double reach, long now) {
         if (editor.tool() == Tool.SHAPE) {
-            boxFrom = button == Button.LEFT ? Editor.snapped(editor.design(), x, y, false) : null;
+            boxFrom = button == Button.LEFT ? Editor.snapped(editor.design(), x, y, fine) : null;
             dragFrom = editor;
             return;
         }
