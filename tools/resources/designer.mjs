@@ -28,6 +28,7 @@ export function designerResources(out) {
     [`${key}.cancel`]: "Cancel",
     [`${key}.hint.draw`]: "Click to lay points, Shift for every pixel; right click or Enter finishes, Esc drops",
     [`${key}.hint.edit`]: "Click a tube to select it, drag its points, double-click one to bend it; Delete removes",
+    [`${key}.hint.shape`]: "Drag a box to place the shape, Shift keeps its proportions; drag leftward to mirror it",
     ...Object.fromEntries(Object.entries(COLORS).map(([name, words]) => [`${key}.color.${name}`, words])),
   });
 }

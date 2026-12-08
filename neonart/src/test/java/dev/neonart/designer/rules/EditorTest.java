@@ -12,6 +12,8 @@ import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.rules.Editor.Tool;
+import dev.neonart.shapes.rules.Shape;
+import dev.neonart.shapes.rules.Shapes.Box;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -213,5 +215,54 @@ class EditorTest {
         }
         assertEquals(Limits.MAX_TUBES, editor.design().tubes().size());
         assertFalse(editor.laid(Point.sharp(8, 8)).isDrawing());
+    }
+
+    @Test
+    void holdingAShapeTakesUpTheShapeToolFinishingATubeDrawnAndKeepsTheShapeInHand() {
+        Editor editor = drawn(Editor.of(BLANK), 4, 4, 28, 4).holding(Shape.HEART);
+        assertEquals(Tool.SHAPE, editor.tool());
+        assertEquals(Shape.HEART, editor.shape());
+        assertFalse(editor.isDrawing());
+        assertEquals(1, editor.design().tubes().size(), "the tube drawn, finished");
+        assertEquals(Shape.HEART, editor.using(Tool.DRAW).using(Tool.SHAPE).shape(), "kept for the next time");
+    }
+
+    @Test
+    void aShapeDraggedFillsItsBoxInTheNextLookSelectedAndIsUndoneAtOnce() {
+        Editor from = drawn(Editor.of(BLANK), 4, 4, 28, 4).finished().colored(BLUE).thickened(Thickness.BOLD)
+            .holding(Shape.RECTANGLE);
+        Editor editor = from.shaped(new Box(0, 32, 8, 24), from).shaped(new Box(0, 32, 16, 16), from);
+        Tube rectangle = editor.design().tubes().get(1);
+        assertEquals(List.of(Point.sharp(0, 16), Point.sharp(16, 16), Point.sharp(16, 32), Point.sharp(0, 32)),
+            rectangle.points());
+        assertTrue(rectangle.closed());
+        assertEquals(BLUE, rectangle.color());
+        assertEquals(Thickness.BOLD, rectangle.thickness());
+        assertEquals(1, editor.selected());
+        assertEquals(2, editor.design().tubes().size(), "the drag's last box only");
+        assertEquals(from.design(), editor.undone().design(), "the whole drag undone at once");
+    }
+
+    @Test
+    void aBoxTooSmallForTheShapeLeavesTheDesignAsTheDragFoundIt() {
+        Editor from = Editor.of(BLANK).holding(Shape.RECTANGLE);
+        Editor shrunk = from.shaped(new Box(0, 32, 16, 16), from).shaped(new Box(4, 8, 4, 8), from);
+        assertSame(from, shrunk);
+        Editor grown = shrunk.shaped(new Box(0, 32, 16, 16), from);
+        assertEquals(BLANK, grown.undone().design(), "grown again, still one change");
+        assertFalse(grown.undone().history().canUndo());
+    }
+
+    @Test
+    void aShapeTheLimitsHaveNoRoomForLeavesTheLastBoxThatHad() {
+        Editor from = Editor.of(BLANK);
+        for (int tube = 0; tube < Limits.MAX_TUBES - 2; tube++) {
+            from = drawn(from, 0, 0, 4, 4).finished();
+        }
+        from = from.holding(Shape.SMILEY);
+        Editor low = from.shaped(new Box(0, 2, 32, 0), from);
+        assertEquals(Limits.MAX_TUBES, low.design().tubes().size(), "too low for the eyes: the face and smile");
+        assertSame(low, low.shaped(new Box(0, 32, 32, 0), from), "all four strokes, two past the limit");
+        assertSame(from, from.shaped(new Box(0, 32, 32, 0), from), "no room from the drag's start");
     }
 }

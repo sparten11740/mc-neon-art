@@ -206,7 +206,7 @@ public final class DesignerScreen extends Screen {
         redoButton = addRenderableWidget(button(label("redo"), () -> gestures.key(Key.REDO), edge + 44, PAD, 42));
         addRenderableWidget(button(label("clear"), () -> edit(gestures.editor().cleared()), edge + 88, PAD, 42));
         int y = top;
-        for (Tool tool : Tool.values()) {
+        for (Tool tool : List.of(Tool.DRAW, Tool.EDIT)) {
             tools.put(tool, addRenderableWidget(button(label(tool.name()), () -> edit(gestures.editor().using(tool)),
                 PAD, y, SIDE)));
             y += BUTTON_HEIGHT + GAP;

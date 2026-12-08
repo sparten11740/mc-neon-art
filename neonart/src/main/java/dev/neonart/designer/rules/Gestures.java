@@ -1,7 +1,11 @@
 package dev.neonart.designer.rules;
 
+import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Point;
 import dev.neonart.designer.rules.Editor.Tool;
 import dev.neonart.designer.rules.Hits.PointHit;
+import dev.neonart.shapes.rules.Shapes;
+import dev.neonart.shapes.rules.Shapes.Box;
 import java.util.Locale;
 import java.util.Optional;
 import javax.annotation.Nullable;
@@ -10,10 +14,11 @@ import javax.annotation.Nullable;
  * What the designer's mouse and keys do to its editor, given in the design's pixels, so every version's screen does
  * the same. Drawing, a click lays a point, snapped (finely with Shift), a right click finishes the tube. Editing, a
  * click on a point selects its tube and starts dragging it, a second click on it soon after switches it between smooth
- * and sharp, and a click elsewhere selects the tube nearest, or none. Enter finishes a tube, Escape drops one, Delete
- * takes the selected tube away while editing (drawing, the selection is not shown), and undo and redo step through the
- * history. Double clicks are told here, by the time
- * between presses, as not every version's screen tells them.
+ * and sharp, and a click elsewhere selects the tube nearest, or none. With the shape tool, a drag from a corner,
+ * snapped, fills the box it makes with the shape in hand, Shift keeping the shape's proportions. Enter finishes a tube,
+ * Escape drops one, Delete takes the selected tube away while editing (drawing, the selection is not shown), and undo
+ * and redo step through the history. Double clicks are told here, by the time between presses, as not every version's
+ * screen tells them.
  */
 public final class Gestures {
     /** The longest time between two clicks on a point that make a double click, in milliseconds. */
@@ -72,8 +77,10 @@ public final class Gestures {
     }
 
     private Editor editor;
-    // The point being dragged and the editor as its drag began; null while none is.
+    // The point being dragged, or the corner a shape's box was pressed at, and the editor as either drag began; null
+    // while neither is.
     private PointHit dragging;
+    private Point boxFrom;
     private Editor dragFrom;
     // The point last clicked, and when, to tell a double click.
     private PointHit lastClicked;
@@ -92,12 +99,12 @@ public final class Gestures {
     /** The editor changed by something other than a gesture, a button say; a drag under way ends. */
     public void set(Editor changed) {
         editor = changed;
-        dragging = null;
+        release();
     }
 
-    /** Whether a point is being dragged. */
+    /** Whether a point, or a shape's box, is being dragged. */
     public boolean isDragging() {
-        return dragging != null;
+        return dragging != null || boxFrom != null;
     }
 
     /**
@@ -105,6 +112,11 @@ public final class Gestures {
      * found within a reach in pixels, at a time in milliseconds.
      */
     public void press(double x, double y, Button button, boolean fine, double reach, long now) {
+        if (editor.tool() == Tool.SHAPE) {
+            boxFrom = button == Button.LEFT ? Editor.snapped(editor.design(), x, y, false) : null;
+            dragFrom = editor;
+            return;
+        }
         if (editor.tool() == Tool.DRAW) {
             editor = button == Button.LEFT ? editor.laid(Editor.snapped(editor.design(), x, y, fine))
                 : editor.finished();
@@ -129,10 +141,15 @@ public final class Gestures {
     }
 
     /**
-     * The mouse moved with its button held, to a place in the design's pixels: the point dragged there, snapped. Where
-     * it merges with its neighbor, the drag ends, its tube now holding fewer points.
+     * The mouse moved with its button held, to a place in the design's pixels: the point dragged there, snapped, finely
+     * with Shift. Where it merges with its neighbor, the drag ends, its tube now holding fewer points. A shape's box
+     * reaches there instead, snapped, or with Shift at the shape's proportions.
      */
     public void drag(double x, double y, boolean fine) {
+        if (boxFrom != null) {
+            editor = editor.shaped(box(x, y, fine), dragFrom);
+            return;
+        }
         if (dragging == null) {
             return;
         }
@@ -143,9 +160,18 @@ public final class Gestures {
         }
     }
 
+    // The box from the corner pressed to a place: snapped, or with Shift at the shape's own proportions to the pixel.
+    private Box box(double x, double y, boolean proportioned) {
+        Design design = editor.design();
+        Point to = Editor.snapped(design, x, y, proportioned);
+        return !proportioned ? new Box(boxFrom.x(), boxFrom.y(), to.x(), to.y()) : Shapes.proportioned(editor.shape(),
+            boxFrom.x(), boxFrom.y(), to.x(), to.y(), design.pixelsAcross(), design.pixelsUp());
+    }
+
     /** The mouse button let go: a drag under way ends. */
     public void release() {
         dragging = null;
+        boxFrom = null;
     }
 
     /** A key pressed; whether the designer took it, Escape not where no tube is being drawn, so the screen closes. */
@@ -158,7 +184,7 @@ public final class Gestures {
             case UNDO -> editor.undone();
             case REDO -> editor.redone();
         };
-        dragging = null;
+        release();
         return key != Key.ESCAPE || was.isDrawing();
     }
 }

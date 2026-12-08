@@ -10,6 +10,7 @@ import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.rules.Editor.Tool;
 import dev.neonart.designer.rules.Gestures.Button;
 import dev.neonart.designer.rules.Gestures.Key;
+import dev.neonart.shapes.rules.Shape;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,8 @@ import org.junit.jupiter.api.Test;
 /**
  * The designer's mouse and keys on its editor: points laid snapped, finely with Shift, and a tube finished by a right
  * click; a point dragged and undone at once, merging into its neighbor ending the drag; a double click, and only one,
- * switching a point; a click selecting the tube nearest or none; and the keys, Escape taken only while drawing.
+ * switching a point; a click selecting the tube nearest or none; a shape's box dragged from a snapped corner, Shift
+ * keeping the shape's proportions, and undone at once; and the keys, Escape taken only while drawing.
  */
 class GesturesTest {
     private static final double REACH = 1.5;
@@ -149,5 +151,37 @@ class GesturesTest {
         assertEquals(Optional.of(Key.ESCAPE), Gestures.keyOf("escape", null, false, false));
         assertEquals(Optional.of(Key.DELETE), Gestures.keyOf("delete", null, true, false));
         assertEquals(Optional.of(Key.DELETE), Gestures.keyOf("backspace", null, false, true));
+    }
+
+    @Test
+    void aShapesBoxIsDraggedFromASnappedCornerAndUndoneAtOnce() {
+        Gestures gestures = new Gestures(Editor.of(Design.blank(2, 1)).holding(Shape.RECTANGLE));
+        gestures.press(1.2, 14.6, Button.LEFT, false, REACH, 0);
+        assertTrue(gestures.isDragging());
+        assertTrue(gestures.editor().design().tubes().isEmpty(), "a press alone places nothing");
+        gestures.drag(9, 7, false);
+        gestures.drag(13.1, 2.9, false);
+        assertEquals(List.of(Point.sharp(0, 4), Point.sharp(12, 4), Point.sharp(12, 16), Point.sharp(0, 16)),
+            points(gestures));
+        gestures.release();
+        assertFalse(gestures.isDragging());
+        gestures.drag(32, 0, false);
+        assertEquals(12, points(gestures).get(1).x(), "a drag after the release moves nothing");
+        assertTrue(gestures.editor().undone().design().tubes().isEmpty(), "the whole drag undone at once");
+    }
+
+    @Test
+    void shiftKeepsTheShapesProportionsAndARightPressPlacesNothing() {
+        Gestures gestures = new Gestures(Editor.of(Design.blank(2, 1)).holding(Shape.HEART));
+        gestures.press(0, 16, Button.LEFT, false, REACH, 0);
+        gestures.drag(10.6, 13, true);
+        List<Point> heart = points(gestures);
+        assertEquals(11, heart.stream().mapToInt(Point::x).max().orElseThrow(), "as wide as the drag across");
+        assertEquals(5, heart.stream().mapToInt(Point::y).min().orElseThrow(), "and as tall, down from 16");
+        gestures.release();
+        gestures.press(4, 4, Button.RIGHT, false, REACH, 0);
+        gestures.drag(20, 0, false);
+        assertFalse(gestures.isDragging());
+        assertEquals(1, gestures.editor().design().tubes().size());
     }
 }
