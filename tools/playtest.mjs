@@ -250,11 +250,12 @@ function said(node, since, match) {
 
 /**
  * A stone wall across a row north of the player, nine blocks wide and four high, and a player in a game mode with a
- * framed star in hand, standing three blocks south of it, facing it.
+ * framed star in hand, standing three blocks south of it, facing it: in the overworld, or in the dimension named.
  */
-function faceWallWithFramedStar(node, x, y, row, mode) {
-  must(node, `server fill ${x - 4} ${y} ${row} ${x + 4} ${y + 3} ${row} minecraft:stone; server gamemode ${mode} @p; `
-    + `server give @p ${signOf(FRAMED_STAR)} 1; wait 5t; select 0; server tp @p ${x + 0.5} ${y} ${row + 3.5} 180 0; `
+function faceWallWithFramedStar(node, x, y, row, mode, dimension = "minecraft:overworld") {
+  const there = `server execute in ${dimension} run`;
+  must(node, `${there} fill ${x - 4} ${y} ${row} ${x + 4} ${y + 3} ${row} minecraft:stone; server gamemode ${mode} @p; `
+    + `server give @p ${signOf(FRAMED_STAR)} 1; wait 5t; select 0; ${there} tp @p ${x + 0.5} ${y} ${row + 3.5} 180 0; `
     + "wait 5t");
 }
 
@@ -268,9 +269,12 @@ function useFramedStar(node, x, y, row) {
     col: String(across), row: String(up) })));
 }
 
-/** A framed star hung on a wall by a player in a game mode, standing three blocks south of it; its cells. */
-function hangFramedStar(node, x, y, row, mode) {
-  faceWallWithFramedStar(node, x, y, row, mode);
+/**
+ * A framed star hung on a wall by a player in a game mode, standing three blocks south of it, in the overworld or in
+ * the dimension named; its cells.
+ */
+function hangFramedStar(node, x, y, row, mode, dimension) {
+  faceWallWithFramedStar(node, x, y, row, mode, dimension);
   return useFramedStar(node, x, y, row);
 }
 
@@ -376,7 +380,8 @@ function onSign(x, y, row, px, py, out) {
 }
 
 /**
- * The framed star hung at x y row, seen from in front of it at a time of day, screenshotted: the luma of its frame's
+ * The framed star hung at x y row, seen from in front of it at a time of day (or whatever time it is, given none),
+ * screenshotted: the luma of its frame's
  * lower tube, through its glass; of its glow on the board above that tube; and of the bare board, clear of every glow.
  */
 function seenAt(node, x, y, row, time, shot) {
@@ -384,15 +389,17 @@ function seenAt(node, x, y, row, time, shot) {
   const glow = onSign(x, y, row, 24, 4, 0.6);
   const board = onSign(x, y, row, 7, 16, 0.6);
   const middle = onSign(x, y, row, 24, 16, 0);
-  must(node, `server time set ${time}; camera at ${x + 0.5},${y + 2},${row + 2.6} look ${middle}; wait 30t`);
+  const clock = time ? `server time set ${time}; ` : "";
+  must(node, `${clock}camera at ${x + 0.5},${y + 2},${row + 2.6} look ${middle}; wait 30t`);
   screenshot(node, shot);
   return must(node, `pixels tube=@${tube} glow=@${glow} board=@${board} r=0.03`);
 }
 
 /**
  * A framed star hung on a wall is drawn: its tubes bright through their glass (its cores alone read darker, 154
- * where the glass reads 205), its glow lighter than its bare board, as bright at midnight as at noon; and seen along
- * the wall.
+ * where the glass reads 205), its glow lighter than its bare board, as bright at midnight as at noon; seen along the
+ * wall; and as bright in the Nether, whose light comes from below as much as from above (an upward normal there drew
+ * it 11% darker, 182 where it read 205).
  */
 function checkSignDrawn(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
@@ -404,12 +411,34 @@ function checkSignDrawn(node) {
   must(node, `camera at ${x + 4.5},${y + 1.6},${row + 1.4} look ${onSign(x, y, row, 24, 16, 1)}; wait 30t`);
   screenshot(node, "sign-drawn-along");
   must(node, "camera reset");
+  const nether = seenInNether(node, x, row);
   const glows = ({ tube, glow, board }) => tube.luma > 180 && board.luma < 60 && glow.luma >= board.luma + 10;
   const steady = Math.abs(midnight.tube.luma - noon.tube.luma) <= 0.15 * noon.tube.luma;
+  const asInNether = nether.tube.luma >= 0.95 * midnight.tube.luma;
   const luma = (part) => `${Math.round(midnight[part].luma)} at midnight and ${Math.round(noon[part].luma)} at noon`;
-  expect(glows(midnight) && glows(noon) && steady,
-    "a sign's tubes are drawn bright through their glass, glowing on its dark board, as bright at midnight as at noon",
-    `tube luma ${luma("tube")}, glow ${luma("glow")}, board ${luma("board")}`);
+  expect(glows(midnight) && glows(noon) && steady && asInNether,
+    "a sign's tubes are drawn bright through their glass, glowing on its dark board, as bright at midnight as at noon "
+      + "and in the Nether",
+    `tube luma ${luma("tube")} and ${Math.round(nether.tube.luma)} in the Nether, glow ${luma("glow")}, `
+      + `board ${luma("board")}`);
+}
+
+/**
+ * The framed star hung again in the Nether, in a room cleared high above its lava, and seen there as seenAt sees it,
+ * screenshotted; the player back in the overworld after.
+ */
+function seenInNether(node, x, row) {
+  const y = 100;
+  const there = "server execute in minecraft:the_nether run";
+  must(node, `${there} tp @p ${x + 0.5} ${y} ${row + 6.5} 180 0; wait 40t`);
+  // Clearing a room the Nether left open already fills no blocks, which the game answers as a failure.
+  send(node, `?${there} fill ${x - 5} ${y} ${row - 1} ${x + 5} ${y + 5} ${row + 8} minecraft:air`);
+  must(node, `${there} fill ${x - 5} ${y - 1} ${row - 1} ${x + 5} ${y - 1} ${row + 8} minecraft:stone; wait 5t`);
+  hangFramedStar(node, x, y, row, "creative", "minecraft:the_nether");
+  // The Nether keeps no time of day of its own to set, from 26.1 on.
+  const seen = seenAt(node, x, y, row, null, "sign-drawn-nether");
+  must(node, "camera reset");
+  return seen;
 }
 
 /** The creative inventory's tab with a label, paging on to find it; null where no page has it. */

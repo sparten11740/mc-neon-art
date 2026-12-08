@@ -16,18 +16,22 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 /**
  * How a sign is drawn, all but what differs between versions, which each version's {@code NeonSignRenderer} adds: how
  * it is handed its block entity and the consumers it draws into. The pose that turns a sign's own space
  * ({@link TubeMesh}) to the wall it hangs on; its quads written into those consumers, flat, on a white texture, at full
- * brightness with their normal up, which the entity shader lights fully, so they keep their colors at midnight and at
- * noon: the board and the cores into a solid layer, the glow and then the glass over it into a see-through one, which
- * writes no depth and culls nothing, so they need no sorting among themselves; and the box round the blocks it covers.
+ * brightness with their normal toward the game's first light, which the entity shader lights fully, so they keep
+ * their colors at midnight and at noon and in the Nether: the board and the cores into a solid layer, the glow and
+ * then the glass over it into a see-through one, which writes no depth and culls nothing, so they need no sorting
+ * among themselves; and the box round the blocks it covers.
  */
 public final class SignDrawing {
     /** The texture every layer is drawn on: white, its color all in its vertices. */
     public static final ResourceLocation WHITE = Mc.id("textures/misc/white.png");
+    /** The way to the game's first light, from 1.21.1 on: (0.2, 1, -0.7), its length one. */
+    private static final Vector3fc TOWARD_LIGHT = new Vector3f(0.2F, 1, -0.7F).normalize();
 
     /** What takes the corners of quads, four to a quad, each where it is drawn, in its color as ARGB. */
     @FunctionalInterface
@@ -56,10 +60,16 @@ public final class SignDrawing {
         draw(mesh.layer(Layer.GLASS), frame, corners);
     }
 
-    /** Corners written into a consumer as vertices on the white texture, at full brightness, their normal up. */
+    /**
+     * Corners written into a consumer as vertices on the white texture, at full brightness, their normal toward the
+     * game's first light, as it lights the world, unturned by the pose: shaded neither in the overworld, whose second
+     * light falls from above too, nor in the Nether, whose second falls from below, so the tubes keep their colors in
+     * both (an upward normal drew them 11% darker there).
+     */
     private static Corners vertices(VertexConsumer to) {
         return (x, y, z, argb) -> to.addVertex(x, y, z).setColor(argb).setUv(0, 0)
-            .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(0, 1, 0);
+            .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
+            .setNormal(TOWARD_LIGHT.x(), TOWARD_LIGHT.y(), TOWARD_LIGHT.z());
     }
 
     /** Writes a layer of a mesh's quads into corners, each corner placed by a pose. */
