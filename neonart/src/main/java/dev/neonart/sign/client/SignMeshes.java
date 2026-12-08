@@ -8,12 +8,13 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.concurrent.CompletableFuture;
 import javax.annotation.Nullable;
+import net.minecraft.Util;
 
 /**
  * The mesh each sign on the client is drawn with, built off the render thread when it is first drawn and again only
- * once its design changes, so no frame waits on one: a chunk of large signs takes some milliseconds each. Until its
- * new mesh is built, a sign is drawn as it was, or not yet at all. Kept by the sign, for as long as the client holds
- * it.
+ * once its design changes, so no frame waits on one: a chunk of large signs takes some milliseconds each. Built on the
+ * game's own background workers, a few named threads however many signs ask at once. Until its new mesh is built, a
+ * sign is drawn as it was, or not yet at all. Kept by the sign, for as long as the client holds it.
  */
 public final class SignMeshes {
     private static final Map<SignBlockEntity, Drawn> DRAWN = new WeakHashMap<>();
@@ -38,9 +39,14 @@ public final class SignMeshes {
             return null;
         }
         Drawn drawn = DRAWN.get(sign);
+        if (drawn != null && drawn.design() != design && drawn.design().equals(design)) {
+            // The same design sent again, as a chunk's update carries it: kept as asked for now, nothing rebuilt.
+            drawn = new Drawn(design, drawn.building(), drawn.before());
+            DRAWN.put(sign, drawn);
+        }
         if (drawn == null || drawn.design() != design) {
-            CompletableFuture<TubeMesh> building = CompletableFuture.supplyAsync(() -> TubeMesh.of(design))
-                .exceptionally(SignMeshes::noMesh);
+            CompletableFuture<TubeMesh> building = CompletableFuture.supplyAsync(() -> TubeMesh.of(design),
+                Util.backgroundExecutor()).exceptionally(SignMeshes::noMesh);
             drawn = new Drawn(design, building, drawn == null ? null : drawn.latest());
             DRAWN.put(sign, drawn);
         }

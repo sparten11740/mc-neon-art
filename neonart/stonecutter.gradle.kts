@@ -20,6 +20,8 @@ stonecutter parameters {
     rename("1.21.11", "resources.ResourceLocation;", "resources.Identifier;")
     rename("1.21.11", "ResourceLocation ", "Identifier ")
     rename("1.21.11", "ResourceLocation.", "Identifier.")
+    // The game's utilities, its background workers among them, moved into its util package in 1.21.11.
+    rename("1.21.11", "import net.minecraft.Util;", "import net.minecraft.util.Util;")
     // A block entity renderer's camera state moved among the level's render states in 26.1.
     rename("26.1", "renderer.state.CameraRenderState;", "renderer.state.level.CameraRenderState;")
     // Full brightness, as a light level a vertex carries, moved from the light texture to a util of its own in 26.1.
