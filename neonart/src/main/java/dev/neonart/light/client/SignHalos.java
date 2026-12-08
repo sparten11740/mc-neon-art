@@ -58,11 +58,9 @@ public final class SignHalos {
 
     /**
      * Whether a sign's halo is drawn over its light this frame, so its renderer leaves its glow out: asked once a frame
-     * by the renderer drawing it, which this keeps to know the signs drawn, with how bright their tubes are, and tells
-     * {@link SignLights}, whose detail it checks only for signs drawn.
+     * by the renderer drawing it, which this keeps to know the signs drawn, with how bright their tubes are.
      */
     public static boolean overLight(SignBlockEntity sign, Brightness lit) {
-        SignLights.drawn(sign);
         if (!OverLight.drawsOverLight() || SignLights.castBy(sign).isEmpty()) {
             return false;
         }

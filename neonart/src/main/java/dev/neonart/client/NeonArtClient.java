@@ -10,6 +10,7 @@ import dev.neonart.light.client.SignHalos;
 import dev.neonart.sign.SignItem;
 import dev.neonart.sign.Signs;
 import dev.neonart.sign.client.NeonSignRenderer;
+import dev.neonart.sign.client.SignView;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -24,7 +25,7 @@ public final class NeonArtClient {
     public static void init(ClientPlatform platform) {
         platform.blockEntityRenderer(Signs::blockEntityType, NeonSignRenderer::new);
         SignLights.inLevel(() -> Minecraft.getInstance().level);
-        SignLights.viewedBy(() -> Minecraft.getInstance().player);
+        SignLights.seenThrough(new SignView());
         platform.everyTick(SignLights::clientTick);
         SignBuzz.heardBy(() -> Minecraft.getInstance().player);
         OverLight.writing(SignHalos::write);
