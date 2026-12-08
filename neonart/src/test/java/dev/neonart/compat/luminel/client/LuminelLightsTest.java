@@ -64,8 +64,10 @@ class LuminelLightsTest {
         assertEquals(2, cast.size());
         SegmentLight pink = (SegmentLight) cast.get(PINK_LIGHT.key());
         assertEquals(SegmentLight.between(100.1, 64.25, -20.5, 100.1, 65.5, -18.75).color(PINK).facing(1, 0, 0)
-            .standingInFor(10).reach(Light.reachOfLevel(10)), pink, "along its tubes, facing out, standing in");
+            .standingInFor(10).standInShare(0.75F).reach(Light.reachOfLevel(10)), pink,
+            "along its tubes, facing out, standing in for its share");
         assertTrue(pink.standsIn(), "standing in for the sign's game light");
+        assertEquals(0.75, pink.standInShare(), 1e-6, "for its share of it");
         assertEquals(Light.reachOfLevel(10), pink.reach(), 1e-6, "reaching as far as that light");
         assertEquals(LuminelLights.LEASE_TICKS, luminel.settings(group).leaseTicks(), "leased");
         assertEquals(List.of(group), luminel.groups(owner), "one group for the sign");
