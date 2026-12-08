@@ -21,8 +21,9 @@ import javax.annotation.Nullable;
  * Other ways a hung sign's light could be laid out, tried in place of its own in a play test, for the light renderer's
  * question whether a large board of many tubes is lit as well by fewer lights: each straight across its tubes' width,
  * facing out of the wall as the sign's own do, one at mid height, one low (at a sixth of the tubes' height), two at a
- * quarter and three quarters at 0.6 of their brightness, four at the eighths at 0.25, or one through the middle of each
- * block row at full brightness, so every cell's game light is stood in for. Each stands in for its share
+ * quarter and three quarters at 0.6 of their brightness, four at the eighths at 0.25, one through the middle of each
+ * block row at full brightness, so every cell's game light is stood in for, or one along the edge between each pair of
+ * block rows, which stands in for both, as a light along a cell's edge does. Each stands in for its share
  * of the game light of the cells it crosses, as the sign's own lights do ({@link StandInShares}), in the first tube's
  * color. Laid between the signs and the light renderer, so the sign's detail goes on as it does but for what is cast;
  * its halo given way whole, as to its own light drawn whole. The sign is cast afresh as a layout is set or cleared.
@@ -33,21 +34,24 @@ final class LightTrials implements SignLights.Renderer {
     private final SignLights.Renderer lights;
 
     /**
-     * A layout: how bright each of its lights is, and where each lies, a fraction of the tubes' height up; none for
-     * one through each block row.
+     * A layout: how bright each of its lights is, how many block rows each stands in for (0 where they lie by the
+     * tubes' height instead), and where each lies, a fraction of the tubes' height up.
      */
     enum Layout {
-        MIDDLE(1, 0.5F),
-        LOW(1, 1 / 6F),
-        TWO(0.6F, 0.25F, 0.75F),
-        FOUR(0.25F, 0.125F, 0.375F, 0.625F, 0.875F),
-        ROWS(1);
+        MIDDLE(1, 0, 0.5F),
+        LOW(1, 0, 1 / 6F),
+        TWO(0.6F, 0, 0.25F, 0.75F),
+        FOUR(0.25F, 0, 0.125F, 0.375F, 0.625F, 0.875F),
+        ROWS(1, 1),
+        EDGES(1, 2);
 
         private final float intensity;
+        private final int rowsEach;
         private final float[] heights;
 
-        Layout(float intensity, float... heights) {
+        Layout(float intensity, int rowsEach, float... heights) {
             this.intensity = intensity;
+            this.rowsEach = rowsEach;
             this.heights = heights;
         }
 
@@ -127,8 +131,8 @@ final class LightTrials implements SignLights.Renderer {
         for (float height : layout.heights) {
             heights.add(low + height * (high - low));
         }
-        for (int blockRow = 0; layout.heights.length == 0 && blockRow < design.height(); blockRow++) {
-            heights.add((blockRow + 0.5F) * Limits.PIXELS);
+        for (int first = 0; layout.rowsEach > 0 && first < design.height(); first += layout.rowsEach) {
+            heights.add((first + Math.min(layout.rowsEach, design.height() - first) / 2F) * Limits.PIXELS);
         }
         List<Segment> across = new ArrayList<>();
         for (float y : heights) {

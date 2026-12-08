@@ -45,8 +45,11 @@ the player walks.
   light per block row at full intensity matches the sign's own on a board of rows (0.4 luma), and comes within 13 on
   columns and lettering.
 - [ ] Below one light per block row, a sign's merged lights leave rows of cells to the game light, as the billboard
-  shows, so a 6×4 cut to 2 or 1 washes out. Fit the fewer lights so each block row keeps one, or ask Luminel for a
-  light standing in for a rectangle.
+  shows, so a 6×4 cut to 2 or 1 washes out. A light along the edge between two rows stands in for both but lights as
+  one (the billboard's edges layout: the floor leans 34 red against 55, pop 9 to 13), so one per row is the floor.
+  Jan to choose: keep merging below it (each far sign keeps some color), or never merge a sign below its rows, which
+  leaves Luminel to drop the farthest signs' lights whole. Or a light standing in for a rectangle, which Luminel has
+  as evidence from the billboard.
 
 ## Tests
 

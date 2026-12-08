@@ -1451,10 +1451,12 @@ const PINK_OPEN = {
     { points: [[50, 6], [50, 26], [60, 6], [60, 26]], closed: false, color: PINK },
   ],
 };
-// The layouts tried: the sign's own lights, one to a stretch of its tubes, then the light renderer's candidates, and
-// one light through each block row at full brightness, by their count of lights on a design.
+// The layouts tried: the sign's own lights, one to a stretch of its tubes, then the light renderer's candidates, one
+// light through each block row at full brightness, and one along the edge between each pair of rows, by their count
+// of lights on a design.
 const LAYOUTS = {
   own: () => 8, middle: () => 1, low: () => 1, two: () => 2, four: () => 4, rows: (design) => design.height,
+  edges: (design) => Math.ceil(design.height / 2),
 };
 const FAR = [8, 16, 32];
 
