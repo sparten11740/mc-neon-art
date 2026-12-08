@@ -95,11 +95,6 @@ public final class SignLights {
         default int maxLights() {
             return Integer.MAX_VALUE;
         }
-
-        /** How far a light of a game light level reaches, in blocks, as the renderer draws it: none without one. */
-        default float reach(int level) {
-            return 0;
-        }
     }
 
     /**
@@ -130,27 +125,14 @@ public final class SignLights {
         }
     }
 
-    /** Where the signs are seen from, for their detail: the camera's place, and whether a sign lies in its view. */
+    /** Where the signs are seen from, for their detail: the camera's place. */
     public interface View {
         /** Where the camera is. */
         Vec3 eye();
-
-        /** Whether a sign lies in the camera's view. */
-        boolean sees(SignBlockEntity sign);
     }
 
-    /** The view of no camera, as before the client starts: from the world's origin, every sign in it. */
-    private static final View EVERYWHERE = new View() {
-        @Override
-        public Vec3 eye() {
-            return Vec3.ZERO;
-        }
-
-        @Override
-        public boolean sees(SignBlockEntity sign) {
-            return true;
-        }
-    };
+    /** The view of no camera, as before the client starts: from the world's origin. */
+    private static final View EVERYWHERE = () -> Vec3.ZERO;
 
     /** The light renderer that casts nothing, as where none is installed. */
     private static final Renderer NONE = new Renderer() {
@@ -278,11 +260,6 @@ public final class SignLights {
     /** Tells the signs which level is the client's own, the only one whose signs cast: as the client starts. */
     public static void inLevel(Supplier<Object> level) {
         clientLevel = level;
-    }
-
-    /** How far a sign's light reaches, in blocks, as the light renderer draws it: none without one. */
-    public static float reach() {
-        return renderer.reach(Signs.LIGHT);
     }
 
     /** What casts the signs' lights now, as told; casting nothing before a light renderer is. */

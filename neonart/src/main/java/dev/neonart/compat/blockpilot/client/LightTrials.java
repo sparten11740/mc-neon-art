@@ -111,11 +111,6 @@ final class LightTrials implements SignLights.Renderer {
         return lights.maxLights();
     }
 
-    @Override
-    public float reach(int level) {
-        return lights.reach(level);
-    }
-
     // A sign's lights in a layout: across its tubes' width at each height, sharing its cells' light, numbered in turn.
     private static List<Placed> laidOut(SignBlockEntity sign, Layout layout) {
         Design design = sign.design();
