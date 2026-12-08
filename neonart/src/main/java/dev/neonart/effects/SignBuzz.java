@@ -42,7 +42,7 @@ public final class SignBuzz {
     public static void tick(SignBlockEntity sign) {
         Level level = sign.getLevel();
         Design design = sign.design();
-        if (level == null || !level.isClientSide() || design == null
+        if (level == null || !level.isClientSide() || design == null || !sign.switchedOn()
             || !Effects.signBuzzes(design.tubes(), EffectClock.drawn(level), sign.getBlockPos().asLong())) {
             return;
         }

@@ -11,7 +11,9 @@ import java.util.List;
  */
 public final class Brightness {
     /** Every tube lit whole, as a design of steady tubes is at every moment. */
-    public static final Brightness STEADY = new Brightness(new Effect[0], new float[0], new long[0], 0);
+    public static final Brightness STEADY = new Brightness(new Effect[0], new float[0], new long[0], 0, false);
+    /** Every tube dark, as a switched-off sign's are whatever their effects: dull glass, no glow. */
+    public static final Brightness DARK = new Brightness(new Effect[0], new float[0], new long[0], 0, true);
 
     private final Effect[] effects;
     private final float[] lengths;
@@ -20,8 +22,9 @@ public final class Brightness {
     // Each tube's brightness where its effect is alike all along it; NaN where it is not.
     private final float[] whole;
     private final boolean steady;
+    private final boolean dark;
 
-    private Brightness(Effect[] effects, float[] lengths, long[] seeds, double ticks) {
+    private Brightness(Effect[] effects, float[] lengths, long[] seeds, double ticks, boolean dark) {
         this.effects = effects;
         this.lengths = lengths;
         this.seeds = seeds;
@@ -33,7 +36,8 @@ public final class Brightness {
                 : Effects.at(effects[tube], ticks, seeds[tube], 0, lengths[tube]);
             all &= effects[tube] == Effect.STEADY;
         }
-        this.steady = all;
+        this.steady = all && !dark;
+        this.dark = dark;
     }
 
     /**
@@ -49,7 +53,7 @@ public final class Brightness {
             seeds[tube] = Effects.seed(place, tube);
         }
         double ticks = tick + (double) partialTick;
-        return new Brightness(effects.toArray(Effect[]::new), lengths, seeds, ticks);
+        return new Brightness(effects.toArray(Effect[]::new), lengths, seeds, ticks, false);
     }
 
     /** Whether every tube is lit whole, as steady tubes are: nothing to dim. */
@@ -57,11 +61,19 @@ public final class Brightness {
         return steady;
     }
 
+    /** Whether every tube is dark, as a switched-off sign's are: no glow to draw. */
+    public boolean dark() {
+        return dark;
+    }
+
     /**
      * How bright a tube is, by its place among the design's tubes, at a share of its length from its start, 0 to 1;
-     * lit whole for a place past the tubes, as the board's.
+     * lit whole for a place past the tubes, as the board's; dark everywhere where every tube is.
      */
     public float of(int tube, float along) {
+        if (dark) {
+            return 0;
+        }
         if (tube < 0 || tube >= effects.length) {
             return 1;
         }

@@ -115,10 +115,13 @@ public final class SignDrawing {
 
     /**
      * How bright a sign's tubes are in the frame drawn, by its level's clock and the share of the next tick the frame
-     * stands at, for its mesh's tubes' effects: lit whole where every tube is steady, it has no mesh, or it stands in
-     * no level.
+     * stands at, for its mesh's tubes' effects: dark where the sign is switched off; lit whole where every tube is
+     * steady, it has no mesh, or it stands in no level.
      */
     public static Brightness brightness(SignBlockEntity sign, @Nullable TubeMesh mesh, float partialTick) {
+        if (!sign.switchedOn()) {
+            return Brightness.DARK;
+        }
         Level level = sign.getLevel();
         if (mesh == null || mesh.steady() || level == null) {
             return Brightness.STEADY;
@@ -154,12 +157,12 @@ public final class SignDrawing {
     /**
      * Draws a sign's see-through layers, placed by its frame, into a see-through render type's: glow, then glass, each
      * as bright as its tube is; the glass alone where the glow is drawn over a light renderer's light instead
-     * ({@link SignHalos}).
+     * ({@link SignHalos}), or every tube is dark, glowing not at all.
      */
     public static void drawSeeThrough(VertexConsumer to, Matrix4f frame, TubeMesh mesh, boolean glowOverLight,
         Brightness lit) {
         Corners corners = vertices(to, LightTexture.FULL_BRIGHT);
-        if (!glowOverLight) {
+        if (!glowOverLight && !lit.dark()) {
             draw(mesh.layer(Layer.GLOW), frame, corners, lit, TubeLook::faded);
         }
         draw(mesh.layer(Layer.GLASS), frame, corners, lit, TubeLook::dimmed);

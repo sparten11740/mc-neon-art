@@ -16,7 +16,7 @@ it gives no light.
 
 - [x] The setting saved in the design: always on, on while powered, off while powered.
 - [x] Power at any cell of the sign counts; the sign updates within a tick of the signal changing.
-- [ ] Switched off: dark tubes, no game light, no Luminel light.
+- [x] Switched off: dark tubes, no game light, no Luminel light.
 
 ## Tests
 

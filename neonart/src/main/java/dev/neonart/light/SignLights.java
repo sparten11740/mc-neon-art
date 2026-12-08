@@ -278,16 +278,16 @@ public final class SignLights {
     }
 
     /**
-     * Casts a sign's lights for this client tick, or lets them go where it casts none. Whether its anchor's cell is lit
-     * says nothing: that cell may have no tube through it while the sign's others do. A design is fitted on the game's
-     * background workers, as its mesh is built (a large one takes milliseconds); until its fit lands, the sign casts
-     * what it cast before, or nothing.
+     * Casts a sign's lights for this client tick, or lets them go where it casts none, as where it is switched off.
+     * Whether its anchor's cell is lit says nothing: that cell may have no tube through it while the sign's others do.
+     * A design is fitted on the game's background workers, as its mesh is built (a large one takes milliseconds); until
+     * its fit lands, the sign casts what it cast before, or nothing.
      */
     public static void tick(SignBlockEntity sign) {
         signsTicked = true;
         Level level = sign.getLevel();
         Design design = sign.design();
-        if (level == null || level != clientLevel.get() || design == null) {
+        if (level == null || level != clientLevel.get() || design == null || !sign.switchedOn()) {
             gone(sign);
             return;
         }

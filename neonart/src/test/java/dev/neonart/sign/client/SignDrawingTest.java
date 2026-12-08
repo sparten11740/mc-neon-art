@@ -134,6 +134,35 @@ class SignDrawingTest {
     }
 
     /**
+     * A switched-off sign drawn dark, whatever its tubes' effects: its board as built in its cells' light, every core
+     * and pane of glass dulled to unlit glass, and no glow at all.
+     */
+    @Test
+    void aSwitchedOffSignIsDrawnDarkWithNoGlow() {
+        TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withBacking(Backing.BOARD).withTube(Tube.open(0xFF2D95,
+            List.of(Point.sharp(4, 4), Point.sharp(28, 4))).withEffect(Effect.PULSE)));
+        List<Corner> solid = new ArrayList<>();
+        List<Corner> seeThrough = new ArrayList<>();
+        SignDrawing.drawSolid(recording(solid), new Matrix4f(), mesh, CellLights.all(2, 1, FULL_BRIGHT),
+            Brightness.DARK);
+        SignDrawing.drawSeeThrough(recording(seeThrough), new Matrix4f(), mesh, false, Brightness.DARK);
+        List<Integer> expected = new ArrayList<>();
+        for (Layer layer : List.of(Layer.BOARD, Layer.SOLID)) {
+            Quads quads = mesh.layer(layer);
+            for (int corner = 0; corner < 4 * quads.count(); corner++) {
+                int argb = quads.colors()[corner];
+                expected.add(layer == Layer.BOARD ? argb : TubeLook.dimmed(argb, 0));
+            }
+        }
+        assertEquals(expected, solid.stream().map(Corner::argb).toList(), "the board as built, the cores dulled");
+        Quads glass = mesh.layer(Layer.GLASS);
+        assertEquals(4 * glass.count(), seeThrough.size(), "the glass alone, no glow");
+        for (int corner = 0; corner < seeThrough.size(); corner++) {
+            assertEquals(TubeLook.dimmed(glass.colors()[corner], 0), seeThrough.get(corner).argb(), "glass " + corner);
+        }
+    }
+
+    /**
      * A blinking tube drawn as built while it is on, and while it is off, its core and glass dulled to unlit glass and
      * its glow gone, its halo too; its steady neighbor as built throughout.
      */

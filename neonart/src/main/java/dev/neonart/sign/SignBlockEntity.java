@@ -40,6 +40,15 @@ public abstract class SignBlockEntity extends BlockEntity {
         return design;
     }
 
+    /**
+     * Whether the sign is switched on, as its design answers redstone ({@link SignBlock#ON}); on where its anchor's
+     * state is not a sign's, as for a moment while it is taken down.
+     */
+    public boolean switchedOn() {
+        BlockState state = getBlockState();
+        return !state.hasProperty(SignBlock.ON) || state.getValue(SignBlock.ON);
+    }
+
     /** How many bytes the design takes in its chunk's data. */
     public int bytes() {
         return bytes;

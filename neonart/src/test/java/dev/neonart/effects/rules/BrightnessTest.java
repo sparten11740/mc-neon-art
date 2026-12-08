@@ -1,7 +1,9 @@
 package dev.neonart.effects.rules;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Effect;
 import java.util.Arrays;
@@ -13,6 +15,17 @@ class BrightnessTest {
     // A place a sign stands at, packed as a long, and a tube's length in pixels.
     private static final long PLACE = 0x1234_5678L;
     private static final float LENGTH = 48;
+
+    /** Every tube dark everywhere along it, whatever its effect, and nothing taken for steady. */
+    @Test
+    void darkLeavesEveryTubeDark() {
+        assertTrue(Brightness.DARK.dark());
+        assertFalse(Brightness.DARK.steady());
+        assertFalse(Brightness.STEADY.dark());
+        for (int tube = 0; tube < 4; tube++) {
+            assertEquals(0, Brightness.DARK.of(tube, 0.3F));
+        }
+    }
 
     /** Long after a world began, past 2^25 ticks, a frame still draws at its share of the next tick. */
     @Test
