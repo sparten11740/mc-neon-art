@@ -309,10 +309,14 @@ public final class DesignerScreen extends Screen {
         RefusedDrawing.refused();
     }
 
-    /** Each client tick: out of any world, as between one server and the next, no drawing is kept. */
+    /**
+     * Each client tick: out of any world, as between one server and the next, no drawing is kept, and signs are not
+     * free until the next server says so.
+     */
     public static void clientTick() {
         if (Minecraft.getInstance().level == null) {
             RefusedDrawing.forgotten();
+            BillRow.toldFree(false);
         }
     }
 

@@ -2329,13 +2329,19 @@ function payingEdited(node, x, y, row) {
       + `${back.tubes} tubes, ${back.panes} panes and ${back.dye} dye back`);
 }
 
-// Nothing billed in creative, nor with the game rule on, Done taking nothing; the bill back with the rule off.
+// Nothing billed in creative, nor with the game rule on, Done taking nothing, and still nothing once the world is left
+// and joined again, as the server tells a client joining (it forgets out of any world); the bill back with the rule
+// off.
 function payingFree(node, x, y, row) {
   send(node, "?server clear @p");
-  must(node, `server gamemode creative @p; server give @p ${SIGN} 3; wait 5t; select ${SIGN}`);
+  must(node, `server gamemode creative @p; server give @p ${SIGN} 4; wait 5t; select ${SIGN}`);
   const creative = drawnAndDone(node, x, y, row);
   must(node, `server gamemode survival @p; server gamerule neonart:free_signs true; wait 10t; select ${SIGN}`);
   const free = drawnAndDone(node, x, y, row, "paying-free");
+  send(node, "?leave", WORLD_SECONDS);
+  must(node, `join world ${WORLD}`, WORLD_SECONDS);
+  must(node, `wait 40t; settle timeout=${WORLD_SECONDS}s; select ${SIGN}`, WORLD_SECONDS + REPLY_SECONDS);
+  const rejoined = drawnAndDone(node, x, y, row);
   must(node, `server gamerule neonart:free_signs false; wait 10t; select ${SIGN}`);
   openDesigner(node, x, y, row);
   clickPixels(node, [[2, 8], [14, 8]]);
@@ -2344,11 +2350,12 @@ function payingFree(node, x, y, row) {
   // Undone before Cancel: a drawing closed while Done waits on its bill would be kept for the next blank sign.
   clickButtons(node, "Undo", "Cancel");
   expect(creative.bill === "" && creative.tubes === 1 && free.bill === "" && free.tubes === 1
-    && billedAgain === "copper_ingot=1/1 glass_pane=1/1 white_dye=1/1",
+    && rejoined.bill === "" && rejoined.tubes === 1 && billedAgain === "copper_ingot=1/1 glass_pane=1/1 white_dye=1/1",
     "in creative, and with the game rule neonart:free_signs on, the designer bills nothing and Done saves with "
-      + "nothing carried; the rule turned off, the bill is back",
+      + "nothing carried, the world left and joined again too; the rule turned off, the bill is back",
     `creative: bill "${creative.bill}", ${creative.tubes} tube saved; rule on: bill "${free.bill}", `
-      + `${free.tubes} tube saved; rule off: "${billedAgain}"`);
+      + `${free.tubes} tube saved; joined again: bill "${rejoined.bill}", ${rejoined.tubes} tube saved; rule off: `
+      + `"${billedAgain}"`);
 }
 
 // A blank sign drawn on and saved by Done with nothing else carried: what it billed and what the sign took.
