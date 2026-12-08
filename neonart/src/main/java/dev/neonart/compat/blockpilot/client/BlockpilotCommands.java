@@ -57,7 +57,10 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("hex", "the hex field's text")
             .field("thickness", "thin, regular or bold, of the next tube")
             .field("backing", "none or board")
-            .field("picker", "the size picker's top left and cell, x,y,cell, while it is open"));
+            .field("picker", "the size picker's top left and cell, x,y,cell, while it is open")
+            .field("hint", "the tool's hint: rows,widest,top")
+            .field("title", "the title's span and the room between the buttons: left,right,from,to, the span 0,0 "
+                + "where it is left out"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("held", (context, args) -> held())
             .help("the design the Neon Sign in the main hand carries")
             .field("sign", "whether a Neon Sign is in the main hand")
@@ -83,7 +86,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("tool", report.tool()).put("tubes", report.tubes()).put("points", report.points())
             .put("drawing", report.drawing()).put("selected", report.selected()).put("shape", report.selectedPoints())
             .put("color", report.color()).put("hex", report.hex()).put("thickness", report.thickness())
-            .put("backing", report.backing()).put("picker", report.picker()));
+            .put("backing", report.backing()).put("picker", report.picker()).put("hint", report.hint())
+            .put("title", report.title()));
     }
 
     private static Result held() {

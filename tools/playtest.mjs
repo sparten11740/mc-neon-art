@@ -743,14 +743,20 @@ function openDesigner(node, x, y, row) {
   return designer(node);
 }
 
-/** Whether the open designer's grid lies on the screen, clear of its columns, at a pixel's scale of one or more. */
+/**
+ * Whether the open designer fits its screen: the grid at a pixel's scale of one or more, clear of its columns and above
+ * the hint; the hint's lines within the screen's width; the title within the room between the buttons, or left out.
+ */
 function gridFits(report) {
   const [left, top] = report.grid.split(",").map(Number);
   const [across, up] = report.pixels.split(",").map(Number);
-  const [width, height] = report.screen.split(",").map(Number);
+  const [width] = report.screen.split(",").map(Number);
   const [paletteLeft] = report.palette.split(",").map(Number);
+  const [, widest, hintTop] = report.hint.split(",").map(Number);
+  const [titleLeft, titleRight, from, to] = report.title.split(",").map(Number);
+  const titled = titleRight === 0 || titleLeft >= from && titleRight <= to;
   return report.scale >= 1 && left >= 70 && top >= 0 && left + across * report.scale <= paletteLeft
-    && top + up * report.scale <= height && paletteLeft < width;
+    && top + up * report.scale <= hintTop && paletteLeft < width && widest <= width - 12 && titled;
 }
 
 // The designer's other tools, played. A blank sign used on a wall opens it too; the size picker makes the design 4 × 2;
@@ -759,7 +765,8 @@ function gridFits(report) {
 // deleted (after the hex field and then a swatch were clicked), Clear, and the shortcut (Cmd+Z on a Mac, Ctrl+Z
 // elsewhere) bringing the first back. Done saves it as edited, nothing reaching the sign before, and the screen lets
 // its texture go; Cancel, and Escape, leave the sign as it was. At GUI scales 1 to 4 the grid fits the screen beside
-// its columns. Screenshotted while editing, and at GUI scale 4.
+// its columns and above the hint, which wraps to the screen, and the title keeps clear of the buttons. Screenshotted
+// while editing, and at GUI scale 4.
 function checkDesignerEdit(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 64;
@@ -853,7 +860,8 @@ function checkDesignerEdit(node) {
   for (const scale of [1, 2, 3, 4]) {
     must(node, `option guiScale ${scale}; wait 5t`);
     const shown = openDesigner(node, x, y, row);
-    scales.push(`${scale}: ${shown.open ? `${shown.scale} a pixel in ${shown.screen}` : "not open"}`
+    scales.push(`${scale}: ${shown.open ? `${shown.scale} a pixel in ${shown.screen}, hint ${shown.hint}, `
+      + `title ${shown.title}` : "not open"}`
       + (shown.open && gridFits(shown) ? "" : " (does not fit)"));
     if (scale === 4) {
       screenshot(node, "designer-gui-scale-4");
@@ -863,7 +871,8 @@ function checkDesignerEdit(node) {
   must(node, "option guiScale 0; wait 5t");
   const after = designer(node);
   expect(scales.every((line) => !line.includes("not open") && !line.includes("does not fit")) && after.textures === 0,
-    "at GUI scales 1 to 4 the designer's grid fits the screen beside its columns, its texture let go each time",
+    "at GUI scales 1 to 4 the designer fits: grid beside its columns and above the hint, hint and title within the "
+      + "screen, its texture let go each time",
     `${scales.join("; ")}; ${after.textures} textures left`);
 }
 
