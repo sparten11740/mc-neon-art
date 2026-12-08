@@ -14,6 +14,7 @@ import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
@@ -23,11 +24,15 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+//? if <1.21.11
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -39,6 +44,7 @@ import net.neoforged.bus.api.ICancellableEvent;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -204,6 +210,26 @@ public final class NeoForgePlatform implements Platform {
         /*return !NeoForge.EVENT_BUS.post(new BreakBlockEvent(level, pos, state, player)).isCanceled();
         *///?} else
         return !NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, state, player)).isCanceled();
+    }
+
+    /**
+     * Registers a game rule, as the game's registry of them takes it from 1.21.11, and before as the game's own table
+     * of rules does, which NeoForge opens to mods, its rules named in full.
+     */
+    @Override
+    public Predicate<ServerLevel> booleanRule(String name, boolean fallback) {
+        //? if >=1.21.11 {
+        /*return Mc.booleanRule(this, name, fallback);
+        *///?} else {
+        GameRules.Key<GameRules.BooleanValue> rule = GameRules.register(NeonArt.MOD_ID + ":" + name,
+            GameRules.Category.MISC, GameRules.BooleanValue.create(fallback));
+        return level -> level.getGameRules().getBoolean(rule);
+        //?}
+    }
+
+    @Override
+    public void everyTick(Consumer<MinecraftServer> each) {
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> each.accept(event.getServer()));
     }
 
     /**

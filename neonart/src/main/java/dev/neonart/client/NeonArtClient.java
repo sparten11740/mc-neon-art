@@ -14,6 +14,7 @@ import dev.neonart.sign.Signs;
 import dev.neonart.sign.client.NeonSignRenderer;
 import dev.neonart.sign.client.SignMeshes;
 import dev.neonart.sign.client.SignView;
+import dev.neonart.survival.SignCosts;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -36,6 +37,7 @@ public final class NeonArtClient {
         SignItem.designedWith((hand, design) -> DesignerScreen.open(hand, design, platform::sendToServer));
         DesignerScreen.keptIn(DesignLibrary.in(platform.configDir().resolve(NeonArt.MOD_ID).resolve("designs")));
         platform.receive(OpenPlacedSign.TYPE, open -> DesignerScreen.openPlaced(open.design(), platform::sendToServer));
+        platform.receive(SignCosts.FreeSigns.TYPE, told -> DesignerScreen.toldFree(told.free()));
         Compat.initClient(platform, platform::modVersion);
     }
 }

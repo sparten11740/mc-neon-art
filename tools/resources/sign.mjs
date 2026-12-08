@@ -105,6 +105,11 @@ export function signResources(out) {
     [`${out.modId}.sign.refused.no_wall`]: "Every block of the sign needs a solid wall behind it",
     [`${out.modId}.sign.refused.chunk_full`]: "This chunk holds too many neon signs already",
     [`${out.modId}.sign.copied`]: "Design copied into your sign",
+    // The game rule, as 1.21.1 names its rules (in full) and as 1.21.11 on name them (by their id's parts).
+    [`gamerule.${out.modId}:free_signs`]: "Free Neon Signs",
+    [`gamerule.${out.modId}:free_signs.description`]: "Neon Signs take nothing from players' inventories",
+    [`gamerule.${out.modId}.free_signs`]: "Free Neon Signs",
+    [`gamerule.${out.modId}.free_signs.description`]: "Neon Signs take nothing from players' inventories",
     [`${out.modId}.sign.edit_refused.gone`]: "The sign is gone; your edit wasn't saved",
     [`${out.modId}.sign.edit_refused.changed`]: "The sign changed while you edited it; your edit wasn't saved",
     [`${out.modId}.sign.edit_refused.too_far`]: "You're too far from the sign; your edit wasn't saved",

@@ -1,5 +1,9 @@
 {
   "block.neonart.neon_sign": "Neon Sign",
+  "gamerule.neonart:free_signs": "Free Neon Signs",
+  "gamerule.neonart:free_signs.description": "Neon Signs take nothing from players' inventories",
+  "gamerule.neonart.free_signs": "Free Neon Signs",
+  "gamerule.neonart.free_signs.description": "Neon Signs take nothing from players' inventories",
   "item.neonart.neon_sign": "Neon Sign",
   "item.neonart.neon_sign.blank": "Blank",
   "item.neonart.neon_sign.size": "%s × %s blocks",

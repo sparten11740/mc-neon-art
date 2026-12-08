@@ -1,6 +1,11 @@
 package dev.neonart.mc;
 
+import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.serialization.Codec;
 import dev.neonart.NeonArt;
+import dev.neonart.Platform;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -8,16 +13,22 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 //? if >=26.3 {
 /*import net.minecraft.util.Prediction;
 *///?}
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.gamerules.GameRule;
+import net.minecraft.world.level.gamerules.GameRuleCategory;
+import net.minecraft.world.level.gamerules.GameRuleType;
+import net.minecraft.world.level.gamerules.GameRuleTypeVisitor;
 
 /**
  * How Minecraft 1.21.11 to 26.x names things and sets them up, where versions differ: the one place shared code asks,
@@ -30,6 +41,17 @@ public final class Mc {
     /** An id in Neon Art's namespace. */
     public static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(NeonArt.MOD_ID, path);
+    }
+
+    /**
+     * A game rule of Neon Art's, on or off, registered through the platform as game rules are since 1.21.11, an entry
+     * of the game's registry of them: what it is in a level.
+     */
+    public static Predicate<ServerLevel> booleanRule(Platform platform, String name, boolean fallback) {
+        Supplier<GameRule<Boolean>> rule = platform.register(BuiltInRegistries.GAME_RULE, name,
+            () -> new GameRule<>(GameRuleCategory.MISC, GameRuleType.BOOL, BoolArgumentType.bool(),
+                GameRuleTypeVisitor::visitBoolean, Codec.BOOL, on -> on ? 1 : 0, fallback, FeatureFlagSet.of()));
+        return level -> level.getGameRules().get(rule.get());
     }
 
     /** An item by its full name, as minecraft:glass_pane; air for a name the game doesn't know. */

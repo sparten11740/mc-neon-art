@@ -3,13 +3,17 @@ package dev.neonart;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -77,6 +81,15 @@ public interface Platform {
 
     /** Sends a player's client one of Neon Art's own packets, registered through {@link #clientbound}. */
     void sendToPlayer(ServerPlayer player, CustomPacketPayload payload);
+
+    /**
+     * Registers a game rule of Neon Art's, on or off, by its name in Neon Art's namespace (as `/gamerule
+     * neonart:free_signs`), off or on by default: what it is in a level, asked on the server.
+     */
+    Predicate<ServerLevel> booleanRule(String name, boolean fallback);
+
+    /** Runs something as each of the server's ticks ends. */
+    void everyTick(Consumer<MinecraftServer> each);
 
     /** Hears a player about to break a block, on the server, before it breaks: a check saying no keeps the block. */
     void beforeBreaking(BreakCheck check);

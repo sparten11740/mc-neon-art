@@ -1,15 +1,23 @@
 package dev.neonart.platform.fabric;
 
+import dev.neonart.NeonArt;
 import dev.neonart.NeonArtTab;
 import dev.neonart.Platform;
 import dev.neonart.mc.Mc;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+//? if <1.21.11 {
+import net.fabricmc.fabric.api.gamerule.v1.GameRuleFactory;
+import net.fabricmc.fabric.api.gamerule.v1.GameRuleRegistry;
+//?}
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 //? if >=26.1 {
@@ -24,11 +32,15 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+//? if <1.21.11
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -104,6 +116,26 @@ final class FabricPlatform implements Platform {
     public boolean mayBreak(Level level, Player player, BlockPos pos, BlockState state) {
         return PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level, player, pos, state,
             level.getBlockEntity(pos));
+    }
+
+    /**
+     * Registers a game rule, as the game's registry of them takes it from 1.21.11, and as Fabric API's game rule
+     * registry does before, whose rules are named in full.
+     */
+    @Override
+    public Predicate<ServerLevel> booleanRule(String name, boolean fallback) {
+        //? if >=1.21.11 {
+        /*return Mc.booleanRule(this, name, fallback);
+        *///?} else {
+        GameRules.Key<GameRules.BooleanValue> rule = GameRuleRegistry.register(NeonArt.MOD_ID + ":" + name,
+            GameRules.Category.MISC, GameRuleFactory.createBooleanRule(fallback));
+        return level -> level.getGameRules().getBoolean(rule);
+        //?}
+    }
+
+    @Override
+    public void everyTick(Consumer<MinecraftServer> each) {
+        ServerTickEvents.END_SERVER_TICK.register(each::accept);
     }
 
     /**

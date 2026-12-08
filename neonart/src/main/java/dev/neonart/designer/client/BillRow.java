@@ -24,7 +24,7 @@ import net.minecraft.world.item.ItemStack;
  * its first block only), how many of each the player lacks, and what it gives back. Drawn as the items' icons with
  * their counts in a span along the top, where the title is drawn otherwise: a count white, red where the player lacks
  * some, green with a plus for what is given back; where they don't all fit, the last shown says how many more. The icon
- * under the mouse is explained in the hint. Nothing in creative.
+ * under the mouse is explained in the hint. Nothing in creative, nor where the server says signs are free (F20).
  */
 final class BillRow {
     private static final String KEY = NeonArt.MOD_ID + ".designer.bill.";
@@ -38,6 +38,9 @@ final class BillRow {
     /** An item the bill shows: how many it takes, or gives back, and how many of those the player lacks. */
     record Shown(String item, int count, int lacking, boolean back) {
     }
+
+    // Whether the server last said signs are free where the player stands; none said, they are not.
+    private static volatile boolean signsFree;
 
     private final Bill before;
     // The design the designer opened on, which Done leaves as it was: nothing billed while the design is still it.
@@ -56,12 +59,18 @@ final class BillRow {
         this.opened = opened;
     }
 
+    /** What the server says: whether signs are free where the player stands, so nothing is billed. */
+    static void toldFree(boolean free) {
+        signsFree = free;
+    }
+
     /**
      * What the bill shows for a design, the player carrying what they do: what it takes first, then what it gives back;
-     * nothing in creative, with no player, or for the design opened on, which Done leaves as it was.
+     * nothing in creative, where signs are free, with no player, or for the design opened on, which Done leaves as it
+     * was.
      */
     List<Shown> shown(Design design, @Nullable Player player) {
-        if (player == null || player.isCreative() || design.equals(opened)) {
+        if (player == null || player.isCreative() || signsFree || design.equals(opened)) {
             return List.of();
         }
         if (!design.equals(billed)) {

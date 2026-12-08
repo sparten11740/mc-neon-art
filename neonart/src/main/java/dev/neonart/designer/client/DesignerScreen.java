@@ -288,6 +288,11 @@ public final class DesignerScreen extends Screen {
             server));
     }
 
+    /** What the server says, as the player joins and as it changes: whether signs are free where they stand. */
+    public static void toldFree(boolean free) {
+        BillRow.toldFree(free);
+    }
+
     /**
      * Opens the designer on a placed sign's design, as the server asked, its size fixed: closing, it sends the design
      * Done saved, or none, which closes the server's editing session either way.
