@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Test;
  * The designer's mouse and keys on its editor: points laid snapped, finely with Shift, and a tube finished by a right
  * click; a point dragged and undone at once, merging into its neighbor ending the drag; a double click, and only one,
  * switching a point; a click selecting the tube nearest or none; a shape's box dragged from a snapped corner, Shift
- * snapping both corners to every pixel and keeping the shape's proportions, and undone at once; and the keys, Escape
- * taken only while drawing.
+ * snapping both corners to every pixel and keeping the shape's proportions, and undone at once; a line set with its top
+ * left where clicked, snapped; and the keys, Escape taken only while drawing.
  */
 class GesturesTest {
     private static final double REACH = 1.5;
@@ -185,5 +185,17 @@ class GesturesTest {
         gestures.drag(20, 0, false);
         assertFalse(gestures.isDragging());
         assertEquals(1, gestures.editor().design().tubes().size());
+    }
+
+    @Test
+    void aLineIsSetWithItsTopLeftWhereClickedSnappedAndARightPressSetsNothing() {
+        Gestures gestures = new Gestures(Editor.of(Design.blank(2, 1)).writing("I").lettersHigh(12));
+        gestures.press(5.2, 13.4, Button.RIGHT, false, REACH, 0);
+        assertTrue(gestures.editor().design().tubes().isEmpty());
+        gestures.press(5.2, 13.4, Button.LEFT, false, REACH, 0);
+        assertEquals(List.of(Point.sharp(4, 0), Point.sharp(4, 12)), points(gestures), "from 4,12, snapped, down");
+        gestures.press(9.4, 14.6, Button.LEFT, true, REACH, 0);
+        assertEquals(List.of(Point.sharp(9, 3), Point.sharp(9, 15)),
+            gestures.editor().design().tubes().get(1).points(), "with Shift, from the pixel clicked");
     }
 }

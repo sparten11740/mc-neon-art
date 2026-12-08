@@ -37,6 +37,12 @@ public final class Lettering {
         PAST_LIMITS
     }
 
+    /** A line to set, as typed, and its capitals' height in pixels. */
+    public record Line(String text, int height) {
+        /** No line typed, its letters 12 pixels high. */
+        public static final Line NONE = new Line("", 12);
+    }
+
     /** The box a line's key points reach, in pixels on the grid: its left, bottom, right and top. */
     public record Bounds(int left, int bottom, int right, int top) {
     }

@@ -32,6 +32,7 @@
   "neonart.designer.hint.draw": "Click to lay points, Shift for every pixel; right click or Enter finishes, Esc drops",
   "neonart.designer.hint.edit": "Click a tube to select it, drag its points, double-click one to bend it; Delete removes",
   "neonart.designer.hint.shape": "Drag a box to place the shape, Shift keeps proportions; arrows point the way you drag",
+  "neonart.designer.hint.text": "Type a line on the right, then click where its top left goes; Shift for every pixel",
   "neonart.designer.redo": "Redo",
   "neonart.designer.regular": "Regular",
   "neonart.designer.shape.arc": "Arc",

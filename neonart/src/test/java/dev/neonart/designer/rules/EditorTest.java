@@ -12,6 +12,7 @@ import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.rules.Editor.Tool;
+import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.shapes.rules.Shape;
 import dev.neonart.shapes.rules.Shapes.Box;
 import java.util.List;
@@ -264,5 +265,39 @@ class EditorTest {
         assertEquals(Limits.MAX_TUBES, low.design().tubes().size(), "too low for the eyes: the face and smile");
         assertSame(low, low.shaped(new Box(0, 32, 32, 0), from), "all four strokes, two past the limit");
         assertSame(from, from.shaped(new Box(0, 32, 32, 0), from), "no room from the drag's start");
+    }
+
+    @Test
+    void writingTakesUpTheTextToolWithTheLineAndItsHeightKept() {
+        Editor editor = drawn(Editor.of(BLANK), 4, 4, 28, 4).writing("bar").lettersHigh(8);
+        assertEquals(Tool.TEXT, editor.tool());
+        assertEquals(new Lettering.Line("bar", 8), editor.line());
+        assertFalse(editor.isDrawing());
+        assertEquals(1, editor.design().tubes().size(), "the tube drawn, finished");
+        assertEquals(new Lettering.Line("open", 8), editor.writing("open").using(Tool.DRAW).line(), "kept for later");
+        assertEquals(new Lettering.Line("", 12), Editor.of(BLANK).line(), "none at first, 12 high");
+    }
+
+    @Test
+    void aLineIsSetWhereClickedInTheNextLookSelectedAndUndoneAtOnce() {
+        Editor from = Editor.of(BLANK).colored(BLUE).thickened(Thickness.BOLD).writing("Hi").lettersHigh(12);
+        Editor editor = from.lettered(Point.sharp(4, 24));
+        assertEquals(3 + 1, editor.design().tubes().size(), "the H's three tubes and the I");
+        assertEquals(List.of(Point.sharp(15, 12), Point.sharp(15, 24)), editor.design().tubes().get(3).points(),
+            "the I eleven past the H's left, up from its foot twelve below the top left at 4,24");
+        assertTrue(editor.design().tubes().stream().allMatch(tube -> tube.color() == BLUE
+            && tube.thickness() == Thickness.BOLD));
+        assertEquals(3, editor.selected());
+        assertEquals(BLANK, editor.undone().design(), "the whole line undone at once");
+    }
+
+    @Test
+    void aLineThatDoesNotFitLeavesTheEditorAsItWas() {
+        Editor writing = Editor.of(BLANK).writing("OPEN BAR");
+        assertSame(writing, writing.lettered(Point.sharp(0, 24)), "past the right edge");
+        Editor low = Editor.of(BLANK).writing("HI");
+        assertSame(low, low.lettered(Point.sharp(0, 8)), "its foot below the grid");
+        Editor blank = Editor.of(BLANK).writing("  ");
+        assertSame(blank, blank.lettered(Point.sharp(0, 24)), "nothing typed but spaces");
     }
 }
