@@ -4,6 +4,7 @@ import dev.neonart.design.Building;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
+import dev.neonart.effects.EffectClock;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.light.rules.LightFit;
 import dev.neonart.light.rules.LightFit.Segment;
@@ -112,13 +113,9 @@ public final class SignLights {
             return fitted.stream().allMatch(segment -> segment.stretch().effect() == Effect.STEADY);
         }
 
-        // The lights as bright as their stretches are at a moment of the game's clock, in ticks.
-        List<Placed> at(long ticks) {
-            List<Placed> lit = new ArrayList<>(lights.size());
-            for (int i = 0; i < lights.size(); i++) {
-                lit.add(lights.get(i).withIntensity(fitted.get(i).stretch().brightness(ticks, anchor.asLong())));
-            }
-            return lit;
+        // The lights as bright as their stretches are for the tick the coming frames draw.
+        List<Placed> at(long drawn) {
+            return lit(lights, fitted, drawn, anchor.asLong());
         }
     }
 
@@ -172,11 +169,28 @@ public final class SignLights {
             CAST.put(sign, cast);
         }
         if (!cast.lights().isEmpty()) {
-            renderer.cast(sign, level, cast.steady() ? cast.lights() : cast.at(level.getGameTime()));
+            renderer.cast(sign, level, cast.steady() ? cast.lights() : cast.at(EffectClock.drawn(level)));
         } else if (was != null && !was.lights().isEmpty()) {
             // Its tubes all taken away: what it cast let go, once.
             renderer.gone(sign);
         }
+    }
+
+    /**
+     * Lights as bright as their stretches are for the tick the coming frames draw ({@link EffectClock#drawn}): a
+     * snapping light as it is at that tick, as it is drawn as set from the next frame; an eased light as it is a tick
+     * later, as the renderer eases toward what it is set to over the next tick, so it runs from one tick's brightness
+     * to the next's as the frames draw its tube. The lights in order with the segments they were placed from; a sign at
+     * a place, packed as a long.
+     */
+    static List<Placed> lit(List<Placed> lights, List<Segment> fitted, long drawn, long place) {
+        List<Placed> lit = new ArrayList<>(lights.size());
+        for (int i = 0; i < lights.size(); i++) {
+            Placed light = lights.get(i);
+            long ticks = light.smooth() ? drawn + 1 : drawn;
+            lit.add(light.withIntensity(fitted.get(i).stretch().brightness(ticks, place)));
+        }
+        return lit;
     }
 
     /** Lets a sign's lights go, where it cast any: gone from its level, or in another level. */

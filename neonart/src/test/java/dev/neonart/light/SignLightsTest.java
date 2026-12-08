@@ -8,9 +8,11 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.effects.rules.Effects;
 import dev.neonart.light.SignLights.Key;
 import dev.neonart.light.SignLights.Placed;
 import dev.neonart.light.rules.LightFit;
+import dev.neonart.light.rules.LightFit.Segment;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.sign.Signs;
 import dev.neonart.tube.rules.TubeMesh;
@@ -57,6 +59,25 @@ class SignLightsTest {
         assertEquals(0.25F, light.withIntensity(0.25F).intensity());
         Placed steady = SignLights.placed(ANCHOR, Direction.SOUTH, LightFit.fit(BAR)).get(0);
         assertTrue(steady.smooth() && steady.intensity() == 1, "eased, lit whole");
+    }
+
+    /**
+     * A light is set for the tick the coming frames draw: a blinking one as it is then, dark on the tick its tube goes
+     * dark; an eased one as it is a tick later, as it eases there over that tick.
+     */
+    @Test
+    void aLightIsSetForTheTickTheFramesDraw() {
+        long place = ANCHOR.asLong();
+        List<Segment> blinking = LightFit.fit(BAR.withTubes(List.of(BAR.tubes().get(0).withEffect(Effect.BLINK))));
+        List<Placed> blinks = SignLights.placed(ANCHOR, Direction.SOUTH, blinking);
+        assertEquals(1, SignLights.lit(blinks, blinking, Effects.BLINK - 1, place).get(0).intensity(),
+            "its last tick on");
+        assertEquals(0, SignLights.lit(blinks, blinking, Effects.BLINK, place).get(0).intensity(),
+            "dark with its tube");
+        List<Segment> pulsing = LightFit.fit(BAR.withTubes(List.of(BAR.tubes().get(0).withEffect(Effect.PULSE))));
+        List<Placed> pulses = SignLights.placed(ANCHOR, Direction.SOUTH, pulsing);
+        assertEquals(pulsing.get(0).stretch().brightness(31, place),
+            SignLights.lit(pulses, pulsing, 30, place).get(0).intensity(), "eased toward how it is a tick on");
     }
 
     /** Facing any way, a sign's light lies where SignSpace puts its tube and faces the way the sign does. */
