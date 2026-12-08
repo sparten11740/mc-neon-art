@@ -38,7 +38,7 @@ Rules the code keeps. The work is in the backlog. A change's commit body says wh
 
 The work, feature by feature, is in [backlog/](backlog/README.md).
 
-- Before a release: `javap` Light in the published luminel-api 1.0.0-alpha.1 for `smooth(Z)` and `intensity(F)`. The
+- Before a release: `javap` Light in the published luminel-api 1.0.0-alpha.2 for `smooth(Z)` and `intensity(F)`. The
   build was tested on the jar in the local Maven repository; Luminel raises the alpha number if the API changes before
   it publishes. Any alpha may change the API, so Neon Art works with the alpha built against alone: each new one
   means raising `luminel_api_version`, and building and playing against it.
