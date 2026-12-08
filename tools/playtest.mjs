@@ -777,7 +777,9 @@ function gridFits(report) {
 // double-clicked smooth, the tube made bold and colored by its hex, the board turned on, the second tube selected and
 // deleted (after the hex field and then a swatch were clicked), Clear, and the shortcut (Cmd+Z on a Mac, Ctrl+Z
 // elsewhere) bringing the first back. Done saves it as edited, nothing reaching the sign before, and the screen lets
-// its texture go; Cancel, and Escape, leave the sign as it was. At GUI scales 1 to 4 the grid fits the screen beside
+// its texture go; Cancel, and Escape, leave the sign as it was, Escape in the line's field only leaving it, the line
+// dropped, and Escape after Clear asking first, the hint saying so, and closing when pressed again. At GUI scales 1 to
+// 4 the grid fits the screen beside
 // its columns and above the hint, which wraps to the screen, and the title keeps clear of the buttons. Screenshotted
 // with the size picker open, while editing, and at GUI scale 4.
 function checkDesignerEdit(node) {
@@ -868,13 +870,24 @@ function checkDesignerEdit(node) {
   must(node, "wait 10t");
   const cancelled = held(node);
   openDesigner(node, x, y, row);
+  const lined = typeLine(node, "OPEN");
+  must(node, "key press escape; wait 3t");
+  const leftField = designer(node);
   clickButtons(node, "Clear");
+  must(node, "key press escape; wait 3t");
+  const asked = designer(node);
   must(node, "key press escape; wait 10t");
   const escaped = held(node);
   const shut = designer(node);
   expect(drawnMore.tubes === 2 && cancelled.tubes === 1 && escaped.tubes === 1 && shut.open === false,
     "Cancel, and Escape with no tube being drawn, close the designer and leave the sign as it was",
     `${drawnMore.tubes} tubes drawn, ${cancelled.tubes} kept on Cancel; cleared, ${escaped.tubes} kept on Escape`);
+  expect(lined.line === "OPEN" && leftField.open === true && leftField.line === "" && asked.open === true
+    && asked.tubes === 0 && asked.said.startsWith("Press Escape again"),
+  "Escape in the line's field leaves it, the line dropped; after a change, Escape asks before it throws it away",
+  `typed ${lined.line || "nothing"}, then Escape: ${leftField.open ? "open" : "closed"} with `
+      + `${leftField.line || "no line"}; cleared, then Escape: ${asked.open ? "open" : "closed"}, hint `
+      + `"${asked.said}"; then Escape: ${shut.open ? "open" : "closed"}`);
   const scales = [];
   for (const scale of [1, 2, 3, 4]) {
     must(node, `option guiScale ${scale}; wait 5t`);

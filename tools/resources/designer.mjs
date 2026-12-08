@@ -49,6 +49,7 @@ export function designerResources(out) {
     [`${key}.hint.edit`]: "Click a tube to select it, drag its points, double-click one to bend it; Delete removes",
     [`${key}.hint.shape`]: "Drag a box to place the shape, Shift keeps proportions; arrows point the way you drag",
     [`${key}.hint.text`]: "Type a line on the right, then click where its top left goes; Shift for every pixel",
+    [`${key}.hint.discard`]: "Press Escape again to throw away your changes",
     [`${key}.shapes`]: "Shapes",
     [`${key}.text`]: "Text",
     [`${key}.text.hint`]: "Type a line",

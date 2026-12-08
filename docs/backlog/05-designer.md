@@ -24,8 +24,10 @@ placed sign in F17:
   blue, violet, purple, pink, hot pink, UV) and any color by hex; thin, regular or bold; the backing on or off.
   Changing them changes the next tube drawn and, with Edit, the selected tube too; with Draw the tube just finished
   keeps its look, as a pen's next stroke does.
-- **Undo and redo** of every change; **Clear**; **Done** saves the design into the held item; **Cancel** or Escape
-  leaves it as it was.
+- **Undo and redo** of every change; **Clear**; **Done** saves the design into the held item; **Cancel** leaves it
+  as it was, and so does Escape, but where anything changed only when pressed again within 3 seconds, the hint
+  asking meanwhile (picked with Jan on 2026-12-08). Escape in the hex or the line's field leaves the field, a
+  half-typed line dropped.
 
 ## Acceptance criteria
 
@@ -63,5 +65,6 @@ placed sign in F17:
 - Played on all 10 nodes: `designer` (a loop and a zigzag drawn in two colors, undo, redo, Done, the sign hung;
   under `/tick freeze`, two edits of a held sign `Edits.APART` server ticks apart both saved) and `designer-edit`
   (the size picker, Escape, dragging and bending a point, bold, a hex color, the board, a swatch after the hex field,
-  delete, clear, undo by its shortcut; nothing saved before Done; Cancel and Escape keep the sign; the grid, hint and
-  title fit at GUI scales 1 to 4, its texture let go).
+  delete, clear, undo by its shortcut; nothing saved before Done; Cancel and Escape keep the sign, Escape asking
+  first after a change and leaving the line's field; the grid, hint and title fit at GUI scales 1 to 4, its texture
+  let go).

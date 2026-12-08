@@ -35,6 +35,7 @@
   "neonart.designer.effect.steady": "Effect: Steady",
   "neonart.designer.effect.write_on": "Effect: Write-on",
   "neonart.designer.hex": "Hex color",
+  "neonart.designer.hint.discard": "Press Escape again to throw away your changes",
   "neonart.designer.hint.draw": "Click to lay points, Shift for every pixel; right click or Enter finishes, Esc drops",
   "neonart.designer.hint.edit": "Click a tube to select it, drag its points, double-click one to bend it; Delete removes",
   "neonart.designer.hint.shape": "Drag a box to place the shape, Shift keeps proportions; arrows point the way you drag",

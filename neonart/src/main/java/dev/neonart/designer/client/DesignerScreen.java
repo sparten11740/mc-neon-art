@@ -10,6 +10,7 @@ import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.designer.rules.DiscardAsk;
 import dev.neonart.designer.rules.Editor;
 import dev.neonart.designer.rules.Editor.Tool;
 import dev.neonart.designer.rules.Gestures;
@@ -143,6 +144,8 @@ public final class DesignerScreen extends Screen {
     private Button redoButton;
     private Button boardButton;
     private Button effectButton;
+    // Whether Escape closes now, or asks first, as something changed.
+    private final DiscardAsk discard = new DiscardAsk();
     // The left column's width: SIDE, or as wide as its widest label needs (sideWidth).
     private int side = SIDE;
     private EditBox hex;
@@ -320,10 +323,11 @@ public final class DesignerScreen extends Screen {
     }
 
     // Every hint said under the grid but a shape's or a swatch's name, which the grid leaves room for: each tool's,
-    // and why a line isn't set, each way.
+    // why a line isn't set, each way, and Escape's asking.
     private static List<Component> hints() {
-        return Stream.concat(Arrays.stream(Tool.values()).map(DesignerScreen::toolHint),
-            Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(DesignerScreen::refusal)).toList();
+        return Stream.concat(Stream.concat(Arrays.stream(Tool.values()).map(DesignerScreen::toolHint),
+            Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(DesignerScreen::refusal)),
+            Stream.of(label("hint.discard"))).toList();
     }
 
     // Why a line isn't set, said under the grid.
@@ -591,7 +595,8 @@ public final class DesignerScreen extends Screen {
         Swatch hovered = drawPalette(graphics, editor.color(), mouseX, mouseY);
         Optional<ShapePicker> shapes = shapesShown();
         Shape hoveredShape = shapes.flatMap(panel -> panel.shapeAt(mouseX, mouseY)).orElse(null);
-        Component hint = hint(editor, hoveredShape, hovered, letteringAt);
+        Component hint = discard.asking(editor.design(), now()) ? label("hint.discard")
+            : hint(editor, hoveredShape, hovered, letteringAt);
         hintSaid = hint.getString();
         List<FormattedCharSequence> lines = hintLines(hint);
         for (int i = 0; i < lines.size(); i++) {
@@ -890,16 +895,36 @@ public final class DesignerScreen extends Screen {
      * whether the designer took it.
      */
     private boolean keyed(int key, @Nullable String typed, boolean shortcut, boolean shift) {
+        boolean escape = key == InputConstants.KEY_ESCAPE;
         if (hex.isFocused() || lineBox.isFocused()) {
-            return false;
+            return escape && leftField();
         }
-        if (key == InputConstants.KEY_ESCAPE && (picker != null || shapesOpen)) {
+        if (escape && (picker != null || shapesOpen)) {
             picker = null;
             shapesOpen = false;
             return true;
         }
+        if (escape && !gestures.editor().isDrawing()) {
+            return !discard.closes(!gestures.editor().design().equals(opened), gestures.editor().design(), now());
+        }
         Optional<Key> gesture = Gestures.keyOf(named(key), typed, shortcut, shift);
         return gesture.isPresent() && gestures.key(gesture.get());
+    }
+
+    // Escape in the hex or the line's field: the keyboard back from it, a half-typed line dropped, the hex showing the
+    // color again. Taken, so the designer stays open.
+    private boolean leftField() {
+        if (lineBox.isFocused()) {
+            lineBox.setValue("");
+        }
+        hex.setValue(Palette.hex(gestures.editor().color()));
+        setFocused(null);
+        return true;
+    }
+
+    // The moment, in milliseconds, for Escape's asking: a steady clock, not the wall's.
+    private static long now() {
+        return System.nanoTime() / 1_000_000L;
     }
 
     // The name Gestures.keyOf takes for a key, by the version's own key codes (SDL's from 26.3, GLFW's before).

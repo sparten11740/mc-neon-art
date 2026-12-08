@@ -11,7 +11,8 @@ it in hand loses where it hung.
 
 Using a placed sign while sneaking with both hands empty (the game skips a block's use while sneaking with anything
 in either hand) opens the designer (F05) on its design. Its size is fixed (take it down to change it). **Done** saves
-the design into the sign on the wall; **Cancel** or Escape leaves it as it was.
+the design into the sign on the wall; **Cancel** or Escape leaves it as it was, Escape asking first where anything
+changed (F05).
 
 ## Acceptance criteria
 
