@@ -17,9 +17,9 @@ import org.junit.jupiter.api.Test;
 /**
  * The ready shapes: each written within its own grid and filling it, at most 8 tubes within a design's limits; each
  * fills a box edge to edge, the largest a sign has and one block, keeping every stroke; frames are closed loops; a
- * shape takes the look given, is mirrored by a drag leftward and, only where it follows the drag, turned over by one
- * upward; a stroke snapped to too few points is left out, symmetric shapes stay symmetric once snapped, and Shift's
- * box keeps a shape's proportions within the grid.
+ * shape takes the look given; one that points a way is mirrored by a drag leftward, and a line or corner also turned
+ * over by one upward, the rest standing upright; a stroke snapped to too few points is left out, symmetric shapes stay
+ * symmetric once snapped, and Shift's box keeps a shape's proportions within the grid.
  */
 class ShapesTest {
     private static final int PINK = 0xFF2D95;
@@ -81,7 +81,7 @@ class ShapesTest {
     }
 
     @Test
-    void aShapeDraggedLeftwardIsMirrored() {
+    void aShapeThatPointsAWayDraggedLeftwardIsMirrored() {
         List<Tube> right = Shapes.filled(Shape.ARROW, new Box(0, 10, 16, 0), PINK, Thickness.REGULAR);
         List<Tube> left = Shapes.filled(Shape.ARROW, new Box(16, 10, 0, 0), PINK, Thickness.REGULAR);
         for (int tube = 0; tube < right.size(); tube++) {
@@ -95,7 +95,25 @@ class ShapesTest {
     }
 
     @Test
-    void onlyALineTurnsOverForADragUpward() {
+    void aShapeThatPointsNoWayStandsUprightWhicheverWayTheDragWent() {
+        List<Tube> placed = Shapes.filled(Shape.CHECK, new Box(0, 16, 16, 0), PINK, Thickness.REGULAR);
+        for (Box box : List.of(new Box(16, 16, 0, 0), new Box(0, 0, 16, 16), new Box(16, 0, 0, 16))) {
+            assertEquals(placed, Shapes.filled(Shape.CHECK, box, PINK, Thickness.REGULAR), "a check from " + box);
+        }
+    }
+
+    @Test
+    void aCornerBracketBeginsAtTheCornerTheDragBeganAt() {
+        assertEquals(List.of(Point.sharp(16, 0), Point.sharp(16, 16), Point.sharp(0, 16)),
+            Shapes.filled(Shape.CORNER_BRACKET, new Box(16, 16, 0, 0), PINK, Thickness.REGULAR).get(0).points(),
+            "the top right, dragged from there");
+        assertEquals(List.of(Point.sharp(0, 16), Point.sharp(0, 0), Point.sharp(16, 0)),
+            Shapes.filled(Shape.CORNER_BRACKET, new Box(0, 0, 16, 16), PINK, Thickness.REGULAR).get(0).points(),
+            "the bottom left, dragged from there");
+    }
+
+    @Test
+    void onlyALineOrCornerTurnsOverForADragUpward() {
         List<Point> down = Shapes.filled(Shape.STRAIGHT_LINE, new Box(0, 16, 16, 0), PINK, Thickness.REGULAR).get(0)
             .points();
         List<Point> up = Shapes.filled(Shape.STRAIGHT_LINE, new Box(0, 0, 16, 16), PINK, Thickness.REGULAR).get(0)

@@ -5,14 +5,15 @@ import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.shapes.rules.Shape.Facing;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Shapes filling boxes on a design's grid, as tubes in a look: each key point scaled from the shape's own grid into
- * the box and snapped to the grid's pixels. A box dragged leftward mirrors the shape, so an arrow points the way it
- * was dragged; only a shape that follows the drag ({@link Shape#followsDrag}) turns over for a drag upward. A stroke
- * the snapping leaves too few points for a tube, as one in a box too small for it, is left out.
+ * the box and snapped to the grid's pixels, then mirrored or turned over as the shape follows the drag
+ * ({@link Shape#facing}). A stroke the snapping leaves too few points for a tube, as one in a box too small for it,
+ * is left out.
  */
 public final class Shapes {
     private Shapes() {
@@ -75,8 +76,10 @@ public final class Shapes {
     private static Point placed(Shape shape, Box box, Shape.Key key) {
         int x = scaled(key.x(), shape.width(), box.left(), box.right());
         int y = scaled(key.y(), shape.height(), box.bottom(), box.top());
-        int mirroredX = box.toX() < box.fromX() ? box.left() + box.right() - x : x;
-        int turnedY = shape.followsDrag() && box.toY() > box.fromY() ? box.bottom() + box.top() - y : y;
+        boolean mirrored = shape.facing() != Facing.UPRIGHT && box.toX() < box.fromX();
+        boolean turned = shape.facing() == Facing.BOTH && box.toY() > box.fromY();
+        int mirroredX = mirrored ? box.left() + box.right() - x : x;
+        int turnedY = turned ? box.bottom() + box.top() - y : y;
         return key.sharp() ? Point.sharp(mirroredX, turnedY) : Point.smooth(mirroredX, turnedY);
     }
 
