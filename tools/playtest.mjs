@@ -376,10 +376,6 @@ function onSign(x, y, row, px, py, out) {
 }
 
 /**
- * The tube along the bottom of a framed star's frame and the bare board between the frame and the star, seen from a
- * camera a block and a half in front of the sign at a time of day: each one's mean color, screenshotted.
- */
-/**
  * The framed star hung at x y row, seen from in front of it at a time of day, screenshotted: the luma of its frame's
  * lower tube, through its glass; of its glow on the board above that tube; and of the bare board, clear of every glow.
  */
@@ -393,9 +389,6 @@ function seenAt(node, x, y, row, time, shot) {
   return must(node, `pixels tube=@${tube} glow=@${glow} board=@${board} r=0.03`);
 }
 
-// The tubes of a framed star hung on a wall are drawn: the frame's tube bright on the dark board, as bright at
-// midnight as at noon, which only light of its own makes it. Screenshotted from the front at both times and along the
-// wall, where the tubes stand off it, round.
 /**
  * A framed star hung on a wall is drawn: its tubes bright through their glass (its cores alone read darker, 154
  * where the glass reads 205), its glow lighter than its bare board, as bright at midnight as at noon; and seen along
