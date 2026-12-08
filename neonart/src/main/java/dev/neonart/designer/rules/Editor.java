@@ -12,7 +12,8 @@ import java.util.List;
 
 /**
  * What the designer holds: the design and its history, the tool in hand, the tube being drawn (its points so far, none
- * while none is), the tube selected, and the look the next tube is drawn with, which a selected tube shows. Each
+ * while none is), the tube selected, and the look the next tube is drawn with, which a tube selected shows and,
+ * editing, takes when it changes. Each
  * action gives the next state, leaving this one as it was; one the design or the limits do not allow gives this one
  * back. Every change to the design can be undone, and only a whole tube is: the points of one being drawn are not
  * kept until it is done.
@@ -165,18 +166,26 @@ public record Editor(History history, Tool tool, List<Point> drawing, int select
         return changed(design().withTubes(left), NONE);
     }
 
-    /** The next tube's color, the one being drawn's, or, where none is, the selected tube's too. */
+    /**
+     * The next tube's color, the one being drawn's, and, editing, the selected tube's too. Drawing, the tube just
+     * finished stays selected but keeps its color, as a pen's next stroke does.
+     */
     public Editor colored(int rgb) {
         Editor next = new Editor(history, tool, drawing, selected, rgb & 0xFFFFFF, thickness);
-        return selected == NONE || isDrawing() ? next
+        return !restylesSelected() ? next
             : next.changed(withTube(selected, selectedTube().withColor(rgb & 0xFFFFFF)), selected);
     }
 
-    /** The next tube's thickness, the one being drawn's, or, where none is, the selected tube's too. */
+    /** The next tube's thickness, the one being drawn's, and, editing, the selected tube's too. */
     public Editor thickened(Thickness newThickness) {
         Editor next = new Editor(history, tool, drawing, selected, color, newThickness);
-        return selected == NONE || isDrawing() ? next
+        return !restylesSelected() ? next
             : next.changed(withTube(selected, selectedTube().withThickness(newThickness)), selected);
+    }
+
+    // Whether a look picked restyles the selected tube: only while editing, with one selected.
+    private boolean restylesSelected() {
+        return tool == Tool.EDIT && selected != NONE && !isDrawing();
     }
 
     /** The design with a backing, or without. */

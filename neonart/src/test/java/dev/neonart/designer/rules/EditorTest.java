@@ -74,11 +74,18 @@ class EditorTest {
         assertEquals(Point.sharp(32, 0), Editor.snapped(BLANK, 40, -3, false), "held to the grid");
     }
 
-    /** A color picked colors the selected tube and the next; while a tube is drawn, that tube alone. */
+    /**
+     * Editing, a color picked colors the selected tube and the next; drawing, the next alone, the tube just finished
+     * keeping its own, and while a tube is drawn, that tube alone.
+     */
     @Test
     void aColorPickedColorsTheSelectedTubeAndTheNext() {
         Editor drawnOne = drawn(Editor.of(BLANK), 4, 4, 28, 4).finished();
-        Editor blue = drawnOne.colored(BLUE);
+        Editor pen = drawnOne.colored(BLUE);
+        assertEquals(Palette.FIRST, pen.design().tubes().get(0).color(), "drawing: the finished tube kept");
+        assertEquals(BLUE, pen.color());
+        assertEquals(Thickness.REGULAR, drawnOne.thickened(Thickness.BOLD).design().tubes().get(0).thickness());
+        Editor blue = drawnOne.using(Tool.EDIT).colored(BLUE).using(Tool.DRAW);
         assertEquals(BLUE, blue.design().tubes().get(0).color());
         assertEquals(BLUE, blue.color());
         assertEquals(Palette.FIRST, blue.undone().design().tubes().get(0).color());
@@ -86,7 +93,7 @@ class EditorTest {
         assertEquals(Editor.NONE, drawing.selected(), "a new tube begun leaves the last one unselected");
         Editor red = drawing.colored(RED);
         assertEquals(blue.design(), red.design(), "the first tube kept blue");
-        Editor second = drawn(red, 28, 20).finished();
+        Editor second = drawn(red, 28, 20).finished().using(Tool.EDIT);
         assertEquals(RED, second.design().tubes().get(1).color());
         assertEquals(Thickness.BOLD, second.thickened(Thickness.BOLD).design().tubes().get(1).thickness());
     }
