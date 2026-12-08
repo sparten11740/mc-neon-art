@@ -27,4 +27,8 @@ stonecutter parameters {
     // Full brightness, as a light level a vertex carries, moved from the light texture to a util of its own in 26.1.
     rename("26.1", "net.minecraft.client.renderer.LightTexture;", "net.minecraft.util.LightCoordsUtil;")
     rename("26.1", "LightTexture.FULL_BRIGHT", "LightCoordsUtil.FULL_BRIGHT")
+    // The GUI's drawing context became an extractor of render state in 26.1, and its text calls took shorter names.
+    rename("26.1", "client.gui.GuiGraphics;", "client.gui.GuiGraphicsExtractor;")
+    rename("26.1", "GuiGraphics graphics", "GuiGraphicsExtractor graphics")
+    rename("26.1", "graphics.drawString(", "graphics.text(")
 }

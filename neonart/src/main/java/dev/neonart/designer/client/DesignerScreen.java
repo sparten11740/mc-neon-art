@@ -1,0 +1,541 @@
+package dev.neonart.designer.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.neonart.NeonArt;
+import dev.neonart.design.rules.Backing;
+import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Limits;
+import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Tube;
+import dev.neonart.designer.rules.Editor;
+import dev.neonart.designer.rules.Editor.Tool;
+import dev.neonart.designer.rules.Gestures;
+import dev.neonart.designer.rules.Gestures.Key;
+import dev.neonart.designer.rules.Grid;
+import dev.neonart.designer.rules.Palette;
+import dev.neonart.designer.rules.Palette.Swatch;
+import dev.neonart.designer.rules.Raster;
+import dev.neonart.designer.rules.SizePicker;
+import dev.neonart.net.DesignPackets.EditHeldSign;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.function.Consumer;
+import javax.annotation.Nullable;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.InteractionHand;
+//? if >=1.21.11 {
+/*import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+*///?}
+
+/**
+ * The designer (docs/backlog/05-designer.md), opened by a Neon Sign used in the air, or on a block while blank: the
+ * design's grid in the middle, painted as it looks lit ({@link Raster}, uploaded by {@link DesignerTexture}), its
+ * blocks and snapping lines over it; the size picker and undo, redo and clear along the top; the tools, thicknesses
+ * and backing down the left; the palette and a hex color down the right; Done and Cancel at the bottom, with a hint
+ * of what the tool does. The mouse and keys go through {@link Gestures}, the same on every version; only the screen's
+ * own calls differ, in {@code //? if} blocks. Nothing reaches the server before Done, which sends the design for the
+ * sign in that hand ({@link EditHeldSign}) where it changed.
+ */
+public final class DesignerScreen extends Screen {
+    private static final String KEY = NeonArt.MOD_ID + ".designer.";
+    // The screen's spacing, a button's height, and the left column's width, in the screen's units.
+    private static final int PAD = 6;
+    private static final int BUTTON_HEIGHT = 20;
+    private static final int GAP = 2;
+    private static final int SIDE = 64;
+    // The palette's swatches, four to a row, and the room its column takes.
+    private static final int SWATCH = 16;
+    private static final int SWATCHES_ACROSS = 4;
+    private static final int PALETTE = SWATCHES_ACROSS * (SWATCH + GAP) - GAP;
+    // The size picker's cells, the hint's line, and how near a point a click finds it, in the screen's units.
+    private static final int PICKER_CELL = 12;
+    private static final int HINT = 12;
+    private static final double REACH = 6;
+    // What the screen draws in, as ARGB.
+    private static final int FRAME = 0xFF101014;
+    private static final int BLOCK_LINE = 0x60FFFFFF;
+    private static final int SNAP_LINE = 0x1CFFFFFF;
+    private static final int TEXT = 0xFFE6E6E6;
+    private static final int HINT_TEXT = 0xFFA8A8B0;
+    private static final int CHOSEN = 0xFFFFFFFF;
+    private static final int POINT = 0xFFFFFFFF;
+    private static final int DRAWN_POINT = 0xFFFFD84D;
+    private static final int PICKED = 0xC0FF6EC7;
+    private static final int PICKABLE = 0xC0303038;
+    private static final int UNPICKABLE = 0xC0141418;
+
+    // The designer open now, for the play tests' report; null while none is.
+    private static DesignerScreen showing;
+
+    private final InteractionHand hand;
+    private final Design opened;
+    private final Consumer<CustomPacketPayload> server;
+    private final Gestures gestures;
+    private final Raster raster;
+    private final DesignerTexture texture = new DesignerTexture();
+    private final Map<Tool, Button> tools = new EnumMap<>(Tool.class);
+    private final Map<Thickness, Button> thicknesses = new EnumMap<>(Thickness.class);
+    // The design the picture shows, uploaded; null until the first frame uploads it.
+    private Design shown;
+    private SizePicker picker;
+    private Button sizeButton;
+    private Button undoButton;
+    private Button redoButton;
+    private Button boardButton;
+    private EditBox hex;
+
+    /**
+     * The designer for the sign in a hand, carrying a design or blank (a new design of two blocks across), sending
+     * Done's design to the server through what is given.
+     */
+    public DesignerScreen(InteractionHand hand, @Nullable Design design, Consumer<CustomPacketPayload> server) {
+        super(Component.translatable(KEY + "title"));
+        this.hand = hand;
+        this.opened = design == null ? Design.blank(2, 1) : design;
+        this.server = server;
+        Editor editor = Editor.of(opened);
+        gestures = new Gestures(opened.tubes().isEmpty() ? editor : editor.using(Tool.EDIT));
+        raster = Raster.of(opened);
+    }
+
+    /**
+     * What a play test reads of the designer open now, the screen's units GUI-scaled: the grid's top left corner and
+     * the units a pixel takes, the design's size in pixels, the first swatch's top left and the step to the next, the
+     * tool, the design's tubes and points, the points of the tube being drawn, the tube selected, the color and the
+     * backing.
+     */
+    public record Report(int gridLeft, int gridTop, int scale, int pixelsAcross, int pixelsUp, int paletteLeft,
+        int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing, int selected, String color,
+        String backing) {
+    }
+
+    /** What a play test reads of the designer open now; nothing while none is. */
+    public static Optional<Report> report() {
+        if (showing == null) {
+            return Optional.empty();
+        }
+        Editor editor = showing.gestures.editor();
+        Grid grid = showing.grid();
+        int[] swatch = showing.swatchBox(0);
+        return Optional.of(new Report(grid.left(), grid.top(), grid.scale(), grid.pixelsAcross(), grid.pixelsUp(),
+            swatch[0], swatch[1], SWATCH + GAP, editor.tool().name().toLowerCase(Locale.ROOT),
+            editor.design().tubes().size(), editor.design().pointCount(), editor.drawing().size(), editor.selected(),
+            Palette.hex(editor.color()), editor.design().backing().name().toLowerCase(Locale.ROOT)));
+    }
+
+    /** Opens the designer for the sign in a hand, carrying a design or blank, sending Done's design through that. */
+    public static void open(InteractionHand hand, @Nullable Design design, Consumer<CustomPacketPayload> server) {
+        //? if >=26.2 {
+        /*Minecraft.getInstance().gui.setScreen(new DesignerScreen(hand, design, server));
+        *///?} else {
+        Minecraft.getInstance().setScreen(new DesignerScreen(hand, design, server));
+        //?}
+    }
+
+    @Override
+    protected void init() {
+        showing = this;
+        tools.clear();
+        thicknesses.clear();
+        int top = PAD + BUTTON_HEIGHT + PAD;
+        sizeButton = addRenderableWidget(button(sizeLabel(), this::togglePicker, PAD, PAD, SIDE));
+        int edge = width - PAD - 3 * 44 + GAP;
+        undoButton = addRenderableWidget(button(label("undo"), () -> gestures.key(Key.UNDO), edge, PAD, 42));
+        redoButton = addRenderableWidget(button(label("redo"), () -> gestures.key(Key.REDO), edge + 44, PAD, 42));
+        addRenderableWidget(button(label("clear"), () -> edit(gestures.editor().cleared()), edge + 88, PAD, 42));
+        int y = top;
+        for (Tool tool : Tool.values()) {
+            tools.put(tool, addRenderableWidget(button(label(tool.name()), () -> edit(gestures.editor().using(tool)),
+                PAD, y, SIDE)));
+            y += BUTTON_HEIGHT + GAP;
+        }
+        y += PAD;
+        for (Thickness thickness : Thickness.values()) {
+            thicknesses.put(thickness, addRenderableWidget(button(label(thickness.name()),
+                () -> edit(gestures.editor().thickened(thickness)), PAD, y, SIDE)));
+            y += BUTTON_HEIGHT + GAP;
+        }
+        boardButton = addRenderableWidget(button(boardLabel(), this::toggleBoard, PAD, y + PAD, SIDE));
+        int paletteLeft = width - PAD - PALETTE;
+        int hexTop = top + paletteRows() * (SWATCH + GAP) + PAD;
+        hex = addRenderableWidget(new EditBox(font, paletteLeft, hexTop, PALETTE, 16, label("hex")));
+        hex.setMaxLength(7);
+        hex.setValue(Palette.hex(gestures.editor().color()));
+        hex.setResponder(this::typedHex);
+        int bottom = height - PAD - BUTTON_HEIGHT;
+        addRenderableWidget(button(label("done"), this::done, width / 2 - 72, bottom, 70));
+        addRenderableWidget(button(label("cancel"), this::onClose, width / 2 + 2, bottom, 70));
+    }
+
+    private static Button button(Component label, Runnable pressed, int x, int y, int width) {
+        return Button.builder(label, button -> pressed.run()).bounds(x, y, width, BUTTON_HEIGHT).build();
+    }
+
+    private static Component label(String name) {
+        return Component.translatable(KEY + name.toLowerCase(Locale.ROOT));
+    }
+
+    private Component sizeLabel() {
+        Design design = gestures.editor().design();
+        return Component.translatable(KEY + "size", design.width(), design.height());
+    }
+
+    private Component boardLabel() {
+        return label(gestures.editor().design().backing() == Backing.BOARD ? "board.on" : "board.off");
+    }
+
+    private static int paletteRows() {
+        return (Palette.SWATCHES.size() + SWATCHES_ACROSS - 1) / SWATCHES_ACROSS;
+    }
+
+    /** Where the design's grid lies now: in the room between the columns, as large as fits. */
+    private Grid grid() {
+        int left = PAD + SIDE + PAD;
+        int top = PAD + BUTTON_HEIGHT + PAD;
+        int right = width - PAD - PALETTE - PAD;
+        int bottom = height - PAD - BUTTON_HEIGHT - HINT - PAD;
+        return Grid.fit(gestures.editor().design(), left, top, right - left, bottom - top);
+    }
+
+    // A change made by a button, the hex color or the size picker, rather than on the grid.
+    private void edit(Editor changed) {
+        gestures.set(changed);
+    }
+
+    private void togglePicker() {
+        picker = picker != null ? null
+            : new SizePicker(sizeButton.getX(), sizeButton.getY() + BUTTON_HEIGHT + GAP, PICKER_CELL);
+    }
+
+    private void toggleBoard() {
+        Backing now = gestures.editor().design().backing();
+        edit(gestures.editor().backed(now == Backing.BOARD ? Backing.NONE : Backing.BOARD));
+    }
+
+    private void color(int rgb) {
+        edit(gestures.editor().colored(rgb));
+        if (!Palette.hex(rgb).equalsIgnoreCase(hex.getValue())) {
+            hex.setValue(Palette.hex(rgb));
+        }
+    }
+
+    private void typedHex(String typed) {
+        OptionalInt rgb = Palette.parseHex(typed);
+        if (rgb.isPresent() && rgb.getAsInt() != gestures.editor().color()) {
+            edit(gestures.editor().colored(rgb.getAsInt()));
+        }
+    }
+
+    // Done: a tube being drawn finished, as Enter would, and the design sent for the sign where it changed.
+    private void done() {
+        Design design = gestures.editor().finished().design();
+        if (!design.equals(opened)) {
+            server.accept(new EditHeldSign(hand == InteractionHand.OFF_HAND, design));
+        }
+        onClose();
+    }
+
+    /** The picture's texture let go as the screen closes, whether by Done, Cancel or anything else. */
+    @Override
+    public void removed() {
+        texture.release();
+        showing = showing == this ? null : showing;
+        super.removed();
+    }
+
+    /** The game goes on behind the designer, as it does behind a sign being written. */
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    // The design the picture shows: the editor's, with the tube being drawn in it once it has two points.
+    private Design shownNow() {
+        Editor editor = gestures.editor();
+        if (editor.drawing().size() < Limits.MIN_TUBE_POINTS) {
+            return editor.design();
+        }
+        Tube drawn = Tube.open(editor.color(), editor.drawing()).withThickness(editor.thickness());
+        return editor.design().hasRoomFor(drawn) ? editor.design().withTube(drawn) : editor.design();
+    }
+
+    // Paints and uploads the picture again where the design shown changed, only then.
+    private void refresh() {
+        Design now = shownNow();
+        if (shown == null || !shown.equals(now)) {
+            raster.paint(now);
+            texture.upload(raster);
+            shown = now;
+        }
+    }
+
+    // The designer drawn with the background, under the buttons: drawn any earlier, the background's blur would smear
+    // it.
+    private void drawDesigner(GuiGraphics graphics, int mouseX, int mouseY) {
+        refresh();
+        Editor editor = gestures.editor();
+        undoButton.active = editor.history().canUndo();
+        redoButton.active = editor.history().canRedo();
+        sizeButton.setMessage(sizeLabel());
+        boardButton.setMessage(boardLabel());
+        Grid grid = grid();
+        graphics.fill(grid.left() - 2, grid.top() - 2, grid.left() + grid.width() + 2, grid.top() + grid.height() + 2,
+            FRAME);
+        texture.draw(graphics, grid.left(), grid.top(), grid.width(), grid.height());
+        drawLines(graphics, grid);
+        drawPoints(graphics, grid, editor, mouseX, mouseY);
+        chosen(graphics, tools.get(editor.tool()));
+        chosen(graphics, thicknesses.get(editor.thickness()));
+        Swatch hovered = drawPalette(graphics, editor.color(), mouseX, mouseY);
+        Component hint = hovered != null ? Component.translatable(KEY + "color." + hovered.name())
+            .append(" " + Palette.hex(hovered.rgb())) : label("hint." + editor.tool().name());
+        graphics.drawString(font, hint, width / 2 - font.width(hint) / 2, height - PAD - BUTTON_HEIGHT - HINT,
+            HINT_TEXT, false);
+        graphics.drawString(font, title, width / 2 - font.width(title) / 2, PAD + 6, TEXT, false);
+        if (picker != null) {
+            drawPicker(graphics, mouseX, mouseY);
+        }
+    }
+
+    // The blocks' edges, and every snapping line, over the picture.
+    private void drawLines(GuiGraphics graphics, Grid grid) {
+        int bottom = grid.top() + grid.height();
+        int right = grid.left() + grid.width();
+        for (int x = 0; x <= grid.pixelsAcross(); x += Editor.SNAP) {
+            int at = grid.screenX(x);
+            graphics.fill(at, grid.top(), at + 1, bottom, x % Limits.PIXELS == 0 ? BLOCK_LINE : SNAP_LINE);
+        }
+        for (int y = 0; y <= grid.pixelsUp(); y += Editor.SNAP) {
+            int at = grid.screenY(y);
+            graphics.fill(grid.left(), at, right, at + 1, y % Limits.PIXELS == 0 ? BLOCK_LINE : SNAP_LINE);
+        }
+    }
+
+    // The selected tube's points while editing, the drawn tube's while drawing and, there, where a click would lay one.
+    private void drawPoints(GuiGraphics graphics, Grid grid, Editor editor, int mouseX, int mouseY) {
+        if (editor.tool() == Tool.EDIT && editor.selected() != Editor.NONE) {
+            drawPoints(graphics, grid, editor.design().tubes().get(editor.selected()).points(), POINT);
+        }
+        if (editor.tool() != Tool.DRAW) {
+            return;
+        }
+        drawPoints(graphics, grid, editor.drawing(), DRAWN_POINT);
+        if (grid.contains(mouseX, mouseY, REACH)) {
+            Point next = Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), hasShift());
+            outline(graphics, grid.screenX(next.x()) - 3, grid.screenY(next.y()) - 3, grid.screenX(next.x()) + 3,
+                grid.screenY(next.y()) + 3, DRAWN_POINT);
+        }
+    }
+
+    // Points as small squares, a smooth one hollow.
+    private static void drawPoints(GuiGraphics graphics, Grid grid, List<Point> points, int argb) {
+        for (Point point : points) {
+            int x = grid.screenX(point.x());
+            int y = grid.screenY(point.y());
+            graphics.fill(x - 2, y - 2, x + 2, y + 2, argb);
+            if (!point.sharp()) {
+                graphics.fill(x - 1, y - 1, x + 1, y + 1, FRAME);
+            }
+        }
+    }
+
+    // The palette's swatches, the color chosen outlined; the one under the mouse, if any.
+    private Swatch drawPalette(GuiGraphics graphics, int color, int mouseX, int mouseY) {
+        Swatch hovered = null;
+        for (int i = 0; i < Palette.SWATCHES.size(); i++) {
+            Swatch swatch = Palette.SWATCHES.get(i);
+            int[] box = swatchBox(i);
+            graphics.fill(box[0], box[1], box[2], box[3], 0xFF000000 | swatch.rgb());
+            if (swatch.rgb() == color) {
+                outline(graphics, box[0] - 1, box[1] - 1, box[2] + 1, box[3] + 1, CHOSEN);
+            }
+            hovered = inside(box, mouseX, mouseY) ? swatch : hovered;
+        }
+        return hovered;
+    }
+
+    // A swatch's box, as x0, y0, x1, y1.
+    private int[] swatchBox(int index) {
+        int left = width - PAD - PALETTE + index % SWATCHES_ACROSS * (SWATCH + GAP);
+        int top = PAD + BUTTON_HEIGHT + PAD + index / SWATCHES_ACROSS * (SWATCH + GAP);
+        return new int[] {left, top, left + SWATCH, top + SWATCH};
+    }
+
+    private static boolean inside(int[] box, double x, double y) {
+        return x >= box[0] && x < box[2] && y >= box[1] && y < box[3];
+    }
+
+    // The size picker over the grid: each cell a size, those up to the one under the mouse lit, those too large dim.
+    private void drawPicker(GuiGraphics graphics, int mouseX, int mouseY) {
+        SizePicker.Size hovered = picker.sizeAt(mouseX, mouseY).orElse(null);
+        graphics.fill(picker.left() - 2, picker.top() - 2, picker.left() + picker.width() + 2,
+            picker.top() + picker.height() + 14, FRAME);
+        for (int row = 0; row < Limits.MAX_HEIGHT; row++) {
+            for (int col = 0; col < Limits.MAX_WIDTH; col++) {
+                boolean lit = hovered != null && col < hovered.width() && row < hovered.height();
+                int argb = lit ? PICKED : Limits.sizeFits(col + 1, row + 1) ? PICKABLE : UNPICKABLE;
+                int x = picker.left() + col * PICKER_CELL;
+                int y = picker.top() + row * PICKER_CELL;
+                graphics.fill(x + 1, y + 1, x + PICKER_CELL - 1, y + PICKER_CELL - 1, argb);
+            }
+        }
+        if (hovered != null) {
+            graphics.drawString(font, Component.translatable(KEY + "size", hovered.width(), hovered.height()),
+                picker.left(), picker.top() + picker.height() + 3, TEXT, false);
+        }
+    }
+
+    // An outline round a button, as the tool or thickness chosen.
+    private static void chosen(GuiGraphics graphics, Button button) {
+        outline(graphics, button.getX() - 1, button.getY() - 1, button.getX() + button.getWidth() + 1,
+            button.getY() + button.getHeight() + 1, CHOSEN);
+    }
+
+    private static void outline(GuiGraphics graphics, int x0, int y0, int x1, int y1, int argb) {
+        graphics.fill(x0, y0, x1, y0 + 1, argb);
+        graphics.fill(x0, y1 - 1, x1, y1, argb);
+        graphics.fill(x0, y0 + 1, x0 + 1, y1 - 1, argb);
+        graphics.fill(x1 - 1, y0 + 1, x1, y1 - 1, argb);
+    }
+
+    // A press the buttons and hex field did not take: the size picker's, a swatch's, or the grid's.
+    private boolean pressed(double x, double y, int button, boolean shift) {
+        if (picker != null) {
+            picker.sizeAt(x, y).ifPresent(size -> edit(gestures.editor().resized(size.width(), size.height())));
+            picker = null;
+            return true;
+        }
+        for (int i = 0; i < Palette.SWATCHES.size(); i++) {
+            if (inside(swatchBox(i), x, y)) {
+                color(Palette.SWATCHES.get(i).rgb());
+                return true;
+            }
+        }
+        Grid grid = grid();
+        boolean known = button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT;
+        if (!known || !grid.contains(x, y, REACH)) {
+            return false;
+        }
+        setFocused(null);
+        gestures.press(grid.pixelX(x), grid.pixelY(y), button == InputConstants.MOUSE_BUTTON_LEFT ? Gestures.Button.LEFT
+            : Gestures.Button.RIGHT, shift, REACH / grid.scale(), System.nanoTime() / 1_000_000);
+        return true;
+    }
+
+    private void dragged(double x, double y, boolean shift) {
+        Grid grid = grid();
+        gestures.drag(grid.pixelX(x), grid.pixelY(y), shift);
+    }
+
+    // A key, unless the hex field has the keyboard: whether the designer took it.
+    private boolean keyed(int key, boolean control, boolean shift) {
+        if (hex.isFocused()) {
+            return false;
+        }
+        if (key == InputConstants.KEY_ESCAPE && picker != null) {
+            picker = null;
+            return true;
+        }
+        Key gesture = switch (key) {
+            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> Key.FINISH;
+            case InputConstants.KEY_ESCAPE -> Key.ESCAPE;
+            case InputConstants.KEY_DELETE, InputConstants.KEY_BACKSPACE -> Key.DELETE;
+            case InputConstants.KEY_Z -> control ? shift ? Key.REDO : Key.UNDO : null;
+            case InputConstants.KEY_Y -> control ? Key.REDO : null;
+            default -> null;
+        };
+        return gesture != null && gestures.key(gesture);
+    }
+
+    //? if >=1.21.11 {
+    /*private boolean hasShift() {
+        return minecraft != null && minecraft.hasShiftDown();
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (picker == null && super.mouseClicked(event, doubleClick)) {
+            return true;
+        }
+        return pressed(event.x(), event.y(), event.button(), event.hasShiftDown());
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (gestures.isDragging()) {
+            dragged(event.x(), event.y(), event.hasShiftDown());
+            return true;
+        }
+        return super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        gestures.release();
+        return super.mouseReleased(event);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        return keyed(event.key(), event.hasControlDown(), event.hasShiftDown()) || super.keyPressed(event);
+    }
+    *///?} else {
+    private boolean hasShift() {
+        return hasShiftDown();
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (picker == null && super.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
+        return pressed(mouseX, mouseY, button, hasShiftDown());
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (gestures.isDragging()) {
+            dragged(mouseX, mouseY, hasShiftDown());
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        gestures.release();
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        return keyed(keyCode, hasControlDown(), hasShiftDown()) || super.keyPressed(keyCode, scanCode, modifiers);
+    }
+    //?}
+
+    //? if >=26.1 {
+    /*@Override
+    public void extractBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(graphics, mouseX, mouseY, partialTick);
+        drawDesigner(graphics, mouseX, mouseY);
+    }
+    *///?} else {
+    @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(graphics, mouseX, mouseY, partialTick);
+        drawDesigner(graphics, mouseX, mouseY);
+    }
+    //?}
+}

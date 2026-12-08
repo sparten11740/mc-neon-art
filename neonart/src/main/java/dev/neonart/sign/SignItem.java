@@ -5,6 +5,7 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.mc.Mc;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import net.minecraft.ChatFormatting;
 //? if >=26.2 {
 /*import net.minecraft.advancements.triggers.CriteriaTriggers;
@@ -14,6 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -33,8 +35,26 @@ public abstract class SignItem extends Item {
     /** The most signs in a stack. */
     public static final int STACK = 16;
 
+    // Opens the designer for the sign in a hand, with the design it carries or none: the client's, as it starts.
+    private static BiConsumer<InteractionHand, Design> designer = (hand, design) -> { };
+
     protected SignItem(Properties properties) {
         super(properties.stacksTo(STACK));
+    }
+
+    /** How the client opens the designer for the sign in a hand (docs/backlog/05-designer.md), set as it starts. */
+    public static void designedWith(BiConsumer<InteractionHand, Design> opener) {
+        designer = opener;
+    }
+
+    /**
+     * Used in the air, or on a block while blank, a sign opens the designer on the client; each version's
+     * {@code NeonSignItem} answers it as used, in that version's terms. Nothing changes until the designer's Done.
+     */
+    protected void openDesigner(Level level, Player player, InteractionHand hand) {
+        if (level.isClientSide()) {
+            designer.accept(hand, player.getItemInHand(hand).get(Signs.designComponent()));
+        }
     }
 
     /**
