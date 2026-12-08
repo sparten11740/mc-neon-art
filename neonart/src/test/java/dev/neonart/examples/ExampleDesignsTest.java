@@ -64,6 +64,11 @@ class ExampleDesignsTest {
         int right = tubes.subList(1, tubes.size()).stream().flatMap(tube -> tube.points().stream()).mapToInt(Point::x)
             .max().orElseThrow();
         assertTrue(Math.abs(left + right - 64) <= 1, () -> "letters from " + left + " to " + right);
+        int bottom = tubes.subList(1, tubes.size()).stream().flatMap(tube -> tube.points().stream())
+            .mapToInt(Point::y).min().orElseThrow();
+        int top = tubes.subList(1, tubes.size()).stream().flatMap(tube -> tube.points().stream()).mapToInt(Point::y)
+            .max().orElseThrow();
+        assertTrue(Math.abs(bottom + top - 32) <= 1, () -> "letters from " + bottom + " up to " + top);
     }
 
     /** The glass is the shapes panel's, its three strokes, with a straw in it, every point on the grid. */
