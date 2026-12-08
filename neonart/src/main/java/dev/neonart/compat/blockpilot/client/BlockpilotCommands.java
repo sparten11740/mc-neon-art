@@ -22,6 +22,7 @@ import dev.neonart.shapes.rules.Shape;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
 import dev.neonart.sign.Signs;
+import dev.neonart.sign.client.SignDrawing;
 import dev.neonart.tube.rules.TubePath;
 import java.util.Arrays;
 import java.util.Locale;
@@ -62,6 +63,9 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("whole", "the quads those halos hold, whole")
             .field("written", "the quads written, at any strength: none once every light shows whole")
             .field("crowded", "signs whose halos found no room, drawing their glow in the pass"));
+        BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("meshes", (context, args) -> meshes())
+            .help("what the signs' meshes have cost the frames so far")
+            .field("quads", "the board and tube quads drawn in the frames' passes since the client started"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("designer", (context, args) -> designer())
             .help("where the open designer's grid and palette lie, GUI-scaled, and what its editor holds")
             .field("open", "whether the designer is open")
@@ -254,6 +258,10 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     // A share, 0 to 1, to two places.
     private static String twoPlaces(float share) {
         return String.format(Locale.ROOT, "%.2f", share);
+    }
+
+    private static Result meshes() {
+        return Result.ok(new Fields().put("quads", SignDrawing.quadsDrawn()));
     }
 
     private static Result halos() {

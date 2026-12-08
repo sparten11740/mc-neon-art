@@ -1345,7 +1345,7 @@ function glow(node, x, y, z) {
 // farthest are cut to fewer, and none of the near half's lights are left out for the cap; a far sign may be caught
 // probing up, some of its lights past the cap until it merges back. With the 28 nearest taken down, the 12 left come
 // back to eight, each probing up once its hold is over (up to 640 ticks after a probe lost). Luminel's own count of
-// Neon Art's lights is reported. Screenshotted both ways.
+// Neon Art's lights and what the street costs the frames are reported. Screenshotted both ways.
 function checkSignDetail(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 168;
@@ -1366,6 +1366,7 @@ function checkSignDetail(node) {
   const inColumn = (rows, column, field) => rows.filter((each) => each.column === column).map((each) => each[field]);
   const byColumn = (rows, field) => [...Array(10).keys()].map((column) => inColumn(rows, column, field).join(","))
     .join(" ");
+  const cost = streetCost(node);
   const near = inColumn(street, 0, "detail");
   const far = inColumn(street, 9, "detail");
   const nearCapped = street.filter((each) => each.column < 5).reduce((sum, each) => sum + each.capped, 0);
@@ -1387,8 +1388,25 @@ function checkSignDetail(node) {
   "with Luminel, a wall of signs past the cap keeps its near signs whole and cuts its far ones, back to whole once "
     + "the near ones go",
   `detail by column, nearest first: ${byColumn(street, "detail")}; capped: `
-    + `${byColumn(street, "capped")}; Luminel: ${luminel}; with the 28 nearest taken down, the 12 left at `
+    + `${byColumn(street, "capped")}; Luminel: ${luminel}; ${cost}; with the 28 nearest taken down, the 12 left at `
     + `${left.join(",")} after ${waited} ticks`);
+}
+
+/**
+ * What a street costs the frames over five seconds: frames a second and the slowest 1%, frame and GPU time, the signs'
+ * drawing a frame and ticking a tick, and their board and tube quads drawn a frame.
+ */
+function streetCost(node) {
+  const quads = () => send(node, "?neonart:meshes")[0].quads;
+  const before = quads();
+  const { client } = must(node, "perf 5s sign-detail").summary;
+  const drawn = (quads() - before) / Math.max(1, client.frames);
+  const signs = (rows = [], unit) => rows.filter((row) => row.type.includes("neonart")).map((row) => row[unit])
+    .reduce((sum, each) => sum + each, 0);
+  return `${client.fps.avg} fps (1% low ${client.fps.low_1pct}), ${client.frame_ms.avg} ms a frame `
+    + `(p95 ${client.frame_ms.p95}), GPU ${client.gpu_ms?.avg ?? "untimed"} ms, signs drawn in `
+    + `${signs(client.block_entity_renderers, "ms_per_frame").toFixed(2)} ms a frame and ticked in `
+    + `${signs(client.block_entity_ticks, "ms_per_tick").toFixed(2)} ms a tick, ${Math.round(drawn)} quads a frame`;
 }
 
 /** What Luminel says of Neon Art's lights (placed, drawn, waiting, set aside) and of the most it draws a frame. */

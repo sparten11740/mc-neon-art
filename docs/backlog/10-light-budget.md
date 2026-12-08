@@ -22,9 +22,10 @@ the player walks.
   panel reviewed. `SignLights` runs one for each sign over `DetailLevels`, and it sets the sign's Luminel group.
 - [ ] The halo drawn per key at 1 − `shownFor(key)`, and none at 0, so a far sign drawn whole draws no halo and a
   sign cut to its last light draws one soft rectangle (9 quads).
-- [ ] A dense street (30 signs in view) measured with `/luminel owners`: drawn, set aside, and frame time, written in
+- [x] A dense street (30 signs in view) measured with `/luminel owners`: drawn, set aside, and frame time, written in
   the commit; and the tubes' own meshes measured on the same street (quads drawn each frame), with far signs drawn
-  from a coarser mesh (fewer samples along each curve, fewer faces round each tube) if they cost frames.
+  from a coarser mesh (fewer samples along each curve, fewer faces round each tube) if they cost frames. The play
+  check sign-detail measures it. The signs cost under 0.8 ms of a 21 to 33 ms frame, so far signs keep their mesh.
 - [ ] The client's meshes held to a budget: a mesh not drawn for a few seconds is dropped (stamped each frame it is
   drawn, swept once a second), and their bytes held under a cap (about 64 MiB, least recently drawn first, past which
   a sign is drawn from a coarser mesh), with a design's quads held to `min(MOST_QUADS, 1,024 × its blocks)`, so a

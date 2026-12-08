@@ -44,6 +44,8 @@ public final class SignDrawing {
     public static final ResourceLocation WHITE = Mc.id("textures/misc/white.png");
     /** The way to the game's first light, from 1.21.1 on: (0.2, 1, -0.7), its length one. */
     private static final Vector3fc TOWARD_LIGHT = new Vector3f(0.2F, 1, -0.7F).normalize();
+    // The board and tube quads drawn in the frame's passes since the client started. Render thread only.
+    private static long quadsDrawn;
 
     /** What takes the corners of quads, four to a quad, each where it is drawn, in its color as ARGB. */
     @FunctionalInterface
@@ -139,6 +141,7 @@ public final class SignDrawing {
         Brightness lit) {
         TubeMesh.Quads board = mesh.layer(Layer.BOARD);
         float[] corners = board.corners();
+        quadsDrawn += board.count();
         for (int quad = 0; quad < board.count(); quad++) {
             int first = 12 * quad;
             float x = (corners[first] + corners[first + 3] + corners[first + 6] + corners[first + 9]) / 4;
@@ -160,6 +163,14 @@ public final class SignDrawing {
             draw(mesh.layer(Layer.GLOW), frame, corners, lit, TubeLook::faded);
         }
         draw(mesh.layer(Layer.GLASS), frame, corners, lit, TubeLook::dimmed);
+    }
+
+    /**
+     * The board and tube quads drawn in the frame's passes since the client started, halos over the light left out,
+     * for the play tests. Render thread only.
+     */
+    public static long quadsDrawn() {
+        return quadsDrawn;
     }
 
     /** What gives each quad of a layer the strength it is drawn at, from 0 to 1. */
@@ -208,6 +219,7 @@ public final class SignDrawing {
 
     /** Writes a layer of a mesh's quads into corners, each corner placed by a pose and shaded as bright as it is. */
     private static void draw(TubeMesh.Quads quads, Matrix4f pose, Corners to, Brightness lit, Shade shade) {
+        quadsDrawn += quads.count();
         for (int quad = 0; quad < quads.count(); quad++) {
             draw(quads, quad, pose, to, lit, shade);
         }
