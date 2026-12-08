@@ -35,6 +35,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.InteractionHand;
+//? if <26.3
+import org.lwjgl.glfw.GLFW;
 //? if >=1.21.11 {
 /*import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -457,8 +459,12 @@ public final class DesignerScreen extends Screen {
         gestures.drag(grid.pixelX(x), grid.pixelY(y), shift);
     }
 
-    // A key, unless the hex field has the keyboard: whether the designer took it.
-    private boolean keyed(int key, boolean control, boolean shift) {
+    /**
+     * A key, unless the hex field has the keyboard, by its code, the letter the keyboard's layout types on it, and the
+     * platform's shortcut modifier (Ctrl, a Mac's Cmd) and Shift ({@link Gestures#keyOf}): whether the designer took
+     * it.
+     */
+    private boolean keyed(int key, @Nullable String typed, boolean shortcut, boolean shift) {
         if (hex.isFocused()) {
             return false;
         }
@@ -466,16 +472,36 @@ public final class DesignerScreen extends Screen {
             picker = null;
             return true;
         }
-        Key gesture = switch (key) {
-            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> Key.FINISH;
-            case InputConstants.KEY_ESCAPE -> Key.ESCAPE;
-            case InputConstants.KEY_DELETE, InputConstants.KEY_BACKSPACE -> Key.DELETE;
-            case InputConstants.KEY_Z -> control ? shift ? Key.REDO : Key.UNDO : null;
-            case InputConstants.KEY_Y -> control ? Key.REDO : null;
-            default -> null;
-        };
-        return gesture != null && gestures.key(gesture);
+        Optional<Key> gesture = Gestures.keyOf(named(key), typed, shortcut, shift);
+        return gesture.isPresent() && gestures.key(gesture.get());
     }
+
+    // The name Gestures.keyOf takes for a key, by the version's own key codes (SDL's from 26.3, GLFW's before).
+    private static String named(int key) {
+        return switch (key) {
+            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> "enter";
+            case InputConstants.KEY_ESCAPE -> "escape";
+            case InputConstants.KEY_DELETE -> "delete";
+            case InputConstants.KEY_BACKSPACE -> "backspace";
+            case InputConstants.KEY_Z -> "z";
+            case InputConstants.KEY_Y -> "y";
+            default -> "";
+        };
+    }
+
+    //? if >=26.3 {
+    /*// The letter a key's layout types: from 26.3, SDL's keycode for it, the character it types unshifted.
+    @Nullable
+    private static String typed(KeyEvent event) {
+        return Character.isValidCodePoint(event.keycode()) ? Character.toString(event.keycode()) : null;
+    }
+    *///?} else if >=1.21.11 {
+    /*// The letter a key's layout types, as GLFW names it, as the game names keys.
+    @Nullable
+    private static String typed(KeyEvent event) {
+        return GLFW.glfwGetKeyName(event.key(), -1);
+    }
+    *///?}
 
     //? if >=1.21.11 {
     /*private boolean hasShift() {
@@ -507,7 +533,8 @@ public final class DesignerScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        return keyed(event.key(), event.hasControlDown(), event.hasShiftDown()) || super.keyPressed(event);
+        return keyed(event.key(), typed(event), event.hasControlDownWithQuirk(), event.hasShiftDown())
+            || super.keyPressed(event);
     }
     *///?} else {
     private boolean hasShift() {
@@ -539,7 +566,8 @@ public final class DesignerScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        return keyed(keyCode, hasControlDown(), hasShiftDown()) || super.keyPressed(keyCode, scanCode, modifiers);
+        return keyed(keyCode, GLFW.glfwGetKeyName(keyCode, -1), hasControlDown(), hasShiftDown())
+            || super.keyPressed(keyCode, scanCode, modifiers);
     }
     //?}
 

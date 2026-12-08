@@ -2,7 +2,9 @@ package dev.neonart.designer.rules;
 
 import dev.neonart.designer.rules.Editor.Tool;
 import dev.neonart.designer.rules.Hits.PointHit;
+import java.util.Locale;
 import java.util.Optional;
+import javax.annotation.Nullable;
 
 /**
  * What the designer's mouse and keys do to its editor, given in the design's pixels, so every version's screen does
@@ -33,10 +35,40 @@ public final class Gestures {
         ESCAPE,
         /** Delete or Backspace: editing, takes the selected tube away. */
         DELETE,
-        /** Ctrl+Z. */
+        /** Ctrl+Z, Cmd+Z on a Mac. */
         UNDO,
-        /** Ctrl+Y or Ctrl+Shift+Z. */
+        /** Ctrl+Y or Ctrl+Shift+Z, Cmd on a Mac. */
         REDO
+    }
+
+    /**
+     * The key a press is, for the designer, or none: Enter, Escape, Delete and Backspace by the name the screen gives
+     * them; a letter by the one the keyboard's layout types on it where that is a Latin letter, else by the name, the
+     * US layout's letter at its place. So Z undoes on a German keyboard, whose Z lies where the US Y does, and on a
+     * Russian one, whose key there types я. Undo and redo take the platform's shortcut modifier, Ctrl or a Mac's Cmd.
+     */
+    public static Optional<Key> keyOf(String name, @Nullable String typed, boolean shortcut, boolean shift) {
+        Key named = switch (name) {
+            case "enter" -> Key.FINISH;
+            case "escape" -> Key.ESCAPE;
+            case "delete", "backspace" -> Key.DELETE;
+            default -> null;
+        };
+        if (named != null || !shortcut) {
+            return Optional.ofNullable(named);
+        }
+        String letter = latin(typed) ? typed.toLowerCase(Locale.ROOT) : name;
+        return switch (letter) {
+            case "z" -> Optional.of(shift ? Key.REDO : Key.UNDO);
+            case "y" -> Optional.of(Key.REDO);
+            default -> Optional.empty();
+        };
+    }
+
+    // Whether a key's layout types a Latin letter on it.
+    private static boolean latin(@Nullable String typed) {
+        return typed != null && typed.length() == 1 && Character.toLowerCase(typed.charAt(0)) >= 'a'
+            && Character.toLowerCase(typed.charAt(0)) <= 'z';
     }
 
     private Editor editor;

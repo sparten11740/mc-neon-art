@@ -729,6 +729,9 @@ function checkDesigner(node) {
   must(node, "server time set noon");
 }
 
+/** The platform's shortcut modifier as the game names it: Cmd (the game's left.win) on a Mac, Ctrl elsewhere. */
+const SHORTCUT = process.platform === "darwin" ? "left.win" : "left.control";
+
 /** Opens the designer for the sign in hand by using it in the air, looking straight up; what it then reports. */
 function openDesigner(node, x, y, row) {
   must(node, `server tp @p ${x + 0.5} ${y} ${row + 4.5} 180 -90; wait 5t; mouse click right; wait 10t`);
@@ -748,9 +751,10 @@ function gridFits(report) {
 // The designer's other tools, played. A blank sign used on a wall opens it too; the size picker makes the design 4 × 2;
 // a tube drawn, a second, and a third begun and dropped with Escape. Editing: a point of the first dragged, then
 // double-clicked smooth, the tube made bold and colored by its hex, the board turned on, the second tube selected and
-// deleted, Clear, and Undo bringing the first back. Done saves it as edited, nothing reaching the sign before, and the
-// screen lets its texture go; Cancel, and Escape, leave the sign as it was. At GUI scales 1 to 4 the grid fits the
-// screen beside its columns. Screenshotted while editing, and at GUI scale 4.
+// deleted, Clear, and the shortcut (Cmd+Z on a Mac, Ctrl+Z elsewhere) bringing the first back. Done saves it as
+// edited, nothing reaching the sign before, and the screen lets its texture go; Cancel, and Escape, leave the sign as
+// it was. At GUI scales 1 to 4 the grid fits the screen beside its columns. Screenshotted while editing, and at GUI
+// scale 4.
 function checkDesignerEdit(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 64;
@@ -798,14 +802,15 @@ function checkDesignerEdit(node) {
   screenshot(node, "designer-edit");
   clickButtons(node, "Clear");
   const cleared = designer(node);
-  clickButtons(node, "Undo");
+  must(node, `key press ${SHORTCUT}+z; wait 3t`);
   const restored = designer(node);
   expect(sized.pixels === "64,32" && dropped.tubes === 2 && dropped.drawing === 0 && dropped.open
     && dragged.shape === "8,8 28,4 40,16" && bent.shape === "8,8 28,4~ 40,16" && typed.color === "#00FF88"
     && typed.thickness === "bold" && second.selected === 1 && second.hex === second.color && deleted.tubes === 1
     && cleared.tubes === 0
     && restored.tubes === 1 && restored.backing === "board",
-  "the size picker, Escape, a point dragged and bent, bold, a hex color, the board, delete, clear and undo each work",
+  "the size picker, Escape, a point dragged and bent, bold, a hex color, the board, delete, clear and the undo "
+    + "shortcut each work",
   `${sized.pixels} pixels; ${dropped.tubes} tubes, ${dropped.drawing} drawn after Escape; dragged ${dragged.shape}, `
       + `bent ${bent.shape}; ${typed.thickness} in ${typed.color}; tube ${second.selected} selected, its color `
       + `${second.color} in the hex field as ${second.hex}, `

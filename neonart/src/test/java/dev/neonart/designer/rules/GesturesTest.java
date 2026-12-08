@@ -11,6 +11,7 @@ import dev.neonart.designer.rules.Editor.Tool;
 import dev.neonart.designer.rules.Gestures.Button;
 import dev.neonart.designer.rules.Gestures.Key;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -121,5 +122,32 @@ class GesturesTest {
         assertEquals(1, one.editor().design().tubes().size());
         assertTrue(one.key(Key.REDO));
         assertTrue(one.editor().design().tubes().isEmpty());
+    }
+
+    /**
+     * Keys by layout: a letter counts by what the layout types on the key, falling back to the US letter at its place
+     * where that is no Latin letter, and undo and redo want the shortcut modifier.
+     */
+    @Test
+    void undoAndRedoGoByTheLetterTheLayoutTypes() {
+        assertEquals(Optional.of(Key.UNDO), Gestures.keyOf("z", "z", true, false), "US Z");
+        assertEquals(Optional.of(Key.REDO), Gestures.keyOf("z", "z", true, true), "US Shift+Z");
+        assertEquals(Optional.of(Key.REDO), Gestures.keyOf("y", "y", true, false), "US Y");
+        assertEquals(Optional.of(Key.UNDO), Gestures.keyOf("y", "z", true, false), "German Z, at US Y");
+        assertEquals(Optional.of(Key.REDO), Gestures.keyOf("z", "y", true, false), "German Y, at US Z");
+        assertEquals(Optional.of(Key.UNDO), Gestures.keyOf("", "Z", true, false), "French Z, at US W");
+        assertEquals(Optional.of(Key.UNDO), Gestures.keyOf("z", "я", true, false), "Russian, at US Z");
+        assertEquals(Optional.of(Key.UNDO), Gestures.keyOf("z", null, true, false), "a key with no name");
+        assertEquals(Optional.empty(), Gestures.keyOf("z", "z", false, false), "no shortcut modifier");
+        assertEquals(Optional.empty(), Gestures.keyOf("", "x", true, false));
+    }
+
+    /** Enter, Escape, Delete and Backspace go by name, with or without a modifier. */
+    @Test
+    void namedKeysGoByName() {
+        assertEquals(Optional.of(Key.FINISH), Gestures.keyOf("enter", null, false, false));
+        assertEquals(Optional.of(Key.ESCAPE), Gestures.keyOf("escape", null, false, false));
+        assertEquals(Optional.of(Key.DELETE), Gestures.keyOf("delete", null, true, false));
+        assertEquals(Optional.of(Key.DELETE), Gestures.keyOf("backspace", null, false, true));
     }
 }
