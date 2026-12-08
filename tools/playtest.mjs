@@ -751,10 +751,10 @@ function gridFits(report) {
 // The designer's other tools, played. A blank sign used on a wall opens it too; the size picker makes the design 4 × 2;
 // a tube drawn, a second, and a third begun and dropped with Escape. Editing: a point of the first dragged, then
 // double-clicked smooth, the tube made bold and colored by its hex, the board turned on, the second tube selected and
-// deleted, Clear, and the shortcut (Cmd+Z on a Mac, Ctrl+Z elsewhere) bringing the first back. Done saves it as
-// edited, nothing reaching the sign before, and the screen lets its texture go; Cancel, and Escape, leave the sign as
-// it was. At GUI scales 1 to 4 the grid fits the screen beside its columns. Screenshotted while editing, and at GUI
-// scale 4.
+// deleted (after the hex field and then a swatch were clicked), Clear, and the shortcut (Cmd+Z on a Mac, Ctrl+Z
+// elsewhere) bringing the first back. Done saves it as edited, nothing reaching the sign before, and the screen lets
+// its texture go; Cancel, and Escape, leave the sign as it was. At GUI scales 1 to 4 the grid fits the screen beside
+// its columns. Screenshotted while editing, and at GUI scale 4.
 function checkDesignerEdit(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 64;
@@ -797,6 +797,9 @@ function checkDesignerEdit(node) {
   clickButtons(node, "Board: off");
   clickPixels(node, [[16, 24]]);
   const second = designer(node);
+  // The hex field given the keyboard, then a swatch picked (warm white, the tube's own): Delete is the designer's.
+  const [paletteLeft, paletteTop] = second.palette.split(",").map(Number);
+  must(node, `click ${hex.key}; wait 2t; click ${paletteLeft + 8},${paletteTop + 8}; wait 3t`);
   must(node, "key press delete; wait 3t");
   const deleted = designer(node);
   screenshot(node, "designer-edit");

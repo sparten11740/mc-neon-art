@@ -439,6 +439,7 @@ public final class DesignerScreen extends Screen {
         }
         for (int i = 0; i < Palette.SWATCHES.size(); i++) {
             if (inside(swatchBox(i), x, y)) {
+                setFocused(null);
                 color(Palette.SWATCHES.get(i).rgb());
                 return true;
             }
