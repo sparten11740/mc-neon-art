@@ -22,7 +22,8 @@ public final class LightFit {
     public static final int MOST_ONE_BLOCK = 4;
     // How far a light may stray from its tube, in pixels: half a block.
     private static final double STRAY = Limits.PIXELS / 2.0;
-    // How finely a tube is sampled before it is simplified, in pixels: far finer than a light strays.
+    // How closely a tube's samples follow its curve before it is simplified, in pixels: far closer than a light strays.
+    // A straight piece is sampled at its two ends alone.
     private static final double SAMPLED = 0.5;
     // How close beside each other, and how near end to end, two pieces lie to be merged, in pixels.
     private static final double BESIDE = 4;
@@ -111,7 +112,7 @@ public final class LightFit {
         int farthest = -1;
         double most = STRAY;
         for (int i = from + 1; i < to; i++) {
-            double strays = toLine(path[2 * i], path[2 * i + 1], path, from, to);
+            double strays = toPiece(path[2 * i], path[2 * i + 1], path, from, to);
             if (strays > most) {
                 most = strays;
                 farthest = i;
@@ -210,16 +211,15 @@ public final class LightFit {
         return Math.hypot(path[2 * b] - path[2 * a], path[2 * b + 1] - path[2 * a + 1]);
     }
 
-    // How far a point lies from the line through two samples, or from the first where they are one point.
-    private static double toLine(double x, double y, float[] path, int from, int to) {
+    // How far a point lies from the piece between two samples, not the line through them: a tube that doubles back
+    // past a piece's end strays from it.
+    private static double toPiece(double x, double y, float[] path, int from, int to) {
         double ax = path[2 * from];
         double ay = path[2 * from + 1];
         double dx = path[2 * to] - ax;
         double dy = path[2 * to + 1] - ay;
-        double length = Math.hypot(dx, dy);
-        if (length == 0) {
-            return Math.hypot(x - ax, y - ay);
-        }
-        return Math.abs((x - ax) * dy - (y - ay) * dx) / length;
+        double squared = dx * dx + dy * dy;
+        double t = squared == 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / squared));
+        return Math.hypot(x - ax - t * dx, y - ay - t * dy);
     }
 }

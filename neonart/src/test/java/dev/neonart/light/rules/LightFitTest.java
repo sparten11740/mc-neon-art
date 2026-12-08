@@ -50,6 +50,17 @@ class LightFitTest {
         }
     }
 
+    /** A sharp tube out to 30 px and back to 10 px: lit all the way out, though its ends lie on the way back. */
+    @Test
+    void aTubeDoublingBackIsLitToItsFarthestPoint() {
+        List<Segment> lights = LightFit.fit(Design.blank(2, 2).withTube(Tube.open(PINK, List.of(Point.sharp(2, 20),
+            Point.sharp(30, 20), Point.sharp(10, 20)))));
+        double farthest = lights.stream().mapToDouble(light -> Math.max(light.x1(), light.x2())).max().orElse(0);
+        double nearest = lights.stream().mapToDouble(light -> Math.min(light.x1(), light.x2())).min().orElse(99);
+        assertEquals(30, farthest, 1e-4, "out to the turn");
+        assertEquals(2, nearest, 1e-4, "back to its start");
+    }
+
     @Test
     void twoColorsNeverShareALight() {
         Design both = Design.blank(2, 2).withTubes(List.of(
