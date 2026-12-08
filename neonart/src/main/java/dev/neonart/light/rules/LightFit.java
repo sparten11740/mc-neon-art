@@ -30,11 +30,19 @@ public final class LightFit {
     // How nearly two pieces run the same way to be merged: the cosine of 20 degrees.
     private static final double SAME_WAY = Math.cos(Math.toRadians(20));
 
-    /** A light along the sign from one end to the other, in pixels, in a color as RGB, its rank among its color's. */
-    public record Segment(float x1, float y1, float x2, float y2, int color, int rank) {
+    /**
+     * A light along the sign from one end to the other, in pixels, in a color as RGB, its rank among its color's, and
+     * its share, from 0 to 1, of the game light of the cells it stands in for ({@link StandInShares}).
+     */
+    public record Segment(float x1, float y1, float x2, float y2, int color, int rank, float share) {
         /** How long it is, in pixels. */
         public double length() {
             return Math.hypot(x2 - x1, y2 - y1);
+        }
+
+        /** The same light with another share of its cells' game light. */
+        public Segment withShare(float share) {
+            return new Segment(x1, y1, x2, y2, color, rank, share);
         }
     }
 
@@ -51,7 +59,7 @@ public final class LightFit {
         return fit(design, mostFor(design));
     }
 
-    /** A design's lights, at most so many, longest first. */
+    /** A design's lights, at most so many, longest first, each with its share of its cells' game light. */
     public static List<Segment> fit(Design design, int most) {
         List<Piece> pieces = new ArrayList<>();
         for (Tube tube : design.tubes()) {
@@ -65,9 +73,9 @@ public final class LightFit {
         for (Piece piece : pieces.subList(0, Math.min(most, pieces.size()))) {
             int rank = (int) kept.stream().filter(segment -> segment.color() == piece.color()).count();
             kept.add(new Segment((float) piece.x1(), (float) piece.y1(), (float) piece.x2(), (float) piece.y2(),
-                piece.color(), rank));
+                piece.color(), rank, 1));
         }
-        return List.copyOf(kept);
+        return StandInShares.shared(design, kept);
     }
 
     /** A straight piece being fitted, in a color, with its length and the way it runs worked out once. */

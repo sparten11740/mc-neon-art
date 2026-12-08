@@ -60,10 +60,12 @@ public final class SignLights {
 
     /**
      * A sign's light in the world, in blocks: from one end to the other along its tubes' axis, facing out of the wall
-     * (level, its length one), its color as RGB, the game light it stands in for, and its key among the sign's lights.
+     * (level, its length one), its color as RGB, the game light it stands in for and its share of that light among the
+     * sign's lights crossing the same cells ({@link dev.neonart.light.rules.StandInShares}), and its key among the
+     * sign's lights.
      */
     public record Placed(Key key, double x1, double y1, double z1, double x2, double y2, double z2, double facingX,
-        double facingZ, int color, int light) {
+        double facingZ, int color, int light, float share) {
     }
 
     /** The light renderer that casts nothing, as where none is installed. */
@@ -183,6 +185,6 @@ public final class SignLights {
         Vec3 other = SignSpace.inWorld(anchor, facing, segment.x2() / Limits.PIXELS, segment.y2() / Limits.PIXELS,
             axis);
         return new Placed(new Key(segment.color(), segment.rank()), one.x, one.y, one.z, other.x, other.y, other.z,
-            facing.getStepX(), facing.getStepZ(), segment.color(), Signs.LIGHT);
+            facing.getStepX(), facing.getStepZ(), segment.color(), Signs.LIGHT, segment.share());
     }
 }

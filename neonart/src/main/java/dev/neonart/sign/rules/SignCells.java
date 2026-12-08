@@ -108,16 +108,23 @@ public final class SignCells {
         }
     }
 
-    /**
-     * Whether a straight piece meets a box, as Liang and Barsky clip a line: the part of the piece within each of the
-     * box's four sides in turn, as a range of its length from 0 to 1, until none is left.
-     */
+    /** Whether a straight piece between two points meets a box, its edges included. */
     private static boolean crosses(Point from, Point to, double minX, double minY, double maxX, double maxY) {
-        double dx = to.x() - from.x();
-        double dy = to.y() - from.y();
+        return crosses(from.x(), from.y(), to.x(), to.y(), minX, minY, maxX, maxY);
+    }
+
+    /**
+     * Whether a straight piece from one place to another meets a box, its edges included, as Liang and Barsky clip a
+     * line: the part of the piece within each of the box's four sides in turn, as a range of its length from 0 to 1,
+     * until none is left.
+     */
+    public static boolean crosses(double x1, double y1, double x2, double y2, double minX, double minY, double maxX,
+        double maxY) {
+        double dx = x2 - x1;
+        double dy = y2 - y1;
         double[] range = {0, 1};
-        return within(-dx, from.x() - minX, range) && within(dx, maxX - from.x(), range)
-            && within(-dy, from.y() - minY, range) && within(dy, maxY - from.y(), range);
+        return within(-dx, x1 - minX, range) && within(dx, maxX - x1, range)
+            && within(-dy, y1 - minY, range) && within(dy, maxY - y1, range);
     }
 
     /**

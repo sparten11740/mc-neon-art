@@ -35,13 +35,13 @@ import org.junit.jupiter.api.Test;
 class LuminelLightsTest {
     private static final int PINK = 0xFF2D95;
     private static final int BLUE = 0x2D6BFF;
-    /** A pink light along a sign's tubes facing east, and a blue one beside it, as SignLights places them. */
+    /** A pink light along a sign's tubes facing east, sharing its cells, and a blue one beside it, as placed. */
     private static final Placed PINK_LIGHT = new Placed(new Key(PINK, 0), 100.1, 64.25, -20.5, 100.1, 65.5, -18.75,
-        1, 0, PINK, 10);
+        1, 0, PINK, 10, 0.75F);
     /** A halo's corner: pink, faint. */
     private static final int HALO = 0x48FF2D95;
     private static final Placed BLUE_LIGHT = new Placed(new Key(BLUE, 0), 100.1, 64.5, -17.5, 100.1, 64.5, -16.25,
-        1, 0, BLUE, 10);
+        1, 0, BLUE, 10, 1);
 
     private TestLuminel luminel;
     private final LightOwner owner = LuminelApi.owner(NeonArt.MOD_ID);
@@ -77,7 +77,7 @@ class LuminelLightsTest {
         lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
         LightGroup group = owner.existingGroup(sign);
         luminel.shownFor(group, BLUE_LIGHT.key(), 1).shownFor(group, PINK_LIGHT.key(), 1);
-        Placed edited = new Placed(PINK_LIGHT.key(), 100.1, 64.25, -21.5, 100.1, 65.5, -18.75, 1, 0, PINK, 10);
+        Placed edited = new Placed(PINK_LIGHT.key(), 100.1, 64.25, -21.5, 100.1, 65.5, -18.75, 1, 0, PINK, 10, 0.75F);
         lights.cast(sign, level, List.of(edited, BLUE_LIGHT));
         assertEquals(1, group.shownFor(BLUE_LIGHT.key()), 1e-6, "the blue light shown as it was");
         assertEquals(1, group.shownFor(PINK_LIGHT.key()), 1e-6, "the pink light moved, not lit anew");
