@@ -27,7 +27,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
             return;
         }
         Matrix4f frame = SignDrawing.frame(pose.last().pose(), sign.getBlockState().getValue(SignBlock.FACING));
-        SignDrawing.drawSolid(buffers.getBuffer(RenderType.entityCutout(SignDrawing.WHITE)), frame, mesh);
+        SignDrawing.drawSolid(buffers.getBuffer(RenderType.entityCutout(SignDrawing.WHITE)), frame, mesh, light);
         SignDrawing.drawSeeThrough(buffers.getBuffer(RenderType.entityTranslucentEmissive(SignDrawing.WHITE)), frame,
             mesh);
     }

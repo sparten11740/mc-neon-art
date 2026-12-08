@@ -50,9 +50,11 @@ public final class TubeMesh {
     private static final int GLOW_FACES = 4;
     private static final int CAP_QUADS = 2 + 1 + 3;
 
-    /** What a quad is drawn as: solid (the board and the cores), or see-through over what is behind it. */
+    /** What a quad is drawn as: the board, lit as any surface; a core, solid; or see-through over what is behind it. */
     public enum Layer {
-        /** Opaque, at full brightness: the board and each tube's core. */
+        /** Opaque, lit by the world as any surface is, a light renderer's light too: the board behind the tubes. */
+        BOARD,
+        /** Opaque, at full brightness: each tube's core. */
         SOLID,
         /** See-through, at full brightness: each tube's glass, over its core. */
         GLASS,
@@ -70,11 +72,13 @@ public final class TubeMesh {
         }
     }
 
+    private final Quads board;
     private final Quads solid;
     private final Quads glass;
     private final Quads glow;
 
-    private TubeMesh(Quads solid, Quads glass, Quads glow) {
+    private TubeMesh(Quads board, Quads solid, Quads glass, Quads glow) {
+        this.board = board;
         this.solid = solid;
         this.glass = glass;
         this.glow = glow;
@@ -89,22 +93,24 @@ public final class TubeMesh {
                 break;
             }
         }
+        Builder board = new Builder();
         Builder solid = new Builder();
         Builder glass = new Builder();
         Builder glow = new Builder();
         if (design.backing() == Backing.BOARD) {
-            board(solid, design.width(), design.height());
+            board(board, design.width(), design.height());
         }
         float glowAt = (design.backing() == Backing.BOARD ? BOARD : 0) + LIFT;
         for (int i = 0; i < paths.length; i++) {
             tube(design.tubes().get(i), paths[i], glowAt, solid, glass, glow);
         }
-        return new TubeMesh(solid.build(design), glass.build(design), glow.build(design));
+        return new TubeMesh(board.build(design), solid.build(design), glass.build(design), glow.build(design));
     }
 
     /** The quads drawn as a layer. */
     public Quads layer(Layer layer) {
         return switch (layer) {
+            case BOARD -> board;
             case SOLID -> solid;
             case GLASS -> glass;
             case GLOW -> glow;
@@ -113,7 +119,7 @@ public final class TubeMesh {
 
     /** How many quads it is drawn with, in every layer together. */
     public int quads() {
-        return solid.count() + glass.count() + glow.count();
+        return board.count() + solid.count() + glass.count() + glow.count();
     }
 
     /** Each tube's path, sampled to a tolerance and held to the grid. */
@@ -163,14 +169,14 @@ public final class TubeMesh {
     }
 
     // A dark slab over the whole grid, its face and its four edges.
-    private static void board(Builder solid, int width, int height) {
+    private static void board(Builder board, int width, int height) {
         float z = BOARD / Limits.PIXELS;
         float[] face = {0, 0, z, width, 0, z, width, height, z, 0, height, z};
-        solid.quad(face, BOARD_COLOR);
-        solid.quad(new float[] {0, 0, 0, width, 0, 0, width, 0, z, 0, 0, z}, BOARD_COLOR);
-        solid.quad(new float[] {width, height, 0, 0, height, 0, 0, height, z, width, height, z}, BOARD_COLOR);
-        solid.quad(new float[] {0, height, 0, 0, 0, 0, 0, 0, z, 0, height, z}, BOARD_COLOR);
-        solid.quad(new float[] {width, 0, 0, width, height, 0, width, height, z, width, 0, z}, BOARD_COLOR);
+        board.quad(face, BOARD_COLOR);
+        board.quad(new float[] {0, 0, 0, width, 0, 0, width, 0, z, 0, 0, z}, BOARD_COLOR);
+        board.quad(new float[] {width, height, 0, 0, height, 0, 0, height, z, width, height, z}, BOARD_COLOR);
+        board.quad(new float[] {0, height, 0, 0, 0, 0, 0, 0, z, 0, height, z}, BOARD_COLOR);
+        board.quad(new float[] {width, 0, 0, width, height, 0, width, height, z, width, 0, z}, BOARD_COLOR);
     }
 
     // One tube along its path: its glass, its core and its glow, each line by line, and its ends where it is open.

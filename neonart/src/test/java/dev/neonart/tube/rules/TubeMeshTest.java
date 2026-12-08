@@ -164,7 +164,7 @@ class TubeMeshTest {
 
     @Test
     void aBoardFacesOutFromItself() {
-        Quads board = TubeMesh.of(Design.blank(3, 2).withBacking(Backing.BOARD)).layer(Layer.SOLID);
+        Quads board = TubeMesh.of(Design.blank(3, 2).withBacking(Backing.BOARD)).layer(Layer.BOARD);
         float[] middle = {1.5F, 1, TubeMesh.BOARD * PX / 2};
         for (int quad = 0; quad < board.count(); quad++) {
             assertTrue(dot(normal(board, quad), minus(center(board, quad), middle)) > 0, "board quad " + quad);

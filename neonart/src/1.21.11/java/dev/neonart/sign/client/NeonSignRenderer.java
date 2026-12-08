@@ -68,8 +68,9 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
             return;
         }
         Direction facing = state.facing;
+        int light = state.lightCoords;
         collector.submitCustomGeometry(pose, RenderTypes.entityCutout(SignDrawing.WHITE), (last, consumer) ->
-            SignDrawing.drawSolid(consumer, SignDrawing.frame(last.pose(), facing), mesh));
+            SignDrawing.drawSolid(consumer, SignDrawing.frame(last.pose(), facing), mesh, light));
         collector.order(SEE_THROUGH_ORDER).submitCustomGeometry(pose,
             RenderTypes.entityTranslucentEmissive(SignDrawing.WHITE), (last, consumer) ->
                 SignDrawing.drawSeeThrough(consumer, SignDrawing.frame(last.pose(), facing), mesh));
