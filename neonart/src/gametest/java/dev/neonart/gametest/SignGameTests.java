@@ -7,10 +7,7 @@ import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
-import dev.neonart.design.rules.Effect;
-import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
-import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.mc.Mc;
 import dev.neonart.sign.SignBlock;
@@ -26,7 +23,6 @@ import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.SectionPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
@@ -217,53 +213,27 @@ final class SignGameTests {
     }
 
     /**
-     * A 1×1 design as large as designs get: 64 closed bold tubes of 16 points, every point far out on its grid, so its
-     * bytes are close to the most a design takes.
-     */
-    private static Design largeOneByOne() {
-        List<Tube> tubes = new ArrayList<>();
-        for (int tube = 0; tube < Limits.MAX_TUBES; tube++) {
-            List<Point> points = new ArrayList<>();
-            for (int i = 0; i < Limits.MAX_POINTS / Limits.MAX_TUBES; i++) {
-                points.add(Point.sharp(15 - i % 2, 15 - i / 2));
-            }
-            tubes.add(new Tube(points, true, 0xFFFFFF - tube, Thickness.BOLD, Effect.STEADY));
-        }
-        return Design.blank(1, 1).withTubes(tubes);
-    }
-
-    /**
      * Anchors carrying the large design fill the chunk of the sign's anchor, above the site, as many as its budget
      * holds beside the signs other tests left standing in it: one more large sign there is refused, and with one
      * anchor fewer it hangs.
      */
     private static void refusedPastTheChunksBudget(GameTestHelper helper) {
         wall(helper);
-        Design large = largeOneByOne();
+        Design large = ChunkFiller.largeOneByOne();
         ServerLevel level = helper.getLevel();
         BlockPos anchor = helper.absolutePos(ANCHOR);
         int fit = (SignPlacing.CHUNK_BUDGET - SignPlacing.bytesInChunk(level, anchor)) / DesignCodecs.bytes(large);
-        int chunkX = SectionPos.blockToSectionCoord(anchor.getX()) * 16;
-        int chunkZ = SectionPos.blockToSectionCoord(anchor.getZ()) * 16;
         List<BlockPos> filled = new ArrayList<>();
         try {
-            for (int i = 0; i < fit; i++) {
-                BlockPos at = new BlockPos(chunkX + i % 16, anchor.getY() + 20 + i / 16 * 2, chunkZ + i / 16 % 16);
-                level.setBlock(at, Signs.block().cell(Direction.NORTH, new Cell(0, 0), 1, 1, false, false),
-                    Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-                ((SignBlockEntity) level.getBlockEntity(at)).setDesign(large);
-                filled.add(at);
-            }
+            ChunkFiller.fill(level, anchor, large, fit, filled);
             ServerPlayer player = GameTestKit.player(helper, GameType.SURVIVAL);
             hang(helper, player, large, CLICK, Direction.NORTH);
             check(!isCell(helper, ANCHOR), "a sign past its chunk's budget hung");
-            BlockPos last = filled.remove(filled.size() - 1);
-            level.setBlock(last, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            ChunkFiller.clear(level, List.of(filled.remove(filled.size() - 1)));
             hang(helper, player, large, CLICK, Direction.NORTH);
             check(isCell(helper, ANCHOR), "a sign within its chunk's budget did not hang");
         } finally {
-            filled.forEach(at -> level.setBlock(at, Blocks.AIR.defaultBlockState(),
-                Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+            ChunkFiller.clear(level, filled);
         }
     }
 
