@@ -54,8 +54,8 @@ the player walks.
   dim under the awning (36%). Columns and lettering pop as before (about 24 and 15). A sign's merged lights now take
   the box wherever they leave a lit cell uncovered, so keeping merging no longer washes out. Known and intended, as
   Luminel said on 2026-12-08:
-  - Luminel ranks a light by its share, so a boxed level's N lights rank at 1/N each, and under the cap a boxed sign
-    settles at fewer lights. A boxed light at 0.5 is worth half a slot.
+  - Luminel ranks a light by its share, so a boxed level's lights rank by their share of the box, by length (1/N where
+    alike), and under the cap a boxed sign settles at fewer lights. A boxed light at 0.5 is worth half a slot.
   - A merged light gives at most one light's worth of direct light, against the several of the sign's own, so the
     awning stays dim however it lies: boxv, one light upright through the middle, reads 35% as box1 does.
   - Luminel is putting a light that stands for several (intensity above 1) to Jan.
