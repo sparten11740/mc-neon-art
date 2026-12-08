@@ -61,6 +61,20 @@ class LightFitTest {
         assertEquals(2, nearest, 1e-4, "back to its start");
     }
 
+    /** Five short tubes on one line, 2 px apart end to end, drawn in no order: one light along all of them. */
+    @Test
+    void shortTubesEndToEndInAnyOrderAreOneLight() {
+        int[] starts = {12, 0, 24, 6, 18};
+        List<Tube> tubes = new ArrayList<>();
+        for (int start : starts) {
+            tubes.add(Tube.open(PINK, List.of(Point.sharp(start, 8), Point.sharp(start + 4, 8))));
+        }
+        List<Segment> lights = LightFit.fit(Design.blank(2, 1).withTubes(tubes));
+        assertEquals(1, lights.size(), lights.toString());
+        assertEquals(0, Math.min(lights.get(0).x1(), lights.get(0).x2()), 1e-4);
+        assertEquals(28, Math.max(lights.get(0).x1(), lights.get(0).x2()), 1e-4);
+    }
+
     @Test
     void twoColorsNeverShareALight() {
         Design both = Design.blank(2, 2).withTubes(List.of(

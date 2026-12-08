@@ -53,28 +53,40 @@ public final class LightFit {
 
     /** A design's lights, at most so many, longest first. */
     public static List<Segment> fit(Design design, int most) {
-        List<double[]> pieces = new ArrayList<>();
-        List<Integer> colors = new ArrayList<>();
+        List<Piece> pieces = new ArrayList<>();
         for (Tube tube : design.tubes()) {
-            for (double[] piece : simplified(TubePath.sample(tube, SAMPLED), tube.closed())) {
-                pieces.add(piece);
-                colors.add(tube.color() & 0xFFFFFF);
+            for (double[] line : simplified(TubePath.sample(tube, SAMPLED), tube.closed())) {
+                pieces.add(Piece.of(line[0], line[1], line[2], line[3], tube.color() & 0xFFFFFF));
             }
         }
-        merge(pieces, colors);
-        List<Integer> order = new ArrayList<>();
-        for (int i = 0; i < pieces.size(); i++) {
-            order.add(i);
-        }
-        order.sort(Comparator.comparingDouble((Integer i) -> -length(pieces.get(i))));
+        merge(pieces);
+        pieces.sort(Comparator.comparingDouble((Piece piece) -> -piece.length()));
         List<Segment> kept = new ArrayList<>();
-        for (int i : order.subList(0, Math.min(most, order.size()))) {
-            double[] piece = pieces.get(i);
-            int color = colors.get(i);
-            int rank = (int) kept.stream().filter(segment -> segment.color() == color).count();
-            kept.add(new Segment((float) piece[0], (float) piece[1], (float) piece[2], (float) piece[3], color, rank));
+        for (Piece piece : pieces.subList(0, Math.min(most, pieces.size()))) {
+            int rank = (int) kept.stream().filter(segment -> segment.color() == piece.color()).count();
+            kept.add(new Segment((float) piece.x1(), (float) piece.y1(), (float) piece.x2(), (float) piece.y2(),
+                piece.color(), rank));
         }
         return List.copyOf(kept);
+    }
+
+    /** A straight piece being fitted, in a color, with its length and the way it runs worked out once. */
+    private record Piece(double x1, double y1, double x2, double y2, int color, double length, double ux, double uy) {
+        static Piece of(double x1, double y1, double x2, double y2, int color) {
+            double length = Math.hypot(x2 - x1, y2 - y1);
+            return new Piece(x1, y1, x2, y2, color, length, (x2 - x1) / length, (y2 - y1) / length);
+        }
+
+        // Whether another piece could be merged with this one at all: the same color, and within two BESIDE of its
+        // bounds, which holds every place within BESIDE of it measured along and across it.
+        boolean near(Piece other) {
+            double margin = 2 * BESIDE;
+            return color == other.color
+                && Math.max(other.x1, other.x2) >= Math.min(x1, x2) - margin
+                && Math.min(other.x1, other.x2) <= Math.max(x1, x2) + margin
+                && Math.max(other.y1, other.y2) >= Math.min(y1, y2) - margin
+                && Math.min(other.y1, other.y2) <= Math.max(y1, y2) + margin;
+        }
     }
 
     /**
@@ -140,71 +152,68 @@ public final class LightFit {
 
     /**
      * Merges, until none are left to merge, every two pieces of one color that run the same way within 20 degrees,
-     * lie within {@link #BESIDE} of each other's line, and overlap or come within it end to end: into one along the
-     * first's way, on the line between theirs, from the farthest back of their ends to the farthest on.
+     * where one lies within {@link #BESIDE} of the other's line and they overlap or come within it end to end: into
+     * one along the other's way, on the line between theirs, from the farthest back of their ends to the farthest on.
+     * Each piece is matched against the others once, and again only as it grows, so the pieces are matched in time
+     * growing with their count squared.
      */
-    private static void merge(List<double[]> pieces, List<Integer> colors) {
-        boolean merged = true;
-        while (merged) {
-            merged = false;
-            for (int a = 0; a < pieces.size() && !merged; a++) {
-                merged = mergeInto(pieces, colors, a);
+    private static void merge(List<Piece> pieces) {
+        for (int a = 0; a < pieces.size(); a++) {
+            for (int grown = mergeInto(pieces, a); grown >= 0; grown = mergeInto(pieces, grown)) {
+                a = grown;
             }
         }
     }
 
-    // Merges into one piece the first after it it may be merged with; whether there was one.
-    private static boolean mergeInto(List<double[]> pieces, List<Integer> colors, int a) {
-        for (int b = a + 1; b < pieces.size(); b++) {
-            double[] both = colors.get(a).equals(colors.get(b)) ? merged(pieces.get(a), pieces.get(b)) : null;
+    // Merges into a piece the first other it may be merged with, before or after it; where the piece grown lies now,
+    // one place back where the other lay before it, or -1 where there was none.
+    private static int mergeInto(List<Piece> pieces, int a) {
+        Piece piece = pieces.get(a);
+        for (int b = 0; b < pieces.size(); b++) {
+            Piece other = pieces.get(b);
+            if (b == a || !piece.near(other)) {
+                continue;
+            }
+            Piece both = merged(piece, other);
+            both = both != null ? both : merged(other, piece);
             if (both != null) {
                 pieces.set(a, both);
                 pieces.remove(b);
-                colors.remove(b);
-                return true;
+                return b < a ? a - 1 : a;
             }
         }
-        return false;
+        return -1;
     }
 
-    // Two pieces as one, or null where they do not run the same way close beside and near each other.
-    private static double[] merged(double[] a, double[] b) {
-        double length = length(a);
-        double ux = (a[2] - a[0]) / length;
-        double uy = (a[3] - a[1]) / length;
-        double bx = (b[2] - b[0]) / length(b);
-        double by = (b[3] - b[1]) / length(b);
-        if (Math.abs(ux * bx + uy * by) < SAME_WAY) {
+    // Two pieces as one along the first's way, or null where the second does not run the same way close beside it.
+    private static Piece merged(Piece a, Piece b) {
+        if (Math.abs(a.ux() * b.ux() + a.uy() * b.uy()) < SAME_WAY) {
             return null;
         }
-        double off1 = across(a, ux, uy, b[0], b[1]);
-        double off2 = across(a, ux, uy, b[2], b[3]);
+        double off1 = across(a, b.x1(), b.y1());
+        double off2 = across(a, b.x2(), b.y2());
         if (Math.abs(off1) > BESIDE || Math.abs(off2) > BESIDE) {
             return null;
         }
-        double along1 = along(a, ux, uy, b[0], b[1]);
-        double along2 = along(a, ux, uy, b[2], b[3]);
-        double back = Math.min(0, Math.min(along1, along2));
-        double on = Math.max(length, Math.max(along1, along2));
-        if (Math.min(along1, along2) > length + BESIDE || Math.max(along1, along2) < -BESIDE) {
+        double along1 = along(a, b.x1(), b.y1());
+        double along2 = along(a, b.x2(), b.y2());
+        if (Math.min(along1, along2) > a.length() + BESIDE || Math.max(along1, along2) < -BESIDE) {
             return null;
         }
+        double back = Math.min(0, Math.min(along1, along2));
+        double on = Math.max(a.length(), Math.max(along1, along2));
         double offset = (off1 + off2) / 4;
-        double nx = -uy * offset;
-        double ny = ux * offset;
-        return new double[] {a[0] + ux * back + nx, a[1] + uy * back + ny, a[0] + ux * on + nx, a[1] + uy * on + ny};
+        double x = a.x1() - a.uy() * offset;
+        double y = a.y1() + a.ux() * offset;
+        return Piece.of(x + a.ux() * back, y + a.uy() * back, x + a.ux() * on, y + a.uy() * on, a.color());
     }
 
-    private static double along(double[] piece, double ux, double uy, double x, double y) {
-        return (x - piece[0]) * ux + (y - piece[1]) * uy;
+    private static double along(Piece piece, double x, double y) {
+        return (x - piece.x1()) * piece.ux() + (y - piece.y1()) * piece.uy();
     }
 
-    private static double across(double[] piece, double ux, double uy, double x, double y) {
-        return -(x - piece[0]) * uy + (y - piece[1]) * ux;
-    }
-
-    private static double length(double[] piece) {
-        return Math.hypot(piece[2] - piece[0], piece[3] - piece[1]);
+    private static double across(Piece piece, double x, double y) {
+        return -(x - piece.x1()) * piece.uy() + (y - piece.y1()) * piece.ux();
     }
 
     private static double distance(float[] path, int a, int b) {
