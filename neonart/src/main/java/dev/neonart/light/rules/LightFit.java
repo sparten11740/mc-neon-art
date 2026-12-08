@@ -160,6 +160,7 @@ public final class LightFit {
     private static void merge(List<Piece> pieces) {
         for (int a = 0; a < pieces.size(); a++) {
             for (int grown = mergeInto(pieces, a); grown >= 0; grown = mergeInto(pieces, grown)) {
+                // The grown piece's place now: every piece before it is scanned, every piece after it still to be.
                 a = grown;
             }
         }
