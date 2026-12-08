@@ -9,8 +9,9 @@ import javax.annotation.Nullable;
 
 /**
  * Work done for a sign's design off the thread that asks for it, as its mesh is built or its lights fitted: the design
- * it was asked for, the work in hand, and what was done for the design before, used until the work lands. Asked again
- * for the same design, or an equal one sent again as a chunk's update carries it, it keeps the work in hand.
+ * it was asked for, the work in hand, and what was done for the design before, used until the work lands and let go
+ * once it has. Asked again for the same design, or an equal one sent again as a chunk's update carries it, it keeps
+ * the work in hand.
  *
  * @param <T> what the work makes of the design
  */
@@ -23,7 +24,8 @@ public record Building<T>(Design design, CompletableFuture<T> work, @Nullable T 
     public static <T> Building<T> of(@Nullable Building<T> was, Design design, Function<Design, T> work,
         Executor executor, String what) {
         if (was != null && was.design() == design) {
-            return was;
+            return was.before() != null && was.work().getNow(null) != null ? new Building<>(design, was.work(), null)
+                : was;
         }
         if (was != null && was.design().equals(design)) {
             return new Building<>(design, was.work(), was.before());

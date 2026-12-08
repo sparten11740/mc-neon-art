@@ -54,6 +54,21 @@ class BuildingTest {
         assertEquals("other", next.latest());
     }
 
+    /** What was done before is let go once the new work has landed, as the design is next asked for. */
+    @Test
+    void whatWasDoneBeforeIsLetGoOnceTheWorkLands() {
+        Later later = new Later();
+        Building<String> first = Building.of(null, BAR, design -> "bar", later, "test");
+        later.runAll();
+        Building<String> next = Building.of(first, OTHER, design -> "other", later, "test");
+        assertEquals("bar", Building.of(next, OTHER, design -> "again", later, "test").before(), "kept until it lands");
+        later.runAll();
+        Building<String> landed = Building.of(next, OTHER, design -> "again", later, "test");
+        assertNull(landed.before(), "let go");
+        assertEquals("other", landed.latest());
+        assertSame(landed, Building.of(landed, OTHER, design -> "again", later, "test"), "nothing more to let go");
+    }
+
     /** The same design, or an equal one sent again, keeps the work in hand: begun once, held for the design now. */
     @Test
     void anEqualDesignKeepsTheWorkInHand() {
