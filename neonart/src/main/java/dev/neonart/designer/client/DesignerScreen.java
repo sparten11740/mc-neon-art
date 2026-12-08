@@ -194,7 +194,7 @@ public final class DesignerScreen extends Screen {
         Function<Optional<Design>, Optional<CustomPacketPayload>> closing, Consumer<CustomPacketPayload> server) {
         super(Component.translatable(KEY + "title"));
         this.opened = design == null ? Design.blank(2, 1) : design;
-        this.bill = new BillRow(design);
+        this.bill = new BillRow(design, this.opened);
         this.sizeFixed = sizeFixed;
         this.closing = closing;
         this.server = server;
@@ -422,9 +422,8 @@ public final class DesignerScreen extends Screen {
         return boxes;
     }
 
-    // The title's left and right, centered between the size button and Undo, or 0, 0 where it does not fit there: it
-    // is left out, the screen's narration saying it still.
-    // The bill of the design as Done would save it, for the player as they are now: nothing in creative.
+    // The bill of the design as Done would save it, for the player as they are now: nothing in creative, nor while
+    // Done would save nothing.
     private List<BillRow.Shown> billed() {
         return bill.shown(gestures.editor().finished().design(), minecraft == null ? null : minecraft.player);
     }
@@ -434,6 +433,8 @@ public final class DesignerScreen extends Screen {
         return new int[] {sizeButton.getX() + sizeButton.getWidth() + GAP, undoButton.getX() - GAP};
     }
 
+    // The title's left and right, centered between the size button and Undo, or 0, 0 where it does not fit there: it
+    // is left out, the screen's narration saying it still.
     private int[] titleSpan() {
         int from = sizeButton.getX() + sizeButton.getWidth() + GAP;
         int to = undoButton.getX() - GAP;

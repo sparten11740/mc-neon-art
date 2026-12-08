@@ -2015,17 +2015,24 @@ const DYED = {
     .map((color, i) => ({ points: [[1 + 2 * i, 2], [1 + 2 * i, 14]], closed: false, color })),
 };
 
+/** A 6×4 sign with two tubes zigzagging 100 points across it each, over 1000 blocks of tube in all. */
+const ZIGZAG = {
+  width: 6, height: 4, backing: "none", tubes: [0, 32].map((down) => ({ points: Array.from({ length: 100 }, (_, i) =>
+    [i % 2 ? 94 : 2, 2 + down + Math.floor(i * 28 / 99)]), closed: false, color: PINK })),
+};
+
 /** A 2×1 sign on a board: a pink tube across its left block. */
 const BOARD_SIGN = { width: 2, height: 1, backing: "board", tubes: [{ points: [[2, 8], [14, 8]], closed: false,
   color: PINK }] };
 
 // The bill (docs/backlog/19-survival-bill.md), played in survival on a white wall: a blank sign opens the designer at
-// 2 × 1, billed the copper ingot the player carries; a 24-pixel tube drawn adds two glass panes, one carried, and a
-// white dye, none carried, the hint naming the panes and how many more are needed; in creative there is no bill, the
-// title back in its place. A hung sign on a board, edited in survival with the board turned off, gives back its two
-// black concrete. A held sign in all 16 dye colors, cleared, gives back 17 kinds of item, more than fit at the smallest
-// screen: at GUI scales 1 to 4 the icons drawn, and the count of the rest, stay on the screen and clear of every
-// widget. Screenshotted, then taken down.
+// 2 × 1, billed nothing until drawn on; a 24-pixel tube drawn bills the copper ingot the player carries, two glass
+// panes, one carried, and a white dye, none carried, the hint naming the panes and how many more are needed; in
+// creative there is no bill, the title back in its place. A hung sign on a board, edited in survival with the board
+// turned off, gives back its two black concrete. A held sign in all 16 dye colors, cleared, gives back 17 kinds of
+// item, more than fit at the smallest screen: at GUI scales 1 to 4 the icons drawn, and the count of the rest, stay on
+// the screen and clear of every widget. A held 6 × 4 sign zigzagging over 1000 blocks of tube, cleared, gives back its
+// panes in thousands. Screenshotted, then taken down.
 function checkBill(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 160;
@@ -2034,6 +2041,7 @@ function checkBill(node) {
     billDrawn(node, x, y, row);
     billEdited(node, x, y, row);
     billCrowded(node, x, y, row);
+    billThousands(node, x, y, row);
   } finally {
     must(node, "server gamemode creative @p");
     takeDown(node, [[[x - 4, y, row], [x + 4, y + 4, row + 1]]]);
@@ -2062,10 +2070,10 @@ function billDrawn(node, x, y, row) {
   const creative = openDesigner(node, x, y, row);
   const [titleLeft, titleRight] = (creative.title ?? "0,0").split(",").map(Number);
   must(node, "key press escape; wait 5t");
-  expect(blank.bill === "copper_ingot=1" && drawn.bill === "copper_ingot=1 glass_pane=2/1 white_dye=1/1"
+  expect(blank.bill === "" && drawn.bill === "copper_ingot=1 glass_pane=2/1 white_dye=1/1"
     && hovered.said === "2 × Glass Pane: one for each block of tube; 1 more needed",
-    "in survival the designer bills a blank 2 × 1 sign a copper ingot, and a 24-pixel tube two glass panes and a dye, "
-      + "naming what is missing",
+    "in survival the designer bills a blank 2 × 1 sign nothing until drawn on, then a 24-pixel tube a copper ingot, "
+      + "two glass panes and a dye, naming what is missing",
     `blank: "${blank.bill}"; drawn: "${drawn.bill}"; the panes say "${hovered.said}"`);
   expect(creative.open === true && creative.bill === "" && titleRight > titleLeft,
     "in creative the designer shows no bill, the title in its place",
@@ -2120,6 +2128,29 @@ function billCrowded(node, x, y, row) {
     "clearing a sign in all 16 dye colors gives back each dye and its 12 glass panes; at GUI scales 1 to 4 the icons "
       + "drawn and the count of the rest stay on the screen, clear of every widget",
     `${items.length} items: "${cleared.bill}"; ${scales.join("; ")}`);
+}
+
+// A bill counting over 1000 of an item: a held sign of a long zigzag, cleared, gives its panes back.
+function billThousands(node, x, y, row) {
+  send(node, "?server clear @p");
+  must(node, `server gamemode survival @p; server give @p ${signOf(ZIGZAG)} 1; wait 5t; select 0`);
+  const opened = openDesigner(node, x, y, row);
+  if (opened.open !== true) {
+    expect(false, "a 6 × 4 Neon Sign used in the air in survival opens the designer", "not open");
+    return;
+  }
+  clickButtons(node, "Clear");
+  const cleared = designer(node);
+  const [left, top] = cleared.billAt.split(",").map(Number);
+  must(node, `cursor ${left + 8},${top + 8}; wait 3t`);
+  const hovered = designer(node);
+  screenshot(node, "bill-thousands");
+  clickButtons(node, "Cancel");
+  const panes = Number((/glass_pane=\+(\d+)/.exec(cleared.bill) ?? [])[1]);
+  expect(panes >= 1000 && cleared.bill === `glass_pane=+${panes} magenta_dye=+1` && hovered.said === `${panes} × Glass `
+    + "Pane given back",
+    "clearing a sign of over 1000 blocks of tube gives back its panes, the hint saying how many in full",
+    `"${cleared.bill}", the panes say "${hovered.said}"`);
 }
 
 // Where the open designer draws its bill, and whether it fits: on the screen, clear of every widget.

@@ -31,28 +31,36 @@ final class BillRow {
     // An icon's room across, in the screen's units: 16 and a gap.
     private static final int STEP = 18;
     private static final int ICON = 16;
+    // A count wider than any bill's, for the hint's room: 1024 points across a 6 × 4 sign make under 8000 panes.
+    private static final int WIDEST = 99_999;
 
     /** An item the bill shows: how many it takes, or gives back, and how many of those the player lacks. */
     record Shown(String item, int count, int lacking, boolean back) {
     }
 
     private final Bill before;
+    // The design the designer opened on, which Done leaves as it was: nothing billed while the design is still it.
+    private final Design opened;
     // The design last billed and its bill, so a design is billed once however many frames show it.
     @Nullable
     private Design billed;
     private Bill bill = Bill.NONE;
 
-    /** The bill of a sign that carried a design before, or none for a blank sign. */
-    BillRow(@Nullable Design carried) {
+    /**
+     * The bill of a sign that carried a design before, or none for a blank sign, the designer opened on a design: the
+     * one carried, or a blank one's first.
+     */
+    BillRow(@Nullable Design carried, Design opened) {
         before = carried == null ? Bill.NONE : Bill.of(carried);
+        this.opened = opened;
     }
 
     /**
      * What the bill shows for a design, the player carrying what they do: what it takes first, then what it gives back;
-     * nothing in creative, or with no player.
+     * nothing in creative, with no player, or for the design opened on, which Done leaves as it was.
      */
     List<Shown> shown(Design design, @Nullable Player player) {
-        if (player == null || player.isCreative()) {
+        if (player == null || player.isCreative() || design.equals(opened)) {
             return List.of();
         }
         if (!design.equals(billed)) {
@@ -78,7 +86,7 @@ final class BillRow {
             ChatFormatting color = item.back() ? ChatFormatting.GREEN : item.lacking() > 0 ? ChatFormatting.RED
                 : ChatFormatting.WHITE;
             graphics.renderItem(stack, x, top);
-            graphics.renderItemDecorations(font, stack, x, top, color + (item.back() ? "+" : "") + item.count());
+            graphics.renderItemDecorations(font, stack, x, top, color + (item.back() ? "+" : "") + count(item.count()));
         }
         if (fit < shown.size()) {
             String more = "+" + (shown.size() - fit);
@@ -106,8 +114,8 @@ final class BillRow {
 
     /** Everything the hint may say of a bill, of any item, for the room it may take. */
     static Stream<Component> hints() {
-        return Bill.ITEMS.stream().flatMap(item -> Stream.of(said(new Shown(item, 99, 99, false)),
-            said(new Shown(item, 99, 0, true))));
+        return Bill.ITEMS.stream().flatMap(item -> Stream.of(said(new Shown(item, WIDEST, WIDEST, false)),
+            said(new Shown(item, WIDEST, 0, true))));
     }
 
     /**
@@ -122,6 +130,12 @@ final class BillRow {
     static String report(List<Shown> shown) {
         return String.join(" ", shown.stream().map(item -> item.item().replace("minecraft:", "") + "="
             + (item.back() ? "+" : "") + item.count() + (item.lacking() > 0 ? "/" + item.lacking() : "")).toList());
+    }
+
+    // A count as drawn on its icon, within its 18 units: in full below 1000, in thousands above, as 7k; the hint says
+    // it in full.
+    private static String count(int count) {
+        return count < 1000 ? String.valueOf(count) : count / 1000 + "k";
     }
 
     // How many items fit along a span: all, or as many as leave room for how many more.
