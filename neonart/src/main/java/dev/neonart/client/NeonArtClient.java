@@ -2,6 +2,7 @@ package dev.neonart.client;
 
 import dev.neonart.compat.Compat;
 import dev.neonart.designer.client.DesignerScreen;
+import dev.neonart.effects.SignBuzz;
 import dev.neonart.net.DesignPackets.OpenPlacedSign;
 import dev.neonart.light.SignLights;
 import dev.neonart.light.client.OverLight;
@@ -23,6 +24,7 @@ public final class NeonArtClient {
     public static void init(ClientPlatform platform) {
         platform.blockEntityRenderer(Signs::blockEntityType, NeonSignRenderer::new);
         SignLights.inLevel(() -> Minecraft.getInstance().level);
+        SignBuzz.heardBy(() -> Minecraft.getInstance().player);
         OverLight.writing(SignHalos::write);
         SignItem.designedWith((hand, design) -> DesignerScreen.open(hand, design, platform::sendToServer));
         platform.receive(OpenPlacedSign.TYPE, open -> DesignerScreen.openPlaced(open.design(), platform::sendToServer));
