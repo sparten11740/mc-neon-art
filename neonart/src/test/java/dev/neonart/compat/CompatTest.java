@@ -13,5 +13,6 @@ class CompatTest {
         assertTrue(Compat.worksWith("luminel", "1.0.0-alpha.1", "1.0.0-alpha.1"), "the alpha built for");
         assertFalse(Compat.worksWith("luminel", "1.0.0-alpha.1", "1.0.0-alpha.2"), "the next alpha, left be");
         assertTrue(Compat.worksWith("blockpilot", null, "0.3.0"), "any version, where none is built for");
+        assertFalse(Compat.worksWith("luminel", "", "1.0.0-alpha.1"), "none, where the build left the version out");
     }
 }

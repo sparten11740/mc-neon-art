@@ -98,6 +98,8 @@ tasks.named<Test>("test") {
     // RenameRulesTest the rename rules and the checked-in node): inputs of the task too, so that changing them runs
     // those tests again rather than taking a result from the build cache.
     systemProperty("neonart.project", treeDir.path)
+    // The Luminel API built against, which BuildInfoTest finds read back from what generateBuildInfo wrote.
+    systemProperty("neonart.luminelApi", luminelApi)
     inputs.files(
         fileTree(treeDir.resolve("src")) { include("**/*.java") },
         treeDir.resolve("stonecutter.gradle.kts"),

@@ -50,11 +50,17 @@ public final class Compat {
 
     /**
      * Whether an integration built against a version of its mod's API, or none where any version does, works with the
-     * version loaded; where it does not, says so: the mod is left be, never stopping the game.
+     * version loaded; where it does not, says so: the mod is left be, never stopping the game. An empty version built
+     * against is the build's fault, said as such.
      */
     static boolean worksWith(String modId, @Nullable String builtFor, String loaded) {
         if (builtFor == null || VersionFit.fits(builtFor, loaded)) {
             return true;
+        }
+        if (builtFor.isEmpty()) {
+            NeonArt.LOG.error("Neon Art's build left out the {} version it was built for, so it leaves {} be", modId,
+                modId);
+            return false;
         }
         NeonArt.LOG.warn("Neon Art was built for {} {}, not the {} {} here, so it leaves {} be until it is updated",
             modId, builtFor, modId, loaded, modId);
