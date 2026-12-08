@@ -144,14 +144,15 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("on", "whether it is switched on, as this client has it from its cells")
             .field("tick", "the game's clock, in ticks, as this client keeps it")
             .field("effects", "its tubes' effects, in order")
-            .field("brightness", "each tube's brightness at its middle now, from 0 to 1, in order")
+            .field("brightness", "each tube's brightness at its middle now, from 0 to 1, in order; 0 while it is "
+                + "switched off")
             .field("lights", "each light as last cast, effect:intensity, in order; none without a light renderer")
             .field("litFor", "the tick the lights as last cast were set for; -1 for none")
             .field("detail", "how many stretches the sign's lights are fitted to: 8, 4, 2 or 1; 0 for none")
             .field("capped", "how many of the lights as last cast the light renderer left out for its cap")
             .field("buzzes", "how many buzzes this client has played, of any sign")
             .field("buzzNext", "the next tick the frames draw a buzz of this sign at, within four minutes; -1 "
-                + "for none"));
+                + "for none, as while it is switched off"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.action("lights",
             (context, args) -> done(lights(args.position(AT), args.word(LAYOUT))))
             .arg(AT, ArgType.POSITION)
@@ -283,22 +284,25 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         if (design == null || !(minecraft.level.getBlockEntity(anchor) instanceof SignBlockEntity sign)) {
             return Result.ok(fields);
         }
+        // A switched-off sign is drawn dark and buzzes not at all, whatever its effects.
+        boolean on = sign.switchedOn();
         StringBuilder brightness = new StringBuilder();
         for (int tube = 0; tube < design.tubes().size(); tube++) {
             Tube each = design.tubes().get(tube);
             float[] along = TubePath.along(TubePath.sample(each, 0.5), each.closed());
-            brightness.append(tube == 0 ? "" : " ").append(twoPlaces(Effects.at(each.effect(), tick,
-                Effects.seed(anchor.asLong(), tube), 0.5F, along[along.length - 1])));
+            float now = Effects.at(each.effect(), tick, Effects.seed(anchor.asLong(), tube), 0.5F,
+                along[along.length - 1]);
+            brightness.append(tube == 0 ? "" : " ").append(twoPlaces(on ? now : 0F));
         }
         String lights = SignLights.castBy(sign).stream()
             .map(light -> named(light.effect()) + ":" + twoPlaces(light.intensity()))
             .collect(Collectors.joining(" "));
         String effects = design.tubes().stream().map(tube -> named(tube.effect())).collect(Collectors.joining(" "));
         long next = -1;
-        for (long ahead = tick + 1; ahead <= tick + BUZZ_AHEAD && next < 0; ahead++) {
+        for (long ahead = tick + 1; on && ahead <= tick + BUZZ_AHEAD && next < 0; ahead++) {
             next = Effects.signBuzzes(design.tubes(), ahead, anchor.asLong()) ? ahead : -1;
         }
-        return Result.ok(fields.put("on", sign.switchedOn()).put("effects", effects)
+        return Result.ok(fields.put("on", on).put("effects", effects)
             .put("brightness", brightness.toString()).put("lights", lights)
             .put("litFor", SignLights.litFor(sign)).put("detail", SignLights.detailOf(sign))
             .put("capped", SignLights.cappedOf(sign)).put("buzzNext", next));

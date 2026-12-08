@@ -1811,15 +1811,15 @@ const NIGHT_BAR = { ...DAY_BAR, switching: "off_while_powered" };
 // The designer's switching button's labels, in turn.
 const SWITCHING_LABELS = ["Always on", "On while powered", "Off while powered"];
 
-// A night sign (off while powered) hung on a white wall beside a daylight sensor, an always-on bar beside it out of
-// the sensor's reach, across a day (F11): at noon, the sensor powered, the night sign is switched off, its cells (on
-// the server) and this client agreeing, its tube dull glass beside the other's (at most 0.6 as bright, read on the
-// tubes' axis), and it casts no light; at midnight it is on again, lit as the other is (at least 0.8 as bright, as
-// Luminel on 1.21.1 draws one of two like bars brighter than the other, whichever switched), and casts its lights
-// again. The lights are told only with a light renderer, which casts them. Each time read 60 ticks after it is set,
-// as a daylight sensor looks at the sky once a second; screenshotted at both. In the designer, the switching button
-// steps from always on through on while powered to off while powered, which Done saves into the sign in hand;
-// screenshotted. The build is taken down after, as it stands in the billboard's sight of its rows street.
+// A night sign (off while powered) hung on a white wall beside a daylight sensor, an always-on bar beside it out of the
+// sensor's reach, across a day (F11): at noon, the sensor powered, the night sign is switched off, its cells (on the
+// server) and this client agreeing, its tube dull glass beside the other's (at most 0.6 as bright, read on the tubes'
+// axis, and told as 0 by neonart:glow), and it casts no light; at midnight it is on again, lit as the other is (at
+// least 0.8 as bright, as Luminel on 1.21.1 draws one of two like bars brighter than the other, whichever switched),
+// and casts its lights again. The lights are told only with a light renderer, which casts them. Each time read 60 ticks
+// after it is set, as a daylight sensor looks at the sky once a second; screenshotted at both. In the designer, the
+// switching button steps from always on through on while powered to off while powered, which Done saves into the sign
+// in hand; screenshotted. The build is taken down after, as it stands in the billboard's sight of its rows street.
 function checkRedstone(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 192;
@@ -1836,12 +1836,13 @@ function checkRedstone(node) {
   const set = switchingSet(node, x, y, row + 10);
   takeDown(node, [[[x - 6, y, row + 1], [x + 7, y + 4, row + 1]], [[x - 6, y, row], [x + 7, y + 4, row]],
     [[x - 6, y - 1, row + 1], [x + 7, y - 1, row + 9], "minecraft:grass_block"]]);
-  const told = (at) => `server ${at.server ? "on" : "off"}, client ${at.night.on ? "on" : "off"}, `
+  const told = (at) => `server ${at.server ? "on" : "off"}, client ${at.night.on ? "on" : "off"} at `
+    + `${at.night.brightness}, `
     + `${Math.round(at.lumas.night)} luma against ${Math.round(at.lumas.day)}, lights "${at.night.lights}" against `
     + `"${at.day.lights}"`;
   const casts = noon.day.lights !== "";
   expect(noon.server === false && noon.night.on === false && noon.day.on === true
-    && noon.lumas.night <= noon.lumas.day * 0.6 && noon.night.lights === "",
+    && noon.lumas.night <= noon.lumas.day * 0.6 && noon.night.brightness === "0.00" && noon.night.lights === "",
     "a sign set off while powered beside a daylight sensor is switched off by day, dull and casting no light",
     told(noon));
   expect(midnight.server === true && midnight.night.on === true
