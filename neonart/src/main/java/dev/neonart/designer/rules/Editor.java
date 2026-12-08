@@ -41,10 +41,14 @@ public record Editor(History history, Tool tool, List<Point> drawing, int select
         return new Editor(History.of(design), Tool.DRAW, List.of(), NONE, Palette.FIRST, Thickness.REGULAR);
     }
 
-    /** Another tool in hand: a tube being drawn finished first, as Enter would. */
+    /**
+     * Another tool in hand: a tube being drawn finished first, as Enter would. Taking up Edit, the selected tube's look
+     * becomes the next tube's, as selecting it does, since a look picked while drawing left that tube as it was.
+     */
     public Editor using(Tool newTool) {
         Editor done = finished();
-        return new Editor(done.history, newTool, List.of(), done.selected, done.color, done.thickness);
+        Editor next = new Editor(done.history, newTool, List.of(), done.selected, done.color, done.thickness);
+        return newTool == Tool.EDIT && done.selected != NONE ? next.selecting(done.selected) : next;
     }
 
     /** The design held now. */

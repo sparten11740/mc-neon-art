@@ -75,6 +75,21 @@ class EditorTest {
     }
 
     /**
+     * A tube finished while drawing, and a look picked for the next, taking up Edit shows the finished tube's own look,
+     * the one it is selected with, so the palette and the hex field never show another.
+     */
+    @Test
+    void takingUpEditShowsTheSelectedTubesOwnLook() {
+        Editor pen = drawn(Editor.of(BLANK), 4, 4, 28, 4).finished().colored(BLUE).thickened(Thickness.BOLD);
+        Editor editing = pen.using(Tool.EDIT);
+        assertEquals(0, editing.selected());
+        assertEquals(Palette.FIRST, editing.color());
+        assertEquals(Thickness.REGULAR, editing.thickness());
+        assertEquals(pen.design(), editing.design(), "taking up a tool changes nothing in the design");
+        assertEquals(BLUE, pen.using(Tool.DRAW).color(), "drawing on, the pen keeps its look");
+    }
+
+    /**
      * Editing, a color picked colors the selected tube and the next; drawing, the next alone, the tube just finished
      * keeping its own, and while a tube is drawn, that tube alone.
      */
