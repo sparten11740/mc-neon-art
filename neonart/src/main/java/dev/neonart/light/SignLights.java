@@ -120,12 +120,16 @@ public final class SignLights {
     }
 
     private static final Map<SignBlockEntity, Cast> CAST = new WeakHashMap<>();
-    // Each sign's lights as last handed over, as bright as they were then.
-    private static final Map<SignBlockEntity, List<Placed>> LIT = new WeakHashMap<>();
+    // Each sign's lights as last handed over, as bright as they were then, and the tick they were set for.
+    private static final Map<SignBlockEntity, Lit> LIT = new WeakHashMap<>();
     private static volatile Renderer renderer = NONE;
     private static volatile Supplier<Object> clientLevel = () -> null;
 
     private SignLights() {
+    }
+
+    /** A sign's lights as last handed over, and the tick the frames after drew them for. */
+    private record Lit(long drawn, List<Placed> lights) {
     }
 
     /** Casts the signs' lights through a light renderer from now on, in place of none: as the client starts. */
@@ -171,8 +175,9 @@ public final class SignLights {
             CAST.put(sign, cast);
         }
         if (!cast.lights().isEmpty()) {
-            List<Placed> lit = cast.steady() ? cast.lights() : cast.at(EffectClock.drawn(level));
-            LIT.put(sign, lit);
+            long drawn = EffectClock.drawn(level);
+            List<Placed> lit = cast.steady() ? cast.lights() : cast.at(drawn);
+            LIT.put(sign, new Lit(drawn, lit));
             renderer.cast(sign, level, lit);
         } else if (was != null && !was.lights().isEmpty()) {
             // Its tubes all taken away: what it cast let go, once.
@@ -219,7 +224,14 @@ public final class SignLights {
 
     /** The lights a sign cast last, as bright as they were then; none where it casts none. */
     public static List<Placed> litBy(SignBlockEntity sign) {
-        return LIT.getOrDefault(sign, List.of());
+        Lit lit = LIT.get(sign);
+        return lit == null ? List.of() : lit.lights();
+    }
+
+    /** The tick the lights a sign cast last were set for, the tick the frames after drew; -1 where it casts none. */
+    public static long litFor(SignBlockEntity sign) {
+        Lit lit = LIT.get(sign);
+        return lit == null ? -1 : lit.drawn();
     }
 
     /** The lights a sign cast last as fitted in its own space, in pixels, in the order cast; none if it casts none. */

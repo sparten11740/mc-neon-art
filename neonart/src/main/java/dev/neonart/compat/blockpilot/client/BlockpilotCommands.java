@@ -128,6 +128,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("effects", "its tubes' effects, in order")
             .field("brightness", "each tube's brightness at its middle now, from 0 to 1, in order")
             .field("lights", "each light as last cast, effect:intensity, in order; none without a light renderer")
+            .field("litFor", "the tick the lights as last cast were set for; -1 for none")
             .field("buzzes", "how many buzzes this client has played, of any sign")
             .field("buzzNext", "the next tick the frames draw a buzz of this sign at, within four minutes; -1 "
                 + "for none"));
@@ -234,7 +235,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             next = Effects.signBuzzes(design.tubes(), ahead, anchor.asLong()) ? ahead : -1;
         }
         return Result.ok(fields.put("effects", effects).put("brightness", brightness.toString()).put("lights", lights)
-            .put("buzzNext", next));
+            .put("litFor", SignLights.litFor(sign)).put("buzzNext", next));
     }
 
     // An effect's name as a design saves it.
