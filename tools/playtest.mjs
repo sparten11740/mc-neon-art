@@ -599,7 +599,7 @@ function alcove(node, design, x, y, row, name) {
 // counts other checks' signs in or out. Screenshotted.
 function checkSignEdge(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
-  const row = z - 40;
+  const row = z - 144;
   must(node, `server fill ${x - 3} ${y} ${row} ${x + 3} ${y + 4} ${row} minecraft:white_concrete; `
     + "server time set midnight; server weather clear");
   const view = `server tp @p ${x + 0.5} ${y} ${row + 6.5} 180 0; camera at ${x + 0.5},${y + 2},${row + 5} `
