@@ -19,7 +19,8 @@ import javax.annotation.Nullable;
  * color eased or an effect changed under a kept key. A sign none of whose lights was in sight in the last frame (its
  * light's box, grown by its reach, in the camera's view) is let be: the light renderer ranks lights in sight first, so
  * nothing out of sight says whether the cap leaves it room, and a probe there would pass for new lights ranked below
- * every one in view.
+ * every one in view. Back in sight, its first check gives no verdict and counts no capped check: Luminel ranks its
+ * lights afresh then, and one chosen reads past the cap for a few ticks while it waits for a place.
  * Reviewed by Luminel's panel against its 1.1 API; the light group is a stand-in here, so the rule reaches no Luminel
  * class.
  */
@@ -61,6 +62,8 @@ public final class SignDetail<L> {
     private int hold;
     private int cappedChecks;
     private boolean probing;
+    // Whether the last check found a light in sight.
+    private boolean seenLast = true;
     private long changedAt = -SETTLE;
     private long cappedAt = -SETTLE;
 
@@ -139,8 +142,10 @@ public final class SignDetail<L> {
             lit += lights ? 1 : 0;
             capped += inSight && group.pastCap(keys[stretch]) ? 1 : 0;
         }
-        if (!seen) {
-            return false;
+        if (!seen || !seenLast) {
+            seenLast = seen;
+            cappedChecks = 0;
+            return seen && capped > 0;
         }
         cappedAt = capped > 0 ? now : cappedAt;
         if (now - changedAt < SETTLE) {

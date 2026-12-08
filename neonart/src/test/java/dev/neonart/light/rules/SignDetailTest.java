@@ -215,6 +215,41 @@ class SignDetailTest {
         assertTrue(far.stretches() > 4, "in sight, it probes, the capped sign out of sight keeping it from nothing");
     }
 
+    /**
+     * Back in sight, a sign's first check gives no verdict, as Luminel ranks its lights afresh: a capped check before
+     * it left sight and one just back make no two in a row, and a probe it left sight in is not decided by it.
+     */
+    @Test
+    void backInSightTheFirstCheckDecidesNothing() {
+        StandIn group = new StandIn();
+        SignDetail<String> sign = sign(group);
+        group.capped = key -> key == 0;
+        sign.check(20, true);
+        group.inSight = key -> false;
+        sign.check(30, true);
+        group.inSight = key -> true;
+        sign.check(40, true);
+        assertEquals(8, sign.stretches(), "no two capped checks in a row");
+        sign.check(50, true);
+        sign.check(60, true);
+        assertEquals(4, sign.stretches(), "two in a row once back in sight");
+        int hold = sign.hold();
+        group.capped = key -> false;
+        sign.check(100, true);
+        assertEquals(8, sign.stretches(), "probing");
+        group.inSight = key -> false;
+        sign.check(110, true);
+        sign.check(120, true);
+        group.inSight = key -> true;
+        group.capped = key -> true;
+        sign.check(130, true);
+        assertEquals(8, sign.stretches(), "the probe, settled, not lost on the first check back");
+        group.capped = key -> false;
+        sign.check(140, true);
+        assertEquals(8, sign.stretches(), "won once read again");
+        assertEquals(hold, sign.hold(), "won, the hold not doubled");
+    }
+
     /** Lights past the cap but out of sight count for nothing, though the sign's others are in sight. */
     @Test
     void lightsOutOfSightCountForNothing() {
