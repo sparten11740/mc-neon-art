@@ -22,7 +22,7 @@ import net.minecraft.world.item.ItemStack;
  * designer does reaches the server before its Done.
  */
 public final class DesignPackets {
-    // Each player's last saved edit, by the game's tick.
+    // Each player's last saved edit, by the server's tick, which counts on while /tick freeze stops the levels'.
     private static final Map<ServerPlayer, Long> LAST_SAVED = new WeakHashMap<>();
 
     /** A design for the Neon Sign in a player's main hand, or their off hand. */
@@ -63,7 +63,10 @@ public final class DesignPackets {
     /** Saves a design sent into the sign in the player's hand, where {@link Edits} takes it; what became of it. */
     public static Edits.Outcome editHeldSign(EditHeldSign edit, ServerPlayer player) {
         ItemStack stack = player.getItemInHand(edit.hand());
-        long now = player.level().getGameTime();
+        //? if >=1.21.11 {
+        /*long now = player.level().getServer().getTickCount();
+        *///?} else
+        long now = player.server.getTickCount();
         Edits.Outcome outcome = Edits.held(stack.is(Signs.item()), stack.get(Signs.designComponent()), edit.design(),
             now, LAST_SAVED.get(player));
         if (outcome == Edits.Outcome.SAVED) {

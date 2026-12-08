@@ -30,7 +30,7 @@ public final class Edits {
 
     /**
      * What becomes of a design sent for the sign in a player's hand: whether a Neon Sign is in it, the design it
-     * carries (none for a blank one), the design sent, the game's tick now, and the tick of the player's last saved
+     * carries (none for a blank one), the design sent, the server's tick now, and the tick of the player's last saved
      * edit, if any.
      */
     public static Outcome held(boolean signInHand, @Nullable Design carried, Design sent, long now,
