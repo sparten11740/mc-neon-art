@@ -62,6 +62,8 @@ final class NeoForgePlatform implements Platform {
     private final Map<ResourceKey<?>, DeferredRegister<?>> others = new HashMap<>();
     /** The packets players' clients send, each registered as the mod's event bus asks for its payloads. */
     private final List<Consumer<PayloadRegistrar>> serverbound = new ArrayList<>();
+    /** Whether the mod's event bus has asked for the payloads, after which one asked for would never be registered. */
+    private boolean payloadsRegistered;
 
     /** The platform, registering through the mod's event bus. */
     NeoForgePlatform(IEventBus modBus) {
@@ -78,12 +80,20 @@ final class NeoForgePlatform implements Platform {
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(NeonArt.PROTOCOL);
         serverbound.forEach(packet -> packet.accept(registrar));
+        payloadsRegistered = true;
     }
 
-    /** Registers a packet players' clients send, handled on the server thread, as NeoForge does by default. */
+    /**
+     * Registers a packet players' clients send, handled on the server thread, as NeoForge does by default; refused once
+     * NeoForge has asked for the payloads, as Fabric would take it then but NeoForge never would.
+     */
     @Override
     public <T extends CustomPacketPayload> void serverbound(CustomPacketPayload.Type<T> type,
         StreamCodec<? super RegistryFriendlyByteBuf, T> codec, BiConsumer<T, ServerPlayer> handler) {
+        if (payloadsRegistered) {
+            throw new IllegalStateException("Neon Art's packet " + type.id() + " was asked for after NeoForge "
+                + "registered the payloads; register packets as the mod starts");
+        }
         serverbound.add(registrar -> registrar.playToServer(type, codec,
             (payload, context) -> received(payload, context.player(), handler)));
     }
