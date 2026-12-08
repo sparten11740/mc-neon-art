@@ -27,13 +27,13 @@ the player walks.
   from a coarser mesh (fewer samples along each curve, fewer faces round each tube) if they cost frames. The play
   check sign-detail measures it. On 1.21.1 the signs cost 0.79 ms of a 25 ms frame, about 4,000 quads, so far signs
   keep their mesh. 26.x defers the draw, so its 0.07 ms leaves the draw out.
-- [x] The client's meshes held to a budget: a mesh not drawn for a few seconds is dropped (stamped each frame it is
-  drawn, swept once a second), and their bytes held under a cap (about 64 MiB, least recently drawn first, past which
-  a sign is drawn from a coarser mesh), with a design's quads held to `min(MOST_QUADS, 1,024 × its blocks)`, so a
-  single block cannot cost what a 6×4 does and no sign costs more than 16,384. A mesh used to live as long as its
-  block entity: a 1×1 of 512 points built 9,816 quads (0.60 MiB), and a chunk's budget held about 95 of them.
-  `SignMeshes` holds them so now: NeoForge asks only for the signs in view, so it drops the rest, and the other
-  loaders keep every sign within the view distance under the cap.
+- [x] The client's meshes held to a budget: a mesh not drawn for a few seconds is dropped once its sign is out of the
+  renderers' 64 blocks (stamped each frame it is drawn, swept once a second), and their bytes held under a cap (about 64
+  MiB, least recently drawn first, past which a sign is drawn from a mesh of a quarter of its quads), with a design's
+  quads held to `min(MOST_QUADS, 1,024 × its blocks)`, so a single block cannot cost what a 6×4 does and no sign costs
+  more than 16,384. A mesh used to live as long as its block entity: a 1×1 of 512 points built 9,816 quads (0.60 MiB),
+  and a chunk's budget held about 95 of them. `SignMeshes` holds them so now. NeoForge draws only the signs in view, so
+  a sign out of view keeps its mesh while in reach, and turning round pops none in.
 - [ ] A billboard play test: a 6×4 sign of many parallel tubes and a lettering sign on a wall, screenshotted near and
   far for each layout Luminel asks about (one light on the middle segment, one lower, two at a quarter and three
   quarters at 0.6, four at 0.25; pops at 8, 16 and 32 blocks), judged for stripes on the wall and floor. What it

@@ -32,10 +32,14 @@ class MeshBudgetTest {
         assertArrayEquals(new boolean[] {true, false, false, true}, MeshBudget.coarse(held, 100));
     }
 
-    /** A coarse mesh is held to a quarter of the quads its design is held to fine. */
+    /**
+     * A coarse mesh is held to a quarter of its own fine quads, however far under its design's budget they are, or of
+     * the budget where they pass it; to one at least.
+     */
     @Test
-    void aCoarseMeshTakesAQuarter() {
-        assertEquals(4_096, MeshBudget.budget(16_384, true));
-        assertEquals(16_384, MeshBudget.budget(16_384, false));
+    void aCoarseMeshTakesAQuarterOfItsOwn() {
+        assertEquals(50, MeshBudget.coarseBudget(2_048, 200));
+        assertEquals(512, MeshBudget.coarseBudget(2_048, 3_000));
+        assertEquals(1, MeshBudget.coarseBudget(2_048, 3));
     }
 }

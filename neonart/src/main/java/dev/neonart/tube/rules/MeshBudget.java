@@ -6,13 +6,14 @@ import java.util.stream.IntStream;
 
 /**
  * Which signs' meshes are built coarser, so the client's meshes together stay within a cap on their bytes: the most
- * lately drawn are kept fine while their fine meshes fit, and the rest are held to a quarter of their budget. Among
- * signs drawn as lately, those fine already come first, so a steady view settles and no mesh is built again and again.
+ * lately drawn are kept fine while their fine meshes fit, and the rest are held to a quarter of their own fine quads.
+ * Among signs drawn as lately, those fine already come first, so a steady view settles and no mesh is built again and
+ * again.
  */
 public final class MeshBudget {
     /** The bytes the client's fine meshes take at most. */
     public static final long MOST_BYTES = 64L << 20;
-    /** How many times fewer quads a coarse mesh is held to. */
+    /** How many times fewer quads than its fine mesh a coarse mesh is held to. */
     public static final int COARSER = 4;
 
     private MeshBudget() {
@@ -38,8 +39,11 @@ public final class MeshBudget {
         return coarse;
     }
 
-    /** The quads a design's mesh is held to, fine or coarse. */
-    public static int budget(int fine, boolean coarse) {
-        return coarse ? fine / COARSER : fine;
+    /**
+     * The quads a coarse mesh is held to: a quarter of its fine mesh's, or of its design's budget where the fine mesh,
+     * sampled as coarsely as it can be, passes even that; one at least.
+     */
+    public static int coarseBudget(int budget, int fineQuads) {
+        return Math.max(1, Math.min(budget, fineQuads) / COARSER);
     }
 }
