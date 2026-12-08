@@ -1,6 +1,7 @@
 package dev.neonart.designer.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 import dev.neonart.NeonArt;
 import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
@@ -516,7 +517,8 @@ public final class DesignerScreen extends Screen {
     // it.
     private void drawDesigner(GuiGraphics graphics, int mouseX, int mouseY) {
         Grid grid = grid();
-        Point letteringAt = letteringAt(grid, mouseX, mouseY);
+        double[] mouse = exact(mouseX, mouseY);
+        Point letteringAt = letteringAt(grid, mouse[0], mouse[1]);
         refresh(letteringAt);
         hideCovered();
         Editor editor = gestures.editor();
@@ -533,7 +535,7 @@ public final class DesignerScreen extends Screen {
             FRAME);
         texture.draw(graphics, grid.left(), grid.top(), grid.width(), grid.height());
         drawLines(graphics, grid);
-        drawPoints(graphics, grid, editor, mouseX, mouseY);
+        drawPoints(graphics, grid, editor, mouse[0], mouse[1]);
         drawLettering(graphics, grid, editor, letteringAt);
         chosen(graphics, tools.get(editor.tool()));
         chosen(graphics, thicknesses.get(editor.thickness()));
@@ -578,10 +580,24 @@ public final class DesignerScreen extends Screen {
         return Lettering.fit(editor.design(), editor.line().text(), editor.line().height(), at.x(), at.y());
     }
 
+    // The mouse's place for a preview: unrounded, from the pointer as a click reads it, where that is the place the
+    // frame was given rounded down, so a preview snaps where the click will; the frame's own otherwise. Read here, as
+    // the game passes a screen the mouse's moves only while its window has focus.
+    private double[] exact(int mouseX, int mouseY) {
+        if (minecraft == null) {
+            return new double[] {mouseX, mouseY};
+        }
+        Window window = minecraft.getWindow();
+        double x = minecraft.mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth();
+        double y = minecraft.mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight();
+        boolean same = (int) Math.floor(x) == mouseX && (int) Math.floor(y) == mouseY;
+        return same ? new double[] {x, y} : new double[] {mouseX, mouseY};
+    }
+
     // Where a click would set the line in hand: the point snapped under the mouse, finely with Shift, while the text
     // tool is in hand and nothing lies over the grid; null otherwise.
     @Nullable
-    private Point letteringAt(Grid grid, int mouseX, int mouseY) {
+    private Point letteringAt(Grid grid, double mouseX, double mouseY) {
         Editor editor = gestures.editor();
         boolean over = editor.tool() == Tool.TEXT && picker == null && !shapesOpen
             && grid.contains(mouseX, mouseY, REACH);
@@ -660,7 +676,7 @@ public final class DesignerScreen extends Screen {
     }
 
     // The selected tube's points while editing, the drawn tube's while drawing and, there, where a click would lay one.
-    private void drawPoints(GuiGraphics graphics, Grid grid, Editor editor, int mouseX, int mouseY) {
+    private void drawPoints(GuiGraphics graphics, Grid grid, Editor editor, double mouseX, double mouseY) {
         if (editor.tool() == Tool.EDIT && editor.selected() != Editor.NONE) {
             drawPoints(graphics, grid, editor.design().tubes().get(editor.selected()).points(), POINT);
         }

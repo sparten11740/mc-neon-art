@@ -1127,11 +1127,36 @@ function hoverPixel(node, report, point) {
   return designer(node);
 }
 
+/**
+ * The text tool's preview with Shift held and the mouse a quarter of a GUI unit past the middle of pixel 20 across, at
+ * the first GUI scale giving the open design an odd number of GUI units a pixel: there that middle falls between two
+ * units, so the mouse rounded down to a unit lies before it and the mouse as a click gets it past it. What the
+ * designer says then, with the GUI scale and the units a pixel; GUI scale 0 if none is odd.
+ */
+function fineBetweenUnits(node) {
+  for (const gui of [3, 1, 2, 4]) {
+    must(node, `option guiScale ${gui}; wait 5t`);
+    const report = designer(node);
+    if (report.scale % 2 === 1) {
+      const [left, top] = report.grid.split(",").map(Number);
+      const up = Number(report.pixels.split(",")[1]);
+      const at = [left + 20.5 * report.scale + 0.25, top + (up - 12) * report.scale];
+      // Asked in the same script: Blockpilot lets a held key go as the script that held it ends.
+      const shown = must(node, `key down left.shift; cursor ${at.join(",")}; wait 3t; neonart:designer`);
+      must(node, "option guiScale 0; wait 5t");
+      return { gui, scale: report.scale, shown };
+    }
+  }
+  must(node, "option guiScale 0; wait 5t");
+  return { gui: 0, scale: 0, shown: {} };
+}
+
 // The text tool (F07), at midnight on a white wall: a blank Neon Sign used in the air opens the designer, made 3 × 1
 // by the size picker. Clicking the text field takes up the text tool; "opn" is typed, then "_e" before its last
 // letter, the "_" kept out as the Tube style hasn't it and the cursor kept where it was, so the line reads "open";
 // the mouse over the grid previews the line where a click sets it, and a click sets OPEN in capitals, whole, undone in
-// one step; further right the line is refused, the hint saying why, and a click there sets nothing. A second sign,
+// one step; further right the line is refused, the hint saying why, and a click there sets nothing. With Shift held,
+// the preview snaps where a click would, the mouse a quarter of a GUI unit past a pixel's middle. A second sign,
 // made 3 × 2, takes a two-line name, the - button stepping the letters down: JOE'S at 10 pixels over BAR and a heart
 // at 8. Done saves each, and both hang on the wall, lit. Screenshotted with the preview, the refusal, the two lines,
 // and hung.
@@ -1161,6 +1186,7 @@ function checkLettering(node) {
   screenshot(node, "lettering-refused");
   clickPixels(node, [[12, 16]]);
   const kept = designer(node);
+  const fine = fineBetweenUnits(node);
   clickButtons(node, "Done");
   must(node, "wait 10t");
   const first = held(node);
@@ -1175,6 +1201,10 @@ function checkLettering(node) {
   "further right the line is refused, the hint saying why, and a click there sets nothing",
   `the preview at ${refused.lettering || "none"}; the hint says "${refused.said}"; ${kept.tubes} tubes after the `
       + "click");
+  expect(fine.shown.lettering?.startsWith("21,12,") === true,
+    "with Shift, the preview snaps where a click would, the mouse between GUI units",
+    `GUI scale ${fine.gui}, ${fine.scale} units a pixel: the preview at ${fine.shown.lettering || "none"} for the `
+      + "mouse just past the middle of pixel 20");
   must(node, "select 1");
   if (openDesigner(node, x, y, row).open !== true) {
     expect(false, "a second blank Neon Sign opens the designer", "not open");
