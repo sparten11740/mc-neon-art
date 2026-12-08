@@ -35,8 +35,10 @@ import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -153,12 +155,14 @@ public final class DesignerScreen extends Screen {
      * the size picker's top left and cell (x,y,cell) while it is open, the hint's rows, widest line and top
      * (rows,widest,top), the title's span and the room for it between the buttons (left,right,from,to; the span 0,0
      * where it is left out), whether the size is fixed, as a placed sign's is, the shape in hand, the shapes panel's
-     * top left and cell (x,y,cell) while it is open, and the hint's words as last drawn.
+     * top left and cell (x,y,cell) while it is open, the hint's words as last drawn, and the widgets hidden, as the
+     * size picker hides those it lies over, by their labels.
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
         int selected, String selectedPoints, String color, String hex, String thickness, String backing,
-        String picker, String hint, String title, boolean sizeFixed, String holding, String shapes, String said) {
+        String picker, String hint, String title, boolean sizeFixed, String holding, String shapes, String said,
+        String hidden) {
     }
 
     /** How many of the designer's textures are made and not yet let go: none once every designer has closed. */
@@ -187,7 +191,7 @@ public final class DesignerScreen extends Screen {
                 : picker.left() + "," + picker.top() + "," + picker.cell(), showing.hintReport(),
             showing.titleReport(), showing.sizeFixed, editor.shape().name().toLowerCase(Locale.ROOT),
             showing.shapesShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.cell()).orElse(""),
-            showing.hintSaid));
+            showing.hintSaid, showing.hiddenReport()));
     }
 
     /** The shapes panel of the designer open now, for a play test to find a shape's cell; none while it is shut. */
@@ -285,6 +289,12 @@ public final class DesignerScreen extends Screen {
         List<FormattedCharSequence> lines = hintLines(toolHint(gestures.editor().tool()));
         int widest = lines.stream().mapToInt(font::width).max().orElse(0);
         return lines.size() + "," + widest + "," + (height - PAD - BUTTON_HEIGHT - HINT * lines.size());
+    }
+
+    // The labels of the widgets hidden now, for the play tests.
+    private String hiddenReport() {
+        return children().stream().filter(child -> child instanceof AbstractWidget widget && !widget.visible)
+            .map(child -> ((AbstractWidget) child).getMessage().getString()).collect(Collectors.joining(","));
     }
 
     // The title's span and the room for it, for the play tests.
@@ -418,6 +428,7 @@ public final class DesignerScreen extends Screen {
     // it.
     private void drawDesigner(GuiGraphics graphics, int mouseX, int mouseY) {
         refresh();
+        hideCovered();
         Editor editor = gestures.editor();
         undoButton.active = editor.history().canUndo();
         redoButton.active = editor.history().canRedo();
@@ -546,11 +557,33 @@ public final class DesignerScreen extends Screen {
         return x >= box[0] && x < box[2] && y >= box[1] && y < box[3];
     }
 
+    // The size picker's frame, round its cells and the size it names under them, as x0, y0, x1, y1.
+    private int[] pickerFrame() {
+        return new int[] {picker.left() - 2, picker.top() - 2, picker.left() + picker.width() + 2,
+            picker.top() + picker.height() + 14};
+    }
+
+    // The widgets the size picker lies over hidden while it is open, as a menu hides what it is over: the screen draws
+    // its widgets after the picker, which would otherwise show through it. Clicks reach none of them meanwhile.
+    private void hideCovered() {
+        int[] frame = picker == null ? null : pickerFrame();
+        for (GuiEventListener child : children()) {
+            if (child instanceof AbstractWidget widget) {
+                widget.visible = frame == null || !overlaps(widget, frame);
+            }
+        }
+    }
+
+    private static boolean overlaps(AbstractWidget widget, int[] box) {
+        return widget.getX() < box[2] && widget.getX() + widget.getWidth() > box[0] && widget.getY() < box[3]
+            && widget.getY() + widget.getHeight() > box[1];
+    }
+
     // The size picker over the grid: each cell a size, those up to the one under the mouse lit, those too large dim.
     private void drawPicker(GuiGraphics graphics, int mouseX, int mouseY) {
         SizePicker.Size hovered = picker.sizeAt(mouseX, mouseY).orElse(null);
-        graphics.fill(picker.left() - 2, picker.top() - 2, picker.left() + picker.width() + 2,
-            picker.top() + picker.height() + 14, FRAME);
+        int[] frame = pickerFrame();
+        graphics.fill(frame[0], frame[1], frame[2], frame[3], FRAME);
         for (int row = 0; row < Limits.MAX_HEIGHT; row++) {
             for (int col = 0; col < Limits.MAX_WIDTH; col++) {
                 boolean lit = hovered != null && col < hovered.width() && row < hovered.height();
@@ -566,8 +599,11 @@ public final class DesignerScreen extends Screen {
         }
     }
 
-    // An outline round a button, as the tool or thickness chosen.
+    // An outline round a button, as the tool or thickness chosen, while the button shows.
     private static void chosen(GuiGraphics graphics, Button button) {
+        if (!button.visible) {
+            return;
+        }
         outline(graphics, button.getX() - 1, button.getY() - 1, button.getX() + button.getWidth() + 1,
             button.getY() + button.getHeight() + 1, CHOSEN);
     }

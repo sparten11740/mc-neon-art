@@ -763,14 +763,15 @@ function gridFits(report) {
     && top + up * report.scale <= hintTop && paletteLeft < width && widest <= width - 12 && titled;
 }
 
-// The designer's other tools, played. A blank sign used on a wall opens it too; the size picker makes the design 4 × 2;
+// The designer's other tools, played. A blank sign used on a wall opens it too; the size picker, the buttons it lies
+// over hidden while it is open, makes the design 4 × 2;
 // a tube drawn, a second, and a third begun and dropped with Escape. Editing: a point of the first dragged, then
 // double-clicked smooth, the tube made bold and colored by its hex, the board turned on, the second tube selected and
 // deleted (after the hex field and then a swatch were clicked), Clear, and the shortcut (Cmd+Z on a Mac, Ctrl+Z
 // elsewhere) bringing the first back. Done saves it as edited, nothing reaching the sign before, and the screen lets
 // its texture go; Cancel, and Escape, leave the sign as it was. At GUI scales 1 to 4 the grid fits the screen beside
 // its columns and above the hint, which wraps to the screen, and the title keeps clear of the buttons. Screenshotted
-// while editing, and at GUI scale 4.
+// with the size picker open, while editing, and at GUI scale 4.
 function checkDesignerEdit(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 64;
@@ -786,8 +787,14 @@ function checkDesignerEdit(node) {
   }
   clickButtons(node, "2 × 1");
   const [pickerLeft, pickerTop, cell] = designer(node).picker.split(",").map(Number);
+  must(node, `cursor ${pickerLeft + 3.5 * cell},${pickerTop + 1.5 * cell}; wait 3t`);
+  screenshot(node, "designer-picker");
+  const covered = designer(node).hidden.split(",");
   must(node, `click ${pickerLeft + 3.5 * cell},${pickerTop + 1.5 * cell}; wait 3t`);
   const sized = designer(node);
+  expect(covered.includes("Draw") && covered.includes("Edit") && !covered.includes("Done") && sized.hidden === "",
+    "the buttons the size picker lies over hide while it is open, and show again once a size is picked",
+    `hidden with the picker open: ${covered.join(", ") || "none"}; after: ${sized.hidden || "none"}`);
   clickPixels(node, [[8, 8], [24, 8], [40, 16]]);
   must(node, "key press enter; wait 3t");
   clickPixels(node, [[8, 24], [24, 24]]);
