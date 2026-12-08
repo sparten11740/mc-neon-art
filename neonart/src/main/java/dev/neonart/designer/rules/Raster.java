@@ -22,7 +22,8 @@ import java.util.stream.IntStream;
  * order. A tube reshaped in its place, as a point dragged or switched leaves it, is painted again only round the pieces
  * of its path those points shape, as they ran and as they run. A design of another size or backing is painted whole.
  * Each tube is painted as bright as its effect has it at the moment painted ({@link Effects}), as the world draws it,
- * its seed its place among the design's tubes; at a new moment, only the tubes that are not steady are painted again.
+ * its seed its place among the design's tubes; at a new moment, only the tubes that look otherwise then are painted
+ * again.
  */
 public final class Raster implements Picture {
     /** The texels to each of the grid's pixels, across and up. */
@@ -96,16 +97,29 @@ public final class Raster implements Picture {
 
     /**
      * Paints the tubes as bright as their effects have them at another moment, in ticks of the game's clock: only
-     * within the boxes of those that are not steady. How many texels it wrote.
+     * within the boxes of those that look otherwise then, so a blink's lit half and a flicker's lit spells paint
+     * nothing. How many texels it wrote.
      */
     public int at(double moment) {
         if (moment == ticks) {
             return 0;
         }
+        double was = ticks;
         ticks = moment;
-        List<int[]> boxes = design.tubes().stream().filter(tube -> tube.effect() != Effect.STEADY)
-            .map(this::boxOf).toList();
+        List<int[]> boxes = IntStream.range(0, design.tubes().size()).filter(index -> changes(index, was, moment))
+            .mapToObj(index -> boxOf(design.tubes().get(index))).toList();
         return boxes.isEmpty() ? 0 : paintWithin(boxes);
+    }
+
+    // Whether a tube, by its place among the design's tubes, looks otherwise at one moment than at another: a chase or
+    // write-on tube always, another where its brightness, alike all along it, differs; a steady one never.
+    private boolean changes(int index, double was, double now) {
+        Effect effect = design.tubes().get(index).effect();
+        if (effect == Effect.STEADY || Effects.alongTube(effect)) {
+            return effect != Effect.STEADY;
+        }
+        long seed = Effects.seed(0, index);
+        return Effects.at(effect, was, seed, 0, 0) != Effects.at(effect, now, seed, 0, 0);
     }
 
     /**

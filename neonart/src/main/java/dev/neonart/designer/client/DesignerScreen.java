@@ -63,13 +63,13 @@ import net.minecraft.client.input.MouseButtonEvent;
 /**
  * The designer (docs/backlog/05-designer.md), opened by a Neon Sign used in the air, or on a block while blank: the
  * design's grid in the middle, painted as it looks lit ({@link Raster}, uploaded by {@link DesignerTexture}), its
- * blocks and snapping lines over it, each tube as bright as its effect has it by the game's clock, painted again each
- * tick while any tube is not steady; the size picker and undo, redo and clear along the top; the tools, thicknesses,
- * backing and effect down the left; the palette, a hex color and the shapes down the right, the shapes panel opening
- * over the grid ({@link ShapePicker}, its pictures painted by {@link ShapeIcons}); Done and Cancel at the bottom, with
- * a hint of what the tool does. The mouse and keys go through {@link Gestures}, the same on every version; only the
- * screen's own calls differ, in {@code //? if} blocks. Nothing reaches the server before Done, which sends the design
- * for the sign in that hand ({@link EditHeldSign}) where it changed.
+ * blocks and snapping lines over it, each tube as bright as its effect has it by the game's clock, painted again at
+ * each tick it looks otherwise; the size picker and undo, redo and clear along the top; the tools, thicknesses, backing
+ * and effect down the left; the palette, a hex color and the shapes down the right, the shapes panel opening over the
+ * grid ({@link ShapePicker}, its pictures painted by {@link ShapeIcons}); Done and Cancel at the bottom, with a hint of
+ * what the tool does. The mouse and keys go through {@link Gestures}, the same on every version; only the screen's own
+ * calls differ, in {@code //? if} blocks. Nothing reaches the server before Done, which sends the design for the sign
+ * in that hand ({@link EditHeldSign}) where it changed.
  */
 public final class DesignerScreen extends Screen {
     private static final String KEY = NeonArt.MOD_ID + ".designer.";
@@ -523,8 +523,8 @@ public final class DesignerScreen extends Screen {
         return editor.design().hasRoomFor(drawn) ? editor.design().withTube(drawn) : editor.design();
     }
 
-    // Paints and uploads the picture again where the design shown changed, or the game's clock moved on to another tick
-    // while a tube in it is not steady; only then.
+    // Paints and uploads the picture again where the design shown changed, or the game's clock moved on to a tick a
+    // tube in it looks otherwise at; only then.
     private void refresh(@Nullable Point letteringAt) {
         Design now = shownNow(letteringAt);
         boolean changed = shown == null || !shown.equals(now);

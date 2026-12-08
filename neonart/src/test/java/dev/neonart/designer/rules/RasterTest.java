@@ -39,8 +39,8 @@ class RasterTest {
 
     /**
      * A blinking tube painted lit while it is on and dull while it is off, its glow gone, then as it was once on again,
-     * only its own boxes painted again; a write-on tube half written lit at its start and dark at its end; a steady
-     * design painted at no new moment at all.
+     * only its own boxes painted again, and nothing painted while it stays on; a write-on tube half written lit at its
+     * start and dark at its end; a steady design painted at no new moment at all.
      */
     @Test
     void aTubeIsPaintedAsBrightAsItsEffectHasItAtTheMomentPainted() {
@@ -49,6 +49,7 @@ class RasterTest {
         int[] on = raster.pixels().clone();
         int lit = at(raster, blinking, 6, 8);
         int glow = at(raster, blinking, 6, 10.5);
+        assertEquals(0, raster.at(Effects.BLINK - 1), "still on: nothing painted again");
         assertTrue(raster.at(Effects.BLINK) > 0, "painted again, off");
         assertTrue(luma(at(raster, blinking, 6, 8)) < 0.5 * luma(lit), "its core dull");
         assertTrue(luma(at(raster, blinking, 6, 10.5)) < luma(glow), "its glow gone");
