@@ -123,11 +123,12 @@ function freshWorld(node) {
 
 /**
  * Puts the player back where every check starts, whatever the check before left: on the spot they joined the world on,
- * standing on the ground in creative mode, not flying, with nothing in their inventory, the camera their own and the
- * HUD hidden, so what a check reads is never covered by the chat, the crosshair or the hand.
+ * standing on the ground in creative mode, not flying, with nothing in their inventory, the camera their own, the
+ * game's ticks running and the HUD hidden, so what a check reads is never covered by the chat, the crosshair or the
+ * hand.
  */
 function backToStart(node, [x, y, z]) {
-  send(node, "?server clear @p; ?fly off; ?camera reset");
+  send(node, "?server clear @p; ?fly off; ?camera reset; ?server tick unfreeze");
   must(node, `option hud off; server gamemode creative @p; server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }
 
