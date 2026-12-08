@@ -6,8 +6,10 @@ import javax.annotation.Nullable;
 /**
  * Whether the server takes a design a player's designer sent it, checked on the server thread before anything is
  * saved. For the held item: a Neon Sign still in that hand, a design not the same as the one it carries, and the
- * player's last saved edit at least {@link #APART} ticks before. The packet's codec has refused a design past the
- * limits before this is asked. A design not taken is ignored.
+ * player's last saved edit at least {@link #APART} ticks before. For a placed sign, besides: the editing session the
+ * server opened, the sign still there and of the size it opened at, the design of that size, the player within reach
+ * and allowed to build there, and the sign's chunk within its budget with the design. The packet's codec has refused a
+ * design past the limits before this is asked. A design not taken is ignored.
  */
 public final class Edits {
     /** The fewest ticks between two of a player's saved edits. */
@@ -17,12 +19,31 @@ public final class Edits {
     public enum Outcome {
         /** Saved. */
         SAVED,
-        /** Ignored: no Neon Sign in that hand. */
+        /** Ignored: no Neon Sign in that hand, or none left where the session opened. */
         NOT_A_SIGN,
         /** Ignored: the same design as the sign's. */
         UNCHANGED,
         /** Ignored: too soon after the player's last saved edit. */
-        TOO_SOON
+        TOO_SOON,
+        /** Ignored: no editing session open for the player. */
+        NO_SESSION,
+        /** Ignored: the sign, or the design sent, not of the size the session opened at. */
+        RESIZED,
+        /** Ignored: the player out of reach of every cell of the sign. */
+        TOO_FAR,
+        /** Ignored: the player not allowed to build where the sign hangs. */
+        NOT_ALLOWED,
+        /** Ignored: the sign's chunk past its budget of designs with this one. */
+        CHUNK_FULL
+    }
+
+    /**
+     * What the server finds of a placed sign, as a design for its open editing session arrives: the size the session
+     * opened it at; the sign's design, none where it is gone; whether the player is within reach of a cell of it, and
+     * allowed to build there; and whether its chunk keeps within its budget with the design sent in place of its own.
+     */
+    public record AtSign(int width, int height, @Nullable Design onWall, boolean inReach, boolean allowed,
+        boolean fitsChunk) {
     }
 
     private Edits() {
@@ -42,5 +63,34 @@ public final class Edits {
             return Outcome.UNCHANGED;
         }
         return lastSaved != null && now - lastSaved < APART ? Outcome.TOO_SOON : Outcome.SAVED;
+    }
+
+    /**
+     * What becomes of a design sent for a placed sign: what the server finds of the sign, none where no session is
+     * open; the design sent, the server's tick now, and the tick of the player's last saved edit, if any.
+     */
+    public static Outcome placed(@Nullable AtSign sign, Design sent, long now, @Nullable Long lastSaved) {
+        if (sign == null) {
+            return Outcome.NO_SESSION;
+        }
+        if (sign.onWall() == null) {
+            return Outcome.NOT_A_SIGN;
+        }
+        if (!sized(sign.onWall(), sign) || !sized(sent, sign)) {
+            return Outcome.RESIZED;
+        }
+        if (!sign.inReach()) {
+            return Outcome.TOO_FAR;
+        }
+        if (!sign.allowed()) {
+            return Outcome.NOT_ALLOWED;
+        }
+        Outcome held = held(true, sign.onWall(), sent, now, lastSaved);
+        return held == Outcome.SAVED && !sign.fitsChunk() ? Outcome.CHUNK_FULL : held;
+    }
+
+    // Whether a design is of the size a session opened a sign at.
+    private static boolean sized(Design design, AtSign sign) {
+        return design.width() == sign.width() && design.height() == sign.height();
     }
 }
