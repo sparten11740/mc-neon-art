@@ -14,8 +14,8 @@ import java.util.List;
  * left corner as seen from the front, z out from the wall. Each tube runs along its sampled path ({@link TubePath})
  * as the front half of a six-sided glass tube round a bright core, both standing off the wall, with a glow of its color
  * on the wall each side of it, fading out; an open tube's ends are capped. Where the design has a board, it stands
- * behind the tubes, a dark slab over the whole grid. Built once a design, and sampled as finely as keeps it within
- * {@value #MOST_QUADS} quads. Each quad knows its tube, and each corner how far along it it lies, so a frame can draw
+ * behind the tubes, a dark slab over the whole grid. Built once a design, and sampled as finely as keeps it within its
+ * budget ({@link #budget}). Each quad knows its tube, and each corner how far along it it lies, so a frame can draw
  * each tube as bright as its effect has it then ({@link dev.neonart.effects.rules.Brightness}) without building it
  * again.
  *
@@ -24,6 +24,8 @@ import java.util.List;
 public final class TubeMesh {
     /** The most quads a design is drawn with, however many points its tubes hold. */
     public static final int MOST_QUADS = 16_384;
+    /** The most quads a design is drawn with for each of its blocks, so a single block cannot cost what a 6×4 does. */
+    public static final int QUADS_PER_BLOCK = 1_024;
     /** How far the board's face stands off the wall, in pixels. */
     public static final float BOARD = 0.5F;
     /** How far a tube's axis stands off the wall, in pixels: a bold tube's back at the board's face. */
@@ -91,12 +93,16 @@ public final class TubeMesh {
         this.steady = effects.stream().allMatch(effect -> effect == Effect.STEADY);
     }
 
-    /** The quads a design is drawn as, sampled as finely as keeps them within {@link #MOST_QUADS}. */
+    /**
+     * The quads a design is drawn as, sampled as finely as keeps them within its budget, or at the coarsest, each piece
+     * of its tubes one line, where even that passes it.
+     */
     public static TubeMesh of(Design design) {
+        int budget = budget(design);
         float[][] paths = null;
         for (double tolerance : TOLERANCES) {
             paths = paths(design, tolerance);
-            if (quadsFor(design, paths) <= MOST_QUADS) {
+            if (quadsFor(design, paths) <= budget) {
                 break;
             }
         }
@@ -122,6 +128,14 @@ public final class TubeMesh {
         }
         return new TubeMesh(board.build(design), solid.build(design), glass.build(design), glow.build(design),
             design.tubes().stream().map(Tube::effect).toList(), lengths);
+    }
+
+    /**
+     * The most quads a design is drawn with: {@value #QUADS_PER_BLOCK} for each of its blocks, and no more than
+     * {@value #MOST_QUADS} for any.
+     */
+    public static int budget(Design design) {
+        return Math.min(MOST_QUADS, QUADS_PER_BLOCK * design.width() * design.height());
     }
 
     /** The quads drawn as a layer. */

@@ -246,6 +246,32 @@ class TubeMeshTest {
             TubeMesh.heldToGrid(loop, true, 16, 16));
     }
 
+    /** A design's budget is 1,024 quads a block, 16,384 at most: a 1×1 a sixteenth of a 6×4. */
+    @Test
+    void theBudgetGrowsWithTheBlocksUpToTheMost() {
+        assertEquals(1_024, TubeMesh.budget(Design.blank(1, 1)));
+        assertEquals(4_096, TubeMesh.budget(Design.blank(2, 2)));
+        assertEquals(TubeMesh.MOST_QUADS, TubeMesh.budget(Design.blank(6, 4)));
+        assertEquals(TubeMesh.MOST_QUADS, TubeMesh.budget(Design.blank(8, 3)));
+    }
+
+    /** A single block of smooth curves, which its finest sampling draws in more than 1,024 quads, is held to them. */
+    @Test
+    void aSingleBlockOfCurvesIsHeldToItsBudget() {
+        List<Tube> tubes = new ArrayList<>();
+        for (int tube = 0; tube < 8; tube++) {
+            List<Point> points = new ArrayList<>();
+            for (int i = 0; i < 8; i++) {
+                points.add(Point.smooth(i % 2 == 0 ? 2 : 14, 1 + tube + i % 3));
+            }
+            tubes.add(new Tube(points, false, PINK, Thickness.BOLD, Effect.STEADY));
+        }
+        Design curls = Design.blank(1, 1).withTubes(tubes);
+        TubeMesh mesh = TubeMesh.of(curls);
+        assertTrue(mesh.quads() <= 1_024, mesh.quads() + " quads");
+        assertTrue(mesh.quads() > 8 * 7 * 9, mesh.quads() + " quads, fewer than each piece one line");
+    }
+
     @Test
     void theMostQuadsADesignCanTakeStayWithinTheBudget() {
         List<Tube> tubes = new ArrayList<>();
