@@ -34,10 +34,18 @@ the player walks.
   more than 16,384. A mesh used to live as long as its block entity: a 1×1 of 512 points built 9,816 quads (0.60 MiB),
   and a chunk's budget held about 95 of them. `SignMeshes` holds them so now. NeoForge draws only the signs in view, so
   a sign out of view keeps its mesh while in reach, and turning round pops none in.
-- [ ] A billboard play test: a 6×4 sign of many parallel tubes and a lettering sign on a wall, screenshotted near and
+- [x] A billboard play test: a 6×4 sign of many parallel tubes and a lettering sign on a wall, screenshotted near and
   far for each layout Luminel asks about (one light on the middle segment, one lower, two at a quarter and three
   quarters at 0.6, four at 0.25; pops at 8, 16 and 32 blocks), judged for stripes on the wall and floor. What it
-  shows is told to the Luminel session.
+  shows is told to the Luminel session. The play check billboard plays it, with one light through each block row
+  added. Stripes don't show: tubes up a board ripple the floor by 3 luma a block out, none by three. Luminel's four
+  layouts all pop, by 16 to 36 luma. A light stands in only for the cells it crosses, and its intensity stops at 1.
+  So the board's other cells keep their warm game light and wash the pink out, or at 0.25 every cell is dimmed. One
+  light per block row at full intensity matches the sign's own on a board of rows (0.4 luma), and comes within 13 on
+  columns and lettering.
+- [ ] Below one light per block row, a sign's merged lights leave rows of cells to the game light, as the billboard
+  shows, so a 6×4 cut to 2 or 1 washes out. Fit the fewer lights so each block row keeps one, or ask Luminel for a
+  light standing in for a rectangle.
 
 ## Tests
 

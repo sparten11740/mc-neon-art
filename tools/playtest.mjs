@@ -1429,6 +1429,191 @@ function streetCost(node) {
     + `${after.held} meshes held in ${(after.bytes / (1 << 20)).toFixed(2)} MiB, ${after.coarse} coarse`;
 }
 
+// Two 6×4 boards of eight parallel pink tubes, one of rows along it and one of columns up it, and a lettering sign,
+// "OPEN", for the light renderer's billboard question (F10): whether a large board of many tubes is lit as well by a
+// few lights across it as by its own, one to a tube.
+const PINK_ROWS = {
+  width: 6, height: 4, backing: "board", tubes: [...Array(8).keys()]
+    .map((k) => ({ points: [[3, 4 + 8 * k], [93, 4 + 8 * k]], closed: false, color: PINK })),
+};
+const PINK_COLUMNS = {
+  width: 6, height: 4, backing: "board", tubes: [...Array(8).keys()]
+    .map((k) => ({ points: [[6 + 12 * k, 3], [6 + 12 * k, 61]], closed: false, color: PINK })),
+};
+const PINK_OPEN = {
+  width: 4, height: 2, backing: "board", tubes: [
+    { points: [[4, 6], [14, 6], [14, 26], [4, 26]], closed: true, color: PINK },
+    { points: [[20, 6], [20, 26], [30, 26], [30, 16], [20, 16]], closed: false, color: PINK },
+    { points: [[46, 26], [36, 26], [36, 6], [46, 6]], closed: false, color: PINK },
+    { points: [[36, 16], [44, 16]], closed: false, color: PINK },
+    { points: [[50, 6], [50, 26], [60, 6], [60, 26]], closed: false, color: PINK },
+  ],
+};
+// The layouts tried: the sign's own lights, one to a stretch of its tubes, then the light renderer's candidates, and
+// one light through each block row at full brightness, by their count of lights on a design.
+const LAYOUTS = {
+  own: () => 8, middle: () => 1, low: () => 1, two: () => 2, four: () => 4, rows: (design) => design.height,
+};
+const FAR = [8, 16, 32];
+
+/**
+ * The parts of a billboard's street read for its light, at world points in front of a sign x across and h high hung
+ * a block up at y on the wall at row: the sidewalk one and three blocks out, every quarter block from two blocks
+ * either side of it; the wall under it and the awning's underside over it, every half block.
+ */
+function streetParts(x, y, row, width, height) {
+  const along = (from, to, step) => Array.from({ length: Math.round((to - from) / step) + 1 },
+    (_, i) => from + i * step);
+  return [
+    ...along(x - 2, x + width + 2, 0.25).map((at, i) => [`f1_${i}`, `${at},${y + 0.02},${row + 2}`]),
+    ...along(x - 2, x + width + 2, 0.25).map((at, i) => [`f3_${i}`, `${at},${y + 0.02},${row + 4}`]),
+    ...along(x - 2, x + width + 2, 0.5).map((at, i) => [`w_${i}`, `${at},${y + 0.5},${row + 1.02}`]),
+    ...along(x - 0.5, x + width - 0.5, 0.5).map((at, i) => [`a_${i}`, `${at},${y + height + 0.98},${row + 1.5}`]),
+  ];
+}
+
+/** Each part of the last frame by name: its luma, and how far it leans red over green and blue, 0-255. */
+function lumas(node, parts) {
+  const seen = must(node, `pixels ${parts.map(([name, at]) => `${name}=@${at}`).join(" ")} r=0.1`);
+  return Object.fromEntries(parts.map(([name]) => [name, { luma: seen[name]?.luma ?? NaN,
+    lean: seen[name] ? leans(seen[name], "r") : NaN }]));
+}
+
+const mean = (values) => values.reduce((sum, each) => sum + each, 0) / Math.max(1, values.length);
+
+/**
+ * How far a layout's street reads from the sign's own, over the parts named so: its mean luma over the own's, its
+ * mean lean to red against the own's, and its mean change in luma.
+ */
+function against(own, other, prefix = "") {
+  const names = Object.keys(own).filter((name) => name.startsWith(prefix));
+  const of = (seen, field) => mean(names.map((name) => seen[name][field]));
+  return {
+    level: of(other, "luma") / Math.max(1, of(own, "luma")),
+    lean: of(other, "lean"),
+    ownLean: of(own, "lean"),
+    change: mean(names.map((name) => Math.abs(other[name].luma - own[name].luma))),
+  };
+}
+
+/**
+ * How striped a row of the sidewalk reads: the mean luma each point stands off the line through its neighbors a
+ * quarter block either side, so an even wash or a smooth band reads near 0 and stripes a block or less apart do not.
+ */
+function ripple(seen, prefix) {
+  const row = Object.keys(seen).filter((name) => name.startsWith(prefix)).map((name) => seen[name].luma);
+  const off = row.slice(1, -1).map((each, i) => Math.abs(each - (row[i] + row[i + 2]) / 2));
+  return off.reduce((sum, each) => sum + each, 0) / Math.max(1, off.length);
+}
+
+/**
+ * One billboard's street at midnight: a white facade, a light sidewalk six blocks deep, an awning two blocks out over
+ * the sign, and, in the screenshots, armor stands a block and three blocks out. For each layout, the street read and
+ * screenshotted near, ten blocks out at eye height, and from 8, 16 and 32 blocks out, where a sign swapping its own
+ * lights for fewer would pop: each straight out in front of the sign, so every part read is in the picture. What each
+ * layout casts is counted from Luminel's owners.
+ */
+function billboard(node, design, x, y, row, name) {
+  const { width, height } = design;
+  const middle = x + width / 2;
+  must(node, `server fill ${x - 4} ${y} ${row} ${x + width + 3} ${y + height + 3} ${row} minecraft:white_concrete; `
+    + `server fill ${x - 4} ${y - 1} ${row + 1} ${x + width + 3} ${y - 1} ${row + 8} minecraft:smooth_quartz; `
+    + `server fill ${x - 1} ${y + height + 1} ${row + 1} ${x + width} ${y + height + 1} ${row + 2} `
+    + "minecraft:white_concrete; server time set midnight; server weather clear");
+  hangSquare(node, design, x, y + 1, row);
+  // The stands are summoned for the screenshots alone, so their shadows fall on no part read.
+  const shot = (shotName) => {
+    must(node, `server summon minecraft:armor_stand ${middle - 1.5} ${y} ${row + 1.5}; `
+      + `server summon minecraft:armor_stand ${middle + 1.5} ${y} ${row + 3.5}; wait 10t`);
+    screenshot(node, shotName);
+    must(node, "server kill @e[type=minecraft:armor_stand]");
+  };
+  const parts = streetParts(x, y, row, width, height);
+  const near = `server tp @p ${middle} ${y} ${row + 12} 180 0; `
+    + `camera at ${middle},${y + 1.7},${row + 11} look ${middle},${y + 1.7},${row + 1}`;
+  const far = (d) => `camera at ${middle},${y + 1.7},${row + 1 + d} look ${middle},${y + 1.5},${row + 1}`;
+  const lay = (layout) => must(node, `neonart:lights ${x},${y + 1},${row + 1} ${layout}; wait 60t`);
+  const report = { near: {}, far: {}, cast: {} };
+  must(node, `${near}; wait 40t`);
+  for (const layout of Object.keys(LAYOUTS)) {
+    lay(layout);
+    report.near[layout] = lumas(node, parts);
+    report.cast[layout] = placedLights(node);
+    shot(`${name}-${layout}`);
+  }
+  for (const d of FAR) {
+    must(node, `server tp @p ${middle} ${y} ${row + 2 + d}; ${far(d)}; wait 20t`);
+    report.far[d] = {};
+    for (const layout of Object.keys(LAYOUTS)) {
+      lay(layout);
+      report.far[d][layout] = lumas(node, parts);
+      if (d === 16) {
+        shot(`${name}-${layout}-16`);
+      }
+    }
+  }
+  lay("own");
+  must(node, "camera reset; server time set noon");
+  return report;
+}
+
+/** How many lights Luminel says Neon Art has placed now. */
+function placedLights(node) {
+  const since = now(node);
+  must(node, "cmd luminel owners");
+  const owned = said(node, since, "*neonart:*").map((row) => row.text).join(" ");
+  return Number(owned.match(/(\d+) placed/)?.[1] ?? NaN);
+}
+
+/** A billboard's report in a line: each layout against the sign's own near, and the pop from it far. */
+function billboardLine(report) {
+  const one = (value) => value.toFixed(1);
+  const layouts = Object.keys(LAYOUTS).filter((layout) => layout !== "own");
+  const own = report.near.own;
+  const ownLeans = ["f", "w_", "a_"].map((prefix) => one(against(own, own, prefix).lean)).join("/");
+  const stripes = (seen) => `${one(ripple(seen, "f1_"))}/${one(ripple(seen, "f3_"))}`;
+  const near = layouts.map((layout) => {
+    const floor = against(own, report.near[layout], "f");
+    const wall = against(own, report.near[layout], "w_");
+    const awning = against(own, report.near[layout], "a_");
+    const percent = (part) => `${Math.round(100 * part.level)}% leaning ${one(part.lean)}`;
+    return `${layout}: floor ${percent(floor)} (±${one(floor.change)} luma), wall ${percent(wall)}, awning `
+      + `${percent(awning)}, stripes ${stripes(report.near[layout])}`;
+  });
+  const pops = layouts.map((layout) => `${layout} ${FAR.map((d) => one(against(report.far[d].own, report.far[d][layout])
+    .change)).join("/")}`);
+  return `own leaning ${ownLeans} red (floor/wall/awning), stripes ${stripes(own)}; ${near.join("; ")}; `
+    + `pop at ${FAR.join("/")} blocks, mean luma: `
+    + pops.join(", ");
+}
+
+// With Luminel, F10's billboard play test, for the light renderer's question whether area lights are needed: two 6×4
+// boards of eight parallel tubes, rows along one and columns up the other, and a lettering sign, each on its own street
+// at midnight, side by side 40 blocks apart, so none is in another's view, lit by its own eight lights and by each of
+// the renderer's candidates (one across the middle, one low, two at a quarter and three quarters at 0.6, four at 0.25),
+// each taking the place of the sign's own (neonart:lights). Each layout casts its count of lights, Luminel's owners
+// say. The street is read near and from 8, 16 and 32 blocks, reported against the sign's own, and kept as
+// build/playtest/<node>/billboard.json for a person to judge with the screenshots: near for every layout, and from 16
+// blocks.
+function checkBillboard(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  must(node, "fly on");
+  const streets = { rows: PINK_ROWS, columns: PINK_COLUMNS, open: PINK_OPEN };
+  const reports = {};
+  Object.entries(streets).forEach(([name, design], i) => {
+    reports[name] = billboard(node, design, x + 40 * i, y, z - 216, `billboard-${name}`);
+  });
+  const kept = join(SHOTS, node, "billboard.json");
+  mkdirSync(dirname(kept), { recursive: true });
+  writeFileSync(kept, JSON.stringify(reports, null, 1));
+  const counted = Object.entries(reports).every(([name, report]) => Object.entries(LAYOUTS)
+    .every(([layout, count]) => report.cast[layout] - report.cast.own === count(streets[name]) - 8));
+  expect(counted, "with Luminel, a billboard's lights laid out each of the light renderer's ways cast their count",
+    Object.entries(reports).map(([name, report]) => `${name}: ${Object.keys(LAYOUTS)
+      .map((layout) => `${layout} ${report.cast[layout]}`).join(", ")} placed`).join("; "));
+  Object.entries(reports).forEach(([name, report]) => console.log(`       ${name}: ${billboardLine(report)}`));
+}
+
 /** What Luminel says of Neon Art's lights (placed, drawn, waiting, set aside) and of the most it draws a frame. */
 function luminelOwned(node) {
   const since = now(node);
@@ -1618,6 +1803,8 @@ const CHECKS = {
     about: "with Luminel, a blinking tube's light snaps on and off with it" },
   "sign-detail": { run: checkSignDetail, needs: "luminel",
     about: "with Luminel, a wall of signs past the cap keeps its near signs whole and cuts its far ones" },
+  billboard: { run: checkBillboard, needs: "luminel",
+    about: "with Luminel, a billboard's light laid out each of the light renderer's ways, read near and far" },
   "sign-shared": { run: checkSignShared, needs: "luminel",
     about: "with Luminel, a sign of many lights lights as one light to each cell" },
   "sign-picked": { run: checkSignPicked, about: "picking a sign in creative gives its design" },
