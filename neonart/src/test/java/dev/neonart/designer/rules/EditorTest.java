@@ -10,6 +10,7 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.rules.Editor.Tool;
@@ -212,13 +213,17 @@ class EditorTest {
     }
 
     @Test
-    void theBackingTheSizeAndClearingAreEachUndone() {
+    void theBackingTheSwitchingTheSizeAndClearingAreEachUndone() {
         Editor editor = drawn(Editor.of(BLANK), 4, 4, 28, 4).finished();
         assertEquals(Backing.BOARD, editor.backed(Backing.BOARD).design().backing());
         assertEquals(editor.design(), editor.backed(Backing.BOARD).undone().design());
         Editor cleared = editor.backed(Backing.BOARD).cleared();
         assertTrue(cleared.design().tubes().isEmpty());
         assertEquals(Backing.BOARD, cleared.design().backing(), "clearing keeps the backing");
+        Editor switched = editor.switched(Switching.ON_WHILE_POWERED);
+        assertEquals(Switching.ON_WHILE_POWERED, switched.design().switching());
+        assertEquals(editor.design(), switched.undone().design());
+        assertEquals(Switching.ON_WHILE_POWERED, switched.cleared().design().switching(), "clearing keeps it");
         assertEquals(1, cleared.undone().design().tubes().size());
         assertEquals(4, editor.resized(4, 3).design().width());
         assertSame(editor, editor.resized(9, 1), "past the limits");

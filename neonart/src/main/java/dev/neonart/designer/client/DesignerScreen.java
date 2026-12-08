@@ -7,6 +7,7 @@ import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
+import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
@@ -67,12 +68,12 @@ import net.minecraft.client.input.MouseButtonEvent;
  * The designer (docs/backlog/05-designer.md), opened by a Neon Sign used in the air, or on a block while blank: the
  * design's grid in the middle, painted as it looks lit ({@link Raster}, uploaded by {@link DesignerTexture}), its
  * blocks and snapping lines over it, each tube as bright as its effect has it by the game's clock, painted again at
- * each tick it looks otherwise; the size picker and undo, redo and clear along the top; the tools, thicknesses, backing
- * and effect down the left; the palette, a hex color and the shapes down the right, the shapes panel opening over the
- * grid ({@link ShapePicker}, its pictures painted by {@link ShapeIcons}); Done and Cancel at the bottom, with a hint of
- * what the tool does. The mouse and keys go through {@link Gestures}, the same on every version; only the screen's own
- * calls differ, in {@code //? if} blocks. Nothing reaches the server before Done, which sends the design for the sign
- * in that hand ({@link EditHeldSign}) where it changed.
+ * each tick it looks otherwise; the size picker and undo, redo and clear along the top; the tools, thicknesses,
+ * backing, effect and how the sign answers redstone down the left; the palette, a hex color and the shapes down the
+ * right, the shapes panel opening over the grid ({@link ShapePicker}, its pictures painted by {@link ShapeIcons});
+ * Done and Cancel at the bottom, with a hint of what the tool does. The mouse and keys go through {@link Gestures},
+ * the same on every version; only the screen's own calls differ, in {@code //? if} blocks. Nothing reaches the
+ * server before Done, which sends the design for the sign in that hand ({@link EditHeldSign}) where it changed.
  */
 public final class DesignerScreen extends Screen {
     private static final String KEY = NeonArt.MOD_ID + ".designer.";
@@ -145,6 +146,7 @@ public final class DesignerScreen extends Screen {
     private Button redoButton;
     private Button boardButton;
     private Button effectButton;
+    private Button switchingButton;
     // Whether Escape closes now, or asks first, as something changed.
     private final DiscardAsk discard = new DiscardAsk();
     // The left column's width: SIDE, or as wide as its widest label needs (sideWidth).
@@ -183,7 +185,8 @@ public final class DesignerScreen extends Screen {
      * What a play test reads of the designer open now, the screen's units GUI-scaled: the screen's size, the grid's
      * top left corner and the units a pixel takes, the design's size in pixels, the first swatch's top left and the
      * step to the next, the tool, the design's tubes and points, the points of the tube being drawn, the tube selected
-     * and its points (x,y each, ~ after a smooth one), the color, the hex field's text, the thickness and backing,
+     * and its points (x,y each, ~ after a smooth one), the color, the hex field's text, the thickness, backing and
+     * switching,
      * the size picker's top left and cell (x,y,cell) while it is open, the hint's rows, widest line and top
      * (rows,widest,top), the title's span and the room for it between the buttons (left,right,from,to; the span 0,0
      * where it is left out), whether the size is fixed, as a placed sign's is, the shape in hand, the shapes panel's
@@ -195,9 +198,9 @@ public final class DesignerScreen extends Screen {
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
         int selected, String selectedPoints, String color, String hex, String thickness, String backing,
-        String picker, String hint, String title, String room, boolean sizeFixed, String holding, String shapes,
-        String said, String hidden, String crowded, String line, int letters, String lettering, String effect,
-        String effects, long painted) {
+        String switching, String picker, String hint, String title, String room, boolean sizeFixed, String holding,
+        String shapes, String said, String hidden, String crowded, String line, int letters, String lettering,
+        String effect, String effects, long painted) {
     }
 
     /** How many of the designer's textures are made and not yet let go: none once every designer has closed. */
@@ -222,7 +225,8 @@ public final class DesignerScreen extends Screen {
             editor.tool().name().toLowerCase(Locale.ROOT), editor.design().tubes().size(), editor.design().pointCount(),
             editor.drawing().size(), editor.selected(), points, Palette.hex(editor.color()), showing.hex.getValue(),
             editor.thickness().name().toLowerCase(Locale.ROOT),
-            editor.design().backing().name().toLowerCase(Locale.ROOT), picker == null ? ""
+            editor.design().backing().name().toLowerCase(Locale.ROOT),
+            editor.design().switching().name().toLowerCase(Locale.ROOT), picker == null ? ""
                 : picker.left() + "," + picker.top() + "," + picker.cell(), showing.hintReport(),
             showing.titleReport(), showing.roomReport(), showing.sizeFixed,
             editor.shape().name().toLowerCase(Locale.ROOT),
@@ -291,6 +295,8 @@ public final class DesignerScreen extends Screen {
         boardButton = addRenderableWidget(button(boardLabel(), this::toggleBoard, PAD, y + PAD, side));
         effectButton = addRenderableWidget(button(effectLabel(), this::nextEffect, PAD, y + PAD + BUTTON_HEIGHT + GAP,
             side));
+        switchingButton = addRenderableWidget(button(switchingLabel(), this::nextSwitching, PAD,
+            y + PAD + 2 * (BUTTON_HEIGHT + GAP), side));
         int paletteLeft = width - PAD - PALETTE;
         int hexTop = top + paletteRows() * (SWATCH + GAP) + PAD;
         hex = addRenderableWidget(new EditBox(font, paletteLeft, hexTop, PALETTE, 16, label("hex")));
@@ -433,12 +439,18 @@ public final class DesignerScreen extends Screen {
             label(Tool.DRAW.name()), label(Tool.EDIT.name())));
         Arrays.stream(Thickness.values()).map(thickness -> label(thickness.name())).forEach(labels::add);
         Arrays.stream(Effect.values()).map(effect -> label("effect." + effect.name())).forEach(labels::add);
+        Arrays.stream(Switching.values()).map(switching -> label("switching." + switching.name())).forEach(labels::add);
         return Math.max(SIDE, labels.stream().mapToInt(font::width).max().orElse(0) + LABEL_ROOM);
     }
 
     // The effect of the next tube, and of the selected one while editing, which the effect button shows.
     private Component effectLabel() {
         return label("effect." + gestures.editor().effect().name());
+    }
+
+    // How the design answers redstone, which the switching button shows.
+    private Component switchingLabel() {
+        return label("switching." + gestures.editor().design().switching().name());
     }
 
     private static int paletteRows() {
@@ -528,6 +540,12 @@ public final class DesignerScreen extends Screen {
     private void nextEffect() {
         Effect[] effects = Effect.values();
         edit(gestures.editor().animated(effects[(gestures.editor().effect().ordinal() + 1) % effects.length]));
+    }
+
+    // The next way of answering redstone in turn, after the last the first again.
+    private void nextSwitching() {
+        Switching[] all = Switching.values();
+        edit(gestures.editor().switched(all[(gestures.editor().design().switching().ordinal() + 1) % all.length]));
     }
 
     private void toggleBoard() {
@@ -630,6 +648,7 @@ public final class DesignerScreen extends Screen {
         sizeButton.setMessage(sizeLabel());
         boardButton.setMessage(boardLabel());
         effectButton.setMessage(effectLabel());
+        switchingButton.setMessage(switchingLabel());
         if (!hex.isFocused() && !Palette.hex(editor.color()).equalsIgnoreCase(hex.getValue())) {
             hex.setValue(Palette.hex(editor.color()));
         }

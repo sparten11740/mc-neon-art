@@ -5,6 +5,7 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.lettering.rules.Lettering;
@@ -289,6 +290,11 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         return changed(design().withBacking(backing), selected);
     }
 
+    /** The design answering redstone another way, undone as any change is. */
+    public Editor switched(Switching switching) {
+        return changed(design().withSwitching(switching), selected);
+    }
+
     /** The design at another size, keeping the tubes that still fit; nothing at a size past the limits. */
     public Editor resized(int width, int height) {
         if (!Limits.sizeFits(width, height)) {
@@ -297,9 +303,9 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         return changed(design().resized(width, height), NONE);
     }
 
-    /** Every tube taken away, the size and backing kept. */
+    /** Every tube taken away, the size, backing and switching kept. */
     public Editor cleared() {
-        return changed(Design.blank(design().width(), design().height()).withBacking(design().backing()), NONE);
+        return changed(design().withTubes(List.of()), NONE);
     }
 
     /** The design before the last change, a tube being drawn dropped. */

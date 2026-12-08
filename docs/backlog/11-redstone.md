@@ -1,6 +1,6 @@
 # F11 Redstone
 
-Milestone: M3 · Status: todo · Depends on: F03
+Milestone: M3 · Status: done · Depends on: F03
 
 ## Why
 

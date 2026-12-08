@@ -93,6 +93,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("hex", "the hex field's text")
             .field("thickness", "thin, regular or bold, of the next tube")
             .field("backing", "none or board")
+            .field("switching", "how the design answers redstone: always_on, on_while_powered or off_while_powered")
             .field("picker", "the size picker's top left and cell, x,y,cell, while it is open")
             .field("hint", "the tool's hint: rows,widest,top")
             .field("title", "the title's span and the room between the buttons: left,right,from,to, the span 0,0 "
@@ -200,7 +201,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("tool", report.tool()).put("tubes", report.tubes()).put("points", report.points())
             .put("drawing", report.drawing()).put("selected", report.selected()).put("shape", report.selectedPoints())
             .put("color", report.color()).put("hex", report.hex()).put("thickness", report.thickness())
-            .put("backing", report.backing()).put("picker", report.picker()).put("hint", report.hint())
+            .put("backing", report.backing()).put("switching", report.switching()).put("picker", report.picker())
+            .put("hint", report.hint())
             .put("title", report.title()).put("room", report.room()).put("fixed", report.sizeFixed())
             .put("holding", report.holding())
             .put("shapes", report.shapes()).put("said", report.said()).put("hidden", report.hidden())

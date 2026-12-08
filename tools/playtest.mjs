@@ -1791,14 +1791,18 @@ const DAY_BAR = {
   width: 2, height: 1, backing: "none", tubes: [{ points: [[4, 8], [28, 8]], closed: false, color: PINK }],
 };
 const NIGHT_BAR = { ...DAY_BAR, switching: "off_while_powered" };
+// The designer's switching button's labels, in turn.
+const SWITCHING_LABELS = ["Always on", "On while powered", "Off while powered"];
 
 // A night sign (off while powered) hung on a white wall beside a daylight sensor, an always-on bar beside it out of
 // the sensor's reach, across a day (F11): at noon, the sensor powered, the night sign is switched off, its cells (on
 // the server) and this client agreeing, its tube dull glass beside the other's (at most 0.6 as bright, read on the
 // tubes' axis), and it casts no light; at midnight it is on again, lit as the other is (at least 0.8 as bright, as
 // Luminel on 1.21.1 draws one of two like bars brighter than the other, whichever switched), and casts its lights
-// again. The lights are told only with a light renderer, which casts them. Each time read 60 ticks after it
-// is set, as a daylight sensor looks at the sky once a second; screenshotted at both.
+// again. The lights are told only with a light renderer, which casts them. Each time read 60 ticks after it is set,
+// as a daylight sensor looks at the sky once a second; screenshotted at both. In the designer, the switching button
+// steps from always on through on while powered to off while powered, which Done saves into the sign in hand;
+// screenshotted.
 function checkRedstone(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 192;
@@ -1812,6 +1816,7 @@ function checkRedstone(node) {
   const midnight = nightSignAt(node, x, y, row, "midnight");
   must(node, "camera reset");
   send(node, "?server time set noon");
+  const set = switchingSet(node, x, y, row + 10);
   const told = (at) => `server ${at.server ? "on" : "off"}, client ${at.night.on ? "on" : "off"}, `
     + `${Math.round(at.lumas.night)} luma against ${Math.round(at.lumas.day)}, lights "${at.night.lights}" against `
     + `"${at.day.lights}"`;
@@ -1825,6 +1830,35 @@ function checkRedstone(node) {
     && (!casts || midnight.night.lights !== ""),
     `at midnight it is switched on, lit as an always-on sign is${casts ? ", casting its lights again" : ""}`,
     told(midnight));
+  expect(set.labels === "Always on > On while powered > Off while powered" && set.designer === "off_while_powered"
+    && set.saved === "off_while_powered", "the designer's switching button steps through its settings, saved by Done",
+  `${set.labels || "not open"}; the designer holds ${set.designer}, the sign in hand ${set.saved}`);
+}
+
+/**
+ * A blank sign's designer opened from x y row: its switching button pressed twice, a bar drawn and the design saved
+ * with Done; the labels the button showed, and the switching the designer and then the sign in hand held.
+ */
+function switchingSet(node, x, y, row) {
+  send(node, "?server clear @p");
+  must(node, `server give @p ${SIGN} 1; wait 5t; select 0`);
+  if (openDesigner(node, x, y, row).open !== true) {
+    return { labels: "", designer: "", saved: "" };
+  }
+  const label = () => (must(node, "screen").rows ?? []).filter((each) => each.kind === "button")
+    .map((each) => each.label).find((text) => SWITCHING_LABELS.includes(text)) ?? "none";
+  const labels = [label()];
+  clickButtons(node, labels[0]);
+  labels.push(label());
+  clickButtons(node, labels[1]);
+  labels.push(label());
+  clickPixels(node, [[4, 8], [28, 8]]);
+  must(node, "key press enter; wait 3t");
+  const report = designer(node);
+  screenshot(node, "redstone-designer");
+  clickButtons(node, "Done");
+  must(node, "wait 10t");
+  return { labels: labels.join(" > "), designer: report.switching, saved: held(node).switching };
 }
 
 /**
