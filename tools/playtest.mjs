@@ -495,7 +495,9 @@ const leans = (region, channel) => region[channel] - (["r", "g", "b"].filter((ot
 // own warm game light, which the signs' light stands in for, never would; so does the floor in front of each, the
 // arrow's though no tube runs through the cell it is anchored in. Each sign's halo gives way to its light, which shows
 // whole: both signs drawn with their glow left out of the frame's pass, and at most a tenth of their halos written over
-// the light (neonart:halos, from Neon Art's Blockpilot integration). Screenshotted from the front and along the wall.
+// the light (neonart:halos, from Neon Art's Blockpilot integration). The light holds while the game's ticks are frozen
+// (/tick freeze), though the signs stop ticking, and once 20 are stepped: the floor by the heart as pink, within a
+// tenth of its brightness. Screenshotted from the front, frozen, and along the wall.
 function checkSignLit(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 72;
@@ -512,6 +514,12 @@ function checkSignLit(node) {
   const seen = must(node, `pixels pinkWall=${wall(x - 4.5)} blueWall=${wall(x + 5.5)} pinkFloor=${floor(x - 3)} `
     + `blueFloor=${floor(x + 4)} r=0.15`);
   const halos = must(node, "neonart:halos");
+  must(node, "server tick freeze; wait 60t");
+  const frozen = must(node, `pixels pinkFloor=${floor(x - 3)} r=0.15`).pinkFloor;
+  screenshot(node, "sign-lit-frozen");
+  must(node, "server tick step 20; wait 40t");
+  const stepped = must(node, `pixels pinkFloor=${floor(x - 3)} r=0.15`).pinkFloor;
+  must(node, "server tick unfreeze; wait 5t");
   must(node, `camera at ${x + 8.5},${y + 1.5},${row + 4} look ${x - 2},${y + 1},${row + 1}; wait 20t`);
   screenshot(node, "sign-lit-along");
   must(node, "camera reset; server time set noon");
@@ -526,6 +534,10 @@ function checkSignLit(node) {
     "each sign's halo gives way to its light, which shows whole",
     `${halos.drawn} signs drawn with their halos over the light, ${halos.written} of their ${halos.whole} quads `
       + `written, ${halos.crowded} crowded`);
+  const holds = (later) => leans(later, "r") >= LIT_LEANS
+    && Math.abs(later.luma - seen.pinkFloor.luma) <= seen.pinkFloor.luma / 10;
+  expect(holds(frozen) && holds(stepped), "the signs' light holds while the game's ticks are frozen, and stepped",
+    `floor by the heart ${rgb(seen.pinkFloor)}, ${rgb(frozen)} frozen 60 ticks, ${rgb(stepped)} once 20 stepped`);
 }
 
 // With Luminel, a sign of eight lights, four to each of its two cells, lights a white alcove as a sign of one light to
