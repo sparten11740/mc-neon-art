@@ -105,13 +105,16 @@ class GesturesTest {
     }
 
     @Test
-    void escapeIsTakenOnlyWhileATubeIsDrawnAndDeleteTakesTheSelectedTube() {
+    void escapeIsTakenOnlyWhileATubeIsDrawnAndDeleteTakesTheSelectedTubeWhileEditing() {
         Gestures gestures = new Gestures(Editor.of(Design.blank(2, 1)));
         gestures.press(4, 4, Button.LEFT, false, REACH, 0);
         assertTrue(gestures.key(Key.ESCAPE), "the tube dropped");
         assertFalse(gestures.editor().isDrawing());
         assertFalse(gestures.key(Key.ESCAPE), "nothing to drop: the screen closes");
         Gestures one = drawn(4, 4, 28, 4);
+        one.key(Key.DELETE);
+        assertEquals(1, one.editor().design().tubes().size(), "drawing, the unshown selection is kept");
+        editing(one);
         assertTrue(one.key(Key.DELETE));
         assertTrue(one.editor().design().tubes().isEmpty());
         assertTrue(one.key(Key.UNDO));

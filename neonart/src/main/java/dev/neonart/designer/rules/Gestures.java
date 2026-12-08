@@ -9,7 +9,8 @@ import java.util.Optional;
  * the same. Drawing, a click lays a point, snapped (finely with Shift), a right click finishes the tube. Editing, a
  * click on a point selects its tube and starts dragging it, a second click on it soon after switches it between smooth
  * and sharp, and a click elsewhere selects the tube nearest, or none. Enter finishes a tube, Escape drops one, Delete
- * takes the selected tube away, and undo and redo step through the history. Double clicks are told here, by the time
+ * takes the selected tube away while editing (drawing, the selection is not shown), and undo and redo step through the
+ * history. Double clicks are told here, by the time
  * between presses, as not every version's screen tells them.
  */
 public final class Gestures {
@@ -30,7 +31,7 @@ public final class Gestures {
         FINISH,
         /** Escape: drops the tube being drawn. */
         ESCAPE,
-        /** Delete or Backspace: takes the selected tube away. */
+        /** Delete or Backspace: editing, takes the selected tube away. */
         DELETE,
         /** Ctrl+Z. */
         UNDO,
@@ -121,7 +122,7 @@ public final class Gestures {
         editor = switch (key) {
             case FINISH -> editor.finished();
             case ESCAPE -> editor.dropped();
-            case DELETE -> editor.isDrawing() ? editor : editor.deleted();
+            case DELETE -> editor.tool() == Tool.EDIT ? editor.deleted() : editor;
             case UNDO -> editor.undone();
             case REDO -> editor.redone();
         };
