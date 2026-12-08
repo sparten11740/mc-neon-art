@@ -51,7 +51,9 @@ val blockpilotApiVersion = parent!!.property("blockpilot_api_version").toString(
 if (file("$mavenLocalRepository/dev/blockpilot/blockpilot-api/$blockpilotApiVersion").isDirectory) {
     repositories {
         mavenLocal {
-            content { includeGroup("dev.blockpilot") }
+            // The API alone: Blockpilot's own jar for the runs comes from its releases (blockpilot.gradle.kts), so a
+            // stale one in the local repository is never taken.
+            content { includeModule("dev.blockpilot", "blockpilot-api") }
         }
     }
     dependencies { add("compileOnly", "dev.blockpilot:blockpilot-api:$blockpilotApiVersion") }
