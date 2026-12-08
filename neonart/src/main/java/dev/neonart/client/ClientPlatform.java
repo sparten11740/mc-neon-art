@@ -8,11 +8,14 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 /*import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;*/
 
 /**
- * What Neon Art's client half asks of the loader it runs on, as {@link dev.neonart.Platform} is for the rest: giving
- * the game how its block entities are drawn. Each loader's client half (in {@code dev.neonart.platform}) is one and
- * hands itself to {@link NeonArtClient#init} on a client only.
+ * What Neon Art's client half asks of the loader it runs on, as {@link dev.neonart.Platform} is for the rest: which
+ * mods are loaded beside it, and giving the game how its block entities are drawn. Each loader's client half (in
+ * {@code dev.neonart.platform}) is one and hands itself to {@link NeonArtClient#init} on a client only.
  */
 public interface ClientPlatform {
+    /** Whether a mod is loaded, by its id: an integration's, say, entered only then. */
+    boolean isModLoaded(String modId);
+
     /**
      * Draws a block entity type's block entities by the renderer a provider makes, once the game takes renderers: from
      * 1.21.9, as the renderer's own state taken from the block entity each frame.
