@@ -1,0 +1,133 @@
+package dev.neonart.lettering.rules;
+
+import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Limits;
+import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Tube;
+import dev.neonart.lettering.rules.TubeFont.Glyph;
+import dev.neonart.shapes.rules.Strokes;
+import dev.neonart.shapes.rules.Strokes.Key;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * A line of text set in the {@link TubeFont} at a height, as tubes on a design's grid: its capitals so many pixels
+ * high, the line's top left at a place, each glyph's key points scaled from the font's grid and snapped to the pixels,
+ * the glyphs spaced by their widths. A line is set whole or not at all: one reaching past the grid, or past a design's
+ * limits, is refused.
+ */
+public final class Lettering {
+    /** The heights a line is set at, in pixels: from 4 to a whole block and on to the most a sign is high. */
+    public static final List<Integer> HEIGHTS = List.of(4, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96);
+
+    private Lettering() {
+    }
+
+    /** What setting a line on a design comes to. */
+    public enum Fit {
+        /** The line is set. */
+        SET,
+        /** Nothing to set: no line typed, only spaces, or strokes too small for the pixels. */
+        EMPTY,
+        /** The line reaches past the design's grid. */
+        OFF_GRID,
+        /** The design has no room left for the line's tubes or points. */
+        PAST_LIMITS
+    }
+
+    /** The box a line's key points reach, in pixels on the grid: its left, bottom, right and top. */
+    public record Bounds(int left, int bottom, int right, int top) {
+    }
+
+    /** A line laid out: each glyph with its left, in pixels; the pixels a grid step takes; the baseline. */
+    private record Laid(List<Glyph> glyphs, List<Double> lefts, double scale, int baseline) {
+        // A glyph's key point's place, x and y, snapped: off the grid where the line reaches past it.
+        int[] at(int glyph, Key key) {
+            return new int[] {(int) Math.round(lefts.get(glyph) + key.x() * scale),
+                (int) Math.round(baseline + key.y() * scale)};
+        }
+
+        Point place(int glyph, Key key) {
+            int[] at = at(glyph, key);
+            return new Point(at[0], at[1], key.sharp());
+        }
+    }
+
+    private static Laid laid(String line, int height, int x, int y) {
+        double scale = (double) height / TubeFont.CAP;
+        List<Glyph> glyphs = TubeFont.glyphs(line);
+        List<Double> lefts = new ArrayList<>();
+        double left = x;
+        for (Glyph glyph : glyphs) {
+            lefts.add(left);
+            left += (glyph.width() + TubeFont.GAP) * scale;
+        }
+        return new Laid(glyphs, lefts, scale, y - height);
+    }
+
+    /**
+     * The box a line set at a height, its top left at x,y, reaches with its key points: none for a line with none, as
+     * a blank one. It may reach off the grid, below or left of it, for a line that would.
+     */
+    public static Optional<Bounds> bounds(String line, int height, int x, int y) {
+        List<int[]> keys = keys(laid(line, height, x, y));
+        if (keys.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new Bounds(keys.stream().mapToInt(at -> at[0]).min().orElseThrow(),
+            keys.stream().mapToInt(at -> at[1]).min().orElseThrow(), keys.stream().mapToInt(at -> at[0]).max()
+            .orElseThrow(), keys.stream().mapToInt(at -> at[1]).max().orElseThrow()));
+    }
+
+    // Every key point of a line laid out, placed, as x and y.
+    private static List<int[]> keys(Laid laid) {
+        List<int[]> keys = new ArrayList<>();
+        for (int i = 0; i < laid.glyphs().size(); i++) {
+            int glyph = i;
+            laid.glyphs().get(i).strokes().stream().flatMap(stroke -> stroke.keys().stream())
+                .map(key -> laid.at(glyph, key)).forEach(keys::add);
+        }
+        return keys;
+    }
+
+    /** What setting a line at a height, its top left at x,y, on a design comes to. */
+    public static Fit fit(Design design, String line, int height, int x, int y) {
+        Optional<Bounds> box = bounds(line, height, x, y);
+        if (box.isPresent() && !within(box.get(), design)) {
+            return Fit.OFF_GRID;
+        }
+        List<Tube> tubes = box.isEmpty() ? List.of() : tubes(laid(line, height, x, y), 0, Thickness.REGULAR);
+        if (tubes.isEmpty()) {
+            return Fit.EMPTY;
+        }
+        int points = design.pointCount() + tubes.stream().mapToInt(tube -> tube.points().size()).sum();
+        return design.tubes().size() + tubes.size() > Limits.MAX_TUBES || points > Limits.MAX_POINTS ? Fit.PAST_LIMITS
+            : Fit.SET;
+    }
+
+    /**
+     * The tubes a line makes set at a height, its top left at x,y, on a design, in a look: none unless it fits there,
+     * as {@link #fit} tells.
+     */
+    public static List<Tube> set(Design design, String line, int height, int x, int y, int color, Thickness thickness) {
+        return fit(design, line, height, x, y) == Fit.SET ? tubes(laid(line, height, x, y), color, thickness)
+            : List.of();
+    }
+
+    private static boolean within(Bounds box, Design design) {
+        return box.left() >= 0 && box.bottom() >= 0 && box.right() <= design.pixelsAcross()
+            && box.top() <= design.pixelsUp();
+    }
+
+    private static List<Tube> tubes(Laid laid, int color, Thickness thickness) {
+        List<Tube> tubes = new ArrayList<>();
+        for (int i = 0; i < laid.glyphs().size(); i++) {
+            int glyph = i;
+            tubes.addAll(Strokes.placed(laid.glyphs().get(i).strokes(), key -> laid.place(glyph, key), color,
+                thickness));
+        }
+        return tubes;
+    }
+}

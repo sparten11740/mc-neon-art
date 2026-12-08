@@ -1,0 +1,77 @@
+package dev.neonart.lettering.rules;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Limits;
+import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Tube;
+import dev.neonart.lettering.rules.Lettering.Bounds;
+import dev.neonart.lettering.rules.Lettering.Fit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+/**
+ * A line set in the Tube style: its top left where it was put, its capitals the height asked for, its glyphs spaced by
+ * their widths, in the look given; refused whole where it reaches past the grid or the design's limits, and nothing set
+ * for a blank line.
+ */
+class LetteringTest {
+    private static final int PINK = 0xFF2D95;
+    private static final Design WIDE = Design.blank(3, 1);
+
+    @Test
+    void aLineLandsWithItsTopLeftWherePutAtItsHeight() {
+        assertEquals(Optional.of(new Bounds(4, 2, 4 + 8 + 3 + 8, 14)), Lettering.bounds("LL", 12, 4, 14),
+            "two Ls twelve high, eight across each and three apart, from 4,14 down");
+        assertEquals(Optional.of(new Bounds(0, 0, 4, 6)), Lettering.bounds("L", 6, 0, 6), "half the size, half high");
+        assertEquals(Optional.of(new Bounds(10, 0, 18, 12)), Lettering.bounds(" L", 12, 3, 12),
+            "a space first, seven across with its gap");
+        assertEquals(Optional.empty(), Lettering.bounds("  ", 12, 0, 12));
+    }
+
+    @Test
+    void aLinesGlyphsAreSpacedByTheirWidths() {
+        int wide = Lettering.bounds("MI", 12, 0, 12).orElseThrow().right();
+        int narrow = Lettering.bounds("II", 12, 0, 12).orElseThrow().right();
+        assertEquals(10 + 3 + 0, wide, "an M ten across, then an I");
+        assertEquals(0 + 3 + 0, narrow, "an I takes no width but its gap");
+    }
+
+    @Test
+    void aLineIsSetAsTubesInTheLookOneOrAFewForEachGlyph() {
+        List<Tube> open = Lettering.set(WIDE, "open", 12, 2, 14, PINK, Thickness.BOLD);
+        assertEquals(1 + 1 + 2 + 1, open.size(), "O, P, E's two and N");
+        assertTrue(open.stream().allMatch(tube -> tube.color() == PINK && tube.thickness() == Thickness.BOLD));
+        assertEquals(List.of(Point.sharp(35, 2), Point.sharp(35, 14), Point.sharp(43, 2), Point.sharp(43, 14)),
+            open.get(4).points(), "the N's four corners, three past the E's eight");
+        assertTrue(open.get(0).closed(), "the O a loop");
+    }
+
+    @Test
+    void aLineReachingPastTheGridIsRefusedWhole() {
+        assertEquals(Fit.SET, Lettering.fit(WIDE, "BAR", 12, 0, 12));
+        assertEquals(Fit.OFF_GRID, Lettering.fit(WIDE, "BAR", 12, 0, 11), "its foot below the grid");
+        assertEquals(Fit.OFF_GRID, Lettering.fit(WIDE, "OPEN BAR", 12, 0, 12), "past the right edge");
+        assertEquals(Fit.SET, Lettering.fit(WIDE, "BAR", 16, 0, 16), "as tall as the design");
+        assertEquals(Fit.OFF_GRID, Lettering.fit(WIDE, "BAR", 20, 0, 20), "taller than the design");
+        assertEquals(List.of(), Lettering.set(WIDE, "OPEN BAR", 12, 0, 12, PINK, Thickness.REGULAR));
+    }
+
+    @Test
+    void aBlankLineSetsNothingAndALinePastTheLimitsIsRefused() {
+        assertEquals(Fit.EMPTY, Lettering.fit(WIDE, "", 12, 0, 12));
+        assertEquals(Fit.EMPTY, Lettering.fit(WIDE, "   ", 12, 0, 12));
+        List<Tube> tubes = new ArrayList<>();
+        for (int tube = 0; tube < Limits.MAX_TUBES - 1; tube++) {
+            tubes.add(Tube.open(PINK, List.of(Point.sharp(0, 0), Point.sharp(4, 4))));
+        }
+        Design full = WIDE.withTubes(tubes);
+        assertEquals(Fit.SET, Lettering.fit(full, "I", 12, 0, 12), "one tube more, the last there is room for");
+        assertEquals(Fit.PAST_LIMITS, Lettering.fit(full, "II", 12, 0, 12));
+    }
+}
