@@ -86,6 +86,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("hint", "the tool's hint: rows,widest,top")
             .field("title", "the title's span and the room between the buttons: left,right,from,to, the span 0,0 "
                 + "where it is left out")
+            .field("room", "the grid's room between the columns, under the top row and over the hint: "
+                + "left,top,right,bottom")
             .field("fixed", "whether the design's size is fixed, as a placed sign's is")
             .field("holding", "the shape in hand, as the shape tool places it")
             .field("shapes", "the shapes panel's top left and cell, x,y,cell, while it is open")
@@ -151,7 +153,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("drawing", report.drawing()).put("selected", report.selected()).put("shape", report.selectedPoints())
             .put("color", report.color()).put("hex", report.hex()).put("thickness", report.thickness())
             .put("backing", report.backing()).put("picker", report.picker()).put("hint", report.hint())
-            .put("title", report.title()).put("fixed", report.sizeFixed()).put("holding", report.holding())
+            .put("title", report.title()).put("room", report.room()).put("fixed", report.sizeFixed())
+            .put("holding", report.holding())
             .put("shapes", report.shapes()).put("said", report.said()).put("hidden", report.hidden())
             .put("crowded", report.crowded())
             .put("line", report.line()).put("letters", report.letters()).put("lettering", report.lettering())

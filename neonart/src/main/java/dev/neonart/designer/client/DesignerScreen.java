@@ -195,9 +195,9 @@ public final class DesignerScreen extends Screen {
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
         int selected, String selectedPoints, String color, String hex, String thickness, String backing,
-        String picker, String hint, String title, boolean sizeFixed, String holding, String shapes, String said,
-        String hidden, String crowded, String line, int letters, String lettering, String effect, String effects,
-        long painted) {
+        String picker, String hint, String title, String room, boolean sizeFixed, String holding, String shapes,
+        String said, String hidden, String crowded, String line, int letters, String lettering, String effect,
+        String effects, long painted) {
     }
 
     /** How many of the designer's textures are made and not yet let go: none once every designer has closed. */
@@ -224,7 +224,8 @@ public final class DesignerScreen extends Screen {
             editor.thickness().name().toLowerCase(Locale.ROOT),
             editor.design().backing().name().toLowerCase(Locale.ROOT), picker == null ? ""
                 : picker.left() + "," + picker.top() + "," + picker.cell(), showing.hintReport(),
-            showing.titleReport(), showing.sizeFixed, editor.shape().name().toLowerCase(Locale.ROOT),
+            showing.titleReport(), showing.roomReport(), showing.sizeFixed,
+            editor.shape().name().toLowerCase(Locale.ROOT),
             showing.shapesShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.cell()).orElse(""),
             showing.hintSaid, showing.hiddenReport(), showing.crowdedReport(), editor.line().text(),
             editor.line().height(),
@@ -399,6 +400,11 @@ public final class DesignerScreen extends Screen {
             && widget.getX() < box[2] && box[0] < widget.getX() + widget.getWidth() && widget.getY() < box[3]
             && box[1] < widget.getY() + widget.getHeight())
             .map(child -> ((AbstractWidget) child).getMessage().getString()).toList();
+    }
+
+    // The grid's room, as left, top, right, bottom, for the play tests.
+    private String roomReport() {
+        return Arrays.stream(room()).mapToObj(String::valueOf).collect(Collectors.joining(","));
     }
 
     // The title's span and the room for it, for the play tests.

@@ -764,11 +764,12 @@ function gridFits(report) {
   const [across, up] = report.pixels.split(",").map(Number);
   const [width] = report.screen.split(",").map(Number);
   const [paletteLeft] = report.palette.split(",").map(Number);
-  const [, widest, hintTop] = report.hint.split(",").map(Number);
+  const [, widest] = report.hint.split(",").map(Number);
+  const [roomLeft, roomTop, roomRight, roomBottom] = report.room.split(",").map(Number);
   const [titleLeft, titleRight, from, to] = report.title.split(",").map(Number);
   const titled = titleRight === 0 || titleLeft >= from && titleRight <= to;
-  return report.scale >= 1 && left >= 70 && top >= 0 && left + across * report.scale <= paletteLeft
-    && top + up * report.scale <= hintTop && paletteLeft < width && widest <= width - 12 && titled;
+  return report.scale >= 1 && left >= roomLeft && top >= roomTop && left + across * report.scale <= roomRight
+    && top + up * report.scale <= roomBottom && paletteLeft < width && widest <= width - 12 && titled;
 }
 
 // The designer's other tools, played. A blank sign used on a wall opens it too; the size picker, the buttons it lies
