@@ -59,20 +59,27 @@ public final class SignDetail<L> {
     private long cappedAt = -SETTLE;
 
     /**
-     * A sign's detail, at its most: signs side by side take first holds a check or more apart, 40 to 70 ticks, so they
-     * do not probe in step.
+     * A sign's detail at its most, settled as if made long since, for the tests: signs side by side take first holds a
+     * check or more apart, 40 to 70 ticks, so they do not probe in step.
      */
-    public SignDetail(Group<L> group, Tubes<L> tubes, int firstHold) {
-        this(group, tubes, firstHold, MOST);
+    SignDetail(Group<L> group, Tubes<L> tubes, int firstHold) {
+        this(group, tubes, firstHold, MOST, -SETTLE);
     }
 
-    /** A sign's detail starting at fewer stretches, 4 under a cap of fewer than 64 lights, its first hold as above. */
-    public SignDetail(Group<L> group, Tubes<L> tubes, int firstHold, int stretches) {
+    /**
+     * A sign's detail made at a client tick, at so many stretches, 8, or 4 under a cap of fewer than 64 lights, its
+     * first hold as above: it changes nothing for 30 ticks, and probes up only once its first hold is over.
+     */
+    public SignDetail(Group<L> group, Tubes<L> tubes, int firstHold, int stretches, long now) {
+        if (Integer.bitCount(stretches) != 1 || stretches > MOST) {
+            throw new IllegalArgumentException("a sign's lights are 8, 4, 2 or 1, not " + stretches);
+        }
         this.group = group;
         this.tubes = tubes;
         this.firstHold = firstHold;
         hold = firstHold;
         keys = Arrays.copyOf(keys, stretches);
+        changedAt = now;
     }
 
     /**

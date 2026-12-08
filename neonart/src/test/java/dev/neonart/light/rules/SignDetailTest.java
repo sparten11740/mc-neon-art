@@ -2,6 +2,7 @@ package dev.neonart.light.rules;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
@@ -180,16 +181,33 @@ class SignDetailTest {
         assertTrue(far.stretches() > 4, "it probes once nothing nearer is capped");
     }
 
-    /** Under a low cap a sign starts at four lights, keyed apart, and a quiet hold probes it up to eight. */
+    /**
+     * Under a low cap a sign starts at four lights, keyed apart, and holds there for its first hold from the tick it
+     * was made, however long the client has run, before a quiet hold probes it up to eight.
+     */
     @Test
     void aSignStartsAtFourWhereTheCapIsLow() {
         StandIn group = new StandIn();
+        long made = 10_000;
         SignDetail<String> sign = new SignDetail<>(group, (stretches, stretch) -> stretches + "/" + stretch,
-            FIRST_HOLD, 4);
+            FIRST_HOLD, 4, made);
         sign.tick();
         assertEquals(Map.of(0, "4/0", 1, "4/1", 2, "4/2", 3, "4/3"), group.set);
-        sign.check(FIRST_HOLD, true);
+        sign.check(made + 10, true);
+        sign.check(made + FIRST_HOLD - 10, true);
+        assertEquals(4, sign.stretches(), "held for its first hold");
+        sign.check(made + FIRST_HOLD, true);
         assertArrayEquals(new int[] {0, 8, 1, 9, 2, 10, 3, 11}, sign.keys(), "each half under a key of its own");
+    }
+
+    /** A sign's lights are 8, 4, 2 or 1: any other count is refused. */
+    @Test
+    void onlyHalvingsOfEightAreTaken() {
+        StandIn group = new StandIn();
+        for (int stretches : new int[] {0, 3, 16}) {
+            assertThrows(IllegalArgumentException.class, () -> new SignDetail<>(group, (each, stretch) -> "lit",
+                FIRST_HOLD, stretches, 0), stretches + " lights");
+        }
     }
 
     /** A sign given its first hold back probes after that hold, however long its hold had grown. */

@@ -438,7 +438,7 @@ public final class SignLights {
     private static SignDetail<Placed> detail(SignBlockEntity sign) {
         Lamps lamps = new Lamps(sign);
         int stretches = renderer.maxLights() < FEW_LIGHTS ? SignDetail.MOST / 2 : SignDetail.MOST;
-        return new SignDetail<>(lamps, lamps, firstHold(sign.getBlockPos()), stretches);
+        return new SignDetail<>(lamps, lamps, firstHold(sign.getBlockPos()), stretches, clientTicks);
     }
 
     /**
