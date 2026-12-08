@@ -14,13 +14,16 @@ import java.util.stream.IntStream;
  * stand in for their blocks' light ({@code standInShare} in Luminel's): the lights crossing a lit cell share its light
  * by length, so together they light as that cell's own light does, not each as strongly. A light lying in several
  * cells takes its smallest share among them, so no cell's lights add up to more than its light; a light alone in all
- * its cells takes it whole. The cells a light lies in are those it passes within, each shrunk by a sixty-fourth of a
- * block, as Luminel counts the blocks a light stands in for: a light only touching a cell, or lying along its edge, is
- * in neither (which {@link LightFit} keeps its lights off). Cells giving off no light are passed over.
+ * its cells takes it whole. The cells a light stands in for are counted as Luminel counts the blocks of a light
+ * standing in: those it passes within a sixty-fourth of a block of, so a light along the edge between two cells counts
+ * in both, its ends drawn in by twice that first, so one ending on a cell's edge skips the cell past it. Cells giving
+ * off no light are passed over.
  */
 public final class StandInShares {
-    /** How far inside a cell a light must pass to lie in it, in pixels: a sixty-fourth of a block, as Luminel's. */
-    public static final double IN_CELL = Limits.PIXELS / 64.0;
+    // How near a cell a light must pass to count in it, in pixels: a sixty-fourth of a block, as Luminel's.
+    private static final double TOUCH = Limits.PIXELS / 64.0;
+    // How far each end of a light is drawn in before its cells are found, in pixels, as Luminel's.
+    private static final double END_INSET = 2 * TOUCH;
 
     private StandInShares() {
     }
@@ -47,10 +50,17 @@ public final class StandInShares {
         }
     }
 
-    /** Whether a light lies in a cell: passes within it shrunk by {@link #IN_CELL}, its edges included. */
+    /**
+     * Whether a light counts in a cell: passes within {@link #TOUCH} of it, its ends drawn in by {@link #END_INSET}
+     * each, or both to its middle where it is shorter than that.
+     */
     static boolean crosses(Segment light, Cell cell) {
-        return SignCells.crosses(light.x1(), light.y1(), light.x2(), light.y2(), cell.col() * Limits.PIXELS + IN_CELL,
-            cell.row() * Limits.PIXELS + IN_CELL, (cell.col() + 1) * Limits.PIXELS - IN_CELL,
-            (cell.row() + 1) * Limits.PIXELS - IN_CELL);
+        double length = light.length();
+        double in = length > 2 * END_INSET ? END_INSET / length : 0.5;
+        double dx = (light.x2() - light.x1()) * in;
+        double dy = (light.y2() - light.y1()) * in;
+        return SignCells.crosses(light.x1() + dx, light.y1() + dy, light.x2() - dx, light.y2() - dy,
+            cell.col() * Limits.PIXELS - TOUCH, cell.row() * Limits.PIXELS - TOUCH,
+            (cell.col() + 1) * Limits.PIXELS + TOUCH, (cell.row() + 1) * Limits.PIXELS + TOUCH);
     }
 }

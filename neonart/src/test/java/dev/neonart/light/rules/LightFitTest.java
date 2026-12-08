@@ -19,22 +19,6 @@ class LightFitTest {
     private static final int PINK = 0xFF2D95;
     private static final int BLUE = 0x2D6BFF;
 
-    /** A tube along the edge between a sign's rows lights the lower row, standing in for its light whole. */
-    @Test
-    void aLightAlongACellsEdgeIsMovedOffItTowardTheMiddle() {
-        Segment middle = LightFit.fit(Design.blank(1, 2).withTube(Tube.open(PINK, List.of(Point.sharp(2, 16),
-            Point.sharp(14, 16))))).get(0);
-        assertEquals(15.5, middle.y1(), 1e-4, "half a pixel down, into the lower row");
-        assertEquals(15.5, middle.y2(), 1e-4);
-        assertEquals(1, middle.share(), 1e-6, "alone in that row");
-        Segment bottom = LightFit.fit(Design.blank(1, 2).withTube(Tube.open(PINK, List.of(Point.sharp(2, 0),
-            Point.sharp(14, 0))))).get(0);
-        assertEquals(0.5, bottom.y1(), 1e-4, "up off the sign's lower edge");
-        Segment side = LightFit.fit(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(32, 2),
-            Point.sharp(32, 14))))).get(0);
-        assertEquals(31.5, side.x1(), 1e-4, "left off the sign's right edge");
-    }
-
     @Test
     void aStraightTubeIsOneLight() {
         List<Segment> lights = LightFit.fit(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),

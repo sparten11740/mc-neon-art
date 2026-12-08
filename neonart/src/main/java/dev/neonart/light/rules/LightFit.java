@@ -29,8 +29,6 @@ public final class LightFit {
     private static final double BESIDE = 4;
     // How nearly two pieces run the same way to be merged: the cosine of 20 degrees.
     private static final double SAME_WAY = Math.cos(Math.toRadians(20));
-    // How far a light lying along a cell's edge is moved off it, in pixels: twice as far as a cell's light needs.
-    private static final double OFF_EDGE = 2 * StandInShares.IN_CELL;
 
     /**
      * A light along the sign from one end to the other, in pixels, in a color as RGB, its rank among its color's, and
@@ -74,42 +72,10 @@ public final class LightFit {
         List<Segment> kept = new ArrayList<>();
         for (Piece piece : pieces.subList(0, Math.min(most, pieces.size()))) {
             int rank = (int) kept.stream().filter(segment -> segment.color() == piece.color()).count();
-            kept.add(offEdges(new Segment((float) piece.x1(), (float) piece.y1(), (float) piece.x2(),
-                (float) piece.y2(), piece.color(), rank, 1), design));
+            kept.add(new Segment((float) piece.x1(), (float) piece.y1(), (float) piece.x2(), (float) piece.y2(),
+                piece.color(), rank, 1));
         }
         return StandInShares.shared(design, kept);
-    }
-
-    /**
-     * A light lying along a cell's edge, across or up, which a light renderer counts in neither cell beside it ({@link
-     * StandInShares}), moved half a pixel off the edge toward the sign's middle, so it stands in for the cells on that
-     * side; any other light as it is.
-     */
-    static Segment offEdges(Segment light, Design design) {
-        boolean across = onEdge(light.y1(), light.y2());
-        boolean up = onEdge(light.x1(), light.x2());
-        float y1 = across ? offEdge(light.y1(), design.height()) : light.y1();
-        float y2 = across ? offEdge(light.y2(), design.height()) : light.y2();
-        float x1 = up ? offEdge(light.x1(), design.width()) : light.x1();
-        float x2 = up ? offEdge(light.x2(), design.width()) : light.x2();
-        return new Segment(x1, y1, x2, y2, light.color(), light.rank(), light.share());
-    }
-
-    // Whether a light's two ends, along one axis, both lie on the same cell edge, as near as a cell's light counts it.
-    private static boolean onEdge(float one, float other) {
-        double edge = nearestEdge(one);
-        return Math.abs(one - edge) <= StandInShares.IN_CELL && Math.abs(other - edge) <= StandInShares.IN_CELL;
-    }
-
-    // Half a pixel off the cell edge nearest a place, toward the middle of a sign so many cells long; down, or left,
-    // from an edge at the middle.
-    private static float offEdge(float at, int cells) {
-        double edge = nearestEdge(at);
-        return (float) (edge + (edge < cells * Limits.PIXELS / 2.0 ? OFF_EDGE : -OFF_EDGE));
-    }
-
-    private static double nearestEdge(double at) {
-        return Math.round(at / Limits.PIXELS) * (double) Limits.PIXELS;
     }
 
     /** A straight piece being fitted, in a color, with its length and the way it runs worked out once. */

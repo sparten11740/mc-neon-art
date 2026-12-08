@@ -16,8 +16,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Each light's share of its cells' game light: whole where it lies alone, by length among the lights crossing a cell,
- * its smallest share where it lies in several; never a cell's lights adding up to more than its light. A light ending
- * on a cell's edge does not count the cell past it, and one lying along an edge counts neither, as Luminel counts them.
+ * its smallest share where it lies in several; never a cell's lights adding up to more than its light. As Luminel
+ * counts a light's blocks: one ending on a cell's edge does not count the cell past it, one lying along an edge counts
+ * both cells, and one passing within a quarter pixel of a cell counts it.
  */
 class StandInSharesTest {
     private static final int PINK = 0xFF2D95;
@@ -58,10 +59,22 @@ class StandInSharesTest {
     }
 
     @Test
-    void aLightAlongAnEdgeLiesInNeitherCell() {
+    void aLightAlongAnEdgeCountsInBothCells() {
         List<Segment> lights = shared(1, 2, light(PINK, 2, 16, 14, 16), light(BLUE, 4, 24, 8, 24));
-        assertEquals(1, lights.get(0).share(), 1e-6, "in no cell, so sharing none");
-        assertEquals(1, lights.get(1).share(), 1e-6, "alone in its cell");
+        assertEquals(0.75, lights.get(0).share(), 1e-6, "along the edge, so in the blue's cell too");
+        assertEquals(0.25, lights.get(1).share(), 1e-6);
+    }
+
+    @Test
+    void aLightPassingWithinAQuarterPixelOfACellCountsInIt() {
+        Design design = Design.blank(1, 2).withTubes(List.of(Tube.open(PINK, List.of(Point.sharp(2, 15),
+            Point.sharp(14, 15))), Tube.open(BLUE, List.of(Point.sharp(4, 24), Point.sharp(8, 24)))));
+        List<Segment> near = StandInShares.shared(design, List.of(new Segment(2, 15.8F, 14, 15.8F, PINK, 0, 1),
+            light(BLUE, 4, 24, 8, 24)));
+        assertEquals(0.75, near.get(0).share(), 1e-6, "0.2 pixels short of the upper cell: in it");
+        List<Segment> far = StandInShares.shared(design, List.of(new Segment(2, 15.7F, 14, 15.7F, PINK, 0, 1),
+            light(BLUE, 4, 24, 8, 24)));
+        assertEquals(1, far.get(0).share(), 1e-6, "0.3 pixels short: not");
     }
 
     @Test
