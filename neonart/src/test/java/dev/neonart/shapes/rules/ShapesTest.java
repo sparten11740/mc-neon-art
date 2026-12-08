@@ -1,0 +1,147 @@
+package dev.neonart.shapes.rules;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.Limits;
+import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Tube;
+import dev.neonart.shapes.rules.Shapes.Box;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The ready shapes: each written within its own grid and filling it, at most 8 tubes within a design's limits; each
+ * fills a box edge to edge, the largest a sign has and one block, keeping every stroke; frames are closed loops; a
+ * shape takes the look given, is mirrored by a drag leftward and, only where it follows the drag, turned over by one
+ * upward; a stroke snapped to too few points is left out, symmetric shapes stay symmetric once snapped, and Shift's
+ * box keeps a shape's proportions within the grid.
+ */
+class ShapesTest {
+    private static final int PINK = 0xFF2D95;
+    // The largest box a sign has: eight blocks across and six up, the drag from the top left to the bottom right.
+    private static final Box LARGEST = new Box(0, 96, 128, 0);
+
+    @Test
+    void everyShapeIsWrittenWithinItsOwnGridAndFillsIt() {
+        for (Shape shape : Shape.values()) {
+            List<Shape.Key> keys = shape.strokes().stream().flatMap(stroke -> stroke.keys().stream()).toList();
+            assertTrue(shape.strokes().size() <= 8, shape + " of " + shape.strokes().size() + " strokes");
+            assertEquals(0, keys.stream().mapToInt(Shape.Key::x).min().orElseThrow(), shape + "'s left");
+            assertEquals(0, keys.stream().mapToInt(Shape.Key::y).min().orElseThrow(), shape + "'s bottom");
+            assertTrue(shape.width() > 0 && shape.height() > 0, shape + " of no breadth");
+        }
+    }
+
+    @Test
+    void everyShapeFillsTheLargestBoxEdgeToEdgeWithinTheLimits() {
+        for (Shape shape : Shape.values()) {
+            List<Tube> tubes = Shapes.filled(shape, LARGEST, PINK, Thickness.BOLD);
+            List<Point> points = tubes.stream().flatMap(tube -> tube.points().stream()).toList();
+            assertEquals(shape.strokes().size(), tubes.size(), shape + " lost a stroke");
+            assertEquals(0, points.stream().mapToInt(Point::x).min().orElseThrow(), shape + "'s left");
+            assertEquals(128, points.stream().mapToInt(Point::x).max().orElseThrow(), shape + "'s right");
+            assertEquals(0, points.stream().mapToInt(Point::y).min().orElseThrow(), shape + "'s bottom");
+            assertEquals(96, points.stream().mapToInt(Point::y).max().orElseThrow(), shape + "'s top");
+            assertTrue(points.size() <= Limits.MAX_POINTS, shape + " of " + points.size() + " points");
+            assertTrue(tubes.stream().allMatch(tube -> tube.fitsWithin(128, 96)), shape + " past the grid");
+        }
+    }
+
+    @Test
+    void everyShapeKeepsEveryStrokeInOneBlockAtItsOwnProportions() {
+        for (Shape shape : Shape.values()) {
+            Box box = Shapes.proportioned(shape, 0, 16, 16, 0, 16, 16);
+            assertEquals(shape.strokes().size(), Shapes.filled(shape, box, PINK, Thickness.REGULAR).size(),
+                shape + " lost a stroke in " + box);
+        }
+    }
+
+    @Test
+    void framesAreClosedLoops() {
+        for (Shape shape : Shape.values()) {
+            if (shape.category() == Shape.Category.FRAMES) {
+                assertTrue(Shapes.filled(shape, LARGEST, PINK, Thickness.REGULAR).stream().allMatch(Tube::closed),
+                    shape + " is open");
+            }
+        }
+    }
+
+    @Test
+    void aShapeTakesTheLookGiven() {
+        for (Tube tube : Shapes.filled(Shape.SKULL, LARGEST, PINK, Thickness.THIN)) {
+            assertEquals(PINK, tube.color());
+            assertEquals(Thickness.THIN, tube.thickness());
+            assertEquals(Effect.STEADY, tube.effect());
+        }
+    }
+
+    @Test
+    void aShapeDraggedLeftwardIsMirrored() {
+        List<Tube> right = Shapes.filled(Shape.ARROW, new Box(0, 10, 16, 0), PINK, Thickness.REGULAR);
+        List<Tube> left = Shapes.filled(Shape.ARROW, new Box(16, 10, 0, 0), PINK, Thickness.REGULAR);
+        for (int tube = 0; tube < right.size(); tube++) {
+            List<Point> points = right.get(tube).points();
+            for (int point = 0; point < points.size(); point++) {
+                assertEquals(16 - points.get(point).x(), left.get(tube).points().get(point).x());
+                assertEquals(points.get(point).y(), left.get(tube).points().get(point).y());
+            }
+        }
+        assertEquals(0, left.get(1).points().get(1).x(), "the arrow points left, its head's tip at the left");
+    }
+
+    @Test
+    void onlyALineTurnsOverForADragUpward() {
+        List<Point> down = Shapes.filled(Shape.STRAIGHT_LINE, new Box(0, 16, 16, 0), PINK, Thickness.REGULAR).get(0)
+            .points();
+        List<Point> up = Shapes.filled(Shape.STRAIGHT_LINE, new Box(0, 0, 16, 16), PINK, Thickness.REGULAR).get(0)
+            .points();
+        assertEquals(List.of(Point.sharp(0, 16), Point.sharp(16, 0)), down, "from the top left down");
+        assertEquals(List.of(Point.sharp(0, 0), Point.sharp(16, 16)), up, "from the bottom left up");
+        assertEquals(Shapes.filled(Shape.HEART, new Box(0, 16, 16, 0), PINK, Thickness.REGULAR),
+            Shapes.filled(Shape.HEART, new Box(0, 0, 16, 16), PINK, Thickness.REGULAR), "a heart stands upright");
+    }
+
+    @Test
+    void aStrokeSnappedToTooFewPointsIsLeftOut() {
+        assertEquals(List.of(), Shapes.filled(Shape.RECTANGLE, new Box(4, 16, 4, 0), PINK, Thickness.REGULAR),
+            "a rectangle of no width");
+        assertEquals(List.of(Point.sharp(4, 16), Point.sharp(4, 0)),
+            Shapes.filled(Shape.STRAIGHT_LINE, new Box(4, 16, 4, 0), PINK, Thickness.REGULAR).get(0).points(),
+            "a line of no width, upright");
+        assertEquals(2, Shapes.filled(Shape.SMILEY, new Box(0, 2, 32, 0), PINK, Thickness.REGULAR).size(),
+            "a smiley too low for its eyes keeps its face and smile");
+    }
+
+    /** Even boxes only: in an odd one a point at the shape's middle falls between pixels, and no snapping helps. */
+    @Test
+    void symmetricShapesStaySymmetricOnceSnapped() {
+        for (Shape shape : List.of(Shape.CIRCLE, Shape.HEART)) {
+            for (int side : new int[] {8, 12, 16, 20}) {
+                assertEquals(placesOf(shape, side, false), placesOf(shape, side, true), shape + " " + side + " across");
+            }
+        }
+    }
+
+    // The places of a shape's first stroke's points in a square box so many pixels across, or their mirror images.
+    private static Set<List<Integer>> placesOf(Shape shape, int side, boolean mirrored) {
+        return Shapes.filled(shape, new Box(0, side, side, 0), PINK, Thickness.REGULAR).get(0).points().stream()
+            .map(point -> List.of(mirrored ? side - point.x() : point.x(), point.y())).collect(Collectors.toSet());
+    }
+
+    @Test
+    void shiftsBoxKeepsTheShapesProportionsWithinTheGrid() {
+        assertEquals(new Box(0, 0, 12, 12), Shapes.proportioned(Shape.HEART, 0, 0, 12, 4, 128, 96),
+            "as wide as the drag went across");
+        assertEquals(new Box(64, 48, 36, 20), Shapes.proportioned(Shape.HEART, 64, 48, 60, 20, 128, 96),
+            "as tall as it went down, leftward");
+        assertEquals(new Box(0, 0, 30, 10), Shapes.proportioned(Shape.BANNER, 0, 0, 30, 4, 128, 96),
+            "a banner three times as wide as high");
+        assertEquals(new Box(120, 0, 128, 8), Shapes.proportioned(Shape.HEART, 120, 0, 128, 40, 128, 96),
+            "no wider than the grid's room");
+    }
+}
