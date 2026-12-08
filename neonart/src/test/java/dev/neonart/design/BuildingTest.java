@@ -1,0 +1,84 @@
+package dev.neonart.design;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+
+import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Tube;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Executor;
+import org.junit.jupiter.api.Test;
+
+/** Work done for a design off the thread asking: what was done before kept until it lands, none done twice. */
+class BuildingTest {
+    private static final Design BAR = Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8),
+        Point.sharp(28, 8))));
+    private static final Design OTHER = Design.blank(1, 1);
+
+    /** An executor that runs what it is given only when told to, as a background worker gets to it. */
+    private static final class Later implements Executor {
+        private final List<Runnable> waiting = new ArrayList<>();
+
+        @Override
+        public void execute(Runnable task) {
+            waiting.add(task);
+        }
+
+        void runAll() {
+            List<Runnable> now = List.copyOf(waiting);
+            waiting.clear();
+            now.forEach(Runnable::run);
+        }
+    }
+
+    @Test
+    void nothingIsThereUntilTheWorkLands() {
+        Later later = new Later();
+        Building<String> building = Building.of(null, BAR, design -> "bar", later, "test");
+        assertNull(building.latest(), "nothing done yet");
+        later.runAll();
+        assertEquals("bar", building.latest());
+    }
+
+    @Test
+    void whatWasDoneBeforeIsKeptUntilTheNewWorkLands() {
+        Later later = new Later();
+        Building<String> first = Building.of(null, BAR, design -> "bar", later, "test");
+        later.runAll();
+        Building<String> next = Building.of(first, OTHER, design -> "other", later, "test");
+        assertEquals("bar", next.latest(), "the bar's until the other lands");
+        later.runAll();
+        assertEquals("other", next.latest());
+    }
+
+    /** The same design, or an equal one sent again, keeps the work in hand: begun once, held for the design now. */
+    @Test
+    void anEqualDesignKeepsTheWorkInHand() {
+        Later later = new Later();
+        int[] begun = {0};
+        Building<String> first = Building.of(null, BAR, design -> "bar" + ++begun[0], later, "test");
+        assertSame(first, Building.of(first, BAR, design -> "again", later, "test"));
+        Design sentAgain = Design.blank(2, 1).withTubes(BAR.tubes());
+        Building<String> kept = Building.of(first, sentAgain, design -> "again", later, "test");
+        later.runAll();
+        assertSame(sentAgain, kept.design(), "held for the design sent now");
+        assertSame(first.work(), kept.work());
+        assertEquals("bar1", kept.latest());
+        assertEquals(1, begun[0], "begun once");
+    }
+
+    @Test
+    void workThatFailsLeavesWhatWasDoneBefore() {
+        Later later = new Later();
+        Building<String> first = Building.of(null, BAR, design -> "bar", later, "test");
+        later.runAll();
+        Building<String> failing = Building.of(first, OTHER, design -> {
+            throw new IllegalStateException("on purpose");
+        }, later, "test");
+        later.runAll();
+        assertEquals("bar", failing.latest());
+    }
+}

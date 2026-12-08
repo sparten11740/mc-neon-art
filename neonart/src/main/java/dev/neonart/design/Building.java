@@ -1,0 +1,48 @@
+package dev.neonart.design;
+
+import dev.neonart.NeonArt;
+import dev.neonart.design.rules.Design;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.function.Function;
+import javax.annotation.Nullable;
+
+/**
+ * Work done for a sign's design off the thread that asks for it, as its mesh is built or its lights fitted: the design
+ * it was asked for, the work in hand, and what was done for the design before, used until the work lands. Asked again
+ * for the same design, or an equal one sent again as a chunk's update carries it, it keeps the work in hand.
+ *
+ * @param <T> what the work makes of the design
+ */
+public record Building<T>(Design design, CompletableFuture<T> work, @Nullable T before) {
+    /**
+     * The work for a design: the work in hand where it was asked for that design or an equal one; otherwise begun on
+     * an executor, what was done last kept until it lands. Work that fails is logged as what could not be done and
+     * lands as nothing, what was done before kept.
+     */
+    public static <T> Building<T> of(@Nullable Building<T> was, Design design, Function<Design, T> work,
+        Executor executor, String what) {
+        if (was != null && was.design() == design) {
+            return was;
+        }
+        if (was != null && was.design().equals(design)) {
+            return new Building<>(design, was.work(), was.before());
+        }
+        CompletableFuture<T> working = CompletableFuture.supplyAsync(() -> work.apply(design), executor)
+            .exceptionally(failure -> failed(what, failure));
+        return new Building<>(design, working, was == null ? null : was.latest());
+    }
+
+    @Nullable
+    private static <T> T failed(String what, Throwable failure) {
+        NeonArt.LOG.error("Could not {}", what, failure);
+        return null;
+    }
+
+    /** What was done last: for the design asked for once it lands, for the one before until then; null for neither. */
+    @Nullable
+    public T latest() {
+        T done = work.getNow(null);
+        return done != null ? done : before;
+    }
+}
