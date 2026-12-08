@@ -227,10 +227,14 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
 
     /**
      * Works out afresh whether a hung sign is switched on ({@link #switchedOn}), and sets each of its loaded cells so,
-     * sent to the clients, no neighbor told: nothing beside a cell hangs on whether it is on. Nothing for an anchor
-     * that holds no design yet, as a structure's does before its data loads.
+     * sent to the clients with no neighbor's neighborChanged called, as a redstone lamp sets itself: nothing beside a
+     * cell hangs on whether it is on. Nothing for an anchor not loaded, so no chunk is loaded for it, or one that holds
+     * no design yet, as a structure's does before its data loads.
      */
     public static void repower(Level level, BlockPos anchor) {
+        if (!level.isLoaded(anchor)) {
+            return;
+        }
         BlockState there = level.getBlockState(anchor);
         if (!(there.getBlock() instanceof SignBlock) || !isAnchor(there)
             || !(level.getBlockEntity(anchor) instanceof SignBlockEntity sign) || sign.design() == null) {
