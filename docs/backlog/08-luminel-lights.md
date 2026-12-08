@@ -21,7 +21,7 @@ pack Luminel leaves alone, or past Luminel's cap, the sign keeps its own glow (F
 - [x] Lights lie along the tubes' axis, face out of the wall, stand in for the sign's game light (10) and reach as far.
   Each stands in for its share (`standInShare`, `StandInShares`): the lights crossing a lit cell share its light by
   length, a light in several cells taking its smallest share, so no cell is lit more than once over. Cells counted as
-  Luminel counts blocks (shrunk by 1/64), a light along a cell's edge moved off it so it stands in for one.
+  Luminel counts a stand-in's blocks (grown by 1/64, ends drawn in by 2/64): a light along an edge stands in for both.
 - [x] Lights kept by the sign's own keys: one group per sign (`groupFor(sign, level)`), each light by its color and
   rank, so editing one color's tubes leaves the others' lights steady.
 - [x] Set every client tick from the block entity (a client ticker, only once a light renderer is installed), never
@@ -59,3 +59,4 @@ Open:
     its color; each halo giving way to its light (`neonart:halos`, Neon Art's Blockpilot command); the light held
     through `/tick freeze` and a step.
   - `sign-shared`: a sign of eight lights reading as one of a light to each cell, beside it, in front, round a corner.
+  - `sign-edge`: a tube along a sign's middle line standing in for both rows (Luminel's `/luminel status` count).
