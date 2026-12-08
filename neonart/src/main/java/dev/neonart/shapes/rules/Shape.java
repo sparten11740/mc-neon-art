@@ -1,13 +1,13 @@
 package dev.neonart.shapes.rules;
 
-import java.util.Arrays;
+import dev.neonart.shapes.rules.Strokes.Stroke;
 import java.util.List;
 
 /**
  * The designer's ready shapes (F06), each a few tubes drawn on a little grid of its own, x across and y up as a
  * design's are, from 0 to its {@link #width} and {@link #height}: its strokes, each a run of key points, sharp corners
- * or smooth bends, open or closed into a loop, which {@link Shapes} scales into a box. Written as text: a stroke is "c"
- * (closed) or "o" (open) and its points, "x,y" each, a smooth one marked "~"; strokes are parted by " / ".
+ * or smooth bends, open or closed into a loop, written as {@link Strokes} are, which {@link Shapes} scales into a
+ * box.
  */
 public enum Shape {
     RECTANGLE(Category.FRAMES, "c 0,0 16,0 16,16 0,16"),
@@ -88,17 +88,6 @@ public enum Shape {
         BOTH
     }
 
-    /** A key point on a shape's grid: a sharp corner or a smooth bend. */
-    public record Key(int x, int y, boolean sharp) {
-    }
-
-    /** A run of a shape's key points, open, or closed into a loop. */
-    public record Stroke(List<Key> keys, boolean closed) {
-        public Stroke {
-            keys = List.copyOf(keys);
-        }
-    }
-
     private final Category category;
     private final Facing facing;
     private final List<Stroke> strokes;
@@ -112,9 +101,9 @@ public enum Shape {
     Shape(Category category, Facing facing, String strokes) {
         this.category = category;
         this.facing = facing;
-        this.strokes = parsed(strokes);
-        this.width = this.strokes.stream().flatMap(stroke -> stroke.keys().stream()).mapToInt(Key::x).max().orElse(0);
-        this.height = this.strokes.stream().flatMap(stroke -> stroke.keys().stream()).mapToInt(Key::y).max().orElse(0);
+        this.strokes = Strokes.parsed(strokes);
+        this.width = Strokes.right(this.strokes);
+        this.height = Strokes.top(this.strokes);
     }
 
     /** The panel's group the shape is shown in. */
@@ -140,27 +129,5 @@ public enum Shape {
     /** How far up the shape's own grid runs: its topmost key point's y. */
     public int height() {
         return height;
-    }
-
-    // A shape's strokes, read from its text.
-    private static List<Stroke> parsed(String text) {
-        return Arrays.stream(text.split(" / ")).map(Shape::stroke).toList();
-    }
-
-    private static Stroke stroke(String text) {
-        String[] words = text.trim().split(" +");
-        if (!words[0].equals("c") && !words[0].equals("o")) {
-            throw new IllegalArgumentException("a stroke neither closed (c) nor open (o): " + text);
-        }
-        return new Stroke(Arrays.stream(words).skip(1).map(Shape::key).toList(), words[0].equals("c"));
-    }
-
-    private static Key key(String word) {
-        boolean smooth = word.endsWith("~");
-        String[] xy = (smooth ? word.substring(0, word.length() - 1) : word).split(",");
-        if (xy.length != 2) {
-            throw new IllegalArgumentException("a key point not x,y: " + word);
-        }
-        return new Key(Integer.parseInt(xy[0]), Integer.parseInt(xy[1]), !smooth);
     }
 }

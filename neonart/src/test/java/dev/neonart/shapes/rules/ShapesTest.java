@@ -29,10 +29,10 @@ class ShapesTest {
     @Test
     void everyShapeIsWrittenWithinItsOwnGridAndFillsIt() {
         for (Shape shape : Shape.values()) {
-            List<Shape.Key> keys = shape.strokes().stream().flatMap(stroke -> stroke.keys().stream()).toList();
+            List<Strokes.Key> keys = shape.strokes().stream().flatMap(stroke -> stroke.keys().stream()).toList();
             assertTrue(shape.strokes().size() <= 8, shape + " of " + shape.strokes().size() + " strokes");
-            assertEquals(0, keys.stream().mapToInt(Shape.Key::x).min().orElseThrow(), shape + "'s left");
-            assertEquals(0, keys.stream().mapToInt(Shape.Key::y).min().orElseThrow(), shape + "'s bottom");
+            assertEquals(0, keys.stream().mapToInt(Strokes.Key::x).min().orElseThrow(), shape + "'s left");
+            assertEquals(0, keys.stream().mapToInt(Strokes.Key::y).min().orElseThrow(), shape + "'s bottom");
             assertTrue(shape.width() > 0 && shape.height() > 0, shape + " of no breadth");
         }
     }

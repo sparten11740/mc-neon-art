@@ -1,19 +1,16 @@
 package dev.neonart.shapes.rules;
 
-import dev.neonart.design.rules.Effect;
-import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.shapes.rules.Shape.Facing;
-import java.util.ArrayList;
+import dev.neonart.shapes.rules.Strokes.Key;
 import java.util.List;
 
 /**
  * Shapes filling boxes on a design's grid, as tubes in a look: each key point scaled from the shape's own grid into
  * the box and snapped to the grid's pixels, then mirrored or turned over as the shape follows the drag
- * ({@link Shape#facing}). A stroke the snapping leaves too few points for a tube, as one in a box too small for it,
- * is left out.
+ * ({@link Shape#facing}), as {@link Strokes#placed} makes them: a stroke in a box too small for it is left out.
  */
 public final class Shapes {
     private Shapes() {
@@ -44,15 +41,7 @@ public final class Shapes {
 
     /** The tubes a shape makes filling a box, in a color and thickness, steady: one for each stroke left in. */
     public static List<Tube> filled(Shape shape, Box box, int color, Thickness thickness) {
-        List<Tube> tubes = new ArrayList<>();
-        for (Shape.Stroke stroke : shape.strokes()) {
-            List<Point> points = Tube.withoutRepeats(stroke.keys().stream().map(key -> placed(shape, box, key))
-                .toList(), stroke.closed());
-            if (points.size() >= (stroke.closed() ? Limits.MIN_LOOP_POINTS : Limits.MIN_TUBE_POINTS)) {
-                tubes.add(new Tube(points, stroke.closed(), color, thickness, Effect.STEADY));
-            }
-        }
-        return List.copyOf(tubes);
+        return Strokes.placed(shape.strokes(), key -> placed(shape, box, key), color, thickness);
     }
 
     /**
@@ -86,7 +75,7 @@ public final class Shapes {
     }
 
     // A key point's place in the box: scaled, snapped, then mirrored or turned over as the drag went.
-    private static Point placed(Shape shape, Box box, Shape.Key key) {
+    private static Point placed(Shape shape, Box box, Key key) {
         int x = scaled(key.x(), shape.width(), box.left(), box.right());
         int y = scaled(key.y(), shape.height(), box.bottom(), box.top());
         boolean mirrored = shape.facing() != Facing.UPRIGHT && box.toX() < box.fromX();
