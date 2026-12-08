@@ -81,9 +81,9 @@ public abstract class SignItem extends Item {
 
     /**
      * Used on a block, a sign with a design hangs on the face clicked, or says over the hotbar why it may not; a blank
-     * sign does nothing yet. Both sides check, so the hand swings only where the sign hangs; only the server places,
-     * and tells of it as placing a block does, once for the whole sign at its anchor: to advancements asking for a
-     * block placed, and to sculk sensors and wardens hearing it.
+     * sign passes the use on to {@code use}, which opens the designer. Both sides check, so the hand swings only where
+     * the sign hangs; only the server places, and tells of it as placing a block does, once for the whole sign at its
+     * anchor: to advancements asking for a block placed, and to sculk sensors and wardens hearing it.
      */
     @Override
     public InteractionResult useOn(UseOnContext context) {
