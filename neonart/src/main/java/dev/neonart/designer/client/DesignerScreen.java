@@ -382,7 +382,8 @@ public final class DesignerScreen extends Screen {
     // Everything said of the library in the hint, of the widest name it shows, for the room it may take.
     private static Stream<Component> libraryHints() {
         String name = "W".repeat(DesignLibrary.LONGEST_NAME);
-        return Stream.of("saved", "not_saved", "no_name", "no_library", "deleted", "not_deleted", "example_kept",
+        return Stream.of("saved", "replace", "replaced", "not_saved", "no_name", "no_library", "deleted", "not_deleted",
+            "example_kept",
             "empty", "hint.example", "hint.saved", "hint.asking", "opened", "wrong_size")
             .map(said -> LibraryPanel.said(said, name, 8, 6, 8, 6));
     }

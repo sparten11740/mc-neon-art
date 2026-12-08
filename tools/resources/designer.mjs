@@ -59,6 +59,8 @@ export function designerResources(out) {
     [`${key}.save`]: "Save",
     [`${key}.open`]: "Open",
     [`${key}.library.saved`]: "Saved as %s",
+    [`${key}.library.replace`]: "%s is saved already: Save again to replace it",
+    [`${key}.library.replaced`]: "Replaced %s",
     [`${key}.library.not_saved`]: "Couldn't save %s; the log says why",
     [`${key}.library.no_name`]: "Type a name to save the design under",
     [`${key}.library.no_library`]: "There's nowhere to save designs",

@@ -2049,6 +2049,14 @@ function saveAndList(node, folder) {
   if (!kept) {
     return;
   }
+  must(node, "key press enter; wait 3t");
+  const resaved = designer(node);
+  must(node, "key press enter; wait 3t");
+  const replaced = designer(node);
+  expect(resaved.said === "Playtest Loop is saved already: Save again to replace it"
+    && replaced.said === "Replaced Playtest Loop" && existsSync(file),
+    "a save under a saved design's name asks first, and a second replaces it",
+    `first: "${resaved.said}"; second: "${replaced.said}"`);
   const copies = Array.from({ length: 12 }, (_, i) => `Playtest Copy ${String(i + 1).padStart(2, "0")}`);
   copies.forEach((name) => copyFileSync(file, join(folder, `${name}.json`)));
   writeFileSync(join(folder, "broken.json"), "{ not a design");

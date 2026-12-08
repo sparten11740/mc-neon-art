@@ -20,9 +20,10 @@ import net.minecraft.network.chat.Component;
  * The designer's library (docs/backlog/12-saved-designs.md): the designs kept in the player's library, shown over the
  * grid as a panel of their pictures ({@link LibraryPicker}, painted by {@link LibraryIcons}), each named under its
  * picture, the examples that come with the mod first. A click opens one in the designer; a right click on a saved one
- * asks, over the hint, and a second on the same one deletes it. Saving keeps the design open under a typed name. The
- * library is read afresh as the panel opens and after each save or delete. Without a library, as before the client
- * has set one, it lists only the examples and saves nothing.
+ * asks, over the hint, and a second on the same one deletes it. Saving keeps the design open under a typed name; under
+ * a saved design's name, the first Save asks and a second replaces it. The library is read afresh as the panel opens
+ * and after each save or delete. Without a library, as before the client has set one, it lists only the examples and
+ * saves nothing.
  */
 final class LibraryPanel {
     private static final String KEY = NeonArt.MOD_ID + ".designer.library.";
@@ -55,6 +56,9 @@ final class LibraryPanel {
     // The saved design a right click asks to delete, by name; null while none is asked.
     @Nullable
     private String asking;
+    // The saved design a Save asked to replace, by name; null while none is asked.
+    @Nullable
+    private String replacing;
 
     LibraryPanel(@Nullable DesignLibrary library, List<Entry> examples) {
         this.library = library;
@@ -128,7 +132,10 @@ final class LibraryPanel {
         }
     }
 
-    /** Saves a design under a typed name; what to say of it. */
+    /**
+     * Saves a design under a typed name; what to say of it. Where a saved design has that name, case aside, the first
+     * Save asks, and a second, until one under another name, replaces it.
+     */
     Component save(String typed, Design design) {
         if (library == null) {
             return Component.translatable(KEY + "no_library");
@@ -137,9 +144,15 @@ final class LibraryPanel {
             return Component.translatable(KEY + "no_name");
         }
         try {
+            Optional<String> kept = library.savedAs(typed);
+            if (kept.isPresent() && !kept.get().equals(replacing)) {
+                replacing = kept.get();
+                return said("replace", kept.get());
+            }
+            replacing = null;
             String name = library.save(typed, design);
             read();
-            return said("saved", name);
+            return said(kept.isPresent() ? "replaced" : "saved", name);
         } catch (IOException e) {
             NeonArt.LOG.warn("Couldn't save the design as {}: {}", typed, e.toString());
             return said("not_saved", typed);

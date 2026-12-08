@@ -102,6 +102,15 @@ public final class DesignLibrary {
         return nameOf(target);
     }
 
+    /** The name of the saved design a save under a typed name would replace, case aside; none for a new name. */
+    public Optional<String> savedAs(String typed) throws IOException {
+        Optional<String> name = cleaned(typed);
+        if (name.isEmpty()) {
+            return Optional.empty();
+        }
+        return fileOf(name.get()).map(DesignLibrary::nameOf);
+    }
+
     /** Deletes the design of a name, case aside; nothing where there is none. */
     public void delete(String name) throws IOException {
         Optional<Path> file = fileOf(name);

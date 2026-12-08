@@ -63,6 +63,8 @@
   "neonart.designer.library.not_deleted": "Couldn't delete %s; the log says why",
   "neonart.designer.library.not_saved": "Couldn't save %s; the log says why",
   "neonart.designer.library.opened": "Opened %s",
+  "neonart.designer.library.replace": "%s is saved already: Save again to replace it",
+  "neonart.designer.library.replaced": "Replaced %s",
   "neonart.designer.library.saved": "Saved as %s",
   "neonart.designer.library.wrong_size": "%s is %s × %s blocks, and this sign is %s × %s",
   "neonart.designer.name": "Name",
