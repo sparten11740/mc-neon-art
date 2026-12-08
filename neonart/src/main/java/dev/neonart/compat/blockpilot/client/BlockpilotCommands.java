@@ -11,6 +11,7 @@ import dev.neonart.designer.client.DesignerScreen;
 import dev.neonart.designer.rules.Palette;
 import dev.neonart.light.client.SignHalos;
 import dev.neonart.sign.Signs;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -39,6 +40,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("designer", (context, args) -> designer())
             .help("where the open designer's grid and palette lie, GUI-scaled, and what its editor holds")
             .field("open", "whether the designer is open")
+            .field("textures", "the designer's textures made and not yet let go: none once it has closed")
+            .field("screen", "the screen's size, width,height")
             .field("grid", "the grid's top left corner, x,y")
             .field("scale", "the units a pixel of the design takes")
             .field("pixels", "the design's size in pixels, across,up; pixels count up from its bottom left")
@@ -49,29 +52,38 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("points", "the design's points")
             .field("drawing", "the points of the tube being drawn")
             .field("selected", "the tube selected, -1 for none")
+            .field("shape", "the selected tube's points, x,y each, ~ after a smooth one")
             .field("color", "the color of the next tube, as hex")
-            .field("backing", "none or board"));
+            .field("hex", "the hex field's text")
+            .field("thickness", "thin, regular or bold, of the next tube")
+            .field("backing", "none or board")
+            .field("picker", "the size picker's top left and cell, x,y,cell, while it is open"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("held", (context, args) -> held())
             .help("the design the Neon Sign in the main hand carries")
             .field("sign", "whether a Neon Sign is in the main hand")
             .field("size", "its design's size in blocks, width x height; blank for none")
             .field("tubes", "its design's tubes")
             .field("points", "its design's points")
-            .field("colors", "its tubes' colors, as hex, in order"));
+            .field("colors", "its tubes' colors, as hex, in order")
+            .field("backing", "none or board"));
     }
 
     private static Result designer() {
         Optional<DesignerScreen.Report> open = DesignerScreen.report();
+        int textures = DesignerScreen.liveTextures();
         if (open.isEmpty()) {
-            return Result.ok(new Fields().put("open", false));
+            return Result.ok(new Fields().put("open", false).put("textures", textures));
         }
         DesignerScreen.Report report = open.get();
-        return Result.ok(new Fields().put("open", true).put("grid", report.gridLeft() + "," + report.gridTop())
+        return Result.ok(new Fields().put("open", true).put("textures", textures)
+            .put("screen", report.screenWidth() + "," + report.screenHeight())
+            .put("grid", report.gridLeft() + "," + report.gridTop())
             .put("scale", report.scale()).put("pixels", report.pixelsAcross() + "," + report.pixelsUp())
             .put("palette", report.paletteLeft() + "," + report.paletteTop()).put("step", report.swatchStep())
             .put("tool", report.tool()).put("tubes", report.tubes()).put("points", report.points())
-            .put("drawing", report.drawing()).put("selected", report.selected()).put("color", report.color())
-            .put("backing", report.backing()));
+            .put("drawing", report.drawing()).put("selected", report.selected()).put("shape", report.selectedPoints())
+            .put("color", report.color()).put("hex", report.hex()).put("thickness", report.thickness())
+            .put("backing", report.backing()).put("picker", report.picker()));
     }
 
     private static Result held() {
@@ -83,7 +95,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         }
         String colors = design.tubes().stream().map(tube -> Palette.hex(tube.color())).collect(Collectors.joining(","));
         return Result.ok(new Fields().put("sign", true).put("size", design.width() + "x" + design.height())
-            .put("tubes", design.tubes().size()).put("points", design.pointCount()).put("colors", colors));
+            .put("tubes", design.tubes().size()).put("points", design.pointCount()).put("colors", colors)
+            .put("backing", design.backing().name().toLowerCase(Locale.ROOT)));
     }
 
     private static Result halos() {

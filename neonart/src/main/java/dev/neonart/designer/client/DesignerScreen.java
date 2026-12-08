@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -111,14 +112,21 @@ public final class DesignerScreen extends Screen {
     }
 
     /**
-     * What a play test reads of the designer open now, the screen's units GUI-scaled: the grid's top left corner and
-     * the units a pixel takes, the design's size in pixels, the first swatch's top left and the step to the next, the
-     * tool, the design's tubes and points, the points of the tube being drawn, the tube selected, the color and the
-     * backing.
+     * What a play test reads of the designer open now, the screen's units GUI-scaled: the screen's size, the grid's
+     * top left corner and the units a pixel takes, the design's size in pixels, the first swatch's top left and the
+     * step to the next, the tool, the design's tubes and points, the points of the tube being drawn, the tube selected
+     * and its points (x,y each, ~ after a smooth one), the color, the hex field's text, the thickness and backing,
+     * and the size picker's top left and cell (x,y,cell) while it is open.
      */
-    public record Report(int gridLeft, int gridTop, int scale, int pixelsAcross, int pixelsUp, int paletteLeft,
-        int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing, int selected, String color,
-        String backing) {
+    public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
+        int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
+        int selected, String selectedPoints, String color, String hex, String thickness, String backing,
+        String picker) {
+    }
+
+    /** How many of the designer's textures are made and not yet let go: none once every designer has closed. */
+    public static int liveTextures() {
+        return DesignerTexture.live();
     }
 
     /** What a play test reads of the designer open now; nothing while none is. */
@@ -129,10 +137,17 @@ public final class DesignerScreen extends Screen {
         Editor editor = showing.gestures.editor();
         Grid grid = showing.grid();
         int[] swatch = showing.swatchBox(0);
-        return Optional.of(new Report(grid.left(), grid.top(), grid.scale(), grid.pixelsAcross(), grid.pixelsUp(),
-            swatch[0], swatch[1], SWATCH + GAP, editor.tool().name().toLowerCase(Locale.ROOT),
-            editor.design().tubes().size(), editor.design().pointCount(), editor.drawing().size(), editor.selected(),
-            Palette.hex(editor.color()), editor.design().backing().name().toLowerCase(Locale.ROOT)));
+        SizePicker picker = showing.picker;
+        String points = editor.selected() == Editor.NONE ? "" : editor.design().tubes().get(editor.selected()).points()
+            .stream().map(point -> point.x() + "," + point.y() + (point.sharp() ? "" : "~"))
+            .collect(Collectors.joining(" "));
+        return Optional.of(new Report(showing.width, showing.height, grid.left(), grid.top(), grid.scale(),
+            grid.pixelsAcross(), grid.pixelsUp(), swatch[0], swatch[1], SWATCH + GAP,
+            editor.tool().name().toLowerCase(Locale.ROOT), editor.design().tubes().size(), editor.design().pointCount(),
+            editor.drawing().size(), editor.selected(), points, Palette.hex(editor.color()), showing.hex.getValue(),
+            editor.thickness().name().toLowerCase(Locale.ROOT),
+            editor.design().backing().name().toLowerCase(Locale.ROOT), picker == null ? ""
+                : picker.left() + "," + picker.top() + "," + picker.cell()));
     }
 
     /** Opens the designer for the sign in a hand, carrying a design or blank, sending Done's design through that. */

@@ -16,6 +16,8 @@ import net.minecraft.resources.ResourceLocation;
  * let go as the screen closes.
  */
 final class DesignerTexture {
+    // How many of the designer's textures are made and not yet let go, for the play tests.
+    private static int live;
     private final ResourceLocation id = Mc.id("designer");
     private DynamicTexture texture;
 
@@ -26,6 +28,7 @@ final class DesignerTexture {
             release();
             texture = new DynamicTexture(() -> "Neon Art designer", raster.width(), raster.height(), false);
             Minecraft.getInstance().getTextureManager().register(id, texture);
+            live++;
             image = texture.getPixels();
         }
         int[] pixels = raster.pixels();
@@ -44,11 +47,17 @@ final class DesignerTexture {
             image.getHeight(), image.getWidth(), image.getHeight());
     }
 
+    /** How many of the designer's textures are made and not yet let go: none once every designer has closed. */
+    static int live() {
+        return live;
+    }
+
     /** Lets the texture go, if it was made. */
     void release() {
         if (texture != null) {
             Minecraft.getInstance().getTextureManager().release(id);
             texture = null;
+            live--;
         }
     }
 }
