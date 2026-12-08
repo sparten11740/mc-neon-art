@@ -631,6 +631,104 @@ function standIns(node) {
   return { lights: Number(lights), blocks: Number(blocks), text: said_ ?? "" };
 }
 
+/** What Neon Art's Blockpilot command says of the open designer: where its grid and palette lie, what it holds. */
+function designer(node) {
+  const [report] = send(node, "?neonart:designer");
+  return report.ok === false ? { open: false, err: report.err } : report;
+}
+
+/** What Neon Art's Blockpilot command says of the design the sign in the main hand carries. */
+function held(node) {
+  const [report] = send(node, "?neonart:held");
+  return report;
+}
+
+/** Where a pixel of the open design lies on the screen, from the designer's report: pixels count up from the bottom. */
+function onGrid(report, [px, py]) {
+  const [left, top] = report.grid.split(",").map(Number);
+  const up = Number(report.pixels.split(",")[1]);
+  return [left + px * report.scale, top + (up - py) * report.scale];
+}
+
+/** Clicks the designer's buttons by their labels, each in turn. */
+function clickButtons(node, ...labels) {
+  for (const label of labels) {
+    const button = (must(node, "screen").rows ?? []).find((row) => row.kind === "button" && row.label === label);
+    if (!button) {
+      throw new Error(`no ${label} button on the screen`);
+    }
+    must(node, `click ${button.key}; wait 3t`);
+  }
+}
+
+/** Clicks the designer's grid at pixels of the design, each in turn. */
+function clickPixels(node, points) {
+  const report = designer(node);
+  for (const point of points) {
+    must(node, `click ${onGrid(report, point).join(",")}; wait 3t`);
+  }
+}
+
+// The designer (docs/backlog/05-designer.md), played: a blank Neon Sign used in the air opens it; a diamond drawn by
+// clicking its corners and the first again closes into a loop; a swatch picked, a zigzag drawn in it and finished
+// with Enter; Undo takes the zigzag away and Redo puts it back; Done saves both tubes into the sign in hand, in their
+// colors, and the sign then hangs on a wall. With the game's ticks frozen, an edit 20 ticks after the last still
+// saves, as the server counts its own ticks. Screenshotted with the designer open and the sign hung.
+function checkDesigner(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 56;
+  must(node, `server fill ${x - 4} ${y} ${row} ${x + 4} ${y + 4} ${row} minecraft:white_concrete; `
+    + "server time set midnight; server weather clear");
+  send(node, "?server clear @p");
+  must(node, `server give @p ${SIGN} 1; wait 5t; select 0; server tp @p ${x + 0.5} ${y} ${row + 4.5} 180 -90; `
+    + "wait 5t; mouse click right; wait 10t");
+  const opened = designer(node);
+  expect(opened.open === true && opened.tubes === 0 && opened.tool === "draw",
+    "a blank Neon Sign used in the air opens the designer, drawing on a blank design",
+    opened.open ? `${opened.pixels} pixels, ${opened.tubes} tubes, ${opened.tool}` : `not open ${opened.err ?? ""}`);
+  if (opened.open !== true) {
+    return;
+  }
+  clickPixels(node, [[4, 8], [8, 12], [12, 8], [8, 4], [4, 8]]);
+  const looped = designer(node);
+  const [paletteLeft, paletteTop] = opened.palette.split(",").map(Number);
+  // Hot pink, the fifteenth swatch: the third of the fourth row.
+  must(node, `click ${paletteLeft + 2 * opened.step + 8},${paletteTop + 3 * opened.step + 8}; wait 3t`);
+  clickPixels(node, [[16, 4], [20, 12], [24, 4], [28, 12]]);
+  must(node, "key press enter; wait 3t");
+  const zigzag = designer(node);
+  screenshot(node, "designer-open");
+  clickButtons(node, "Undo");
+  const undone = designer(node);
+  clickButtons(node, "Redo", "Done");
+  must(node, "wait 10t");
+  const saved = held(node);
+  expect(looped.tubes === 1 && looped.points === 4 && zigzag.tubes === 2 && zigzag.color === "#FF2D95"
+    && undone.tubes === 1 && saved.tubes === 2 && saved.colors === "#FFE6C4,#FF2D95",
+  "a loop and a zigzag drawn, undone and redone, are saved into the sign by Done, in their colors",
+  `${looped.tubes} tube of ${looped.points} points closed, ${zigzag.tubes} tubes with the zigzag in `
+      + `${zigzag.color}, ${undone.tubes} once undone; the sign carries ${saved.tubes} tubes in ${saved.colors}`);
+  must(node, "server tick freeze; wait 5t; mouse click right; wait 10t");
+  clickButtons(node, "Draw");
+  clickPixels(node, [[4, 2], [8, 2]]);
+  must(node, "key press enter; wait 3t");
+  clickButtons(node, "Done");
+  must(node, "wait 20t; mouse click right; wait 10t");
+  clickButtons(node, "Draw");
+  clickPixels(node, [[4, 14], [8, 14]]);
+  must(node, "key press enter; wait 3t");
+  clickButtons(node, "Done");
+  must(node, "wait 10t");
+  const frozen = held(node);
+  must(node, "server tick unfreeze; wait 5t");
+  expect(frozen.tubes === 4, "with the game's ticks frozen, two edits 20 ticks apart are both saved",
+    `the sign carries ${frozen.tubes} tubes after two more edits, 4 if both saved`);
+  must(node, `server tp @p ${x + 0.5} ${y} ${row + 3.5} 180 0; wait 5t; use ${x},${y + 1},${row}; wait 10t; `
+    + `server tp @p ${x + 0.5} ${y} ${row + 5.5} 180 0; wait 40t`);
+  screenshot(node, "designer-hung");
+  must(node, "server time set noon");
+}
+
 /** The creative inventory's tab with a label, paging on to find it; null where no page has it. */
 function creativeTab(node, label) {
   for (let page = 0; page < 8; page++) {
@@ -689,6 +787,7 @@ const CHECKS = {
     about: "a sign's tubes are drawn, bright at midnight and at noon" },
   "sign-lit": { run: checkSignLit, needs: "luminel",
     about: "with Luminel, signs light a white wall in their own colors" },
+  designer: { run: checkDesigner, about: "the designer draws a loop and a zigzag, undoes, redoes and saves them" },
   "sign-edge": { run: checkSignEdge, needs: "luminel",
     about: "with Luminel, a tube along the edge between a sign's rows stands in for both" },
   "sign-shared": { run: checkSignShared, needs: "luminel",
