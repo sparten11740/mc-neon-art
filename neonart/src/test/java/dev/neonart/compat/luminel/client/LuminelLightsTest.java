@@ -140,6 +140,17 @@ class LuminelLightsTest {
         assertFalse(lights.pastCap(sign, BLUE_LIGHT.key()));
     }
 
+    /** Which of a sign's lights were in sight in Luminel's last frame, read by key; none for no sign. */
+    @Test
+    void eachLightInSightIsReadByItsKey() {
+        assertFalse(lights.inSight(sign, PINK_LIGHT.key()), "a sign that never cast");
+        lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
+        luminel.inSightFor(owner.existingGroup(sign), PINK_LIGHT.key(), true)
+            .inSightFor(owner.existingGroup(sign), BLUE_LIGHT.key(), false);
+        assertTrue(lights.inSight(sign, PINK_LIGHT.key()));
+        assertFalse(lights.inSight(sign, BLUE_LIGHT.key()));
+    }
+
     /** The most lights Luminel draws a frame, as its status gives it. */
     @Test
     void theCapIsLuminels() {

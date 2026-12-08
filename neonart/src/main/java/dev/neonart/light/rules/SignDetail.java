@@ -9,14 +9,17 @@ import javax.annotation.Nullable;
 /**
  * A sign's detail under the cap on lights a frame (Luminel's 256, block and entity lights included): 8, 4, 2 or 1
  * lights, each fitted to one of as many stretches of its tubes and kept by a key of its own. It follows the cap rather
- * than distance: checked every 10 client ticks, nearest drawn sign first, two checks in a row with a light past the
+ * than distance: checked every 10 client ticks, nearest sign first, two checks in a row with a light in sight past the
  * cap merge it in one jump to as many lights as were drawn (each merged light keeping the key of its part shown most,
  * and with it that part's place, so the light shown stays and the rest fade out); a quiet hold, 40 to 70 ticks set
  * apart for signs side by side, probes it back up by halves, and a probe that loses merges back and doubles the hold,
  * up to 640. Changes come at least 30 ticks apart, past the second in which a light moving twice stands in for nothing.
  * Where a merged light looks as its first part does (DetailLevels puts the longer first), a split keeps each key's
  * look, and so does a merge but where the second part was shown more: its key then takes the merged light's look, a
- * color eased or an effect changed under a kept key.
+ * color eased or an effect changed under a kept key. A sign none of whose lights was in sight in the last frame (its
+ * light's box, grown by its reach, in the camera's view) is let be: the light renderer ranks lights in sight first, so
+ * nothing out of sight says whether the cap leaves it room, and a probe there would pass for new lights ranked below
+ * every one in view.
  * Reviewed by Luminel's panel against its 1.1 API; the light group is a stand-in here, so the rule reaches no Luminel
  * class.
  */
@@ -32,6 +35,9 @@ public final class SignDetail<L> {
     public interface Group<L> {
         /** Whether the light kept by a key was left out for the cap on lights a frame. */
         boolean pastCap(int key);
+
+        /** Whether the light kept by a key was in sight in the last frame drawn, as the cap ranks it. */
+        boolean inSight(int key);
 
         /** How much of the light kept by a key is shown, from 0 to 1. */
         float shown(int key);
@@ -83,8 +89,8 @@ public final class SignDetail<L> {
     }
 
     /**
-     * Every 10 client ticks, now in client ticks: the signs drawn in the last second, nearest first. A sign never
-     * probes while a nearer one has a light past the cap.
+     * Every 10 client ticks, now in client ticks: the signs of the client's level, nearest first. A sign never probes
+     * while a nearer one has a light in sight past the cap.
      */
     public static void checkAll(List<? extends SignDetail<?>> nearestFirst, long now) {
         boolean nearerCapped = false;
@@ -120,15 +126,21 @@ public final class SignDetail<L> {
 
     /**
      * Merges after two capped checks, to as many stretches as lights were drawn, the empty ones counting for none; or
-     * probes after a quiet hold. Whether any light was past the cap.
+     * probes after a quiet hold; nothing where no light is in sight. Whether any light in sight was past the cap.
      */
     boolean check(long now, boolean mayProbe) {
         int lit = 0;
         int capped = 0;
+        boolean seen = false;
         for (int stretch = 0; stretch < keys.length; stretch++) {
             boolean lights = tubes.fitted(keys.length, stretch) != null;
+            boolean inSight = lights && group.inSight(keys[stretch]);
+            seen |= inSight;
             lit += lights ? 1 : 0;
-            capped += lights && group.pastCap(keys[stretch]) ? 1 : 0;
+            capped += inSight && group.pastCap(keys[stretch]) ? 1 : 0;
+        }
+        if (!seen) {
+            return false;
         }
         cappedAt = capped > 0 ? now : cappedAt;
         if (now - changedAt < SETTLE) {

@@ -102,6 +102,11 @@ final class LightTrials implements SignLights.Renderer {
     }
 
     @Override
+    public boolean inSight(Object sign, int key) {
+        return lights.inSight(sign, key);
+    }
+
+    @Override
     public int maxLights() {
         return lights.maxLights();
     }

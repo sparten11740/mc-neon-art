@@ -83,6 +83,14 @@ public final class SignLights {
             return false;
         }
 
+        /**
+         * Whether a light the sign cast, by its key, was in sight in the last frame drawn, as the renderer ranks lights
+         * at its cap: every light from a renderer that cannot tell.
+         */
+        default boolean inSight(Object sign, int key) {
+            return true;
+        }
+
         /** The most lights the renderer draws a frame, all mods' together: no cap from a renderer without one. */
         default int maxLights() {
             return Integer.MAX_VALUE;
@@ -211,6 +219,12 @@ public final class SignLights {
         public boolean pastCap(int key) {
             SignBlockEntity at = sign.get();
             return at != null && renderer.pastCap(at, key);
+        }
+
+        @Override
+        public boolean inSight(int key) {
+            SignBlockEntity at = sign.get();
+            return at != null && renderer.inSight(at, key);
         }
 
         @Override
@@ -431,11 +445,11 @@ public final class SignLights {
     }
 
     /**
-     * After each client tick: every 10, the detail of each sign casting in the client's level and in the camera's view,
-     * the nearest first; each sign's first hold given back as the camera moves 16 blocks or the renderer's cap
-     * changes. Counted in the client's own ticks in which signs ticked: not by the level's time, which
-     * follows the server's and jumps, nor while the game is paused or its ticks frozen, when no sign ticks and none
-     * of its lights changes, so no check changes them unseen.
+     * After each client tick: every 10, the detail of each sign casting in the client's level, the nearest first, each
+     * sign let be where none of its lights is in sight; each sign's first hold given back as the camera moves 16 blocks
+     * or the renderer's cap changes. Counted in the client's own ticks in which signs ticked: not by the level's time,
+     * which follows the server's and jumps, nor while the game is paused or its ticks frozen, when no sign ticks and
+     * none of its lights changes, so no check changes them unseen.
      */
     public static void clientTick() {
         if (!signsTicked) {
@@ -455,7 +469,7 @@ public final class SignLights {
         }
         Object level = clientLevel.get();
         List<SignDetail<Placed>> nearestFirst = DETAIL.entrySet().stream()
-            .filter(entry -> entry.getKey().getLevel() == level && view.sees(entry.getKey()))
+            .filter(entry -> entry.getKey().getLevel() == level)
             .sorted(Comparator.comparingDouble(entry -> entry.getKey().getBlockPos().distToCenterSqr(from)))
             .map(Map.Entry::getValue).toList();
         SignDetail.checkAll(nearestFirst, clientTicks);

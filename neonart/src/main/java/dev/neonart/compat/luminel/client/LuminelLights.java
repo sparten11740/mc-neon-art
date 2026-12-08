@@ -93,6 +93,13 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
         return group == null ? 0 : group.shownFor(key);
     }
 
+    /** Whether a light the sign cast, by its key, was in sight in Luminel's last frame, as its cap ranks lights. */
+    @Override
+    public boolean inSight(Object sign, int key) {
+        LightGroup group = owner.existingGroup(sign);
+        return group != null && group.inSightFor(key);
+    }
+
     /** Whether Luminel left a light the sign cast out of the frame for its cap on lights a frame, by its key. */
     @Override
     public boolean pastCap(Object sign, int key) {

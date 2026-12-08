@@ -16,15 +16,24 @@ import org.junit.jupiter.api.Test;
 class SignDetailTest {
     private static final int FIRST_HOLD = 40;
 
-    /** A stand-in light group: which keys are past the cap, how much each is shown, and the lights set last. */
+    /**
+     * A stand-in light group: which keys are past the cap, which in sight, how much each is shown, and the lights set
+     * last.
+     */
     private static final class StandIn implements SignDetail.Group<String> {
         private IntPredicate capped = key -> false;
+        private IntPredicate inSight = key -> true;
         private final Map<Integer, Float> shown = new HashMap<>();
         private Map<Integer, String> set = Map.of();
 
         @Override
         public boolean pastCap(int key) {
             return capped.test(key);
+        }
+
+        @Override
+        public boolean inSight(int key) {
+            return inSight.test(key);
         }
 
         @Override
@@ -179,6 +188,44 @@ class SignDetailTest {
             SignDetail.checkAll(List.of(near, far), now);
         }
         assertTrue(far.stretches() > 4, "it probes once nothing nearer is capped");
+    }
+
+    /**
+     * A sign none of whose lights is in sight is let be: its lights past the cap merge nothing, it never probes, and it
+     * keeps no farther sign from probing.
+     */
+    @Test
+    void aSignOutOfSightIsLetBe() {
+        StandIn nearGroup = new StandIn();
+        StandIn farGroup = new StandIn();
+        SignDetail<String> near = sign(nearGroup);
+        SignDetail<String> far = mergedToFour(farGroup);
+        nearGroup.capped = key -> true;
+        nearGroup.inSight = key -> false;
+        farGroup.inSight = key -> false;
+        for (long now = 20; now <= 1000; now += 10) {
+            SignDetail.checkAll(List.of(near, far), now);
+        }
+        assertEquals(8, near.stretches(), "capped out of sight, never merged");
+        assertEquals(4, far.stretches(), "out of sight, never probed");
+        farGroup.inSight = key -> true;
+        for (long now = 1010; now <= 1100; now += 10) {
+            SignDetail.checkAll(List.of(near, far), now);
+        }
+        assertTrue(far.stretches() > 4, "in sight, it probes, the capped sign out of sight keeping it from nothing");
+    }
+
+    /** Lights past the cap but out of sight count for nothing, though the sign's others are in sight. */
+    @Test
+    void lightsOutOfSightCountForNothing() {
+        StandIn group = new StandIn();
+        SignDetail<String> sign = sign(group);
+        group.capped = key -> key % 2 == 0;
+        group.inSight = key -> key % 2 == 1;
+        for (long now = 20; now <= 200; now += 10) {
+            sign.check(now, true);
+            assertEquals(8, sign.stretches(), "never merged, at " + now);
+        }
     }
 
     /**
