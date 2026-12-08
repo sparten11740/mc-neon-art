@@ -104,5 +104,8 @@ export function signResources(out) {
     [`${out.modId}.sign.refused.no_room`]: "There's no room for the sign here",
     [`${out.modId}.sign.refused.no_wall`]: "Every block of the sign needs a solid wall behind it",
     [`${out.modId}.sign.refused.chunk_full`]: "This chunk holds too many neon signs already",
+    [`${out.modId}.sign.edit_refused.gone`]: "The sign is gone; your edit wasn't saved",
+    [`${out.modId}.sign.edit_refused.changed`]: "The sign changed while you edited it; your edit wasn't saved",
+    [`${out.modId}.sign.edit_refused.too_far`]: "You're too far from the sign; your edit wasn't saved",
   });
 }

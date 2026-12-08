@@ -1,5 +1,6 @@
 package dev.neonart.net;
 
+import dev.neonart.NeonArt;
 import dev.neonart.Platform;
 import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
@@ -16,6 +17,7 @@ import java.util.WeakHashMap;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -145,7 +147,11 @@ public final class DesignPackets {
         Level level = player.level();
         BlockState state = level.getBlockState(anchor);
         Design design = state.getBlock() instanceof SignBlock ? SignBlock.designAt(level, state, anchor) : null;
-        if (design == null || platform == null || !allowed(player, level, anchor, state)) {
+        if (design == null || platform == null) {
+            return false;
+        }
+        if (!allowed(player, level, anchor, state)) {
+            told(Edits.Outcome.NOT_ALLOWED).ifPresent(message -> Mc.tell(player, message));
             return false;
         }
         SESSIONS.put(player, new Session(level.dimension(), anchor, design));
@@ -172,7 +178,25 @@ public final class DesignPackets {
             SignBlock.redesign(level, session.anchor(), sent);
             LAST_SAVED.put(player, now);
         }
+        told(outcome).ifPresent(message -> Mc.tell(player, message));
         return outcome;
+    }
+
+    /**
+     * What a player is told, over the hotbar, of a placed sign's designer not opened or an edit their Done made not
+     * saved, if anything: the sign gone or changed since it opened, the player too far or not allowed there, or its
+     * chunk full. The rest a real client never meets.
+     */
+    private static Optional<Component> told(Edits.Outcome outcome) {
+        String why = switch (outcome) {
+            case NOT_A_SIGN -> "edit_refused.gone";
+            case CHANGED -> "edit_refused.changed";
+            case TOO_FAR -> "edit_refused.too_far";
+            case NOT_ALLOWED -> "refused.not_allowed";
+            case CHUNK_FULL -> "refused.chunk_full";
+            default -> null;
+        };
+        return Optional.ofNullable(why).map(key -> Component.translatable(NeonArt.MOD_ID + ".sign." + key));
     }
 
     // What the server finds of a session's sign in its level, none where that is not loaded, as a design arrives.

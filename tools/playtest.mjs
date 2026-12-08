@@ -896,7 +896,9 @@ function placed(node, [x, y, z]) {
 // Editing a hung sign (F17), at midnight on a white wall: a sneak-use with both hands empty opens the designer on its
 // design, its size fixed (the size button opens no picker); its pink tube selected and recolored blue, Done saves it
 // on the wall. Opened again, cleared and cancelled, the sign keeps it; a sneak-use with a stick in hand uses the stick
-// and opens nothing. Screenshotted before, in the designer, and after.
+// and opens nothing. Opened, cleared and Done from 20 blocks away, nothing is saved and the player is told they are too
+// far; in adventure mode a sneak-use opens nothing and tells them they can't build there. Screenshotted before, in the
+// designer, and after.
 function checkSignEdit(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 80;
@@ -946,6 +948,23 @@ function checkSignEdit(node) {
     `after Clear and Cancel the sign is in ${cancelled.colors}; with a stick the designer is `
       + `${withStick.open ? "open" : "shut"}`);
   send(node, "?server clear @p");
+  must(node, `${front}; use ${cell.join(",")} sneak; wait 10t`);
+  clickButtons(node, "Clear");
+  must(node, `server tp @p ${x + 0.5} ${y} ${row + 20.5} 180 0; wait 10t`);
+  const farSince = now(node);
+  clickButtons(node, "Done");
+  const tooFar = said(node, farSince, "*far*").length;
+  const keptFar = placed(node, cell);
+  must(node, `server gamemode adventure @p; ${front}`);
+  const deniedSince = now(node);
+  must(node, `use ${cell.join(",")} sneak; wait 10t`);
+  const denied = said(node, deniedSince, "*build*").length;
+  const deniedOpen = designer(node).open;
+  must(node, "server gamemode creative @p");
+  expect(tooFar > 0 && keptFar.colors === "#2D6BFF,#FFE6C4" && denied > 0 && deniedOpen === false,
+    "an edit from too far is not saved and says so, and a player who can't build there is told and shown nothing",
+    `from 20 blocks: ${tooFar} message(s) of being too far, the sign in ${keptFar.colors}; in adventure mode: `
+      + `${denied} message(s) of not building, the designer ${deniedOpen ? "open" : "shut"}`);
   must(node, "server time set noon");
 }
 
