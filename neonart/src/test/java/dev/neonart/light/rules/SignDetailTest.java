@@ -180,6 +180,34 @@ class SignDetailTest {
         assertTrue(far.stretches() > 4, "it probes once nothing nearer is capped");
     }
 
+    /** Under a low cap a sign starts at four lights, keyed apart, and a quiet hold probes it up to eight. */
+    @Test
+    void aSignStartsAtFourWhereTheCapIsLow() {
+        StandIn group = new StandIn();
+        SignDetail<String> sign = new SignDetail<>(group, (stretches, stretch) -> stretches + "/" + stretch,
+            FIRST_HOLD, 4);
+        sign.tick();
+        assertEquals(Map.of(0, "4/0", 1, "4/1", 2, "4/2", 3, "4/3"), group.set);
+        sign.check(FIRST_HOLD, true);
+        assertArrayEquals(new int[] {0, 8, 1, 9, 2, 10, 3, 11}, sign.keys(), "each half under a key of its own");
+    }
+
+    /** A sign given its first hold back probes after that hold, however long its hold had grown. */
+    @Test
+    void aHoldGivenBackIsTheFirst() {
+        StandIn group = new StandIn();
+        SignDetail<String> sign = mergedToFour(group);
+        group.capped = key -> false;
+        sign.check(50, true);
+        group.capped = key -> key >= SignDetail.MOST;
+        sign.check(80, true);
+        assertEquals(2 * FIRST_HOLD, sign.hold(), "a lost probe doubled it");
+        sign.holdAnew();
+        group.capped = key -> false;
+        sign.check(120, true);
+        assertEquals(8, sign.stretches(), "probed after the first hold, 40 ticks");
+    }
+
     /** A stretch without a tube casts no light. */
     @Test
     void anEmptyStretchCastsNoLight() {

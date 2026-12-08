@@ -1,5 +1,6 @@
 package dev.neonart.light.rules;
 
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -62,10 +63,16 @@ public final class SignDetail<L> {
      * do not probe in step.
      */
     public SignDetail(Group<L> group, Tubes<L> tubes, int firstHold) {
+        this(group, tubes, firstHold, MOST);
+    }
+
+    /** A sign's detail starting at fewer stretches, 4 under a cap of fewer than 64 lights, its first hold as above. */
+    public SignDetail(Group<L> group, Tubes<L> tubes, int firstHold, int stretches) {
         this.group = group;
         this.tubes = tubes;
         this.firstHold = firstHold;
         hold = firstHold;
+        keys = Arrays.copyOf(keys, stretches);
     }
 
     /**
@@ -89,6 +96,14 @@ public final class SignDetail<L> {
             }
         }
         group.set(lights);
+    }
+
+    /**
+     * Gives the sign its first hold back, as the camera moves 16 blocks or the cap changes, so it probes soon where the
+     * lights round it are new.
+     */
+    public void holdAnew() {
+        hold = firstHold;
     }
 
     /** How many lights the sign is cut into now: 8, 4, 2 or 1. */
