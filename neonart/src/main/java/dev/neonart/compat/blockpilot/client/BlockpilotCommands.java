@@ -158,12 +158,15 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("layout", "the layout laid"));
     }
 
-    // A hung sign's light laid out another way, or its own again.
+    // A hung sign's light laid out another way, or its own again; refused without a light renderer, as nothing casts.
     private static Result lights(Position at, String layout) {
         Minecraft minecraft = Minecraft.getInstance();
         BlockPos pos = blockAt(at);
         if (minecraft.level == null || pos == null) {
             return Result.error("no_world");
+        }
+        if (!SignLights.casts()) {
+            return Result.error("no_light_renderer");
         }
         BlockState state = minecraft.level.getBlockState(pos);
         BlockPos anchor = state.getBlock() instanceof SignBlock ? SignBlock.anchorOf(state, pos) : pos;
