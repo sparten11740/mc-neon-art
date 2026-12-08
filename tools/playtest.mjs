@@ -1340,6 +1340,67 @@ function glow(node, x, y, z) {
   return report;
 }
 
+// With Luminel, a wall of 40 signs of eight lights each, ten across and four high, 320 lights against Luminel's 256 a
+// frame, seen along it from its west end: after 300 ticks the signs nearest keep all eight (F10's sign detail), the
+// farthest are cut to fewer, and none of the near half's lights are left out for the cap; a far sign may be caught
+// probing up, some of its lights past the cap until it merges back. With the 28 nearest taken down, the 12 left come
+// back to eight, each probing up once its hold is over (up to 640 ticks after a probe lost). Luminel's own count of
+// Neon Art's lights is reported. Screenshotted both ways.
+function checkSignDetail(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 168;
+  must(node, `server fill ${x - 2} ${y} ${row} ${x + 30} ${y + 9} ${row} minecraft:white_concrete; `
+    + "server time set midnight; server weather clear; fly on");
+  const signs = [];
+  for (let column = 0; column < 10; column++) {
+    for (let up = 0; up < 4; up++) {
+      signs.push({ column, at: [x + 3 * column, y + 1 + 2 * up, row] });
+    }
+  }
+  signs.forEach(({ at: [sx, sy] }) => hangSquare(node, PINK_EIGHT, sx, sy, row));
+  const view = `server tp @p ${x - 5.5} ${y + 4} ${row + 7.5} 225 0; `
+    + `camera at ${x - 5},${y + 4.5},${row + 7} look ${x + 30},${y + 4.5},${row}`;
+  must(node, `${view}; wait 300t`);
+  const street = signs.map(({ column, at: [sx, sy, sz] }) => ({ column, ...glow(node, sx, sy, sz + 1) }));
+  const luminel = luminelOwned(node);
+  const inColumn = (rows, column, field) => rows.filter((each) => each.column === column).map((each) => each[field]);
+  const byColumn = (rows, field) => [...Array(10).keys()].map((column) => inColumn(rows, column, field).join(","))
+    .join(" ");
+  const near = inColumn(street, 0, "detail");
+  const far = inColumn(street, 9, "detail");
+  const nearCapped = street.filter((each) => each.column < 5).reduce((sum, each) => sum + each.capped, 0);
+  screenshot(node, "sign-detail-street");
+  must(node, `server fill ${x - 1} ${y + 1} ${row + 1} ${x + 20} ${y + 9} ${row + 1} minecraft:air; ${view}`);
+  const detail = (column) => signs.filter((sign) => sign.column === column)
+    .map(({ at: [sx, sy, sz] }) => glow(node, sx, sy, sz + 1).detail);
+  let left = [];
+  let waited = 0;
+  while (waited < 800 && !(left.length > 0 && left.every((each) => each === 8))) {
+    must(node, "wait 100t");
+    waited += 100;
+    left = [7, 8, 9].flatMap(detail);
+  }
+  screenshot(node, "sign-detail-left");
+  must(node, "camera reset; server time set noon");
+  expect(near.every((each) => each === 8) && far.some((each) => each < 8) && nearCapped === 0
+    && left.every((each) => each === 8),
+  "with Luminel, a wall of signs past the cap keeps its near signs whole and cuts its far ones, back to whole once "
+    + "the near ones go",
+  `detail by column, nearest first: ${byColumn(street, "detail")}; capped: `
+    + `${byColumn(street, "capped")}; Luminel: ${luminel}; with the 28 nearest taken down, the 12 left at `
+    + `${left.join(",")} after ${waited} ticks`);
+}
+
+/** What Luminel says of Neon Art's lights (placed, drawn, waiting, set aside) and of the most it draws a frame. */
+function luminelOwned(node) {
+  const since = now(node);
+  must(node, "cmd luminel owners; cmd luminel status");
+  const owned = said(node, since, "*neonart:*").map((row) => row.text).join(" ");
+  const most = said(node, since, "*at*most*").map((row) => row.text.match(/at most \d+ lights[^(;]*/)?.[0])
+    .find(Boolean);
+  return `${owned || "nothing owned"}; ${most ?? "no cap read"}`;
+}
+
 /**
  * Steps the frozen game's clock on to the next tick at a phase of a cycle so many ticks long, as a sign hung at a block
  * keeps it; the glow command's report there then. The server sets the client's clock to its own once a second, frozen
@@ -1517,6 +1578,8 @@ const CHECKS = {
   effects: { run: checkEffects, about: "each tube's effect drawn by the game's clock, its buzz, and in the designer" },
   "effects-lit": { run: checkEffectsLit, needs: "luminel",
     about: "with Luminel, a blinking tube's light snaps on and off with it" },
+  "sign-detail": { run: checkSignDetail, needs: "luminel",
+    about: "with Luminel, a wall of signs past the cap keeps its near signs whole and cuts its far ones" },
   "sign-shared": { run: checkSignShared, needs: "luminel",
     about: "with Luminel, a sign of many lights lights as one light to each cell" },
   "sign-picked": { run: checkSignPicked, about: "picking a sign in creative gives its design" },
