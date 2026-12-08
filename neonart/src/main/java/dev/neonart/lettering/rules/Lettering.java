@@ -9,6 +9,7 @@ import dev.neonart.lettering.rules.TubeFont.Glyph;
 import dev.neonart.shapes.rules.Strokes;
 import dev.neonart.shapes.rules.Strokes.Key;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -24,6 +25,16 @@ public final class Lettering {
     public static final List<Integer> HEIGHTS = List.of(4, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96);
 
     private Lettering() {
+    }
+
+    /**
+     * The height so many steps of {@link #HEIGHTS} up from one, down for steps below none, kept within them: from a
+     * height between steps, a step up is the one above it and a step down the one below.
+     */
+    public static int stepped(int height, int steps) {
+        int found = Collections.binarySearch(HEIGHTS, height);
+        int at = found >= 0 ? found + steps : -found - 1 + (steps > 0 ? steps - 1 : steps);
+        return HEIGHTS.get(Math.clamp(at, 0, HEIGHTS.size() - 1));
     }
 
     /** What setting a line on a design comes to. */

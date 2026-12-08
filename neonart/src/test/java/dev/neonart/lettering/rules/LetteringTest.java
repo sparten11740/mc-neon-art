@@ -18,7 +18,8 @@ import org.junit.jupiter.api.Test;
 /**
  * A line set in the Tube style: its top left where it was put, its capitals the height asked for, its glyphs spaced by
  * their widths, each the same and as symmetric as drawn wherever it stands, in the look given; refused whole where it
- * reaches past the grid or the design's limits, and nothing set for a blank line.
+ * reaches past the grid or the design's limits, and nothing set for a blank line; its height stepped through the
+ * heights.
  */
 class LetteringTest {
     private static final int PINK = 0xFF2D95;
@@ -71,6 +72,16 @@ class LetteringTest {
         assertEquals(List.of(Point.sharp(35, 2), Point.sharp(35, 14), Point.sharp(43, 2), Point.sharp(43, 14)),
             open.get(4).points(), "the N's four corners, three past the E's eight");
         assertTrue(open.get(0).closed(), "the O a loop");
+    }
+
+    @Test
+    void aHeightStepsThroughTheHeightsKeptWithinThem() {
+        assertEquals(16, Lettering.stepped(12, 1));
+        assertEquals(8, Lettering.stepped(12, -2));
+        assertEquals(4, Lettering.stepped(4, -1), "the least kept");
+        assertEquals(96, Lettering.stepped(80, 3), "the most kept");
+        assertEquals(16, Lettering.stepped(14, 1), "from between the steps, up to the one above");
+        assertEquals(12, Lettering.stepped(14, -1), "and down to the one below");
     }
 
     @Test

@@ -19,6 +19,9 @@ import dev.neonart.designer.rules.Raster;
 import dev.neonart.designer.rules.ShapeIcons;
 import dev.neonart.designer.rules.ShapePicker;
 import dev.neonart.designer.rules.SizePicker;
+import dev.neonart.lettering.rules.Lettering;
+import dev.neonart.lettering.rules.Lettering.Fit;
+import dev.neonart.lettering.rules.TubeFont;
 import dev.neonart.net.DesignPackets.EditHeldSign;
 import dev.neonart.net.DesignPackets.EditPlacedSign;
 import dev.neonart.shapes.rules.Shape;
@@ -34,6 +37,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -80,6 +84,8 @@ public final class DesignerScreen extends Screen {
     private static final int SHAPE_CELL = 24;
     private static final int HINT = 12;
     private static final double REACH = 6;
+    // The most characters a line typed for the text tool holds.
+    private static final int LINE_LENGTH = 32;
     // What the screen draws in, as ARGB.
     private static final int FRAME = 0xFF101014;
     private static final int BLOCK_LINE = 0x60FFFFFF;
@@ -89,6 +95,7 @@ public final class DesignerScreen extends Screen {
     private static final int CHOSEN = 0xFFFFFFFF;
     private static final int POINT = 0xFFFFFFFF;
     private static final int DRAWN_POINT = 0xFFFFD84D;
+    private static final int REFUSED = 0xFFFF5A5A;
     private static final int PICKED = 0xC0FF6EC7;
     private static final int PICKABLE = 0xC0303038;
     private static final int UNPICKABLE = 0xC0141418;
@@ -116,7 +123,8 @@ public final class DesignerScreen extends Screen {
     private boolean shapesOpen;
     // The hint's words as last drawn, for the play tests.
     private String hintSaid = "";
-    private final Map<Tool, Button> tools = new EnumMap<>(Tool.class);
+    // The widget taking up each tool, which an outline marks while the tool is in hand.
+    private final Map<Tool, AbstractWidget> tools = new EnumMap<>(Tool.class);
     private final Map<Thickness, Button> thicknesses = new EnumMap<>(Thickness.class);
     // The widgets the size picker hid, to show again once it is off them, and only them.
     private final Set<AbstractWidget> covered = new HashSet<>();
@@ -128,6 +136,12 @@ public final class DesignerScreen extends Screen {
     private Button redoButton;
     private Button boardButton;
     private EditBox hex;
+    // The line typed for the text tool, and the buttons stepping its letters' height down and up.
+    private EditBox lineBox;
+    private Button smaller;
+    private Button larger;
+    // Where a click would set the line in hand and whether it fits there (x,y,fit), as last drawn, for the play tests.
+    private String letteringSaid = "";
     // The most rows a tool's hint takes at the screen's width, which the grid leaves room for.
     private int hintRows = 1;
 
@@ -159,14 +173,16 @@ public final class DesignerScreen extends Screen {
      * the size picker's top left and cell (x,y,cell) while it is open, the hint's rows, widest line and top
      * (rows,widest,top), the title's span and the room for it between the buttons (left,right,from,to; the span 0,0
      * where it is left out), whether the size is fixed, as a placed sign's is, the shape in hand, the shapes panel's
-     * top left and cell (x,y,cell) while it is open, the hint's words as last drawn, and the widgets hidden, as the
-     * size picker hides those it lies over, by their labels.
+     * top left and cell (x,y,cell) while it is open, the hint's words as last drawn, the widgets hidden, as the
+     * size picker hides those it lies over, by their labels, the line typed for the text tool and its letters' height,
+     * and where a click would set it and whether it fits there (x,y,fit) while the mouse is over the grid with the
+     * tool.
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
         int selected, String selectedPoints, String color, String hex, String thickness, String backing,
         String picker, String hint, String title, boolean sizeFixed, String holding, String shapes, String said,
-        String hidden) {
+        String hidden, String line, int letters, String lettering) {
     }
 
     /** How many of the designer's textures are made and not yet let go: none once every designer has closed. */
@@ -195,7 +211,8 @@ public final class DesignerScreen extends Screen {
                 : picker.left() + "," + picker.top() + "," + picker.cell(), showing.hintReport(),
             showing.titleReport(), showing.sizeFixed, editor.shape().name().toLowerCase(Locale.ROOT),
             showing.shapesShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.cell()).orElse(""),
-            showing.hintSaid, showing.hiddenReport()));
+            showing.hintSaid, showing.hiddenReport(), editor.line().text(), editor.line().height(),
+            showing.letteringSaid));
     }
 
     /** The shapes panel of the designer open now, for a play test to find a shape's cell; none while it is shut. */
@@ -229,7 +246,7 @@ public final class DesignerScreen extends Screen {
     @Override
     protected void init() {
         showing = this;
-        hintRows = Arrays.stream(Tool.values()).mapToInt(tool -> hintLines(toolHint(tool)).size()).max().orElse(1);
+        hintRows = hints().stream().mapToInt(hint -> hintLines(hint).size()).max().orElse(1);
         tools.clear();
         thicknesses.clear();
         covered.clear();
@@ -258,8 +275,21 @@ public final class DesignerScreen extends Screen {
         hex.setMaxLength(7);
         hex.setValue(Palette.hex(gestures.editor().color()));
         hex.setResponder(this::typedHex);
-        tools.put(Tool.SHAPE, addRenderableWidget(button(label("shapes"), this::toggleShapes, paletteLeft,
-            hexTop + 16 + PAD, PALETTE)));
+        int shapesTop = hexTop + 16 + PAD;
+        tools.put(Tool.SHAPE, addRenderableWidget(button(label("shapes"), this::toggleShapes, paletteLeft, shapesTop,
+            PALETTE)));
+        int lineTop = shapesTop + BUTTON_HEIGHT + PAD;
+        lineBox = addRenderableWidget(new EditBox(font, paletteLeft, lineTop, PALETTE, 16, label("text")));
+        lineBox.setMaxLength(LINE_LENGTH);
+        lineBox.setHint(label("text.hint"));
+        lineBox.setValue(gestures.editor().line().text());
+        lineBox.setResponder(this::typedLine);
+        tools.put(Tool.TEXT, lineBox);
+        int lettersTop = lineTop + 16 + GAP;
+        smaller = addRenderableWidget(button(label("letters.smaller"), () -> stepLetters(-1), paletteLeft, lettersTop,
+            BUTTON_HEIGHT));
+        larger = addRenderableWidget(button(label("letters.larger"), () -> stepLetters(1),
+            paletteLeft + PALETTE - BUTTON_HEIGHT, lettersTop, BUTTON_HEIGHT));
         int bottom = height - PAD - BUTTON_HEIGHT;
         addRenderableWidget(button(label("done"), this::done, width / 2 - 72, bottom, 70));
         addRenderableWidget(button(label("cancel"), this::onClose, width / 2 + 2, bottom, 70));
@@ -272,6 +302,19 @@ public final class DesignerScreen extends Screen {
     // A tool's hint, said under the grid.
     private static Component toolHint(Tool tool) {
         return label("hint." + tool.name());
+    }
+
+    // Every hint said under the grid but a shape's or a swatch's name, which the grid leaves room for: each tool's,
+    // and why a line isn't set, each way.
+    private static List<Component> hints() {
+        return Stream.concat(Arrays.stream(Tool.values()).map(DesignerScreen::toolHint),
+            Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(DesignerScreen::refusal)).toList();
+    }
+
+    // Why a line isn't set, said under the grid.
+    private static Component refusal(Fit fit) {
+        return fit == Fit.PAST_LIMITS ? Component.translatable(KEY + "hint.text.past_limits", Limits.MAX_TUBES,
+            Limits.MAX_POINTS) : label("hint.text." + fit.name());
     }
 
     // A hint's lines, wrapped to the screen's width.
@@ -355,6 +398,32 @@ public final class DesignerScreen extends Screen {
         edit(gestures.editor().using(tool));
     }
 
+    // A line typed: the text tool taken up with it, the shapes panel shut off the grid for it. A character the Tube
+    // style hasn't is taken back out at once, the line as it was before put back, as a field's filter would keep it
+    // out on every version (fields have no filter from 26.1).
+    private void typedLine(String typed) {
+        if (!TubeFont.typable(typed)) {
+            lineBox.setValue(gestures.editor().line().text());
+            return;
+        }
+        shapesOpen = false;
+        edit(gestures.editor().writing(typed));
+    }
+
+    // The line's letters a step smaller or larger, through Lettering's heights, taking up the text tool.
+    private void stepLetters(int steps) {
+        shapesOpen = false;
+        edit(gestures.editor().lettersHigh(Lettering.stepped(gestures.editor().line().height(), steps)));
+    }
+
+    // A click a widget took: the line's field, focused, takes up the text tool with the line as typed.
+    private boolean widgetClicked() {
+        if (getFocused() == lineBox && gestures.editor().tool() != Tool.TEXT) {
+            typedLine(lineBox.getValue());
+        }
+        return true;
+    }
+
     private void toggleShapes() {
         shapesOpen = !shapesOpen;
         picker = null;
@@ -414,9 +483,13 @@ public final class DesignerScreen extends Screen {
         return false;
     }
 
-    // The design the picture shows: the editor's, with the tube being drawn in it once it has two points.
-    private Design shownNow() {
+    // The design the picture shows: the editor's, with the line in hand set where a click would set it, or the tube
+    // being drawn in it once it has two points.
+    private Design shownNow(@Nullable Point letteringAt) {
         Editor editor = gestures.editor();
+        if (letteringAt != null) {
+            return editor.lettered(letteringAt).design();
+        }
         if (editor.drawing().size() < Limits.MIN_TUBE_POINTS) {
             return editor.design();
         }
@@ -425,8 +498,8 @@ public final class DesignerScreen extends Screen {
     }
 
     // Paints and uploads the picture again where the design shown changed, only then.
-    private void refresh() {
-        Design now = shownNow();
+    private void refresh(@Nullable Point letteringAt) {
+        Design now = shownNow(letteringAt);
         if (shown == null || !shown.equals(now)) {
             raster.paint(now);
             texture.upload(raster);
@@ -437,30 +510,33 @@ public final class DesignerScreen extends Screen {
     // The designer drawn with the background, under the buttons: drawn any earlier, the background's blur would smear
     // it.
     private void drawDesigner(GuiGraphics graphics, int mouseX, int mouseY) {
-        refresh();
+        Grid grid = grid();
+        Point letteringAt = letteringAt(grid, mouseX, mouseY);
+        refresh(letteringAt);
         hideCovered();
         Editor editor = gestures.editor();
         undoButton.active = editor.history().canUndo();
         redoButton.active = editor.history().canRedo();
+        smaller.active = editor.line().height() > Lettering.HEIGHTS.get(0);
+        larger.active = editor.line().height() < Lettering.HEIGHTS.get(Lettering.HEIGHTS.size() - 1);
         sizeButton.setMessage(sizeLabel());
         boardButton.setMessage(boardLabel());
         if (!hex.isFocused() && !Palette.hex(editor.color()).equalsIgnoreCase(hex.getValue())) {
             hex.setValue(Palette.hex(editor.color()));
         }
-        Grid grid = grid();
         graphics.fill(grid.left() - 2, grid.top() - 2, grid.left() + grid.width() + 2, grid.top() + grid.height() + 2,
             FRAME);
         texture.draw(graphics, grid.left(), grid.top(), grid.width(), grid.height());
         drawLines(graphics, grid);
         drawPoints(graphics, grid, editor, mouseX, mouseY);
+        drawLettering(graphics, grid, editor, letteringAt);
         chosen(graphics, tools.get(editor.tool()));
         chosen(graphics, thicknesses.get(editor.thickness()));
+        drawLetters(graphics, editor);
         Swatch hovered = drawPalette(graphics, editor.color(), mouseX, mouseY);
         Optional<ShapePicker> shapes = shapesShown();
         Shape hoveredShape = shapes.flatMap(panel -> panel.shapeAt(mouseX, mouseY)).orElse(null);
-        Component hint = hoveredShape != null ? label("shape." + hoveredShape.name())
-            : hovered != null ? Component.translatable(KEY + "color." + hovered.name())
-            .append(" " + Palette.hex(hovered.rgb())) : toolHint(editor.tool());
+        Component hint = hint(editor, hoveredShape, hovered, letteringAt);
         hintSaid = hint.getString();
         List<FormattedCharSequence> lines = hintLines(hint);
         for (int i = 0; i < lines.size(); i++) {
@@ -475,6 +551,71 @@ public final class DesignerScreen extends Screen {
             drawPicker(graphics, mouseX, mouseY);
         }
         shapes.ifPresent(panel -> drawShapes(graphics, panel, editor, hoveredShape));
+    }
+
+    // The hint under the grid: the shape or the swatch under the mouse named, why the line in hand isn't set where the
+    // mouse is, or else the tool's.
+    private static Component hint(Editor editor, @Nullable Shape shape, @Nullable Swatch swatch,
+        @Nullable Point letteringAt) {
+        if (shape != null) {
+            return label("shape." + shape.name());
+        }
+        if (swatch != null) {
+            return Component.translatable(KEY + "color." + swatch.name()).append(" " + Palette.hex(swatch.rgb()));
+        }
+        Fit fit = letteringAt == null ? Fit.SET : fitAt(editor, letteringAt);
+        boolean refused = fit != Fit.SET && !(fit == Fit.EMPTY && editor.line().text().isBlank());
+        return refused ? refusal(fit) : toolHint(editor.tool());
+    }
+
+    // Whether the line in hand sets with its top left at a point, or why not.
+    private static Fit fitAt(Editor editor, Point at) {
+        return Lettering.fit(editor.design(), editor.line().text(), editor.line().height(), at.x(), at.y());
+    }
+
+    // Where a click would set the line in hand: the point snapped under the mouse, finely with Shift, while the text
+    // tool is in hand and nothing lies over the grid; null otherwise.
+    @Nullable
+    private Point letteringAt(Grid grid, int mouseX, int mouseY) {
+        Editor editor = gestures.editor();
+        boolean over = editor.tool() == Tool.TEXT && picker == null && !shapesOpen
+            && grid.contains(mouseX, mouseY, REACH);
+        return over ? Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), hasShift()) : null;
+    }
+
+    // Where the line in hand would be set: its top left marked and the box its key points reach outlined, lit where
+    // it sets there and red where it is refused, the box kept within the grid's room, off the columns beside it.
+    private void drawLettering(GuiGraphics graphics, Grid grid, Editor editor, @Nullable Point at) {
+        if (at == null) {
+            letteringSaid = "";
+            return;
+        }
+        Fit fit = fitAt(editor, at);
+        letteringSaid = at.x() + "," + at.y() + "," + fit.name().toLowerCase(Locale.ROOT);
+        int argb = fit == Fit.SET ? DRAWN_POINT : REFUSED;
+        int x = grid.screenX(at.x());
+        int y = grid.screenY(at.y());
+        outline(graphics, x - 3, y - 3, x + 3, y + 3, argb);
+        int pad = grid.scale() + 1;
+        int[] room = room();
+        Lettering.bounds(editor.line().text(), editor.line().height(), at.x(), at.y())
+            .ifPresent(box -> outlineWithin(graphics, room, grid.screenX(box.left()) - pad,
+            grid.screenY(box.top()) - pad, grid.screenX(box.right()) + pad, grid.screenY(box.bottom()) + pad, argb));
+    }
+
+    // An outline kept within a box, as x0, y0, x1, y1: a side past it drawn along its edge.
+    private static void outlineWithin(GuiGraphics graphics, int[] box, int x0, int y0, int x1, int y1, int argb) {
+        outline(graphics, Math.max(box[0], x0), Math.max(box[1], y0), Math.min(box[2], x1), Math.min(box[3], y1), argb);
+    }
+
+    // The line's letters' height, between the buttons stepping it, while they show.
+    private void drawLetters(GuiGraphics graphics, Editor editor) {
+        if (!smaller.visible) {
+            return;
+        }
+        Component letters = Component.translatable(KEY + "letters", editor.line().height());
+        int middle = (smaller.getX() + smaller.getWidth() + larger.getX()) / 2;
+        graphics.drawString(font, letters, middle - font.width(letters) / 2, smaller.getY() + 6, TEXT, false);
     }
 
     // The shapes panel over the grid: each shape's picture in the next tube's look, painted again where the look
@@ -620,13 +761,13 @@ public final class DesignerScreen extends Screen {
         }
     }
 
-    // An outline round a button, as the tool or thickness chosen, while the button shows.
-    private static void chosen(GuiGraphics graphics, Button button) {
-        if (!button.visible) {
+    // An outline round a widget, as the tool or thickness chosen, while the widget shows.
+    private static void chosen(GuiGraphics graphics, AbstractWidget widget) {
+        if (!widget.visible) {
             return;
         }
-        outline(graphics, button.getX() - 1, button.getY() - 1, button.getX() + button.getWidth() + 1,
-            button.getY() + button.getHeight() + 1, CHOSEN);
+        outline(graphics, widget.getX() - 1, widget.getY() - 1, widget.getX() + widget.getWidth() + 1,
+            widget.getY() + widget.getHeight() + 1, CHOSEN);
     }
 
     private static void outline(GuiGraphics graphics, int x0, int y0, int x1, int y1, int argb) {
@@ -675,12 +816,12 @@ public final class DesignerScreen extends Screen {
     }
 
     /**
-     * A key, unless the hex field has the keyboard, by its code, the letter the keyboard's layout types on it, and the
-     * platform's shortcut modifier (Ctrl, a Mac's Cmd) and Shift ({@link Gestures#keyOf}): whether the designer took
-     * it.
+     * A key, unless the hex field or the line's field has the keyboard, by its code, the letter the keyboard's
+     * layout types on it, and the platform's shortcut modifier (Ctrl, a Mac's Cmd) and Shift ({@link Gestures#keyOf}):
+     * whether the designer took it.
      */
     private boolean keyed(int key, @Nullable String typed, boolean shortcut, boolean shift) {
-        if (hex.isFocused()) {
+        if (hex.isFocused() || lineBox.isFocused()) {
             return false;
         }
         if (key == InputConstants.KEY_ESCAPE && (picker != null || shapesOpen)) {
@@ -727,7 +868,7 @@ public final class DesignerScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (picker == null && super.mouseClicked(event, doubleClick)) {
-            return true;
+            return widgetClicked();
         }
         return pressed(event.x(), event.y(), event.button(), event.hasShiftDown());
     }
@@ -760,7 +901,7 @@ public final class DesignerScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (picker == null && super.mouseClicked(mouseX, mouseY, button)) {
-            return true;
+            return widgetClicked();
         }
         return pressed(mouseX, mouseY, button, hasShiftDown());
     }

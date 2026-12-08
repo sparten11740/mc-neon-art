@@ -810,7 +810,7 @@ function checkDesignerEdit(node) {
   const bent = designer(node);
   clickButtons(node, "Bold");
   const rows = must(node, "screen").rows ?? [];
-  const hex = rows.find((one) => one.label === "Hex color" || /edit|field|text/i.test(one.kind ?? ""));
+  const hex = rows.find((one) => one.label === "Hex color");
   if (!hex) {
     throw new Error(`no hex field among ${rows.map((one) => `${one.kind}:${one.label}`).join(", ")}`);
   }
@@ -1098,6 +1098,111 @@ function checkShapes(node) {
   must(node, "server time set noon");
 }
 
+/** Picks a size for the open designer from its size picker, opened by the size button showing the size it has now. */
+function sizeTo(node, now, [across, up]) {
+  clickButtons(node, now);
+  const [left, top, cell] = designer(node).picker.split(",").map(Number);
+  must(node, `click ${left + (across - 0.5) * cell},${top + (up - 0.5) * cell}; wait 3t`);
+  return designer(node);
+}
+
+/** Types a line into the open designer's text field, clearing what it held first. */
+function typeLine(node, text) {
+  const rows = must(node, "screen").rows ?? [];
+  const field = rows.find((one) => one.label === "Text");
+  if (!field) {
+    throw new Error(`no text field among ${rows.map((one) => `${one.kind}:${one.label}`).join(", ")}`);
+  }
+  must(node, `click ${field.key}; wait 2t; key press end; ${"key press backspace; ".repeat(12)}type ${text}; wait 3t`);
+  return designer(node);
+}
+
+/** Moves the mouse over a pixel of the open designer's grid: what the designer says then. */
+function hoverPixel(node, report, point) {
+  must(node, `cursor ${onGrid(report, point).join(",")}; wait 3t`);
+  return designer(node);
+}
+
+// The text tool (F07), at midnight on a white wall: a blank Neon Sign used in the air opens the designer, made 3 × 1
+// by the size picker. Clicking the text field takes up the text tool and "op_en" is typed, the "_" kept out as the
+// Tube style hasn't it; the mouse over the grid previews the line where a click sets it, and a click sets OPEN in
+// capitals, whole, undone in one step; further right the line is refused, the hint saying why, and a click there sets
+// nothing. A second sign, made 3 × 2, takes a two-line name, the - button stepping the letters down: JOE'S at 10
+// pixels over BAR and a heart at 8. Done saves each, and both hang on the wall, lit. Screenshotted with the preview,
+// the refusal, the two lines, and hung.
+function checkLettering(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 112;
+  must(node, `server fill ${x - 8} ${y} ${row} ${x + 8} ${y + 5} ${row} minecraft:white_concrete; `
+    + "server time set midnight; server weather clear");
+  send(node, "?server clear @p");
+  must(node, `server give @p ${SIGN} 1; server item replace entity @p hotbar.1 with ${SIGN}; wait 5t; select 0`);
+  if (openDesigner(node, x, y, row).open !== true) {
+    expect(false, "a blank Neon Sign used in the air opens the designer", "not open");
+    return;
+  }
+  const sized = sizeTo(node, "2 × 1", [3, 1]);
+  const typed = typeLine(node, "op_en");
+  const preview = hoverPixel(node, sized, [4, 16]);
+  screenshot(node, "lettering-preview");
+  clickPixels(node, [[4, 16]]);
+  const set = designer(node);
+  clickButtons(node, "Undo");
+  const undone = designer(node);
+  clickButtons(node, "Redo");
+  const refused = hoverPixel(node, sized, [12, 16]);
+  screenshot(node, "lettering-refused");
+  clickPixels(node, [[12, 16]]);
+  const kept = designer(node);
+  clickButtons(node, "Done");
+  must(node, "wait 10t");
+  const first = held(node);
+  expect(sized.pixels === "48,16" && typed.tool === "text" && typed.line === "open" && preview.lettering === "4,16,set"
+    && set.tubes === 5 && undone.tubes === 0 && first.tubes === 5,
+  "the text field takes up the text tool and keeps out what the style hasn't; the mouse over the grid previews the "
+      + "line, and a click sets OPEN whole, undone in one step, which Done saves",
+  `${sized.pixels} pixels; ${typed.tool} tool with "${typed.line}"; the preview at ${preview.lettering || "none"}; `
+      + `${set.tubes} tubes set, ${undone.tubes} after Undo; the sign carries ${first.tubes}`);
+  expect(refused.lettering === "12,16,off_grid" && refused.said.startsWith("The line reaches past the grid")
+    && kept.tubes === 5,
+  "further right the line is refused, the hint saying why, and a click there sets nothing",
+  `the preview at ${refused.lettering || "none"}; the hint says "${refused.said}"; ${kept.tubes} tubes after the `
+      + "click");
+  must(node, "select 1");
+  if (openDesigner(node, x, y, row).open !== true) {
+    expect(false, "a second blank Neon Sign opens the designer", "not open");
+    return;
+  }
+  const tall = sizeTo(node, "2 × 1", [3, 2]);
+  clickButtons(node, "-");
+  typeLine(node, "JOE'S");
+  clickPixels(node, [[4, 28]]);
+  clickButtons(node, "-");
+  typeLine(node, "BAR <3");
+  clickPixels(node, [[4, 12]]);
+  const named = designer(node);
+  screenshot(node, "lettering-two-lines");
+  clickButtons(node, "Done");
+  must(node, "wait 10t");
+  const second = held(node);
+  expect(tall.pixels === "48,32" && named.letters === 8 && named.line === "BAR <3" && named.tubes === 6 + 7
+    && second.tubes === 13,
+  "the - button steps the letters down, and a two-line name is set and saved: JOE'S at 10 pixels over BAR and a "
+      + "heart at 8",
+  `${tall.pixels} pixels; ${named.letters} pixels high, "${named.line}" last; ${named.tubes} tubes set (13 for six `
+      + `and seven); the sign carries ${second.tubes}`);
+  for (const [slot, left, up] of [[0, x - 4, y + 3], [1, x + 2, y + 1]]) {
+    must(node, `select ${slot}; server tp @p ${left + 0.5} ${y} ${row + 3.5} 180 0; wait 5t; use ${left},${up},${row}; `
+      + "wait 10t");
+  }
+  const hung = [placed(node, [x - 4, y + 3, row + 1]), placed(node, [x + 2, y + 1, row + 1])];
+  must(node, `server tp @p ${x + 0.5} ${y + 1} ${row + 8.5} 180 0; wait 40t`);
+  screenshot(node, "lettering-hung");
+  expect(hung.every((one) => one.sign === true), "both lettered signs hang on the wall",
+    hung.map((one) => (one.sign ? "hung" : "not hung")).join(", "));
+  must(node, "server time set noon");
+}
+
 /** The creative inventory's tab with a label, paging on to find it; null where no page has it. */
 function creativeTab(node, label) {
   for (let page = 0; page < 8; page++) {
@@ -1160,6 +1265,7 @@ const CHECKS = {
   "designer-edit": { run: checkDesignerEdit, about: "the designer's size picker, editing tools, look and GUI scales" },
   "sign-edit": { run: checkSignEdit, about: "a hung sign sneak-used opens the designer, recolored, saved on the wall" },
   shapes: { run: checkShapes, about: "the shapes panel; every frame and three symbols placed and recolored" },
+  lettering: { run: checkLettering, about: "the text tool; OPEN and a two-line name set, previewed and refused" },
   "sign-edge": { run: checkSignEdge, needs: "luminel",
     about: "with Luminel, a tube along the edge between a sign's rows stands in for both" },
   "sign-shared": { run: checkSignShared, needs: "luminel",

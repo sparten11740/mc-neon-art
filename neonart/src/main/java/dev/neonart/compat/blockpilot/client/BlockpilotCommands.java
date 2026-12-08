@@ -63,7 +63,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("pixels", "the design's size in pixels, across,up; pixels count up from its bottom left")
             .field("palette", "the first swatch's top left, x,y, the next a step on, four to a row")
             .field("step", "the step from one swatch to the next")
-            .field("tool", "draw, edit or shape")
+            .field("tool", "draw, edit, shape or text")
             .field("tubes", "the design's tubes")
             .field("points", "the design's points")
             .field("drawing", "the points of the tube being drawn")
@@ -81,7 +81,11 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("holding", "the shape in hand, as the shape tool places it")
             .field("shapes", "the shapes panel's top left and cell, x,y,cell, while it is open")
             .field("said", "the hint's words as last drawn: the tool's, a swatch's or a shape's under the mouse")
-            .field("hidden", "the labels of the widgets hidden, as the size picker hides those it lies over"));
+            .field("hidden", "the labels of the widgets hidden, as the size picker hides those it lies over")
+            .field("line", "the line typed for the text tool")
+            .field("letters", "the line's letters' height, in pixels")
+            .field("lettering", "where a click would set the line, x,y, and whether it fits there: set, empty, "
+                + "off_grid or past_limits; nothing unless the mouse is over the grid with the text tool"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("shape", (context, args) -> shape(args.word(NAME)))
             .arg(NAME, ArgType.WORD)
             .help("where a shape's cell lies in the open designer's shapes panel, by its name, as heart or arc")
@@ -123,7 +127,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("color", report.color()).put("hex", report.hex()).put("thickness", report.thickness())
             .put("backing", report.backing()).put("picker", report.picker()).put("hint", report.hint())
             .put("title", report.title()).put("fixed", report.sizeFixed()).put("holding", report.holding())
-            .put("shapes", report.shapes()).put("said", report.said()).put("hidden", report.hidden()));
+            .put("shapes", report.shapes()).put("said", report.said()).put("hidden", report.hidden())
+            .put("line", report.line()).put("letters", report.letters()).put("lettering", report.lettering()));
     }
 
     private static Result shape(String name) {
