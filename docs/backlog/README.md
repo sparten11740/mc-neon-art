@@ -39,7 +39,7 @@ the work.
 
 | ID | Feature | Status | Depends on |
 |---|---|---|---|
-| F08 | [Luminel lights](08-luminel-lights.md) | todo | F04 |
+| F08 | [Luminel lights](08-luminel-lights.md) | done | F04 |
 | F09 | [Effects](09-effects.md) | todo | F04, F08 |
 | F10 | [Light budget and detail](10-light-budget.md) | todo | F08 |
 

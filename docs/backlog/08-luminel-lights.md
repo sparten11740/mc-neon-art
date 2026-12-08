@@ -1,6 +1,6 @@
 # F08 Luminel lights
 
-Milestone: M2 · Status: todo · Depends on: F04
+Milestone: M2 · Status: done · Depends on: F04
 
 ## Why
 
@@ -15,28 +15,47 @@ pack Luminel leaves alone, or past Luminel's cap, the sign keeps its own glow (F
 
 ## Acceptance criteria
 
-- [ ] Each sign casts at most 8 segment lights (4 for a 1×1), fitted to its tubes: grouped by color, each group's
-  sampled path simplified to within half a block, close pieces running the same way merged, the longest kept first.
-- [ ] Lights face out of the wall, stand in for the sign's game light, and reach as far as its light does.
-- [ ] Lights kept by the sign's own keys (the sign, the color group, the piece), so editing one tube leaves the
-  others' lights steady.
-- [ ] Set every client tick from the block entity, not from the renderer; the group made for the client's level,
-  leased, cleared when the sign goes; never for a contraption's level.
-- [ ] The halo drawn over Luminel's light (`drawAfterLights`) into `frame.additiveBeforeTranslucents()` at alpha
-  `1 - shownFor` where Luminel draws, and whole where it does not: that batch adds each quad as strongly as its alpha
-  says, so as the light fades in and the halo out the two sum without a dip (Glowline's halos use the same batch).
-- [ ] Nothing of Luminel loaded where it is not installed; a node built without its API leaves the integration out.
+- [x] Each sign casts at most 8 segment lights (4 for a 1×1), fitted to its tubes (`LightFit`, on the game's
+  background workers): each tube's sampled path simplified to within half a block, close pieces of one color running
+  the same way merged, the longest kept first, each ranked among its color's.
+- [x] Lights lie along the tubes' axis, face out of the wall, stand in for the sign's game light (10) and reach as far.
+  Each stands in for its share (`standInShare`, `StandInShares`): the lights crossing a lit cell share its light by
+  length, a light in several cells taking its smallest share, so no cell is lit more than once over. Cells counted as
+  Luminel counts blocks (shrunk by 1/64), a light along a cell's edge moved off it so it stands in for one.
+- [x] Lights kept by the sign's own keys: one group per sign (`groupFor(sign, level)`), each light by its color and
+  rank, so editing one color's tubes leaves the others' lights steady.
+- [x] Set every client tick from the block entity (a client ticker, only once a light renderer is installed), never
+  from the renderer; the group made for the client's level, leased 10 ticks, forgotten when the sign goes; never for
+  a contraption's level. The light holds under `/tick freeze`, while the signs stop ticking.
+- [x] The halo drawn over Luminel's light (`drawAfterLights`) into `frame.beforeTranslucents()`, blended, each glow quad
+  at `1 - shownFor` of the light it stands for (`HaloShares`, within a block, same color), whole where it stands for
+  none and where Luminel does not draw. Only signs drawn that frame, nearest first, each whole or not at all; a sign
+  without room draws its glow in the frame's pass for at least 20 frames (`Crowding`).
+- [x] The board drawn in the world's light at each of its cells, the cores alone at full brightness: Luminel relights
+  full-bright art dimmer than a white block as a surface, so a full-bright board washed pale (21 to 171 luma).
+- [x] Nothing of Luminel loaded where it is not installed (`Compat` enters `LuminelLights` by name); a node built
+  without its API leaves the integration out; a Luminel without `standInShare` is refused as it is entered.
+
+Open:
+- Under a whole light the halo vanishes and the tubes read flat. The Luminel panel (8 Dec 2026) keeps no floor of
+  halo; a bloom drawn apart from the halo is for the user to decide.
+- Shares lean dim: a light across a cell it lights alone and one it shares leaves part of the first cell's warm game
+  light (the arrow's shaft, 0.54). Splitting lights at cells would fix it at the cost of more lights.
 
 ## Design
 
-- `light/rules/LightFit`: pure: from a design's sampled tubes to at most N segments, each with its two ends, facing
-  and color.
-- `compat/luminel/client/LuminelLights`: entered by name where Luminel is loaded, as Glowline's `LuminelSink` is: one
-  group per sign, `owner(MOD_ID).group(level).lease(10)`, keyed `set(Map)`.
+- `light/rules/LightFit`, `light/rules/StandInShares`, `light/rules/HaloShares`, `light/client/Crowding`: pure.
+- `light/SignLights`: the seam a light renderer casts through, ticked by the anchor; `light/client/OverLight` and
+  `SignHalos`: the halo over a renderer's light. Glowline's `GlowLights` and `OverLight` shapes.
+- `compat/luminel/client/LuminelLights`: both seams through Luminel, entered by name.
 
 ## Tests
 
-- Unit: `LightFitTest` (a straight tube is one light, a circle a few, two colors never share a light, the budget
-  holds); `LuminelLightsTest` against Luminel's test kit (lights placed, kept by key across an edit, cleared when the
-  sign goes, none while Luminel draws nothing).
-- Played with Luminel's jar for the node: a pink and a blue sign side by side at night, screenshotted.
+- Unit: `LightFitTest`, `StandInSharesTest`, `HaloSharesTest`, `SignLightsTest`, `CrowdingTest`, `OverLightTest`,
+  `BuildingTest`; `LuminelLightsTest` against Luminel's test kit (placed with its share, kept by key across an edit,
+  gone with the sign, none while Luminel draws nothing, fades by key, the halo's quads from the camera, blended).
+- Played, with Luminel's jar for each node (`--mods '.../luminel-1.1.0+{node}-....jar'`):
+  - `sign-lit`: a pink heart and a blue arrow on a white wall at midnight, the wall and floor beside each leaning to
+    its color; each halo giving way to its light (`neonart:halos`, Neon Art's Blockpilot command); the light held
+    through `/tick freeze` and a step.
+  - `sign-shared`: a sign of eight lights reading as one of a light to each cell, beside it, in front, round a corner.
