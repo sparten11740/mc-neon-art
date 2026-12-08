@@ -1128,12 +1128,13 @@ function hoverPixel(node, report, point) {
 }
 
 // The text tool (F07), at midnight on a white wall: a blank Neon Sign used in the air opens the designer, made 3 × 1
-// by the size picker. Clicking the text field takes up the text tool and "op_en" is typed, the "_" kept out as the
-// Tube style hasn't it; the mouse over the grid previews the line where a click sets it, and a click sets OPEN in
-// capitals, whole, undone in one step; further right the line is refused, the hint saying why, and a click there sets
-// nothing. A second sign, made 3 × 2, takes a two-line name, the - button stepping the letters down: JOE'S at 10
-// pixels over BAR and a heart at 8. Done saves each, and both hang on the wall, lit. Screenshotted with the preview,
-// the refusal, the two lines, and hung.
+// by the size picker. Clicking the text field takes up the text tool; "opn" is typed, then "_e" before its last
+// letter, the "_" kept out as the Tube style hasn't it and the cursor kept where it was, so the line reads "open";
+// the mouse over the grid previews the line where a click sets it, and a click sets OPEN in capitals, whole, undone in
+// one step; further right the line is refused, the hint saying why, and a click there sets nothing. A second sign,
+// made 3 × 2, takes a two-line name, the - button stepping the letters down: JOE'S at 10 pixels over BAR and a heart
+// at 8. Done saves each, and both hang on the wall, lit. Screenshotted with the preview, the refusal, the two lines,
+// and hung.
 function checkLettering(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 112;
@@ -1146,7 +1147,9 @@ function checkLettering(node) {
     return;
   }
   const sized = sizeTo(node, "2 × 1", [3, 1]);
-  const typed = typeLine(node, "op_en");
+  typeLine(node, "opn");
+  must(node, "key press left; type _e; wait 3t");
+  const typed = designer(node);
   const preview = hoverPixel(node, sized, [4, 16]);
   screenshot(node, "lettering-preview");
   clickPixels(node, [[4, 16]]);

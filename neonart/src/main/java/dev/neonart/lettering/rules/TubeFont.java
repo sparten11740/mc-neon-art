@@ -108,12 +108,23 @@ public final class TubeFont {
     }
 
     /**
-     * Whether a line may be typed for the style: every character in it, "&lt;3" as a heart and a last "&lt;" as one
-     * being typed, but no other "&lt;", which would be left out.
+     * A line as it may be typed for the style: every character the style hasn't taken out, and every "&lt;" but one
+     * beginning "&lt;3", a heart, or ending the line, a heart being typed.
      */
+    public static String typed(String line) {
+        int[] codePoints = line.codePoints().toArray();
+        StringBuilder kept = new StringBuilder();
+        for (int i = 0; i < codePoints.length; i++) {
+            boolean heart = codePoints[i] == '<' && (i == codePoints.length - 1 || codePoints[i + 1] == '3');
+            if (heart || glyph(codePoints[i]).isPresent()) {
+                kept.appendCodePoint(codePoints[i]);
+            }
+        }
+        return kept.toString();
+    }
+
+    /** Whether a line may be typed for the style as it is: nothing in it that {@link #typed} takes out. */
     public static boolean typable(String line) {
-        String read = line.replace("<3", Character.toString(HEART));
-        String set = read.endsWith("<") ? read.substring(0, read.length() - 1) : read;
-        return set.codePoints().allMatch(codePoint -> glyph(codePoint).isPresent());
+        return typed(line).equals(line);
     }
 }

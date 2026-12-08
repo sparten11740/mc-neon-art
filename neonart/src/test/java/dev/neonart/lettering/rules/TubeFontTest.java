@@ -53,6 +53,8 @@ class TubeFontTest {
         assertTrue(TubeFont.typable("Joe's <3 & co."));
         assertTrue(TubeFont.typable("I <"), "a heart being typed");
         assertFalse(TubeFont.typable("A<B"), "a < beginning no heart");
+        assertEquals("Cafe <3", TubeFont.typed("Caf\u00e9e <3"), "what the style hasn't taken out, the rest kept");
+        assertEquals("AB <", TubeFont.typed("A<B_ <"), "a < kept only for a heart, begun or being typed");
         assertFalse(TubeFont.typable("café"));
         assertFalse(TubeFont.typable("a_b"));
     }

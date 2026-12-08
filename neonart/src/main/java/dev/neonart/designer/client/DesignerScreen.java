@@ -398,16 +398,21 @@ public final class DesignerScreen extends Screen {
         edit(gestures.editor().using(tool));
     }
 
-    // A line typed: the text tool taken up with it, the shapes panel shut off the grid for it. A character the Tube
-    // style hasn't is taken back out at once, the line as it was before put back, as a field's filter would keep it
-    // out on every version (fields have no filter from 26.1).
+    // A line typed: the text tool taken up with it, the shapes panel shut off the grid for it. What the Tube style
+    // hasn't is taken back out at once, the rest of a paste kept and the cursor where it was among what is left, as a
+    // field's filter would keep it out on every version (fields have no filter from 26.1).
     private void typedLine(String typed) {
-        if (!TubeFont.typable(typed)) {
-            lineBox.setValue(gestures.editor().line().text());
-            return;
+        String kept = TubeFont.typed(typed);
+        if (!kept.equals(typed)) {
+            int cursor = lineBox.getCursorPosition() - (typed.length() - kept.length());
+            lineBox.setValue(kept);
+            // setValue leaves the selection's other end at the line's end: both ends put back at the cursor, or the
+            // next character typed would take the place of all that lies between.
+            lineBox.setCursorPosition(Math.clamp(cursor, 0, kept.length()));
+            lineBox.setHighlightPos(lineBox.getCursorPosition());
         }
         shapesOpen = false;
-        edit(gestures.editor().writing(typed));
+        edit(gestures.editor().writing(kept));
     }
 
     // The line's letters a step smaller or larger, through Lettering's heights, taking up the text tool.
