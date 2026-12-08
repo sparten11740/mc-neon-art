@@ -59,5 +59,5 @@ the work.
 
 | ID | Feature | Status | Depends on |
 |---|---|---|---|
-| F15 | [Mounts: bracket, post and hanging](15-mounts.md) | todo | F14 |
+| F15 | [Mounts](15-mounts.md) | todo | F14 |
 | F16 | [Claims on Fabric](16-fabric-claims.md) | todo | F03 |
