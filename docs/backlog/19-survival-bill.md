@@ -9,8 +9,9 @@ and on the server, which charges it (F20).
 
 ## What the player gets
 
-A line in the designer, in survival, listing what the sign costs and what the player lacks; for an edit of a placed
-sign, what the edit adds and what it gives back. Nothing in creative, or where the game rule makes signs free.
+A row along the designer's top, in survival, in the title's place: what the sign costs, item by item, red where the
+player lacks some; for an edit of a sign, what the edit adds and, in green, what it gives back. Nothing in creative,
+or where the game rule makes signs free (F20).
 
 ## Acceptance criteria
 
@@ -23,12 +24,14 @@ sign, what the edit adds and what it gives back. Nothing in creative, or where t
   the parts changed, whose rounding would mint glass. What is more is paid (a larger size, more tube, a new dye, the
   board turned on, a tube given an effect); what is less is given back. So any run of edits nets the last design's
   bill less the first's.
-- [ ] Shown in the designer with what the player lacks, short enough to fit beside the hint at every GUI scale.
+- [x] Shown in the designer with what the player lacks: the items' icons and counts in the title's place, a count
+  of the rest where they don't all fit, so it fits at every GUI scale; the item under the mouse explained in the hint.
 
 ## Design
 
 - `survival/rules/Bill`: pure, by item names, so the rules never reach a game class; a thin adapter counts the
   player's items.
+- `designer/client/BillRow`: the designer's bill row, billing an edit against the design the sign carried.
 - The dye table and the rounding stay as released: a change would give back by the new table, a sign paid in pink
   dye returning magenta.
 
@@ -36,4 +39,5 @@ sign, what the edit adds and what it gives back. Nothing in creative, or where t
 
 - Unit: every cost, the edit's difference both ways, the dye table and nearest dye; adding a short tube and taking
   it away again nets nothing; random runs of edits net the last design's bill less the first's.
-- Played: the bill for a drawn sign in survival, with what is missing, and none in creative.
+- Played: the bill for a drawn sign in survival, with what is missing, and none in creative; a hung board sign's
+  concrete given back; a crowded bill clear of the buttons at GUI scales 1 to 4.

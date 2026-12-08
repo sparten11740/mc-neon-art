@@ -31,4 +31,6 @@ stonecutter parameters {
     rename("26.1", "client.gui.GuiGraphics;", "client.gui.GuiGraphicsExtractor;")
     rename("26.1", "GuiGraphics graphics", "GuiGraphicsExtractor graphics")
     rename("26.1", "graphics.drawString(", "graphics.text(")
+    rename("26.1", "graphics.renderItem(", "graphics.item(")
+    rename("26.1", "graphics.renderItemDecorations(", "graphics.itemDecorations(")
 }

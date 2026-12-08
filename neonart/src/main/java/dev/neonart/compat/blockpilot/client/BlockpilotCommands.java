@@ -116,6 +116,10 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
                 + "split by |; read as the panel opens")
             .field("libraryPanel", "the library panel's top left, cell, rows scrolled and rows shown, "
                 + "x,y,cell,scroll,rows, while it is open")
+            .field("bill", "in survival, what Done would take, each item as name=count, /lacking where the player is "
+                + "short, and =+count for what it gives back, split by spaces; nothing in creative")
+            .field("billAt", "the bill's first icon's top left, the step to the next and how many "
+                + "are drawn, the rest counted in a +N after them, as x,y,step,drawn, while it shows")
             .field("painted", "the tick of the game's clock the picture was painted at"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("shape", (context, args) -> shape(args.word(NAME)))
             .arg(NAME, ArgType.WORD)
@@ -215,7 +219,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("crowded", report.crowded())
             .put("line", report.line()).put("letters", report.letters()).put("lettering", report.lettering())
             .put("effect", report.effect()).put("effects", report.effects()).put("library", report.library())
-            .put("libraryPanel", report.libraryPanel()).put("painted", report.painted()));
+            .put("libraryPanel", report.libraryPanel()).put("bill", report.bill())
+            .put("billAt", report.billAt()).put("painted", report.painted()));
     }
 
     private static Result shape(String name) {

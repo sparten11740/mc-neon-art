@@ -34,8 +34,8 @@ public record Bill(Map<String, Integer> items) {
     public static final String CONCRETE = "minecraft:black_concrete";
     /** A redstone dust, for each tube with an effect. */
     public static final String REDSTONE = "minecraft:redstone";
-    // Every item a bill may name, in the order it lists them.
-    private static final List<String> ORDER = order();
+    /** Every item a bill may name, in the order it lists them. */
+    public static final List<String> ITEMS = order();
     /** Nothing. */
     public static final Bill NONE = new Bill(Map.of());
     // How closely a tube's curves are followed in measuring it, in pixels.
@@ -47,7 +47,7 @@ public record Bill(Map<String, Integer> items) {
     /** A bill of these items' counts, kept in the bills' order, an item of no count left out. */
     public Bill {
         Map<String, Integer> kept = new LinkedHashMap<>();
-        for (String item : ORDER) {
+        for (String item : ITEMS) {
             int count = items.getOrDefault(item, 0);
             if (count != 0) {
                 kept.put(item, count);

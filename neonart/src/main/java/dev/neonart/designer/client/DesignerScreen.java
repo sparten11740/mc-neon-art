@@ -71,19 +71,21 @@ import net.minecraft.client.input.MouseButtonEvent;
  * The designer (docs/backlog/05-designer.md), opened by a Neon Sign used in the air, or on a block while blank: the
  * design's grid in the middle, painted as it looks lit ({@link Raster}, uploaded by {@link DesignerTexture}), its
  * blocks and snapping lines over it, each tube as bright as its effect has it by the game's clock, painted again at
- * each tick it looks otherwise; the size picker and undo, redo and clear along the top; the tools, thicknesses,
- * backing, effect and how the sign answers redstone down the left; the palette, a hex color, the shapes, the text
- * tool's line, and a name with Save and Open down the right, the shapes panel opening over the grid ({@link
- * ShapePicker}, its pictures painted by {@link ShapeIcons}), and the library of saved designs too ({@link
- * LibraryPanel}); Done and Cancel at the bottom, with a hint of what the tool does. The mouse and keys go through
- * {@link Gestures}, the same on every version; only the screen's own calls differ, in {@code //? if} blocks. Nothing
- * reaches the server before Done, which sends the design for the sign in that hand ({@link EditHeldSign}) where it
- * changed.
+ * each tick it looks otherwise; the size picker and undo, redo and clear along the top, and between them the title, or
+ * in survival what Done would take ({@link BillRow}); the tools, thicknesses, backing, effect and how the sign answers
+ * redstone down the left; the palette, a hex color, the shapes, the text tool's line, and a name with Save and Open
+ * down the right, the shapes panel opening over the grid ({@link ShapePicker}, its pictures painted by {@link
+ * ShapeIcons}), and the library of saved designs too ({@link LibraryPanel}); Done and Cancel at the bottom, with a hint
+ * of what the tool does. The mouse and keys go through {@link Gestures}, the same on every version; only the screen's
+ * own calls differ, in {@code //? if} blocks. Nothing reaches the server before Done, which sends the design for the
+ * sign in that hand ({@link EditHeldSign}) where it changed.
  */
 public final class DesignerScreen extends Screen {
     private static final String KEY = NeonArt.MOD_ID + ".designer.";
     // The screen's spacing, a button's height, and the left column's width, in the screen's units.
     private static final int PAD = 6;
+    // The top of the bill's icons, in the top row of buttons.
+    private static final int BILL_TOP = PAD + 2;
     private static final int BUTTON_HEIGHT = 20;
     private static final int GAP = 2;
     private static final int SIDE = 64;
@@ -139,6 +141,8 @@ public final class DesignerScreen extends Screen {
     private Look iconsLook;
     // Whether the shapes panel is open.
     private boolean shapesOpen;
+    // The bill, in survival, where the title is drawn otherwise.
+    private final BillRow bill;
     // The library panel, over the grid while it is open.
     private final LibraryPanel library = new LibraryPanel(kept, ExampleDesigns.NAMED.stream()
         .map(example -> new LibraryPanel.Entry(label("example." + example.id()).getString(), example.design(), true))
@@ -190,6 +194,7 @@ public final class DesignerScreen extends Screen {
         Function<Optional<Design>, Optional<CustomPacketPayload>> closing, Consumer<CustomPacketPayload> server) {
         super(Component.translatable(KEY + "title"));
         this.opened = design == null ? Design.blank(2, 1) : design;
+        this.bill = new BillRow(design);
         this.sizeFixed = sizeFixed;
         this.closing = closing;
         this.server = server;
@@ -214,15 +219,16 @@ public final class DesignerScreen extends Screen {
      * picker hides those it lies over, by their labels, the line typed for the text tool and its letters' height, where
      * a click would set it and whether it fits there (x,y,fit) while the mouse is over the grid with the tool, the next
      * tube's effect, each tube's effect in order, the library panel's designs by name (an example's marked *) and its
-     * top left, cell, rows scrolled and rows shown (x,y,cell,scroll,rows) while it is open, and the tick of the game's
-     * clock the picture was painted at.
+     * top left, cell, rows scrolled and rows shown (x,y,cell,scroll,rows) while it is open, the bill in survival
+     * ({@link BillRow#report}) and where its icons lie, and the tick of the game's clock the picture was painted at.
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
         int selected, String selectedPoints, String color, String hex, String thickness, String backing,
         String switching, String picker, String hint, String title, String room, boolean sizeFixed, String holding,
         String shapes, String said, String hidden, String crowded, String line, int letters, String lettering,
-        String effect, String effects, String library, String libraryPanel, long painted) {
+        String effect, String effects, String library, String libraryPanel, String bill, String billAt,
+        long painted) {
     }
 
     /** The player's library of saved designs, which the designer saves into and opens from, as the client starts. */
@@ -265,7 +271,9 @@ public final class DesignerScreen extends Screen {
             showing.library.entries().stream().map(entry -> entry.name() + (entry.example() ? "*" : ""))
                 .collect(Collectors.joining("|")),
             showing.libraryShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.cell() + ","
-                + panel.scroll() + "," + panel.rowsShown()).orElse(""), (long) showing.raster.moment()));
+                + panel.scroll() + "," + panel.rowsShown()).orElse(""), BillRow.report(showing.billed()),
+            BillRow.at(showing.billed(), showing.billSpan()[0], showing.billSpan()[1], BILL_TOP),
+            (long) showing.raster.moment()));
     }
 
     /** The shapes panel of the designer open now, for a play test to find a shape's cell; none while it is shut. */
@@ -377,7 +385,7 @@ public final class DesignerScreen extends Screen {
     private static List<Component> hints() {
         return Stream.concat(Stream.concat(Arrays.stream(Tool.values()).map(DesignerScreen::toolHint),
             Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(DesignerScreen::refusal)),
-            Stream.concat(Stream.of(label("hint.discard")), libraryHints())).toList();
+            Stream.concat(Stream.concat(Stream.of(label("hint.discard")), libraryHints()), BillRow.hints())).toList();
     }
 
     // Everything said of the library in the hint, of the widest name it shows, for the room it may take.
@@ -416,6 +424,16 @@ public final class DesignerScreen extends Screen {
 
     // The title's left and right, centered between the size button and Undo, or 0, 0 where it does not fit there: it
     // is left out, the screen's narration saying it still.
+    // The bill of the design as Done would save it, for the player as they are now: nothing in creative.
+    private List<BillRow.Shown> billed() {
+        return bill.shown(gestures.editor().finished().design(), minecraft == null ? null : minecraft.player);
+    }
+
+    // The span the bill is drawn along, as left and right: between the size button and Undo, where the title is.
+    private int[] billSpan() {
+        return new int[] {sizeButton.getX() + sizeButton.getWidth() + GAP, undoButton.getX() - GAP};
+    }
+
     private int[] titleSpan() {
         int from = sizeButton.getX() + sizeButton.getWidth() + GAP;
         int to = undoButton.getX() - GAP;
@@ -751,8 +769,11 @@ public final class DesignerScreen extends Screen {
         Optional<ShapePicker> shapes = shapesShown();
         Shape hoveredShape = shapes.flatMap(panel -> panel.shapeAt(mouseX, mouseY)).orElse(null);
         Optional<LibraryPicker> shelf = libraryShown();
+        List<BillRow.Shown> billed = billed();
+        int[] billSpan = billSpan();
         Component hint = discard.asking(editor.design(), now()) ? label("hint.discard")
             : noticeNow().or(() -> shelf.flatMap(panel -> library.hint(panel, mouseX, mouseY)))
+                .or(() -> bill.hint(billed, billSpan[0], billSpan[1], BILL_TOP, mouseX, mouseY))
                 .orElseGet(() -> hint(editor, hoveredShape, hovered, letteringAt));
         hintSaid = hint.getString();
         List<FormattedCharSequence> lines = hintLines(hint);
@@ -761,7 +782,9 @@ public final class DesignerScreen extends Screen {
             graphics.drawString(font, lines.get(i), boxes.get(i)[0], boxes.get(i)[1], HINT_TEXT, false);
         }
         int[] titleSpan = titleSpan();
-        if (titleSpan[1] > titleSpan[0]) {
+        if (!billed.isEmpty()) {
+            bill.draw(graphics, font, billed, billSpan[0], billSpan[1], BILL_TOP);
+        } else if (titleSpan[1] > titleSpan[0]) {
             graphics.drawString(font, title, titleSpan[0], PAD + 6, TEXT, false);
         }
         if (picker != null) {

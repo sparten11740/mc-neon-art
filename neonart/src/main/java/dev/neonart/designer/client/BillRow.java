@@ -1,0 +1,163 @@
+package dev.neonart.designer.client;
+
+import dev.neonart.NeonArt;
+import dev.neonart.design.rules.Design;
+import dev.neonart.mc.Mc;
+import dev.neonart.survival.rules.Bill;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
+import javax.annotation.Nullable;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * The bill in the designer, in survival (docs/backlog/19-survival-bill.md): what saving the design takes, item by item,
+ * as {@link Bill} works it out against the design the sign carried before (none for a blank sign, which has paid for
+ * its first block only), how many of each the player lacks, and what it gives back. Drawn as the items' icons with
+ * their counts in a span along the top, where the title is drawn otherwise: a count white, red where the player lacks
+ * some, green with a plus for what is given back; where they don't all fit, the last shown says how many more. The icon
+ * under the mouse is explained in the hint. Nothing in creative.
+ */
+final class BillRow {
+    private static final String KEY = NeonArt.MOD_ID + ".designer.bill.";
+    // An icon's room across, in the screen's units: 16 and a gap.
+    private static final int STEP = 18;
+    private static final int ICON = 16;
+
+    /** An item the bill shows: how many it takes, or gives back, and how many of those the player lacks. */
+    record Shown(String item, int count, int lacking, boolean back) {
+    }
+
+    private final Bill before;
+    // The design last billed and its bill, so a design is billed once however many frames show it.
+    @Nullable
+    private Design billed;
+    private Bill bill = Bill.NONE;
+
+    /** The bill of a sign that carried a design before, or none for a blank sign. */
+    BillRow(@Nullable Design carried) {
+        before = carried == null ? Bill.NONE : Bill.of(carried);
+    }
+
+    /**
+     * What the bill shows for a design, the player carrying what they do: what it takes first, then what it gives back;
+     * nothing in creative, or with no player.
+     */
+    List<Shown> shown(Design design, @Nullable Player player) {
+        if (player == null || player.isCreative()) {
+            return List.of();
+        }
+        if (!design.equals(billed)) {
+            bill = Bill.of(design).minus(before);
+            billed = design;
+        }
+        Bill paid = bill.paid();
+        Bill lacking = paid.lacking(item -> carried(player, item));
+        List<Shown> shown = new ArrayList<>();
+        paid.items().forEach((item, count) -> shown.add(new Shown(item, count, lacking.count(item), false)));
+        bill.returned().items().forEach((item, count) -> shown.add(new Shown(item, count, 0, true)));
+        return shown;
+    }
+
+    /** The items shown drawn along a span of the screen, from left to right, their icons' tops at a height. */
+    void draw(GuiGraphics graphics, Font font, List<Shown> shown, int from, int to, int top) {
+        int fit = fit(shown, from, to);
+        int left = left(shown, from, to);
+        for (int index = 0; index < fit; index++) {
+            Shown item = shown.get(index);
+            int x = left + index * STEP;
+            ItemStack stack = new ItemStack(Mc.item(item.item()));
+            ChatFormatting color = item.back() ? ChatFormatting.GREEN : item.lacking() > 0 ? ChatFormatting.RED
+                : ChatFormatting.WHITE;
+            graphics.renderItem(stack, x, top);
+            graphics.renderItemDecorations(font, stack, x, top, color + (item.back() ? "+" : "") + item.count());
+        }
+        if (fit < shown.size()) {
+            String more = "+" + (shown.size() - fit);
+            graphics.drawString(font, more, left + fit * STEP, top + (ICON - font.lineHeight) / 2 + 1, 0xFFE0E0E0);
+        }
+    }
+
+    /** What the hint says of the item whose icon is under the mouse, drawn along a span at a height; none off them. */
+    Optional<Component> hint(List<Shown> shown, int from, int to, int top, double mouseX, double mouseY) {
+        int left = left(shown, from, to);
+        int index = (int) Math.floor((mouseX - left) / STEP);
+        boolean over = mouseX >= left && mouseY >= top && mouseY < top + ICON && mouseX - left - index * STEP < ICON;
+        return over && index < fit(shown, from, to) ? Optional.of(said(shown.get(index))) : Optional.empty();
+    }
+
+    /** What the hint says of an item shown: how many, of what and why, and how many the player lacks. */
+    static Component said(Shown item) {
+        Component name = new ItemStack(Mc.item(item.item())).getHoverName();
+        if (item.back()) {
+            return Component.translatable(KEY + "back", item.count(), name);
+        }
+        Component why = Component.translatable(KEY + reason(item.item()), item.count(), name);
+        return item.lacking() > 0 ? Component.translatable(KEY + "lacking", why, item.lacking()) : why;
+    }
+
+    /** Everything the hint may say of a bill, of any item, for the room it may take. */
+    static Stream<Component> hints() {
+        return Bill.ITEMS.stream().flatMap(item -> Stream.of(said(new Shown(item, 99, 99, false)),
+            said(new Shown(item, 99, 0, true))));
+    }
+
+    /**
+     * Where the items shown lie along a span at a height: the first icon's left and top, the step to the next, and how
+     * many are drawn, as x,y,step,drawn; none for none.
+     */
+    static String at(List<Shown> shown, int from, int to, int top) {
+        return shown.isEmpty() ? "" : left(shown, from, to) + "," + top + "," + STEP + "," + fit(shown, from, to);
+    }
+
+    /** What a play test reads of the items shown: each as item=count, +count given back, /lacking. */
+    static String report(List<Shown> shown) {
+        return String.join(" ", shown.stream().map(item -> item.item().replace("minecraft:", "") + "="
+            + (item.back() ? "+" : "") + item.count() + (item.lacking() > 0 ? "/" + item.lacking() : "")).toList());
+    }
+
+    // How many items fit along a span: all, or as many as leave room for how many more.
+    private static int fit(List<Shown> shown, int from, int to) {
+        int room = Math.max(0, (to - from) / STEP);
+        return shown.size() <= room ? shown.size() : Math.max(0, room - 1);
+    }
+
+    // The left of the first icon, the icons and any count of more centered along the span.
+    private static int left(List<Shown> shown, int from, int to) {
+        int fit = fit(shown, from, to);
+        int across = (fit < shown.size() ? fit + 1 : fit) * STEP - (STEP - ICON);
+        return (from + to - across) / 2;
+    }
+
+    // Why an item is billed: the key of its reason.
+    private static String reason(String item) {
+        return switch (item) {
+            case Bill.COPPER -> "copper";
+            case Bill.GLASS -> "glass";
+            case Bill.CONCRETE -> "concrete";
+            case Bill.REDSTONE -> "redstone";
+            default -> "dye";
+        };
+    }
+
+    // How many of an item, by its name, the player carries.
+    private static int carried(Player player, String item) {
+        Inventory inventory = player.getInventory();
+        int count = 0;
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (!stack.isEmpty() && BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(item)) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+}

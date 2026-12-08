@@ -3,6 +3,7 @@ package dev.neonart.mc;
 import dev.neonart.NeonArt;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -29,6 +30,11 @@ public final class Mc {
     /** An id in Neon Art's namespace. */
     public static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(NeonArt.MOD_ID, path);
+    }
+
+    /** An item by its full name, as minecraft:glass_pane; air for a name the game doesn't know. */
+    public static Item item(String name) {
+        return BuiltInRegistries.ITEM.getValue(Identifier.parse(name));
     }
 
     /** A block's properties as its version needs them to register it by name: carrying its own id, since 1.21.2. */

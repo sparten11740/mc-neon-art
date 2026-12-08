@@ -2,6 +2,7 @@ package dev.neonart.mc;
 
 import dev.neonart.NeonArt;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -24,6 +25,11 @@ public final class Mc {
     /** An id in Neon Art's namespace. */
     public static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(NeonArt.MOD_ID, path);
+    }
+
+    /** An item by its full name, as minecraft:glass_pane; air for a name the game doesn't know. */
+    public static Item item(String name) {
+        return BuiltInRegistries.ITEM.get(ResourceLocation.parse(name));
     }
 
     /** A block's properties as its version needs them to register it by name: as they are, before 1.21.2. */
