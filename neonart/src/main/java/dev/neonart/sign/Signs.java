@@ -117,7 +117,7 @@ public final class Signs {
     private static BlockBehaviour.Properties properties() {
         BlockBehaviour.Properties properties = BlockBehaviour.Properties.of().mapColor(MapColor.NONE)
             .strength(STRENGTH).sound(SoundType.GLASS).noOcclusion().pushReaction(IMMOVABLE)
-            .lightLevel(state -> state.getValue(SignBlock.LIT) ? LIGHT : 0);
+            .lightLevel(state -> state.getValue(SignBlock.LIT) && state.getValue(SignBlock.ON) ? LIGHT : 0);
         //? if >=1.21.2 {
         /*return properties.noCollision();
         *///?} else

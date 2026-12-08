@@ -53,7 +53,7 @@ final class ChunkFiller {
         int chunkZ = SectionPos.blockToSectionCoord(in.getZ()) * 16;
         for (int i = 0; i < count; i++) {
             BlockPos at = new BlockPos(chunkX + i % 16, in.getY() + 20 + i / 16 * 2, chunkZ + i / 16 % 16);
-            level.setBlock(at, Signs.block().cell(Direction.NORTH, new Cell(0, 0), 1, 1, false, false), FLAGS);
+            level.setBlock(at, Signs.block().cell(Direction.NORTH, new Cell(0, 0), 1, 1, false, true, false), FLAGS);
             ((SignBlockEntity) level.getBlockEntity(at)).setDesign(design);
             filled.add(at);
         }

@@ -1,6 +1,7 @@
 package dev.neonart.sign;
 
 import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Switching;
 import dev.neonart.effects.SignBuzz;
 import dev.neonart.light.SignLights;
 import dev.neonart.mc.Mc;
@@ -45,8 +46,12 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * A cell of a neon sign: one block of its grid, the same on every Minecraft version. Its state holds the way the sign
  * faces, out from the wall it hangs on, its place in the sign ({@link #COL} across, {@link #ROW} up, from the lower
  * left as seen from the front), whether the sign goes on to its right and above it, whether tubes run through it, which
- * lights it, and whether it holds water. The cell at 0, 0, the anchor, holds the sign's {@link SignBlockEntity}, its
- * design; every other cell finds it by its place.
+ * lights it while the sign is switched on, whether it is, and whether it holds water. The cell at 0, 0, the anchor,
+ * holds the sign's {@link SignBlockEntity}, its design; every other cell finds it by its place.
+ *
+ * <p>A redstone signal at any cell counts for the whole sign, as its design answers it ({@link Switching}): told a
+ * block beside it changed, a cell has its sign worked out afresh ({@link #repower}), at once, so the sign follows the
+ * signal within the tick.
  *
  * <p>A sign goes the one way: whenever a block beside a cell changes, the cell checks that its wall stands and that a
  * neighbor its state puts in the sign is still that cell ({@link #stays}); failing either, it goes, and its neighbors
@@ -66,8 +71,10 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
     public static final BooleanProperty RIGHT = BooleanProperty.create("right");
     /** Whether the sign goes on above the cell. */
     public static final BooleanProperty UP = BooleanProperty.create("up");
-    /** Whether tubes run through the cell, which gives it light. */
+    /** Whether tubes run through the cell, which gives it light while the sign is on. */
     public static final BooleanProperty LIT = BooleanProperty.create("lit");
+    /** Whether the sign is switched on, as its design answers redstone: the same in each of its cells. */
+    public static final BooleanProperty ON = BooleanProperty.create("on");
     /** Whether it holds water, hung in water or with water poured on it. */
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     /** How deep a cell is from its wall, in pixels: the tubes stand a little off the wall. */
@@ -82,12 +89,13 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
     protected SignBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(COL, 0).setValue(ROW, 0)
-            .setValue(RIGHT, false).setValue(UP, false).setValue(LIT, false).setValue(WATERLOGGED, false));
+            .setValue(RIGHT, false).setValue(UP, false).setValue(LIT, false).setValue(ON, true)
+            .setValue(WATERLOGGED, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, COL, ROW, RIGHT, UP, LIT, WATERLOGGED);
+        builder.add(FACING, COL, ROW, RIGHT, UP, LIT, ON, WATERLOGGED);
     }
 
     /** To the viewer's right, seen from the front of a sign facing one way. */
@@ -161,7 +169,8 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
     /**
      * Whether a cell stays, told the block beside it the way given changed: its wall still stands, where it is the wall
      * that changed; else, where its state puts a neighbor of the sign that way, that neighbor is still that cell, the
-     * same way, at the place next to its own (its light and its water being no matter). A change in front of it, or
+     * same way, at the place next to its own (its light, whether it is on and its water being no matter). A change in
+     * front of it, or
      * beside it where the sign ends, is no matter.
      */
     protected boolean stays(BlockState state, LevelReader level, BlockPos pos, Direction toward, BlockState there) {
@@ -187,12 +196,68 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
         };
     }
 
-    /** A cell of a sign of a size, facing one way, its light and water as given. */
-    public BlockState cell(Direction facing, Cell cell, int width, int height, boolean lit, boolean water) {
+    /** A cell of a sign of a size, facing one way, its light, whether it is on and its water as given. */
+    public BlockState cell(Direction facing, Cell cell, int width, int height, boolean lit, boolean on,
+        boolean water) {
         return defaultBlockState().setValue(FACING, facing).setValue(COL, cell.col()).setValue(ROW, cell.row())
             .setValue(RIGHT, SignCells.inSign(cell, Side.RIGHT, width, height))
-            .setValue(UP, SignCells.inSign(cell, Side.UP, width, height)).setValue(LIT, lit)
+            .setValue(UP, SignCells.inSign(cell, Side.UP, width, height)).setValue(LIT, lit).setValue(ON, on)
             .setValue(WATERLOGGED, water);
+    }
+
+    /**
+     * Whether a sign of a design hung from an anchor, facing one way, is switched on now: as its design answers a
+     * redstone signal at any of its cells, the signal not looked for where the design always lights. A cell in a
+     * chunk not loaded counts as unpowered, so working it out loads no chunk.
+     */
+    public static boolean switchedOn(Level level, BlockPos anchor, Direction facing, Design design) {
+        Switching switching = design.switching();
+        return switching.on(switching != Switching.ALWAYS_ON && powered(level, anchor, facing, design));
+    }
+
+    // Whether a redstone signal reaches any loaded cell of a sign of a design hung from an anchor.
+    private static boolean powered(Level level, BlockPos anchor, Direction facing, Design design) {
+        for (Cell cell : SignCells.cells(design.width(), design.height())) {
+            BlockPos at = cellPos(anchor, facing, cell);
+            if (level.isLoaded(at) && level.hasNeighborSignal(at)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Works out afresh whether a hung sign is switched on ({@link #switchedOn}), and sets each of its loaded cells so,
+     * sent to the clients, no neighbor told: nothing beside a cell hangs on whether it is on. Nothing for an anchor
+     * that holds no design yet, as a structure's does before its data loads.
+     */
+    public static void repower(Level level, BlockPos anchor) {
+        BlockState there = level.getBlockState(anchor);
+        if (!(there.getBlock() instanceof SignBlock) || !isAnchor(there)
+            || !(level.getBlockEntity(anchor) instanceof SignBlockEntity sign) || sign.design() == null) {
+            return;
+        }
+        Design design = sign.design();
+        Direction facing = there.getValue(FACING);
+        boolean on = switchedOn(level, anchor, facing, design);
+        for (Cell cell : SignCells.cells(design.width(), design.height())) {
+            BlockPos at = cellPos(anchor, facing, cell);
+            BlockState state = level.isLoaded(at) ? level.getBlockState(at) : null;
+            if (state != null && state.getBlock() instanceof SignBlock && cellOf(state).equals(cell)
+                && state.getValue(ON) != on) {
+                level.setBlock(at, state.setValue(ON, on), Block.UPDATE_CLIENTS);
+            }
+        }
+    }
+
+    /**
+     * Told on the server that a block beside a cell changed: its sign worked out afresh, as the redstone signal there
+     * may have. Each version's {@code NeonSignBlock} hands its own neighborChanged here.
+     */
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos) {
+        if (!level.isClientSide()) {
+            repower(level, anchorOf(state, pos));
+        }
     }
 
     /** The side of a cell a direction leads to, as seen from the front of a sign facing one way; none for its front. */
@@ -248,7 +313,8 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
 
     /**
      * Gives a hung sign a design of its size: each of its cells lit where the design's tubes run through it, and only
-     * there, and its anchor holding the design, sent to the clients that see it.
+     * there, its anchor holding the design, sent to the clients that see it, and the sign switched on or off as the
+     * design answers the redstone signal at its cells.
      */
     public static void redesign(Level level, BlockPos anchor, Design design) {
         Direction facing = level.getBlockState(anchor).getValue(FACING);
@@ -264,6 +330,7 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
         if (level.getBlockEntity(anchor) instanceof SignBlockEntity sign) {
             sign.setDesign(design);
         }
+        repower(level, anchor);
     }
 
     /** What picking a cell gives: a Neon Sign carrying its anchor's design, or a blank one where there is none. */

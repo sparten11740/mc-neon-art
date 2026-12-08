@@ -111,14 +111,15 @@ public final class SignPlacing {
     /**
      * Hangs the sign, every cell at once, the anchor first with its design. Each cell placed is the neighbor its
      * neighbors placed before it expect, so none goes. Its cells holding water hold it on; those its tubes run through
-     * are lit.
+     * are lit; each is on or off as the design answers the redstone signal at the cells it hangs in.
      */
     public void place(Level level) {
         Set<Cell> lit = SignCells.lit(design);
+        boolean on = SignBlock.switchedOn(level, anchor, facing, design);
         for (Cell cell : SignCells.cells(design.width(), design.height())) {
             BlockPos at = SignBlock.cellPos(anchor, facing, cell);
             boolean water = level.getFluidState(at).getType() == Fluids.WATER;
-            level.setBlock(at, Signs.block().cell(facing, cell, design.width(), design.height(), lit.contains(cell),
+            level.setBlock(at, Signs.block().cell(facing, cell, design.width(), design.height(), lit.contains(cell), on,
                 water), Block.UPDATE_ALL);
             if (cell.col() == 0 && cell.row() == 0 && level.getBlockEntity(at) instanceof SignBlockEntity sign) {
                 sign.setDesign(design);

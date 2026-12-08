@@ -319,7 +319,7 @@ final class SignGameTests {
     private static void anOrphanCell(GameTestHelper helper) {
         wall(helper);
         helper.getLevel().setBlock(helper.absolutePos(RIGHT_OF_ANCHOR),
-            Signs.block().cell(Direction.NORTH, new Cell(1, 0), 2, 1, true, false),
+            Signs.block().cell(Direction.NORTH, new Cell(1, 0), 2, 1, true, true, false),
             Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         helper.setBlock(ANCHOR, Blocks.GLASS.defaultBlockState());
         check(!isCell(helper, RIGHT_OF_ANCHOR), "an orphan cell stayed");

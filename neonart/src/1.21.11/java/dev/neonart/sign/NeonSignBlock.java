@@ -2,15 +2,19 @@ package dev.neonart.sign;
 
 //? if <26.3
 import com.mojang.serialization.MapCodec;
+import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.redstone.Orientation;
 
 /**
  * A neon sign's cell in the terms of Minecraft 1.21.11 to 26.x: what {@link SignBlock} is on every version, with the
@@ -42,6 +46,12 @@ public final class NeonSignBlock extends SignBlock {
             ticks.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
         }
         return stays(state, level, pos, direction, neighbour) ? state : Blocks.AIR.defaultBlockState();
+    }
+
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbour,
+        @Nullable Orientation orientation, boolean movedByPiston) {
+        neighborChanged(state, level, pos);
     }
 
     /** Picked, on the server since 1.21.4, with or without its data alike: the design is what the sign is. */
