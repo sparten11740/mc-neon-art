@@ -89,7 +89,10 @@ class LuminelLightsTest {
         assertEquals(List.of(group), luminel.groups(owner), "one group for the sign");
     }
 
-    /** Re-cast with its pink tubes edited, a sign's blue light stays shown as it was; its pink one takes the edit. */
+    /**
+     * A light given its sign's cells as a box stands in for them too, as Luminel's box; a light given none stands in
+     * for its own blocks alone.
+     */
     @Test
     void aBoxedLightStandsInForItsBoxAndAnotherForItsOwnBlocksAlone() {
         BoundingBox cells = new BoundingBox(100, 64, -21, 100, 65, -18);
@@ -102,6 +105,7 @@ class LuminelLightsTest {
         assertNull(cast.get(BLUE_LIGHT.key()).standInBox(), "a light given none stands in for its own blocks alone");
     }
 
+    /** Re-cast with its pink tubes edited, a sign's blue light stays shown as it was; its pink one takes the edit. */
     @Test
     void anEditLeavesTheOtherLightsShown() {
         lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
