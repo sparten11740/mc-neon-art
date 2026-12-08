@@ -2,9 +2,11 @@ package dev.neonart.platform.fabric.client;
 
 import dev.neonart.client.ClientPlatform;
 import java.util.function.Supplier;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 //? if >=1.21.9
@@ -30,4 +32,9 @@ public final class FabricClientPlatform implements ClientPlatform {
         BlockEntityRendererRegistry.register(type.get(), provider);
     }
     //?}
+
+    @Override
+    public void sendToServer(CustomPacketPayload payload) {
+        ClientPlayNetworking.send(payload);
+    }
 }

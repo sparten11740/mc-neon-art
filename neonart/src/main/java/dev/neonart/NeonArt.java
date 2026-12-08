@@ -13,6 +13,8 @@ import org.slf4j.LoggerFactory;
 public final class NeonArt {
     /** The mod's id: its namespace for blocks, items and assets. */
     public static final String MOD_ID = "neonart";
+    /** The version of Neon Art's own packets, which NeoForge has a client and a server agree on. */
+    public static final String PROTOCOL = "1";
     /** Where the mod logs, under its own name. */
     public static final Logger LOG = LoggerFactory.getLogger("Neon Art");
     /** The loader the mod started on, by its name as players know it; null until it has started. */

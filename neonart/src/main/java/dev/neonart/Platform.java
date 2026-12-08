@@ -1,11 +1,16 @@
 package dev.neonart;
 
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -55,6 +60,13 @@ public interface Platform {
      * loader asks before a player breaks one; nothing is broken.
      */
     boolean mayBreak(Level level, Player player, BlockPos pos, BlockState state);
+
+    /**
+     * Registers a packet of Neon Art's own that a player's client sends the server, read by its codec, with what the
+     * server does on receiving it from the player, on the server thread.
+     */
+    <T extends CustomPacketPayload> void serverbound(CustomPacketPayload.Type<T> type,
+        StreamCodec<? super RegistryFriendlyByteBuf, T> codec, BiConsumer<T, ServerPlayer> handler);
 
     /** Hears a player about to break a block, on the server, before it breaks: a check saying no keeps the block. */
     void beforeBreaking(BreakCheck check);

@@ -4,18 +4,25 @@ import dev.neonart.NeonArt;
 import dev.neonart.NeonArtTab;
 import dev.neonart.Platform;
 import dev.neonart.mc.Mc;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
@@ -31,6 +38,8 @@ import net.neoforged.bus.api.ICancellableEvent;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 //? if >=26.1
 /*import net.neoforged.neoforge.event.level.block.BreakBlockEvent;*/
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -51,6 +60,8 @@ final class NeoForgePlatform implements Platform {
     /** The mod's event bus, and the deferred registers for the game's other registries, made as each is first asked. */
     private final IEventBus modBus;
     private final Map<ResourceKey<?>, DeferredRegister<?>> others = new HashMap<>();
+    /** The packets players' clients send, each registered as the mod's event bus asks for its payloads. */
+    private final List<Consumer<PayloadRegistrar>> serverbound = new ArrayList<>();
 
     /** The platform, registering through the mod's event bus. */
     NeoForgePlatform(IEventBus modBus) {
@@ -60,6 +71,28 @@ final class NeoForgePlatform implements Platform {
         blockEntities.register(modBus);
         tabs.register(NeonArtTab.NAME, () -> tab.build(CreativeModeTab.builder()));
         tabs.register(modBus);
+        modBus.addListener(RegisterPayloadHandlersEvent.class, this::registerPayloads);
+    }
+
+    /** Registers every packet asked for, under Neon Art's protocol version. */
+    private void registerPayloads(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar(NeonArt.PROTOCOL);
+        serverbound.forEach(packet -> packet.accept(registrar));
+    }
+
+    /** Registers a packet players' clients send, handled on the server thread, as NeoForge does by default. */
+    @Override
+    public <T extends CustomPacketPayload> void serverbound(CustomPacketPayload.Type<T> type,
+        StreamCodec<? super RegistryFriendlyByteBuf, T> codec, BiConsumer<T, ServerPlayer> handler) {
+        serverbound.add(registrar -> registrar.playToServer(type, codec,
+            (payload, context) -> received(payload, context.player(), handler)));
+    }
+
+    /** A packet received from a client: handled where it came from a player on the server, as a client's always do. */
+    private static <T> void received(T payload, Player player, BiConsumer<T, ServerPlayer> handler) {
+        if (player instanceof ServerPlayer serverPlayer) {
+            handler.accept(payload, serverPlayer);
+        }
     }
 
     @Override

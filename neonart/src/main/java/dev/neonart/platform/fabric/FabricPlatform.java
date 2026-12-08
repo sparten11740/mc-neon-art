@@ -4,11 +4,14 @@ import dev.neonart.NeonArtTab;
 import dev.neonart.Platform;
 import dev.neonart.mc.Mc;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 //? if >=26.1 {
 /*import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 *///?} else
@@ -17,7 +20,11 @@ import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityT
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
@@ -109,5 +116,20 @@ final class FabricPlatform implements Platform {
         PlayerBlockBreakEvents.BEFORE.addPhaseOrdering(Event.DEFAULT_PHASE, AFTER_OTHERS);
         PlayerBlockBreakEvents.BEFORE.register(AFTER_OTHERS, (level, player, pos, state, entity) ->
             check.allowed(level, player, pos, state));
+    }
+
+    /**
+     * Registers a packet players' clients send, as Fabric's networking reads it, handled on the server thread, where
+     * Fabric hands it on; Fabric names its registry for that direction serverbound from 26.1.
+     */
+    @Override
+    public <T extends CustomPacketPayload> void serverbound(CustomPacketPayload.Type<T> type,
+        StreamCodec<? super RegistryFriendlyByteBuf, T> codec, BiConsumer<T, ServerPlayer> handler) {
+        //? if >=26.1 {
+        /*PayloadTypeRegistry.serverboundPlay().register(type, codec);
+        *///?} else
+        PayloadTypeRegistry.playC2S().register(type, codec);
+        ServerPlayNetworking.registerGlobalReceiver(type,
+            (payload, context) -> handler.accept(payload, context.player()));
     }
 }

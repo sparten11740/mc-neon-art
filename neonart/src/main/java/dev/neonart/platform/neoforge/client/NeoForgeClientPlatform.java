@@ -6,11 +6,16 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+//? if >=1.21.11 {
+/*import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+*///?} else
+import net.neoforged.neoforge.network.PacketDistributor;
 //? if >=1.21.9
 /*import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;*/
 
@@ -43,5 +48,14 @@ public final class NeoForgeClientPlatform implements ClientPlatform {
 
     private void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         renderers.forEach(renderer -> renderer.accept(event));
+    }
+
+    /** Sends the server a packet, through NeoForge's client half from 1.21.11. */
+    @Override
+    public void sendToServer(CustomPacketPayload payload) {
+        //? if >=1.21.11 {
+        /*ClientPacketDistributor.sendToServer(payload);
+        *///?} else
+        PacketDistributor.sendToServer(payload);
     }
 }
