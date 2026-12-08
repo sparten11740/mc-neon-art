@@ -17,9 +17,6 @@
     "java": ">=${java_version}"
   },
   "suggests": {
-    "luminel": "${luminel_suggests}"
-  },
-  "breaks": {
-    "luminel": [${luminel_breaks}]
+    "luminel": "*"
   }
 }

@@ -14,6 +14,9 @@ Rules the code keeps. The work is in the backlog. A change's commit body says wh
   own, client to server.
 - Luminel is optional, on the client only, compiled against `luminel-api` and never bundled. Changes to Luminel go
   through the Luminel session: never edit its repository, never name Neon Art in it.
+- An optional mod never stops the game. The metadata accepts any Luminel; Neon Art works with one that fits the API it
+  was built against (`VersionFit`: an alpha alone, a release up to the next version that may change the API), and
+  leaves another be with a warning, the signs keeping their own glow.
 - Light, in two layers:
   - Near the tubes: the emissive tube mesh plus additive halo quads through `drawAfterLights`. This layer costs no
     lights.
@@ -37,5 +40,5 @@ The work, feature by feature, is in [backlog/](backlog/README.md).
 
 - Before a release: `javap` Light in the published luminel-api 1.0.0-alpha.1 for `smooth(Z)` and `intensity(F)`. The
   build was tested on the jar in the local Maven repository; Luminel raises the alpha number if the API changes before
-  it publishes. Any alpha may change the API, so the metadata accepts the alpha built against alone: each new one
+  it publishes. Any alpha may change the API, so Neon Art works with the alpha built against alone: each new one
   means raising `luminel_api_version`, and building and playing against it.

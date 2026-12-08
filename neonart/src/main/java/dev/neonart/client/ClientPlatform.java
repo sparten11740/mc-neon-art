@@ -1,5 +1,6 @@
 package dev.neonart.client;
 
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -16,8 +17,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
  * {@code dev.neonart.platform}) is one and hands itself to {@link NeonArtClient#init} on a client only.
  */
 public interface ClientPlatform {
-    /** Whether a mod is loaded, by its id: an integration's, say, entered only then. */
-    boolean isModLoaded(String modId);
+    /** The version of a mod loaded, by its id, as its metadata gives it; none where it is not loaded. */
+    Optional<String> modVersion(String modId);
 
     /**
      * Draws a block entity type's block entities by the renderer a provider makes, once the game takes renderers: from

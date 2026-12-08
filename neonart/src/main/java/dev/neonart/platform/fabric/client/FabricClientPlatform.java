@@ -1,6 +1,7 @@
 package dev.neonart.platform.fabric.client;
 
 import dev.neonart.client.ClientPlatform;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -16,8 +17,9 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 /** Neon Art's client half on Fabric: renderers through Fabric API's registry. */
 public final class FabricClientPlatform implements ClientPlatform {
     @Override
-    public boolean isModLoaded(String modId) {
-        return FabricLoader.getInstance().isModLoaded(modId);
+    public Optional<String> modVersion(String modId) {
+        return FabricLoader.getInstance().getModContainer(modId)
+            .map(mod -> mod.getMetadata().getVersion().getFriendlyString());
     }
 
     //? if >=1.21.9 {

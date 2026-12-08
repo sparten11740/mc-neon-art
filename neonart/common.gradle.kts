@@ -67,18 +67,22 @@ repositories {
     mavenCentral()
 }
 
-// The Luminel API Neon Art is built against, and the Luminel versions its metadata accepts: an alpha, or any other
-// prerelease, alone, as the next may change the API; a release up to the next version that may change it, the
-// next minor while Luminel is 0.x, the next major after, as Maven and Fabric count a version's alphas before it.
+// The Luminel API Neon Art is built against, written beside BuildInfo for the code: Compat enters the Luminel
+// integration only with a Luminel that fits it (compat/VersionFit), and the metadata accepts any, so another
+// Luminel never stops the game; the signs keep their own glow with it.
 val luminelApi = parent!!.property("luminel_api_version").toString()
-val luminelPinned = luminelApi.contains('-')
-val luminelNextBreak = luminelApi.substringBefore('-').split('.').let { (major, minor) ->
-    if (major == "0") "0.${minor.toInt() + 1}" else "${major.toInt() + 1}.0"
+val generateBuildInfo = tasks.register<ProcessResources>("generateBuildInfo") {
+    val properties = mapOf("luminel_api_version" to luminelApi)
+    inputs.properties(properties)
+    expand(properties)
+    from(treeDir.resolve("src/main/templates")) {
+        include("dev/neonart/build.properties")
+    }
+    into(layout.buildDirectory.dir("generated/sources/buildInfo"))
 }
-val luminelRange = if (luminelPinned) "[$luminelApi]" else "[$luminelApi,$luminelNextBreak-alpha)"
-val luminelSuggests = if (luminelPinned) luminelApi else ">=$luminelApi <$luminelNextBreak.0-"
-val luminelBreaks = listOf("<$luminelApi", if (luminelPinned) ">$luminelApi" else ">=$luminelNextBreak.0-")
-    .joinToString(", ") { "\"$it\"" }
+sourceSets.named("main") {
+    resources.srcDir(generateBuildInfo)
+}
 
 // The mod's own properties, which every loader's metadata template takes beside its loader's own.
 extra["modMetadata"] = mapOf(
@@ -86,9 +90,6 @@ extra["modMetadata"] = mapOf(
     "mod_name" to parent!!.property("mod_name").toString(),
     "mod_version" to modVersion,
     "mod_license" to rootProject.property("mod_license").toString(),
-    "luminel_version_range" to luminelRange,
-    "luminel_suggests" to luminelSuggests,
-    "luminel_breaks" to luminelBreaks,
 )
 
 tasks.named<Test>("test") {

@@ -4,6 +4,7 @@ import dev.neonart.client.ClientPlatform;
 import dev.neonart.platform.neoforge.NeoForgePlatform;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -29,8 +30,8 @@ public final class NeoForgeClientPlatform implements ClientPlatform {
     }
 
     @Override
-    public boolean isModLoaded(String modId) {
-        return ModList.get().isLoaded(modId);
+    public Optional<String> modVersion(String modId) {
+        return ModList.get().getModContainerById(modId).map(mod -> mod.getModInfo().getVersion().toString());
     }
 
     //? if >=1.21.9 {

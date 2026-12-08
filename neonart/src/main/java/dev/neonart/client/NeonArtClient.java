@@ -28,6 +28,6 @@ public final class NeonArtClient {
         OverLight.writing(SignHalos::write);
         SignItem.designedWith((hand, design) -> DesignerScreen.open(hand, design, platform::sendToServer));
         platform.receive(OpenPlacedSign.TYPE, open -> DesignerScreen.openPlaced(open.design(), platform::sendToServer));
-        Compat.initClient(platform, platform::isModLoaded);
+        Compat.initClient(platform, platform::modVersion);
     }
 }

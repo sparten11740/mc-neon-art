@@ -1,9 +1,12 @@
 package dev.neonart.compat;
 
+import dev.neonart.BuildInfo;
 import dev.neonart.NeonArt;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
+import java.util.function.Function;
+import javax.annotation.Nullable;
 
 /**
  * The other mods Neon Art works with, each optional: an integration, under its mod's own package here, is entered only
@@ -14,27 +17,48 @@ import java.util.function.Predicate;
  */
 public final class Compat {
     /**
-     * An integration: the mod's id, and the class that enters it, which has a constructor taking nothing and takes the
-     * client's platform.
+     * An integration: the mod's id, the class that enters it, which has a constructor taking nothing and takes the
+     * client's platform, and the version of the mod's API it was built against, where only a version that fits it
+     * (VersionFit) may be worked with; none where any may.
      */
-    private record Integration(String modId, String className) {
+    private record Integration(String modId, String className, @Nullable String builtFor) {
     }
 
     /** Every integration of the client half, entered on a client only with the client's platform. */
     private static final List<Integration> CLIENT_INTEGRATIONS = List.of(
-        new Integration("luminel", "dev.neonart.compat.luminel.client.LuminelLights"),
-        new Integration("blockpilot", "dev.neonart.compat.blockpilot.client.BlockpilotCommands"));
+        new Integration("luminel", "dev.neonart.compat.luminel.client.LuminelLights", BuildInfo.luminelApi()),
+        new Integration("blockpilot", "dev.neonart.compat.blockpilot.client.BlockpilotCommands", null));
 
     private Compat() {
     }
 
     /**
-     * Enters every integration of the client half whose mod is loaded, as the {@link Consumer} of the client's
-     * platform, which says what is loaded; called on a client only, so a server never loads one.
+     * Enters every integration of the client half whose mod is loaded at a version it fits, as the {@link Consumer}
+     * of the client's platform, which says what is loaded at which version; called on a client only, so a server
+     * never loads one.
      */
-    public static <P> void initClient(P clientPlatform, Predicate<String> loaded) {
-        CLIENT_INTEGRATIONS.stream().filter(integration -> loaded.test(integration.modId()))
+    public static <P> void initClient(P clientPlatform, Function<String, Optional<String>> versions) {
+        CLIENT_INTEGRATIONS.stream().filter(integration -> loadedToWorkWith(integration, versions))
             .forEach(integration -> enter(integration, clientPlatform));
+    }
+
+    // Whether an integration's mod is loaded, at a version it works with.
+    private static boolean loadedToWorkWith(Integration integration, Function<String, Optional<String>> versions) {
+        Optional<String> loaded = versions.apply(integration.modId());
+        return loaded.isPresent() && worksWith(integration.modId(), integration.builtFor(), loaded.get());
+    }
+
+    /**
+     * Whether an integration built against a version of its mod's API, or none where any version does, works with the
+     * version loaded; where it does not, says so: the mod is left be, never stopping the game.
+     */
+    static boolean worksWith(String modId, @Nullable String builtFor, String loaded) {
+        if (builtFor == null || VersionFit.fits(builtFor, loaded)) {
+            return true;
+        }
+        NeonArt.LOG.warn("Neon Art was built for {} {}, not the {} {} here, so it leaves {} be until it is updated",
+            modId, builtFor, modId, loaded, modId);
+        return false;
     }
 
     /**
