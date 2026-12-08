@@ -18,6 +18,7 @@ import dev.neonart.designer.rules.Palette.Swatch;
 import dev.neonart.designer.rules.Raster;
 import dev.neonart.designer.rules.SizePicker;
 import dev.neonart.net.DesignPackets.EditHeldSign;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
@@ -34,6 +35,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.InteractionHand;
 //? if <26.3
 import org.lwjgl.glfw.GLFW;
@@ -98,6 +100,8 @@ public final class DesignerScreen extends Screen {
     private Button redoButton;
     private Button boardButton;
     private EditBox hex;
+    // The most rows a tool's hint takes at the screen's width, which the grid leaves room for.
+    private int hintRows = 1;
 
     /**
      * The designer for the sign in a hand, carrying a design or blank (a new design of two blocks across), sending
@@ -118,12 +122,14 @@ public final class DesignerScreen extends Screen {
      * top left corner and the units a pixel takes, the design's size in pixels, the first swatch's top left and the
      * step to the next, the tool, the design's tubes and points, the points of the tube being drawn, the tube selected
      * and its points (x,y each, ~ after a smooth one), the color, the hex field's text, the thickness and backing,
-     * and the size picker's top left and cell (x,y,cell) while it is open.
+     * the size picker's top left and cell (x,y,cell) while it is open, the hint's rows, widest line and top
+     * (rows,widest,top), and the title's span and the room for it between the buttons (left,right,from,to; the span
+     * 0,0 where it is left out).
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
         int selected, String selectedPoints, String color, String hex, String thickness, String backing,
-        String picker) {
+        String picker, String hint, String title) {
     }
 
     /** How many of the designer's textures are made and not yet let go: none once every designer has closed. */
@@ -149,7 +155,8 @@ public final class DesignerScreen extends Screen {
             editor.drawing().size(), editor.selected(), points, Palette.hex(editor.color()), showing.hex.getValue(),
             editor.thickness().name().toLowerCase(Locale.ROOT),
             editor.design().backing().name().toLowerCase(Locale.ROOT), picker == null ? ""
-                : picker.left() + "," + picker.top() + "," + picker.cell()));
+                : picker.left() + "," + picker.top() + "," + picker.cell(), showing.hintReport(),
+            showing.titleReport()));
     }
 
     /** Opens the designer for the sign in a hand, carrying a design or blank, sending Done's design through that. */
@@ -164,6 +171,7 @@ public final class DesignerScreen extends Screen {
     @Override
     protected void init() {
         showing = this;
+        hintRows = Arrays.stream(Tool.values()).mapToInt(tool -> hintLines(toolHint(tool)).size()).max().orElse(1);
         tools.clear();
         thicknesses.clear();
         int top = PAD + BUTTON_HEIGHT + PAD;
@@ -200,6 +208,38 @@ public final class DesignerScreen extends Screen {
         return Button.builder(label, button -> pressed.run()).bounds(x, y, width, BUTTON_HEIGHT).build();
     }
 
+    // A tool's hint, said under the grid.
+    private static Component toolHint(Tool tool) {
+        return label("hint." + tool.name());
+    }
+
+    // A hint's lines, wrapped to the screen's width.
+    private List<FormattedCharSequence> hintLines(Component hint) {
+        return font.split(hint, width - 2 * PAD);
+    }
+
+    // The title's left and right, centered between the size button and Undo, or 0, 0 where it does not fit there: it
+    // is left out, the screen's narration saying it still.
+    private int[] titleSpan() {
+        int from = sizeButton.getX() + sizeButton.getWidth() + GAP;
+        int to = undoButton.getX() - GAP;
+        int across = font.width(title);
+        return across > to - from ? new int[] {0, 0} : new int[] {(from + to - across) / 2, (from + to + across) / 2};
+    }
+
+    // The hint's rows, widest line and top, as the tool's hint is drawn now, for the play tests.
+    private String hintReport() {
+        List<FormattedCharSequence> lines = hintLines(toolHint(gestures.editor().tool()));
+        int widest = lines.stream().mapToInt(font::width).max().orElse(0);
+        return lines.size() + "," + widest + "," + (height - PAD - BUTTON_HEIGHT - HINT * lines.size());
+    }
+
+    // The title's span and the room for it, for the play tests.
+    private String titleReport() {
+        int[] span = titleSpan();
+        return span[0] + "," + span[1] + "," + (sizeButton.getX() + sizeButton.getWidth()) + "," + undoButton.getX();
+    }
+
     private static Component label(String name) {
         return Component.translatable(KEY + name.toLowerCase(Locale.ROOT));
     }
@@ -222,7 +262,7 @@ public final class DesignerScreen extends Screen {
         int left = PAD + SIDE + PAD;
         int top = PAD + BUTTON_HEIGHT + PAD;
         int right = width - PAD - PALETTE - PAD;
-        int bottom = height - PAD - BUTTON_HEIGHT - HINT - PAD;
+        int bottom = height - PAD - BUTTON_HEIGHT - HINT * hintRows - PAD;
         return Grid.fit(gestures.editor().design(), left, top, right - left, bottom - top);
     }
 
@@ -320,10 +360,16 @@ public final class DesignerScreen extends Screen {
         chosen(graphics, thicknesses.get(editor.thickness()));
         Swatch hovered = drawPalette(graphics, editor.color(), mouseX, mouseY);
         Component hint = hovered != null ? Component.translatable(KEY + "color." + hovered.name())
-            .append(" " + Palette.hex(hovered.rgb())) : label("hint." + editor.tool().name());
-        graphics.drawString(font, hint, width / 2 - font.width(hint) / 2, height - PAD - BUTTON_HEIGHT - HINT,
-            HINT_TEXT, false);
-        graphics.drawString(font, title, width / 2 - font.width(title) / 2, PAD + 6, TEXT, false);
+            .append(" " + Palette.hex(hovered.rgb())) : toolHint(editor.tool());
+        List<FormattedCharSequence> lines = hintLines(hint);
+        for (int i = 0; i < lines.size(); i++) {
+            graphics.drawString(font, lines.get(i), width / 2 - font.width(lines.get(i)) / 2,
+                height - PAD - BUTTON_HEIGHT - HINT * (lines.size() - i), HINT_TEXT, false);
+        }
+        int[] titleSpan = titleSpan();
+        if (titleSpan[1] > titleSpan[0]) {
+            graphics.drawString(font, title, titleSpan[0], PAD + 6, TEXT, false);
+        }
         if (picker != null) {
             drawPicker(graphics, mouseX, mouseY);
         }
