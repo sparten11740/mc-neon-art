@@ -1592,13 +1592,14 @@ function billboardLine(report) {
 }
 
 // With Luminel, F10's billboard play test, for the light renderer's question whether area lights are needed: two 6×4
-// boards of eight parallel tubes, rows along one and columns up the other, and a lettering sign, each on its own street
-// at midnight, side by side 40 blocks apart, so none is in another's view, lit by its own eight lights and by each of
-// the renderer's candidates (one across the middle, one low, two at a quarter and three quarters at 0.6, four at 0.25),
+// boards of eight parallel tubes, rows along one and columns up the other, and a lettering sign, each on its own
+// street at midnight, side by side 40 blocks apart, so none is in another's view, lit by its own eight lights and by
+// each of the renderer's candidates (one across the middle, one low, two at a quarter and three quarters at 0.6,
+// four at 0.25), one through each block row and one along the edge between each pair of rows at full brightness,
 // each taking the place of the sign's own (neonart:lights). Each layout casts its count of lights, Luminel's owners
 // say. The street is read near and from 8, 16 and 32 blocks, reported against the sign's own, and kept as
-// build/playtest/<node>/billboard.json for a person to judge with the screenshots: near for every layout, and from 16
-// blocks.
+// build/playtest/<node>/billboard.json for a person to judge with the screenshots: near for every layout, and from
+// 16 blocks.
 function checkBillboard(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   must(node, "fly on");
