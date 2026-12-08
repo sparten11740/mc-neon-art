@@ -25,7 +25,8 @@ the player walks.
 - [x] A dense street (30 signs in view) measured with `/luminel owners`: drawn, set aside, and frame time, written in
   the commit; and the tubes' own meshes measured on the same street (quads drawn each frame), with far signs drawn
   from a coarser mesh (fewer samples along each curve, fewer faces round each tube) if they cost frames. The play
-  check sign-detail measures it. The signs cost under 0.8 ms of a 21 to 33 ms frame, so far signs keep their mesh.
+  check sign-detail measures it. On 1.21.1 the signs cost 0.79 ms of a 25 ms frame, about 4,000 quads, so far signs
+  keep their mesh. 26.x defers the draw, so its 0.07 ms leaves the draw out.
 - [ ] The client's meshes held to a budget: a mesh not drawn for a few seconds is dropped (stamped each frame it is
   drawn, swept once a second), and their bytes held under a cap (about 64 MiB, least recently drawn first, past which
   a sign is drawn from a coarser mesh), with a design's quads held to `min(MOST_QUADS, 1,024 × its blocks)`, so a
