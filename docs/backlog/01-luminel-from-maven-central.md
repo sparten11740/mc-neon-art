@@ -20,6 +20,9 @@ Nothing directly: every released jar carries the Luminel integration.
   `-Pneonart.requireLuminel` go.
 - [ ] The integration and its tests compile on every node with an empty local Maven repository
   (`-Dmaven.repo.local=<empty dir>`).
+- [ ] The released 1.1.0 is the one Neon Art was built against: it has `Light.standInShare` and holds a lease under
+  `/tick freeze` (sign-lit and sign-shared pass with it on every node); else `luminel_api_version` goes up to the
+  release that does. A Luminel without the share is refused as the integration is entered.
 
 ## Design
 
