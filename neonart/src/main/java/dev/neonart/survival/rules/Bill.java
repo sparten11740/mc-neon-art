@@ -123,12 +123,17 @@ public record Bill(Map<String, Integer> items) {
 
     // The glass panes some tubes take: their lengths together in blocks, rounded up.
     private static int panes(List<Tube> tubes) {
+        return (int) Math.ceil(pixels(tubes) / Limits.PIXELS - SLACK);
+    }
+
+    /** Some tubes' lengths together, in pixels, as the bill measures them: frozen as released, as the panes are. */
+    static double pixels(List<Tube> tubes) {
         double pixels = 0;
         for (Tube tube : tubes) {
             float[] along = TubePath.along(TubePath.sample(tube, TOLERANCE), tube.closed());
             pixels += along[along.length - 1];
         }
-        return (int) Math.ceil(pixels / Limits.PIXELS - SLACK);
+        return pixels;
     }
 
     private static List<String> order() {

@@ -32,8 +32,9 @@ or where the game rule makes signs free (F20).
 - `survival/rules/Bill`: pure, by item names, so the rules never reach a game class; a thin adapter counts the
   player's items.
 - `designer/client/BillRow`: the designer's bill row, billing an edit against the design the sign carried.
-- The dye table and the rounding stay as released: a change would give back by the new table, a sign paid in pink
-  dye returning magenta.
+- The dye table, the rounding and a tube's measure (its path at 0.25 px) stay as released: a change would give back
+  by the new ones, a sign paid in pink dye returning magenta, a heart paid 3 panes returning 2. BillTest pins the
+  examples' lengths, to a hundredth of a pixel, and their glass.
 
 ## Tests
 

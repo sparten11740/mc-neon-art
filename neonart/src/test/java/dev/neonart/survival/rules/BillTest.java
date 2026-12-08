@@ -13,6 +13,7 @@ import dev.neonart.design.rules.Tube;
 import dev.neonart.examples.rules.ExampleDesigns;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -51,6 +52,26 @@ class BillTest {
             Point.sharp(2, 10)));
         assertEquals(2, glass(Design.blank(1, 1).withTube(square)), "32 pixels round");
         assertEquals(2, glass(Design.blank(1, 1).withTube(square.withThickness(Thickness.BOLD))), "bold the same");
+    }
+
+    /**
+     * The examples' tubes measured and their glass, pinned: a curved tube's length comes from the path the renderer
+     * draws, so retuning that would measure hung signs anew, and an edit would give back more or less glass than they
+     * were paid. Measured to a hundredth of a pixel, as a retune shifting no example past a whole pane still shifts
+     * some sign's.
+     */
+    @Test
+    void theExamplesMeasureAsReleased() {
+        Map<String, Integer> panes = new LinkedHashMap<>();
+        Map<String, Long> hundredths = new LinkedHashMap<>();
+        for (ExampleDesigns.Example example : ExampleDesigns.NAMED) {
+            panes.put(example.id(), glass(example.design()));
+            hundredths.put(example.id(), Math.round(Bill.pixels(example.design().tubes()) * 100));
+        }
+        assertEquals(Map.of("open", 22, "heart", 3, "cocktail_glass", 7, "arrow", 3, "shop_frame", 20,
+            "framed_star", 15), panes);
+        assertEquals(Map.of("open", 35089L, "heart", 3687L, "cocktail_glass", 9717L, "arrow", 4344L,
+            "shop_frame", 31389L, "framed_star", 22776L), hundredths);
     }
 
     /** One of each dye the colors cost, two colors of one dye costing one: orange and amber both orange. */
