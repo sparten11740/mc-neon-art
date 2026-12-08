@@ -31,7 +31,7 @@ the work.
 | F03 | [Sign block and item](03-sign-block-and-item.md) | done | F02 |
 | F04 | [Tubes in the world](04-tubes-in-the-world.md) | done | F03 |
 | F05 | [The designer](05-designer.md) | done | F03 |
-| F06 | [Shapes](06-shapes.md) | todo | F05 |
+| F06 | [Shapes](06-shapes.md) | done | F05 |
 | F07 | [Neon lettering](07-lettering.md) | todo | F05 |
 | F17 | [Editing a placed sign](17-editing-placed-signs.md) | done | F05 |
 
