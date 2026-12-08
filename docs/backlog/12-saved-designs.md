@@ -1,6 +1,6 @@
 # F12 Saved designs
 
-Milestone: M3 · Status: todo · Depends on: F05
+Milestone: M3 · Status: done · Depends on: F05
 
 ## Why
 
