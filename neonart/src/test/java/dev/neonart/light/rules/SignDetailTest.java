@@ -51,6 +51,28 @@ class SignDetailTest {
         assertEquals(Map.of(0, "4/0", 3, "4/1", 4, "4/2", 7, "4/3"), group.set);
     }
 
+    /**
+     * A sign of four lights at every other stretch of eight, as a single block's are laid out, merges in one jump to
+     * as many as were drawn, its empty stretches counting for none.
+     */
+    @Test
+    void emptyStretchesCountForNoneInTheJump() {
+        StandIn group = new StandIn();
+        SignDetail<String> sign = new SignDetail<>(group, (stretches, stretch) -> stretches == SignDetail.MOST
+            && stretch % 2 == 1 ? null : stretches + "/" + stretch, FIRST_HOLD);
+        group.capped = key -> key % 2 == 0;
+        sign.check(0, true);
+        sign.check(10, true);
+        assertEquals(1, sign.stretches(), "all four past the cap: one light, at once");
+        StandIn halfGroup = new StandIn();
+        SignDetail<String> half = new SignDetail<>(halfGroup, (stretches, stretch) -> stretches == SignDetail.MOST
+            && stretch % 2 == 1 ? null : stretches + "/" + stretch, FIRST_HOLD);
+        halfGroup.capped = key -> key == 0 || key == 2;
+        half.check(0, true);
+        half.check(10, true);
+        assertEquals(2, half.stretches(), "two of four drawn: two lights");
+    }
+
     /** A capped check between quiet ones counts for nothing: two in a row merge. */
     @Test
     void aCappedCheckAloneChangesNothing() {

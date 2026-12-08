@@ -93,11 +93,16 @@ public final class SignDetail<L> {
         return keys.length;
     }
 
-    /** Merges after two capped checks, or probes after a quiet hold; whether any light was past the cap. */
+    /**
+     * Merges after two capped checks, to as many stretches as lights were drawn, the empty ones counting for none; or
+     * probes after a quiet hold. Whether any light was past the cap.
+     */
     boolean check(long now, boolean mayProbe) {
+        int lit = 0;
         int capped = 0;
-        for (int key : keys) {
-            capped += group.pastCap(key) ? 1 : 0;
+        for (int stretch = 0; stretch < keys.length; stretch++) {
+            lit += tubes.fitted(keys.length, stretch) == null ? 0 : 1;
+            capped += group.pastCap(keys[stretch]) ? 1 : 0;
         }
         cappedAt = capped > 0 ? now : cappedAt;
         if (now - changedAt < SETTLE) {
@@ -110,7 +115,7 @@ public final class SignDetail<L> {
             hold = capped > 0 ? Math.min(hold * 2, LONGEST_HOLD) : Math.max(hold / 2, firstHold);
             to = capped > 0 ? merged(keys.length / 2) : keys;
         } else if (cappedChecks >= 2 && keys.length > 1) {
-            to = merged(Math.max(1, Integer.highestOneBit(Math.min(keys.length - capped, keys.length / 2))));
+            to = merged(Math.max(1, Integer.highestOneBit(Math.min(lit - capped, keys.length / 2))));
         } else if (mayProbe && keys.length < MOST && now - Math.max(changedAt, cappedAt) >= hold) {
             probing = true;
             to = split();
