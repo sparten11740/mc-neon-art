@@ -30,11 +30,13 @@ import net.minecraft.world.phys.Vec3;
  * tubes' axis, faces out of the wall, so it lights the room and not the far side of the wall, stands in for the game
  * light its sign gives ({@link Light#standingInFor}), so the floor beside a pink sign reads pink rather than pale, and
  * reaches as far as that light does. Luminel is also what a sign's halo is drawn over ({@link OverLight}): handed to it
- * as quads it adds over its light once it has laid it, by the one drawing handed to {@link
- * LuminelApi#drawAfterLights}, into {@link LitFrame#additiveBeforeTranslucents}, which adds each as strongly as its
- * alpha says, so a halo fading out as its light fades in sums with it without a dip; while Luminel's handle on that
- * drawing says it calls it in the frame drawn, else drawn within the frame's pass, as without Luminel. Where Luminel
- * draws nothing (under a shader pack it leaves alone, say), a sign's lights are let go and its halo shows whole.
+ * as quads it blends over its light once it has laid it, by the one drawing handed to {@link
+ * LuminelApi#drawAfterLights}, into {@link LitFrame#beforeTranslucents}, as Luminel's guide asks of the halo of a light
+ * that stands in: where the halo shows, the sign's own game light is still on the wall, which blending tints the
+ * halo's color where adding would wash it toward white, as the glow blends in the frame's pass without Luminel. Drawn
+ * there while Luminel's handle on that drawing says it calls it in the frame drawn, else within the frame's pass.
+ * Where Luminel draws nothing (under a shader pack it leaves alone, say), a sign's lights are let go and its halo shows
+ * whole.
  * Entered by {@link dev.neonart.compat.Compat}'s client table where Luminel is loaded.
  */
 public final class LuminelLights implements SignLights.Renderer, OverLight.Renderer, Consumer<ClientPlatform> {
@@ -91,7 +93,7 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
     /** Hands Luminel, once, what it calls each frame once its light is laid, keeping its handle. */
     @Override
     public void drawingOverLight(BiConsumer<OverLight.Batch, Vec3> drawing) {
-        overLightHandle = LuminelApi.drawAfterLights(frame -> drawing.accept(added(frame.additiveBeforeTranslucents()),
+        overLightHandle = LuminelApi.drawAfterLights(frame -> drawing.accept(blended(frame.beforeTranslucents()),
             new Vec3(frame.cameraX(), frame.cameraY(), frame.cameraZ())));
     }
 
@@ -104,8 +106,8 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
         }
     }
 
-    /** A frame's quads Luminel adds over its light, taking corners from the camera, a quad dropped past its room. */
-    static OverLight.Batch added(LitQuads quads) {
+    /** A frame's quads Luminel blends over its light, taking corners from the camera, a quad dropped past its room. */
+    static OverLight.Batch blended(LitQuads quads) {
         return new OverLight.Batch() {
             @Override
             public boolean room(int more) {

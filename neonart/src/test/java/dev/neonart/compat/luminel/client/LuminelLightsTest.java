@@ -123,9 +123,9 @@ class LuminelLightsTest {
         assertFalse(lights.drawsOverLight(), "where it lays none");
     }
 
-    /** What a halo writes goes into the quads Luminel adds over its light, from the frame's camera, alpha as given. */
+    /** What a halo writes goes into the quads Luminel blends over its light, from the frame's camera, as given. */
     @Test
-    void aHaloIsAddedOverTheLightFromTheCamera() {
+    void aHaloIsBlendedOverTheLightFromTheCamera() {
         lights.drawingOverLight(LuminelLightsTest::writeAQuad);
         LitFrame frame = new LitFrame(new Matrix4f(), 1000.5, 70.25, -2000.75, 0);
         luminel.callAfterLights(frame);
@@ -134,7 +134,7 @@ class LuminelLightsTest {
         assertEquals(1001.5, corners.get(0).x(), 1e-3, "from the camera");
         assertEquals(72.25, corners.get(0).y(), 1e-3);
         assertEquals(-1997.75, corners.get(0).z(), 1e-3);
-        assertEquals(Corner.added(HALO), corners.get(0).argb(), "added as strongly as its alpha says");
+        assertEquals(Corner.blended(HALO), corners.get(0).argb(), "blended, as the halo of a light standing in");
     }
 
     @Test
