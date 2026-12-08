@@ -13,6 +13,7 @@ import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.sign.Signs;
+import dev.neonart.sign.rules.SignCells.Cell;
 import dev.neonart.tube.rules.TubeMesh;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -28,6 +29,7 @@ import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -101,27 +103,35 @@ public final class SignLights {
      * A sign's light in the world, in blocks: its stretch's key among the sign's lights, its tubes' effect, from one
      * end to the other along its tubes' axis, facing out of the wall (level, its length one), its color as RGB, the
      * game light it stands in for and its share of that light among the sign's lights crossing the same cells
-     * ({@link dev.neonart.light.rules.StandInShares}), how bright it is now, from 0 to 1, and whether it is eased
-     * between ticks.
+     * ({@link dev.neonart.light.rules.StandInShares}), how bright it is now, from 0 to 1, whether it is eased between
+     * ticks, and the blocks it stands in for besides those it lies in, its sign's cells ({@link #cellsOf}), its share
+     * then counting in each of them; null for none.
      */
     public record Placed(int key, Effect effect, double x1, double y1, double z1, double x2, double y2, double z2,
-        double facingX, double facingZ, int color, int light, float share, float intensity, boolean smooth) {
-        /** A steady tube's light, lit whole, eased between ticks. */
+        double facingX, double facingZ, int color, int light, float share, float intensity, boolean smooth,
+        @Nullable BoundingBox box) {
+        /** A steady tube's light, lit whole, eased between ticks, standing in for the blocks it lies in alone. */
         public Placed(int key, double x1, double y1, double z1, double x2, double y2, double z2, double facingX,
             double facingZ, int color, int light, float share) {
-            this(key, Effect.STEADY, x1, y1, z1, x2, y2, z2, facingX, facingZ, color, light, share, 1, true);
+            this(key, Effect.STEADY, x1, y1, z1, x2, y2, z2, facingX, facingZ, color, light, share, 1, true, null);
         }
 
         /** The same light at another brightness. */
         public Placed withIntensity(float brightness) {
             return new Placed(key, effect, x1, y1, z1, x2, y2, z2, facingX, facingZ, color, light, share, brightness,
-                smooth);
+                smooth, box);
         }
 
         /** The same light kept by another key. */
         public Placed withKey(int other) {
             return new Placed(other, effect, x1, y1, z1, x2, y2, z2, facingX, facingZ, color, light, share, intensity,
-                smooth);
+                smooth, box);
+        }
+
+        /** The same light standing in for the blocks of a box besides its own, or for its own alone for none. */
+        public Placed withBox(@Nullable BoundingBox blocks) {
+            return new Placed(key, effect, x1, y1, z1, x2, y2, z2, facingX, facingZ, color, light, share, intensity,
+                smooth, blocks);
         }
     }
 
@@ -384,7 +394,13 @@ public final class SignLights {
             axis);
         Effect effect = segment.stretch().effect();
         return new Placed(0, effect, one.x, one.y, one.z, other.x, other.y, other.z, facing.getStepX(),
-            facing.getStepZ(), segment.color(), Signs.LIGHT, segment.share(), 1, !Effects.snaps(effect));
+            facing.getStepZ(), segment.color(), Signs.LIGHT, segment.share(), 1, !Effects.snaps(effect), null);
+    }
+
+    /** The blocks a sign of a design anchored at a place, facing a way, takes: its cells, corner to corner. */
+    public static BoundingBox cellsOf(BlockPos anchor, Direction facing, Design design) {
+        return BoundingBox.fromCorners(anchor,
+            SignBlock.cellPos(anchor, facing, new Cell(design.width() - 1, design.height() - 1)));
     }
 
     /** A sign's lights at every detail of its levels, placed from its anchor facing its way; none before they land. */

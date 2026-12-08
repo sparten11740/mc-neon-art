@@ -38,6 +38,18 @@ public final class StandInShares {
         return IntStream.range(0, lights.size()).mapToObj(i -> lights.get(i).withShare((float) shares[i])).toList();
     }
 
+    /**
+     * Lights each standing in for every lit cell of their sign, as a light given its sign's box does, each with its
+     * share by length of the light of them all, so every cell's lights add up to its light; alike where none has a
+     * length.
+     */
+    public static List<Segment> boxed(List<Segment> lights) {
+        double total = lights.stream().mapToDouble(Segment::length).sum();
+        return lights.stream()
+            .map(light -> light.withShare((float) (total > 0 ? light.length() / total : 1.0 / lights.size())))
+            .toList();
+    }
+
     // Narrows each light crossing a cell to its share by length of the cell's light, where that is smaller.
     private static void shareOut(Cell cell, List<Segment> lights, double[] shares) {
         int[] crossing = IntStream.range(0, lights.size()).filter(i -> crosses(lights.get(i), cell)).toArray();

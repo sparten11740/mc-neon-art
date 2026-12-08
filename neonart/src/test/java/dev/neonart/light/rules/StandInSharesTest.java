@@ -31,6 +31,15 @@ class StandInSharesTest {
     }
 
     @Test
+    void boxedLightsShareTheSignsLightByLengthWhereverTheyLie() {
+        List<Segment> lights = StandInShares.boxed(List.of(light(PINK, 2, 4, 14, 4), light(BLUE, 20, 12, 24, 12)));
+        assertEquals(0.75, lights.get(0).share(), 1e-6, "12 of 16 pixels, though alone in its cell");
+        assertEquals(0.25, lights.get(1).share(), 1e-6, "4 of 16");
+        List<Segment> points = StandInShares.boxed(List.of(light(PINK, 4, 4, 4, 4), light(BLUE, 8, 8, 8, 8)));
+        assertEquals(0.5, points.get(0).share(), 1e-6, "alike where none has a length");
+    }
+
+    @Test
     void lightsInOneCellShareItsLightByLength() {
         List<Segment> lights = shared(1, 1, light(PINK, 2, 4, 14, 4), light(BLUE, 4, 12, 8, 12));
         assertEquals(0.75, lights.get(0).share(), 1e-6, "12 of 16 pixels");

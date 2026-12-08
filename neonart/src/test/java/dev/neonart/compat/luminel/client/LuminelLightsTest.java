@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.luminel.api.BlockBox;
 import dev.luminel.api.Light;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightOwner;
@@ -21,6 +22,7 @@ import dev.neonart.light.SignLights.Placed;
 import dev.neonart.light.client.OverLight;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,7 +63,7 @@ class LuminelLightsTest {
     @Test
     void aLightIsCastAsBrightAsItIsAndSnapsWhereItsEffectDoes() {
         Placed blinking = new Placed(0, Effect.BLINK, 100.1, 64.25, -20.5, 100.1, 65.5, -18.75, 1, 0,
-            PINK, 10, 0.75F, 0.25F, false);
+            PINK, 10, 0.75F, 0.25F, false, null);
         lights.cast(sign, level, List.of(blinking, BLUE_LIGHT));
         Map<Object, Light> cast = luminel.keyedLights(owner.existingGroup(sign));
         assertEquals(0.25, cast.get(blinking.key()).intensity(), 1e-6, "as bright as it is");
@@ -88,6 +90,18 @@ class LuminelLightsTest {
     }
 
     /** Re-cast with its pink tubes edited, a sign's blue light stays shown as it was; its pink one takes the edit. */
+    @Test
+    void aBoxedLightStandsInForItsBoxAndAnotherForItsOwnBlocksAlone() {
+        BoundingBox cells = new BoundingBox(100, 64, -21, 100, 65, -18);
+        lights.cast(sign, level, List.of(PINK_LIGHT.withBox(cells), BLUE_LIGHT));
+        Map<Object, Light> cast = luminel.keyedLights(owner.existingGroup(sign));
+        assertEquals(SegmentLight.between(100.1, 64.25, -20.5, 100.1, 65.5, -18.75).color(PINK).facing(1, 0, 0)
+            .standingInFor(10).standInShare(0.75F).reach(Light.reachOfLevel(10))
+            .standInBox(BlockBox.of(100, 64, -21, 100, 65, -18)), cast.get(PINK_LIGHT.key()),
+            "standing in for the box");
+        assertNull(cast.get(BLUE_LIGHT.key()).standInBox(), "a light given none stands in for its own blocks alone");
+    }
+
     @Test
     void anEditLeavesTheOtherLightsShown() {
         lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
