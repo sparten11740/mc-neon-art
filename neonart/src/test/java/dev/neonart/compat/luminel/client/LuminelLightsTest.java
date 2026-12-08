@@ -1,6 +1,7 @@
 package dev.neonart.compat.luminel.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -8,21 +9,28 @@ import dev.luminel.api.Light;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightStatus;
+import dev.luminel.api.LitFrame;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.SegmentLight;
 import dev.luminel.testkit.TestLuminel;
+import dev.luminel.testkit.TestLuminel.Corner;
 import dev.neonart.NeonArt;
 import dev.neonart.light.SignLights.Key;
 import dev.neonart.light.SignLights.Placed;
+import dev.neonart.light.client.OverLight;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
  * What Neon Art casts through Luminel reaches Luminel as a sign's lights were placed: one group for the sign, made for
  * the client's level and leased, its lights kept by key, so an edit leaves the others shown as they were; taken away
- * once the sign goes, and none cast while Luminel draws nothing. Played against Luminel's test kit, without the game.
+ * once the sign goes, and none cast while Luminel draws nothing. Each light's fade read back by its key, for its halo,
+ * which is written into the quads Luminel adds over its light, from the frame's camera, while Luminel lays it. Played
+ * against Luminel's test kit, without the game.
  */
 class LuminelLightsTest {
     private static final int PINK = 0xFF2D95;
@@ -30,6 +38,8 @@ class LuminelLightsTest {
     /** A pink light along a sign's tubes facing east, and a blue one beside it, as SignLights places them. */
     private static final Placed PINK_LIGHT = new Placed(new Key(PINK, 0), 100.1, 64.25, -20.5, 100.1, 65.5, -18.75,
         1, 0, PINK, 10);
+    /** A halo's corner: pink, faint. */
+    private static final int HALO = 0x48FF2D95;
     private static final Placed BLUE_LIGHT = new Placed(new Key(BLUE, 0), 100.1, 64.5, -17.5, 100.1, 64.5, -16.25,
         1, 0, BLUE, 10);
 
@@ -89,5 +99,59 @@ class LuminelLightsTest {
         luminel.status(LightStatus.none());
         lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
         assertEquals(List.of(), luminel.lights(owner), "its lights taken away, none cast");
+    }
+    /** A light's fade read by its key, for its halo: 0, the halo whole, for a sign casting none. */
+    @Test
+    void eachLightsFadeIsReadByItsKey() {
+        assertEquals(0, lights.shown(sign, PINK_LIGHT), 1e-6, "a sign that never cast");
+        lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
+        luminel.shownFor(owner.existingGroup(sign), PINK_LIGHT.key(), 0.25F)
+            .shownFor(owner.existingGroup(sign), BLUE_LIGHT.key(), 0.75F);
+        assertEquals(0.25, lights.shown(sign, PINK_LIGHT), 1e-6);
+        assertEquals(0.75, lights.shown(sign, BLUE_LIGHT), 1e-6);
+        lights.gone(sign);
+        assertEquals(0, lights.shown(sign, PINK_LIGHT), 1e-6, "gone, so its halo shows whole");
+    }
+
+    @Test
+    void theHaloIsDrawnOverTheLightWhileLuminelLaysIt() {
+        assertFalse(lights.drawsOverLight(), "not before its drawing is handed over");
+        lights.drawingOverLight((batch, camera) -> {
+        });
+        assertTrue(lights.drawsOverLight(), "while Luminel's own renderer lays its light");
+        luminel.status(LightStatus.none());
+        assertFalse(lights.drawsOverLight(), "where it lays none");
+    }
+
+    /** What a halo writes goes into the quads Luminel adds over its light, from the frame's camera, alpha as given. */
+    @Test
+    void aHaloIsAddedOverTheLightFromTheCamera() {
+        lights.drawingOverLight(LuminelLightsTest::writeAQuad);
+        LitFrame frame = new LitFrame(new Matrix4f(), 1000.5, 70.25, -2000.75, 0);
+        luminel.callAfterLights(frame);
+        List<Corner> corners = TestLuminel.cornersBeforeTranslucents(frame);
+        assertEquals(4, corners.size(), "one quad");
+        assertEquals(1001.5, corners.get(0).x(), 1e-3, "from the camera");
+        assertEquals(72.25, corners.get(0).y(), 1e-3);
+        assertEquals(-1997.75, corners.get(0).z(), 1e-3);
+        assertEquals(Corner.added(HALO), corners.get(0).argb(), "added as strongly as its alpha says");
+    }
+
+    @Test
+    void toldToStopLuminelCallsTheHaloesDrawingNoMore() {
+        lights.drawingOverLight((batch, camera) -> {
+        });
+        lights.stopDrawingOverLight();
+        assertFalse(lights.drawsOverLight(), "drawn within the frame's pass from then on");
+        assertEquals(List.of("after lights", "stop after lights"), luminel.calls());
+    }
+
+    // Writes one quad of a halo from the camera, as SignHalos does, where the frame says it is.
+    private static void writeAQuad(OverLight.Batch batch, Vec3 camera) {
+        assertEquals(new Vec3(1000.5, 70.25, -2000.75), camera, "told where the frame's camera is");
+        assertTrue(batch.room(1), "room for a quad");
+        for (int corner = 0; corner < 4; corner++) {
+            batch.corner(1 + corner, 2, 3, HALO);
+        }
     }
 }

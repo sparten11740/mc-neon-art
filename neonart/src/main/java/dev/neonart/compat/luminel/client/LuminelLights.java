@@ -1,17 +1,24 @@
 package dev.neonart.compat.luminel.client;
 
 import dev.luminel.api.Light;
+import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightOwner;
+import dev.luminel.api.LitDrawing;
+import dev.luminel.api.LitFrame;
+import dev.luminel.api.LitQuads;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.SegmentLight;
 import dev.neonart.NeonArt;
 import dev.neonart.client.ClientPlatform;
 import dev.neonart.light.SignLights;
 import dev.neonart.light.SignLights.Placed;
+import dev.neonart.light.client.OverLight;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Neon Art with Luminel: while Luminel draws, each sign casts real light in its tubes' colors on what is round it, a
@@ -22,18 +29,30 @@ import java.util.function.Consumer;
  * among that color's, so editing one color's tubes leaves the other colors' light steady. Each light lies along its
  * tubes' axis, faces out of the wall, so it lights the room and not the far side of the wall, stands in for the game
  * light its sign gives ({@link Light#standingInFor}), so the floor beside a pink sign reads pink rather than pale, and
- * reaches as far as that light does. Where Luminel draws nothing (under a shader pack it leaves alone, say), a sign's
- * lights are let go. Entered by {@link dev.neonart.compat.Compat}'s client table where Luminel is loaded.
+ * reaches as far as that light does. Luminel is also what a sign's halo is drawn over ({@link OverLight}): handed to it
+ * as quads it adds over its light once it has laid it, by the one drawing handed to {@link
+ * LuminelApi#drawAfterLights}, into {@link LitFrame#additiveBeforeTranslucents}, which adds each as strongly as its
+ * alpha says, so a halo fading out as its light fades in sums with it without a dip; while Luminel's handle on that
+ * drawing says it calls it in the frame drawn, else drawn within the frame's pass, as without Luminel. Where Luminel
+ * draws nothing (under a shader pack it leaves alone, say), a sign's lights are let go and its halo shows whole.
+ * Entered by {@link dev.neonart.compat.Compat}'s client table where Luminel is loaded.
  */
-public final class LuminelLights implements SignLights.Renderer, Consumer<ClientPlatform> {
+public final class LuminelLights implements SignLights.Renderer, OverLight.Renderer, Consumer<ClientPlatform> {
     /** How long a sign's lights outlast its last client tick, in client ticks, should nothing take them away. */
     static final int LEASE_TICKS = 10;
 
     private final LightOwner owner = LuminelApi.owner(NeonArt.MOD_ID);
-    /** Casts every sign's light through Luminel from now on. */
+    /**
+     * Luminel's handle on what is drawn over its light, which says each frame whether Luminel calls it, and stops it;
+     * null until that is handed over as the client starts.
+     */
+    private volatile LitDrawing overLightHandle;
+
+    /** Casts every sign's light through Luminel from now on, and draws the signs' halos over it. */
     @Override
     public void accept(ClientPlatform platform) {
         SignLights.castThrough(this);
+        OverLight.drawThrough(this);
     }
 
     @Override
@@ -50,6 +69,54 @@ public final class LuminelLights implements SignLights.Renderer, Consumer<Client
     @Override
     public void gone(Object sign) {
         owner.forget(sign);
+    }
+
+    @Override
+    public float shown(Object sign, Placed light) {
+        LightGroup group = owner.existingGroup(sign);
+        return group == null ? 0 : group.shownFor(light.key());
+    }
+
+    /**
+     * While Luminel calls what is drawn over its light in the frame being drawn, as its handle says: an answer for the
+     * whole frame from its start; never before the drawing is handed over, nor once Luminel has stopped calling it,
+     * having dropped it as it drops one that throws, or been told to stop.
+     */
+    @Override
+    public boolean drawsOverLight() {
+        LitDrawing handed = overLightHandle;
+        return handed != null && handed.called();
+    }
+
+    /** Hands Luminel, once, what it calls each frame once its light is laid, keeping its handle. */
+    @Override
+    public void drawingOverLight(BiConsumer<OverLight.Batch, Vec3> drawing) {
+        overLightHandle = LuminelApi.drawAfterLights(frame -> drawing.accept(added(frame.additiveBeforeTranslucents()),
+            new Vec3(frame.cameraX(), frame.cameraY(), frame.cameraZ())));
+    }
+
+    /** Stops Luminel calling what is drawn over its light, by its handle, from the next frame. */
+    @Override
+    public void stopDrawingOverLight() {
+        LitDrawing handed = overLightHandle;
+        if (handed != null) {
+            handed.remove();
+        }
+    }
+
+    /** A frame's quads Luminel adds over its light, taking corners from the camera, a quad dropped past its room. */
+    static OverLight.Batch added(LitQuads quads) {
+        return new OverLight.Batch() {
+            @Override
+            public boolean room(int more) {
+                return quads.room(more);
+            }
+
+            @Override
+            public void corner(float dx, float dy, float dz, int argb) {
+                quads.cornerFromCamera(dx, dy, dz, argb);
+            }
+        };
     }
 
     /**
