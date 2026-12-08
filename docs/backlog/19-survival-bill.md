@@ -20,8 +20,7 @@ sign, what the edit adds and what it gives back. Nothing in creative, or where t
 - [ ] A color's dye: the nearest of the game's 16 dyes, by a fixed table for the palette's swatches and by nearest
   color for any other hex.
 - [ ] The bill of an edit: what it adds (a larger size, more tube, a new color, the board turned on, a tube given an
-  effect) to pay, and what it takes away to give back, item by item, never more of an item than the sign was paid
-  for (F20 keeps that).
+  effect) to pay, and what it takes away to give back, item by item.
 - [ ] Shown in the designer with what the player lacks, short enough to fit beside the hint at every GUI scale.
 
 ## Design
@@ -31,6 +30,5 @@ sign, what the edit adds and what it gives back. Nothing in creative, or where t
 
 ## Tests
 
-- Unit: every cost, the edit's difference both ways, the give-back held to what was paid, the dye table and nearest
-  dye.
+- Unit: every cost, the edit's difference both ways, the dye table and nearest dye.
 - Played: the bill for a drawn sign in survival, with what is missing, and none in creative.

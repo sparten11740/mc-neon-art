@@ -20,10 +20,9 @@ designer as it is drawn and taken from the inventory as Done saves.
 - Board: a black concrete for each block it covers.
 - Effects: a redstone dust for each tube that is not steady.
 - Anything may be drawn: the bill names what is missing, and Done waits until the player carries it.
-- An edit (F17) pays for what it adds and gives back what it takes away, changed by Jan the same day. A sign keeps
-  what was paid for it and never gives back more: one hung in creative, or with costs off, gives nothing back. A sign
-  taken down drops with its design and what was paid for it, nothing lost. A saved design (F12) put on a blank sign
-  pays in full.
+- An edit (F17) pays for what it adds and gives back what it takes away, however the sign was hung; changed by Jan
+  the same day. A sign taken down drops with its design, nothing lost. A saved design (F12) put on a blank sign pays
+  in full.
 - Creative is free, and a game rule turns the costs off for a server. Every cost is checked on the server.
 
 Built as F19 (the bill) and F20 (paying for a sign).
@@ -38,7 +37,8 @@ Built as F19 (the bill) and F20 (paying for a sign).
 - Only what the player can pay for drawable: no planning a big sign before gathering for it.
 - Nothing back for what an edit takes away, picked first: it made trying a change on a hung sign cost for good.
 - Full price for every edit: editing should not punish.
-- Refunds without a record of what was paid: a sign hung in creative could be edited in survival into free items.
+- A record of what each sign was paid, so a sign hung in creative or with costs off gives nothing back: Jan chose
+  plain refunds over guarding that.
 - Bold tubes costing more glass: a busier bill for little.
 
 ## Acceptance criteria
