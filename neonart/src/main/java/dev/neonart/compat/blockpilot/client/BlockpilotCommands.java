@@ -112,6 +112,10 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
                 + "off_grid or past_limits; nothing unless the mouse is over the grid with the text tool")
             .field("effect", "steady, flicker, blink, pulse, chase or write_on, of the next tube")
             .field("effects", "each tube's effect, in order")
+            .field("library", "the designs the library panel lists, by name, in order, an example's marked *, "
+                + "split by |; read as the panel opens")
+            .field("libraryPanel", "the library panel's top left, cell and rows scrolled, x,y,cell,scroll, while it "
+                + "is open")
             .field("painted", "the tick of the game's clock the picture was painted at"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("shape", (context, args) -> shape(args.word(NAME)))
             .arg(NAME, ArgType.WORD)
@@ -210,7 +214,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("shapes", report.shapes()).put("said", report.said()).put("hidden", report.hidden())
             .put("crowded", report.crowded())
             .put("line", report.line()).put("letters", report.letters()).put("lettering", report.lettering())
-            .put("effect", report.effect()).put("effects", report.effects()).put("painted", report.painted()));
+            .put("effect", report.effect()).put("effects", report.effects()).put("library", report.library())
+            .put("libraryPanel", report.libraryPanel()).put("painted", report.painted()));
     }
 
     private static Result shape(String name) {

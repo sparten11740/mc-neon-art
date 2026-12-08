@@ -212,6 +212,19 @@ class EditorTest {
         assertEquals(1, recolored.selected());
     }
 
+    /** A design opened whole, as from the library, takes the place of the one in the designer, undone as one change. */
+    @Test
+    void aDesignTakenWholeIsUndoneAsOneChange() {
+        Design opened = Design.blank(3, 2).withBacking(Backing.BOARD).withSwitching(Switching.OFF_WHILE_POWERED)
+            .withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 4), Point.sharp(40, 28))));
+        Editor before = Editor.of(Design.blank(2, 1)).colored(0x2D6BFF);
+        Editor after = before.replaced(opened);
+        assertEquals(opened, after.design());
+        assertEquals(0x2D6BFF, after.color(), "the tube style in hand kept");
+        assertEquals(Design.blank(2, 1), after.undone().design());
+        assertEquals(opened, after.undone().redone().design());
+    }
+
     @Test
     void theBackingTheSwitchingTheSizeAndClearingAreEachUndone() {
         Editor editor = drawn(Editor.of(BLANK), 4, 4, 28, 4).finished();

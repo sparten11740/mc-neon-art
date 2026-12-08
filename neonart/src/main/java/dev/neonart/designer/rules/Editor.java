@@ -303,6 +303,11 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         return changed(design().resized(width, height), NONE);
     }
 
+    /** Another design taken whole in place of this one, as opening a saved one does, undone as any change is. */
+    public Editor replaced(Design other) {
+        return changed(other, NONE);
+    }
+
     /** Every tube taken away, the size, backing and switching kept. */
     public Editor cleared() {
         return changed(design().withTubes(List.of()), NONE);

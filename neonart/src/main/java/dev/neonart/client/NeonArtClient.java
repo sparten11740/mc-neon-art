@@ -1,6 +1,8 @@
 package dev.neonart.client;
 
+import dev.neonart.NeonArt;
 import dev.neonart.compat.Compat;
+import dev.neonart.design.DesignLibrary;
 import dev.neonart.designer.client.DesignerScreen;
 import dev.neonart.effects.SignBuzz;
 import dev.neonart.net.DesignPackets.OpenPlacedSign;
@@ -32,6 +34,7 @@ public final class NeonArtClient {
         SignBuzz.heardBy(() -> Minecraft.getInstance().player);
         OverLight.writing(SignHalos::write);
         SignItem.designedWith((hand, design) -> DesignerScreen.open(hand, design, platform::sendToServer));
+        DesignerScreen.keptIn(DesignLibrary.in(platform.configDir().resolve(NeonArt.MOD_ID).resolve("designs")));
         platform.receive(OpenPlacedSign.TYPE, open -> DesignerScreen.openPlaced(open.design(), platform::sendToServer));
         Compat.initClient(platform, platform::modVersion);
     }

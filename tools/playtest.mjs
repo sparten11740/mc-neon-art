@@ -16,7 +16,7 @@
 // in a fresh flat world, made for them and deleted again once every check held; a failed run leaves it to be looked at.
 // The exit code is 0 when every check held, 1 when one failed, and 2 when a game could not be started or reached.
 import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { answers, GameGone, launcher, must, REPLY_SECONDS, send, USE_DELAY } from "./blockpilot.mjs";
 import {
@@ -773,6 +773,23 @@ function openDesigner(node, x, y, row) {
 }
 
 /**
+ * The labels of the open designer's widgets that reach past an edge of its screen or into its padding, and of each two
+ * that overlap, as one+other.
+ */
+function offScreen(node, report) {
+  const [width, height] = report.screen.split(",").map(Number);
+  const pad = 6;
+  const rows = (must(node, "screen").rows ?? []).filter((row) => row.bounds);
+  const name = (row) => row.label ?? row.kind;
+  const off = rows.filter(({ bounds: [left, top, across, up] }) => left < pad || top < pad
+    || left + across > width - pad || top + up > height - pad).map(name);
+  const overlap = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+  const pairs = rows.flatMap((row, i) => rows.slice(i + 1).filter((other) => overlap(row.bounds, other.bounds))
+    .map((other) => `${name(row)}+${name(other)}`));
+  return [...off, ...pairs];
+}
+
+/**
  * Whether the open designer fits its screen: the grid at a pixel's scale of one or more, clear of its columns and above
  * the hint; the hint's lines within the screen's width; the title within the room between the buttons, or left out.
  */
@@ -910,9 +927,11 @@ function checkDesignerEdit(node) {
   for (const scale of [1, 2, 3, 4]) {
     must(node, `option guiScale ${scale}; wait 5t`);
     const shown = openDesigner(node, x, y, row);
+    const off = shown.open ? offScreen(node, shown) : [];
     scales.push(`${scale}: ${shown.open ? `${shown.scale} a pixel in ${shown.screen}, hint ${shown.hint}, `
-      + `title ${shown.title}${shown.crowded ? `, a hint over ${shown.crowded}` : ""}` : "not open"}`
-      + (shown.open && gridFits(shown) && !shown.crowded ? "" : " (does not fit)"));
+      + `title ${shown.title}${shown.crowded ? `, a hint over ${shown.crowded}` : ""}`
+      + `${off.length ? `, off the screen or overlapping: ${off.join(", ")}` : ""}` : "not open"}`
+      + (shown.open && gridFits(shown) && !shown.crowded && !off.length ? "" : " (does not fit)"));
     if (scale === 4) {
       screenshot(node, "designer-gui-scale-4");
     }
@@ -922,7 +941,8 @@ function checkDesignerEdit(node) {
   const after = designer(node);
   expect(scales.every((line) => !line.includes("not open") && !line.includes("does not fit")) && after.textures === 0,
     "at GUI scales 1 to 4 the designer fits: grid beside its columns and above the hint, hint and title within the "
-      + "screen, every hint clear of the buttons and fields, its texture let go each time",
+      + "screen, every hint clear of the buttons and fields, every widget clear of the screen's edges and of each "
+      + "other, its texture let go each time",
     `${scales.join("; ")}; ${after.textures} textures left`);
 }
 
@@ -1148,10 +1168,15 @@ function sizeTo(node, now, [across, up]) {
 
 /** Types a line into the open designer's text field, clearing what it held first. */
 function typeLine(node, text) {
+  return typeField(node, "Text", text);
+}
+
+/** Types into one of the open designer's fields, by its label, clearing what it held first. */
+function typeField(node, label, text) {
   const rows = must(node, "screen").rows ?? [];
-  const field = rows.find((one) => one.label === "Text");
+  const field = rows.find((one) => one.label === label);
   if (!field) {
-    throw new Error(`no text field among ${rows.map((one) => `${one.kind}:${one.label}`).join(", ")}`);
+    throw new Error(`no ${label} field among ${rows.map((one) => `${one.kind}:${one.label}`).join(", ")}`);
   }
   must(node, `click ${field.key}; wait 2t; key press end; ${"key press backspace; ".repeat(12)}type ${text}; wait 3t`);
   return designer(node);
@@ -1952,6 +1977,8 @@ const CHECKS = {
   "designer-edit": { run: checkDesignerEdit, about: "the designer's size picker, editing tools, look and GUI scales" },
   "sign-copy": { run: checkSignCopy, about: "a blank sign sneak-used on a hung sign copies its design" },
   "sign-edit": { run: checkSignEdit, about: "a hung sign sneak-used opens the designer, recolored, saved on the wall" },
+  library: { run: checkLibrary,
+    about: "the designer saves a design by name, and lists, scrolls, opens and deletes the saved ones" },
   shapes: { run: checkShapes, about: "the shapes panel; every frame and three symbols placed and recolored" },
   lettering: { run: checkLettering, about: "the text tool; OPEN and a two-line name set, previewed and refused" },
   redstone: { run: checkRedstone,
@@ -1971,6 +1998,124 @@ const CHECKS = {
   "sign-tab": { run: checkSignTab, about: "the creative tab lists the blank sign and the examples" },
   "sign-crafted": { run: checkSignCrafted, about: "a survival player crafts a sign from the recipe book" },
 };
+
+// --- Library ---------------------------------------------------------------------------------------------------------
+
+/** Whether a file in a node's saved designs is one a library check makes: its own designs, and a broken file. */
+function libraryFile(name) {
+  return name.startsWith("Playtest ") || name === "broken.json";
+}
+
+// The library (docs/backlog/12-saved-designs.md), played on a blank design opened in the air: Save with no name typed
+// is refused; a loop drawn is saved by Enter in the name field, its file kept in the client's config folder; twelve
+// copies of it and a broken file put beside it; Open lists the saved designs in order, the broken one left out and
+// logged, and the wheel scrolls it; a click opens a design in place of the one cleared, undone as one change; a right
+// click on a saved design asks, and a second deletes it.
+function checkLibrary(node) {
+  const folder = join(nodeDir(node), "run", "config", "neonart", "designs");
+  mkdirSync(folder, { recursive: true });
+  readdirSync(folder).filter(libraryFile).forEach((name) => rmSync(join(folder, name)));
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  send(node, "?server clear @p");
+  must(node, `server give @p ${SIGN} 1; wait 5t; select 0`);
+  const opened = openDesigner(node, x, y, z - 4);
+  if (opened.open !== true) {
+    expect(false, "a blank Neon Sign used in the air opens the designer", `not open ${opened.err ?? ""}`);
+    return;
+  }
+  try {
+    saveAndList(node, folder);
+  } finally {
+    readdirSync(folder).filter(libraryFile).forEach((name) => rmSync(join(folder, name)));
+  }
+}
+
+// The library check's saving, listing, opening and deleting, the designer open on a blank design.
+function saveAndList(node, folder) {
+  clickButtons(node, "Save");
+  const unnamed = designer(node);
+  clickPixels(node, [[4, 8], [8, 12], [12, 8], [8, 4], [4, 8]]);
+  typeField(node, "Name", "Playtest Loop");
+  must(node, "key press enter; wait 3t");
+  const saved = designer(node);
+  const file = join(folder, "Playtest Loop.json");
+  const kept = existsSync(file);
+  expect(unnamed.said === "Type a name to save the design under" && saved.said === "Saved as Playtest Loop" && kept,
+    "Save with no name typed is refused, saying why; Enter in the name field saves the design under the name, in the "
+      + "client's config folder",
+    `with no name: "${unnamed.said}"; with one: "${saved.said}", the file ${kept ? "kept" : "missing"}`);
+  if (!kept) {
+    return;
+  }
+  const copies = Array.from({ length: 12 }, (_, i) => `Playtest Copy ${String(i + 1).padStart(2, "0")}`);
+  copies.forEach((name) => copyFileSync(file, join(folder, `${name}.json`)));
+  writeFileSync(join(folder, "broken.json"), "{ not a design");
+  clickButtons(node, "Clear", "Open");
+  const listed = designer(node);
+  const ours = listed.library.split("|").filter((name) => name.startsWith("Playtest "));
+  const [left, top, cell] = listed.libraryPanel.split(",").map(Number);
+  must(node, `scroll -1 ${left + 2 * cell},${top + cell / 2}; wait 3t`);
+  const scrolled = designer(node);
+  must(node, `scroll -20 ${left + 2 * cell},${top + cell / 2}; wait 3t`);
+  const bottom = designer(node);
+  const loop = cellMiddle(bottom, listed.library.split("|").indexOf("Playtest Loop"));
+  const skipped = logged(node, "Skipped the saved design broken.json");
+  expect(ours.join("|") === [...copies, "Playtest Loop"].join("|") && !listed.library.includes("broken") && skipped
+    && listed.tubes === 0 && scrolled.libraryPanel.endsWith(",1") && Number(bottom.libraryPanel.split(",")[3]) > 1,
+    "Open lists the saved designs by name in order, a broken file left out and logged, and the wheel scrolls it a row "
+      + "a notch",
+    `listed ${ours.length} of ours: ${ours.slice(-2).join(", ")}; broken ${listed.library.includes("broken")
+      ? "listed" : "left out"}, ${skipped ? "logged" : "not logged"}; scrolled ${scrolled.libraryPanel}, then `
+      + `${bottom.libraryPanel}`);
+  must(node, `cursor ${loop}; wait 3t`);
+  const hovered = designer(node);
+  screenshot(node, "library-panel");
+  must(node, `click ${loop}; wait 3t`);
+  const openedOne = designer(node);
+  clickButtons(node, "Undo");
+  const undone = designer(node);
+  clickButtons(node, "Redo");
+  const redone = designer(node);
+  screenshot(node, "library-opened");
+  expect(hovered.said === "Playtest Loop: click to open it, right click to delete it" && openedOne.tubes === 1
+    && openedOne.said === "Opened Playtest Loop" && openedOne.libraryPanel === "" && undone.tubes === 0
+    && redone.tubes === 1,
+    "a click on a saved design opens it in place of the one in the designer, shutting the panel, undone as one change",
+    `hovered: "${hovered.said}"; opened: ${openedOne.tubes} tubes, "${openedOne.said}", the panel `
+      + `${openedOne.libraryPanel ? "open" : "shut"}; undone ${undone.tubes}, redone ${redone.tubes}`);
+  clickButtons(node, "Open");
+  const reopened = designer(node);
+  const again = cellMiddle(reopened, reopened.library.split("|").indexOf("Playtest Loop"));
+  must(node, `cursor ${again}; click ${again} right; wait 3t`);
+  const asked = designer(node);
+  const askedKept = existsSync(file);
+  screenshot(node, "library-delete-asked");
+  must(node, `click ${again} right; wait 3t`);
+  const deleted = designer(node);
+  must(node, "key press escape; wait 3t");
+  const shut = designer(node);
+  expect(asked.said === "Right click Playtest Loop again to delete it" && askedKept
+    && deleted.said === "Deleted Playtest Loop" && !existsSync(file) && !deleted.library.includes("Playtest Loop")
+    && shut.open === true && shut.libraryPanel === "",
+    "a right click on a saved design asks, a second deletes it, and Escape shuts the panel, the designer still open",
+    `first: "${asked.said}", the file ${askedKept ? "kept" : "gone"}; second: "${deleted.said}", the file `
+      + `${existsSync(file) ? "kept" : "gone"}; after Escape the designer ${shut.open ? "open" : "shut"}, the panel `
+      + `${shut.libraryPanel ? "open" : "shut"}`);
+  clickButtons(node, "Cancel");
+}
+
+/** The middle of a design's cell in the library panel, by its place among those listed, as the report has it. */
+function cellMiddle(report, index) {
+  const [left, top, cell, scroll] = report.libraryPanel.split(",").map(Number);
+  const row = Math.floor(index / 4) - scroll;
+  return `${left + (index % 4) * cell + cell / 2},${top + row * (cell + 10) + cell / 2}`;
+}
+
+/** Whether the node's client log has a line saying something. */
+function logged(node, said) {
+  const log = join(nodeDir(node), "run", "logs", "latest.log");
+  return existsSync(log) && readFileSync(log, "utf8").includes(said);
+}
 
 // --- Running ---------------------------------------------------------------------------------------------------------
 

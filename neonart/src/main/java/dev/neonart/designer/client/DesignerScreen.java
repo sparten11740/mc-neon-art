@@ -3,6 +3,7 @@ package dev.neonart.designer.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import dev.neonart.NeonArt;
+import dev.neonart.design.DesignLibrary;
 import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
@@ -17,6 +18,7 @@ import dev.neonart.designer.rules.Editor.Tool;
 import dev.neonart.designer.rules.Gestures;
 import dev.neonart.designer.rules.Gestures.Key;
 import dev.neonart.designer.rules.Grid;
+import dev.neonart.designer.rules.LibraryPicker;
 import dev.neonart.designer.rules.Palette;
 import dev.neonart.designer.rules.Palette.Swatch;
 import dev.neonart.designer.rules.Raster;
@@ -69,11 +71,13 @@ import net.minecraft.client.input.MouseButtonEvent;
  * design's grid in the middle, painted as it looks lit ({@link Raster}, uploaded by {@link DesignerTexture}), its
  * blocks and snapping lines over it, each tube as bright as its effect has it by the game's clock, painted again at
  * each tick it looks otherwise; the size picker and undo, redo and clear along the top; the tools, thicknesses,
- * backing, effect and how the sign answers redstone down the left; the palette, a hex color and the shapes down the
- * right, the shapes panel opening over the grid ({@link ShapePicker}, its pictures painted by {@link ShapeIcons});
- * Done and Cancel at the bottom, with a hint of what the tool does. The mouse and keys go through {@link Gestures},
- * the same on every version; only the screen's own calls differ, in {@code //? if} blocks. Nothing reaches the
- * server before Done, which sends the design for the sign in that hand ({@link EditHeldSign}) where it changed.
+ * backing, effect and how the sign answers redstone down the left; the palette, a hex color, the shapes, the text
+ * tool's line, and a name with Save and Open down the right, the shapes panel opening over the grid ({@link
+ * ShapePicker}, its pictures painted by {@link ShapeIcons}), and the library of saved designs too ({@link
+ * LibraryPanel}); Done and Cancel at the bottom, with a hint of what the tool does. The mouse and keys go through
+ * {@link Gestures}, the same on every version; only the screen's own calls differ, in {@code //? if} blocks. Nothing
+ * reaches the server before Done, which sends the design for the sign in that hand ({@link EditHeldSign}) where it
+ * changed.
  */
 public final class DesignerScreen extends Screen {
     private static final String KEY = NeonArt.MOD_ID + ".designer.";
@@ -112,6 +116,11 @@ public final class DesignerScreen extends Screen {
 
     // The designer open now, for the play tests' report; null while none is.
     private static DesignerScreen showing;
+    // The player's library of saved designs, set as the client starts; null before.
+    @Nullable
+    private static DesignLibrary kept;
+    // How long something said of the library shows in the hint, in milliseconds.
+    private static final long NOTICE_MILLIS = 3000;
 
     private final Design opened;
     // Whether the design's size is fixed, as a placed sign's is: the size picker shut.
@@ -131,6 +140,14 @@ public final class DesignerScreen extends Screen {
     private Look iconsLook;
     // Whether the shapes panel is open.
     private boolean shapesOpen;
+    // The library panel, over the grid while it is open.
+    private final LibraryPanel library = new LibraryPanel(kept, List.of());
+    // The name to save the design under, typed.
+    private EditBox nameBox;
+    // What was last said of the library, and until when it shows in the hint; null while nothing is.
+    @Nullable
+    private Component notice;
+    private long noticeUntil;
     // The hint's words as last drawn, for the play tests.
     private String hintSaid = "";
     // The widget taking up each tool, which an outline marks while the tool is in hand.
@@ -192,14 +209,21 @@ public final class DesignerScreen extends Screen {
      * top left and cell (x,y,cell) while it is open, the hint's words as last drawn, the widgets hidden, as the size
      * picker hides those it lies over, by their labels, the line typed for the text tool and its letters' height, where
      * a click would set it and whether it fits there (x,y,fit) while the mouse is over the grid with the tool, the next
-     * tube's effect, each tube's effect in order, and the tick of the game's clock the picture was painted at.
+     * tube's effect, each tube's effect in order, the library panel's designs by name (an example's marked *) and its
+     * top left, cell and rows scrolled (x,y,cell,scroll) while it is open, and the tick of the game's clock the picture
+     * was painted at.
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
         int selected, String selectedPoints, String color, String hex, String thickness, String backing,
         String switching, String picker, String hint, String title, String room, boolean sizeFixed, String holding,
         String shapes, String said, String hidden, String crowded, String line, int letters, String lettering,
-        String effect, String effects, long painted) {
+        String effect, String effects, String library, String libraryPanel, long painted) {
+    }
+
+    /** The player's library of saved designs, which the designer saves into and opens from, as the client starts. */
+    public static void keptIn(DesignLibrary library) {
+        kept = library;
     }
 
     /** How many of the designer's textures are made and not yet let go: none once every designer has closed. */
@@ -234,7 +258,10 @@ public final class DesignerScreen extends Screen {
             editor.line().height(),
             showing.letteringSaid, editor.effect().name().toLowerCase(Locale.ROOT), editor.design().tubes().stream()
                 .map(tube -> tube.effect().name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(" ")),
-            (long) showing.raster.moment()));
+            showing.library.entries().stream().map(entry -> entry.name() + (entry.example() ? "*" : ""))
+                .collect(Collectors.joining("|")),
+            showing.libraryShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.cell() + ","
+                + panel.scroll()).orElse(""), (long) showing.raster.moment()));
     }
 
     /** The shapes panel of the designer open now, for a play test to find a shape's cell; none while it is shut. */
@@ -305,7 +332,7 @@ public final class DesignerScreen extends Screen {
         int shapesTop = hexTop + 16 + PAD;
         tools.put(Tool.SHAPE, addRenderableWidget(button(label("shapes"), this::toggleShapes, paletteLeft, shapesTop,
             PALETTE)));
-        int lineTop = shapesTop + BUTTON_HEIGHT + PAD;
+        int lineTop = shapesTop + BUTTON_HEIGHT + GAP;
         lineBox = addRenderableWidget(new EditBox(font, paletteLeft, lineTop, PALETTE, 16, label("text")));
         lineBox.setMaxLength(LINE_LENGTH);
         lineBox.setHint(label("text.hint"));
@@ -317,6 +344,16 @@ public final class DesignerScreen extends Screen {
             BUTTON_HEIGHT));
         larger = addRenderableWidget(button(label("letters.larger"), () -> stepLetters(1),
             paletteLeft + PALETTE - BUTTON_HEIGHT, lettersTop, BUTTON_HEIGHT));
+        // The library's name, Save and Open at the column's foot, Save and Open beside Done and Cancel.
+        int libraryTop = height - PAD - BUTTON_HEIGHT;
+        nameBox = addRenderableWidget(new EditBox(font, paletteLeft, libraryTop - GAP - 16, PALETTE, 16,
+            label("name")));
+        nameBox.setMaxLength(DesignLibrary.LONGEST_NAME);
+        nameBox.setHint(label("name.hint"));
+        int half = (PALETTE - GAP) / 2;
+        addRenderableWidget(button(label("save"), this::saveDesign, paletteLeft, libraryTop, half));
+        addRenderableWidget(button(label("open"), this::toggleLibrary, paletteLeft + PALETTE - half, libraryTop,
+            half));
         int bottom = height - PAD - BUTTON_HEIGHT;
         addRenderableWidget(button(label("done"), this::done, width / 2 - 72, bottom, 70));
         addRenderableWidget(button(label("cancel"), this::onClose, width / 2 + 2, bottom, 70));
@@ -336,7 +373,15 @@ public final class DesignerScreen extends Screen {
     private static List<Component> hints() {
         return Stream.concat(Stream.concat(Arrays.stream(Tool.values()).map(DesignerScreen::toolHint),
             Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(DesignerScreen::refusal)),
-            Stream.of(label("hint.discard"))).toList();
+            Stream.concat(Stream.of(label("hint.discard")), libraryHints())).toList();
+    }
+
+    // Everything said of the library in the hint, of the widest name it shows, for the room it may take.
+    private static Stream<Component> libraryHints() {
+        String name = "W".repeat(DesignLibrary.LONGEST_NAME);
+        return Stream.of("saved", "not_saved", "no_name", "no_library", "deleted", "not_deleted", "example_kept",
+            "empty", "hint.example", "hint.saved", "hint.asking", "opened", "wrong_size")
+            .map(said -> LibraryPanel.said(said, name, 8, 6, 8, 6));
     }
 
     // Why a line isn't set, said under the grid.
@@ -487,9 +532,9 @@ public final class DesignerScreen extends Screen {
         gestures.set(changed);
     }
 
-    // Draw or Edit taken up, to work on the grid: the shapes panel shut off it.
+    // Draw or Edit taken up, to work on the grid: the panels shut off it.
     private void take(Tool tool) {
-        shapesOpen = false;
+        panelsShut();
         edit(gestures.editor().using(tool));
     }
 
@@ -506,13 +551,13 @@ public final class DesignerScreen extends Screen {
             lineBox.setCursorPosition(Math.clamp(cursor, 0, kept.length()));
             lineBox.setHighlightPos(lineBox.getCursorPosition());
         }
-        shapesOpen = false;
+        panelsShut();
         edit(gestures.editor().writing(kept));
     }
 
     // The line's letters a step smaller or larger, through Lettering's heights, taking up the text tool.
     private void stepLetters(int steps) {
-        shapesOpen = false;
+        panelsShut();
         edit(gestures.editor().lettersHigh(Lettering.stepped(gestures.editor().line().height(), steps)));
     }
 
@@ -526,11 +571,48 @@ public final class DesignerScreen extends Screen {
 
     private void toggleShapes() {
         shapesOpen = !shapesOpen;
+        library.close();
         picker = null;
     }
 
-    private void togglePicker() {
+    // The library panel opened, read afresh, or shut; the shapes panel and the size picker shut, and what was said of
+    // the library let go, for the hint to name the design under the mouse.
+    private void toggleLibrary() {
         shapesOpen = false;
+        picker = null;
+        notice = null;
+        library.toggle();
+    }
+
+    // The shapes panel and the library panel both shut.
+    private void panelsShut() {
+        shapesOpen = false;
+        library.close();
+    }
+
+    // The design saved in the library under the name typed, what came of it said in the hint.
+    private void saveDesign() {
+        tell(library.save(nameBox.getValue(), gestures.editor().finished().design()));
+    }
+
+    // Something said of the library, shown in the hint a while.
+    private void tell(Component said) {
+        notice = said;
+        noticeUntil = now() + NOTICE_MILLIS;
+    }
+
+    // What was said of the library, while it still shows.
+    private Optional<Component> noticeNow() {
+        return notice != null && now() < noticeUntil ? Optional.of(notice) : Optional.empty();
+    }
+
+    // The library panel while it is open, over the grid's room as the shapes panel is.
+    private Optional<LibraryPicker> libraryShown() {
+        return library.shown(room());
+    }
+
+    private void togglePicker() {
+        panelsShut();
         picker = picker != null || sizeFixed ? null
             : new SizePicker(sizeButton.getX(), sizeButton.getY() + BUTTON_HEIGHT + GAP, PICKER_CELL);
     }
@@ -584,6 +666,7 @@ public final class DesignerScreen extends Screen {
         }
         texture.release();
         icons.release();
+        library.release();
         iconsLook = null;
         showing = showing == this ? null : showing;
         super.removed();
@@ -663,8 +746,10 @@ public final class DesignerScreen extends Screen {
         Swatch hovered = drawPalette(graphics, editor.color(), mouseX, mouseY);
         Optional<ShapePicker> shapes = shapesShown();
         Shape hoveredShape = shapes.flatMap(panel -> panel.shapeAt(mouseX, mouseY)).orElse(null);
+        Optional<LibraryPicker> shelf = libraryShown();
         Component hint = discard.asking(editor.design(), now()) ? label("hint.discard")
-            : hint(editor, hoveredShape, hovered, letteringAt);
+            : noticeNow().or(() -> shelf.flatMap(panel -> library.hint(panel, mouseX, mouseY)))
+                .orElseGet(() -> hint(editor, hoveredShape, hovered, letteringAt));
         hintSaid = hint.getString();
         List<FormattedCharSequence> lines = hintLines(hint);
         List<int[]> boxes = hintBoxes(lines);
@@ -679,6 +764,7 @@ public final class DesignerScreen extends Screen {
             drawPicker(graphics, mouseX, mouseY);
         }
         shapes.ifPresent(panel -> drawShapes(graphics, panel, editor, hoveredShape));
+        shelf.ifPresent(panel -> library.draw(graphics, font, panel, mouseX, mouseY));
     }
 
     // The hint under the grid: the shape or the swatch under the mouse named, why the line in hand isn't set where the
@@ -720,7 +806,7 @@ public final class DesignerScreen extends Screen {
     @Nullable
     private Point letteringAt(Grid grid, double mouseX, double mouseY) {
         Editor editor = gestures.editor();
-        boolean over = editor.tool() == Tool.TEXT && picker == null && !shapesOpen
+        boolean over = editor.tool() == Tool.TEXT && picker == null && !shapesOpen && !library.isOpen()
             && grid.contains(mouseX, mouseY, REACH);
         return over ? Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), hasShift()) : null;
     }
@@ -912,7 +998,7 @@ public final class DesignerScreen extends Screen {
             widget.getY() + widget.getHeight() + 1, CHOSEN);
     }
 
-    private static void outline(GuiGraphics graphics, int x0, int y0, int x1, int y1, int argb) {
+    static void outline(GuiGraphics graphics, int x0, int y0, int x1, int y1, int argb) {
         graphics.fill(x0, y0, x1, y0 + 1, argb);
         graphics.fill(x0, y1 - 1, x1, y1, argb);
         graphics.fill(x0, y0 + 1, x0 + 1, y1 - 1, argb);
@@ -923,6 +1009,7 @@ public final class DesignerScreen extends Screen {
     // leaving the shapes panel open to show the shapes in the color; the shapes panel's while it is open, closing it;
     // or the grid's.
     private boolean pressed(double x, double y, int button, boolean shift) {
+        notice = null;
         if (picker != null) {
             picker.sizeAt(x, y).ifPresent(size -> edit(gestures.editor().resized(size.width(), size.height())));
             picker = null;
@@ -941,6 +1028,11 @@ public final class DesignerScreen extends Screen {
             shapesOpen = false;
             return true;
         }
+        Optional<LibraryPicker> shelf = libraryShown();
+        if (shelf.isPresent()) {
+            pressedLibrary(shelf.get(), x, y, button);
+            return true;
+        }
         Grid grid = grid();
         boolean known = button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT;
         if (!known || !grid.contains(x, y, REACH)) {
@@ -950,6 +1042,31 @@ public final class DesignerScreen extends Screen {
         gestures.press(grid.pixelX(x), grid.pixelY(y), button == InputConstants.MOUSE_BUTTON_LEFT ? Gestures.Button.LEFT
             : Gestures.Button.RIGHT, shift, REACH / grid.scale(), System.nanoTime() / 1_000_000);
         return true;
+    }
+
+    // A click on the library panel: a design opened, in place of the one in the designer as one change, the panel
+    // shut, unless the size is fixed and the design's another; a right click on one asking to delete it, or deleting
+    // it; a click off them shutting the panel.
+    private void pressedLibrary(LibraryPicker panel, double x, double y, int button) {
+        Optional<LibraryPanel.Entry> entry = library.entryAt(panel, x, y);
+        if (entry.isEmpty()) {
+            library.close();
+            return;
+        }
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
+            library.rightClicked(entry.get()).ifPresent(this::tell);
+            return;
+        }
+        Design design = entry.get().design();
+        Design now = gestures.editor().design();
+        if (sizeFixed && (design.width() != now.width() || design.height() != now.height())) {
+            tell(LibraryPanel.said("wrong_size", entry.get().name(), design.width(), design.height(), now.width(),
+                now.height()));
+            return;
+        }
+        edit(gestures.editor().replaced(design));
+        library.close();
+        tell(LibraryPanel.said("opened", entry.get().name()));
     }
 
     private void dragged(double x, double y, boolean shift) {
@@ -964,12 +1081,16 @@ public final class DesignerScreen extends Screen {
      */
     private boolean keyed(int key, @Nullable String typed, boolean shortcut, boolean shift) {
         boolean escape = key == InputConstants.KEY_ESCAPE;
-        if (hex.isFocused() || lineBox.isFocused()) {
+        if (nameBox.isFocused() && named(key).equals("enter")) {
+            saveDesign();
+            return true;
+        }
+        if (hex.isFocused() || lineBox.isFocused() || nameBox.isFocused()) {
             return escape && leftField();
         }
-        if (escape && (picker != null || shapesOpen)) {
+        if (escape && (picker != null || shapesOpen || library.isOpen())) {
             picker = null;
-            shapesOpen = false;
+            panelsShut();
             return true;
         }
         if (escape && !gestures.editor().isDrawing()) {
@@ -1089,6 +1210,17 @@ public final class DesignerScreen extends Screen {
             || super.keyPressed(keyCode, scanCode, modifiers);
     }
     //?}
+
+    /** The wheel over the library panel scrolls it a row. */
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        Optional<LibraryPicker> shelf = libraryShown();
+        if (shelf.isPresent() && shelf.get().contains(mouseX, mouseY) && scrollY != 0) {
+            library.scrolled(shelf.get(), scrollY);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
 
     //? if >=26.1 {
     /*@Override

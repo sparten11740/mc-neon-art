@@ -1,5 +1,6 @@
 package dev.neonart.client;
 
+import java.nio.file.Path;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -12,13 +13,16 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 
 /**
  * What Neon Art's client half asks of the loader it runs on, as {@link dev.neonart.Platform} is for the rest: which
- * mods are loaded beside it, giving the game how its block entities are drawn, running something every client tick,
- * and sending and receiving Neon Art's own packets. Each loader's client half (in
+ * mods are loaded beside it, where the game's settings are kept, giving the game how its block entities are drawn,
+ * running something every client tick, and sending and receiving Neon Art's own packets. Each loader's client half (in
  * {@code dev.neonart.platform}) is one and hands itself to {@link NeonArtClient#init} on a client only.
  */
 public interface ClientPlatform {
     /** The version of a mod loaded, by its id, as its metadata gives it; none where it is not loaded. */
     Optional<String> modVersion(String modId);
+
+    /** The folder the loader keeps the game's settings in, {@code config/} as the loader has it. */
+    Path configDir();
 
     /**
      * Draws a block entity type's block entities by the renderer a provider makes, once the game takes renderers: from

@@ -2,6 +2,7 @@ package dev.neonart.platform.neoforge.client;
 
 import dev.neonart.client.ClientPlatform;
 import dev.neonart.platform.neoforge.NeoForgePlatform;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -13,6 +14,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -34,6 +36,11 @@ public final class NeoForgeClientPlatform implements ClientPlatform {
     @Override
     public Optional<String> modVersion(String modId) {
         return ModList.get().getModContainerById(modId).map(mod -> mod.getModInfo().getVersion().toString());
+    }
+
+    @Override
+    public Path configDir() {
+        return FMLPaths.CONFIGDIR.get();
     }
 
     //? if >=1.21.9 {
