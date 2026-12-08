@@ -1423,7 +1423,7 @@ function checkEffects(node) {
     expect(false, "the designer opens to set an effect", `not open ${opened.err ?? ""}`);
     return;
   }
-  clickButtons(node, "Steady", "Flicker");
+  clickButtons(node, "Effect: Steady", "Effect: Flicker");
   clickPixels(node, [[4, 8], [28, 8]]);
   must(node, "key press enter; wait 3t");
   const blinking = designer(node);

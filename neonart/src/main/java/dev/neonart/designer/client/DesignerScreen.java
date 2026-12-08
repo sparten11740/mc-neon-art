@@ -27,6 +27,7 @@ import dev.neonart.lettering.rules.TubeFont;
 import dev.neonart.net.DesignPackets.EditHeldSign;
 import dev.neonart.net.DesignPackets.EditPlacedSign;
 import dev.neonart.shapes.rules.Shape;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashSet;
@@ -78,6 +79,8 @@ public final class DesignerScreen extends Screen {
     private static final int BUTTON_HEIGHT = 20;
     private static final int GAP = 2;
     private static final int SIDE = 64;
+    // The room a button's label needs beside it, in GUI pixels: a button scrolls a label wider than itself less 4.
+    private static final int LABEL_ROOM = 8;
     // The palette's swatches, four to a row, and the room its column takes.
     private static final int SWATCH = 16;
     private static final int SWATCHES_ACROSS = 4;
@@ -140,6 +143,8 @@ public final class DesignerScreen extends Screen {
     private Button redoButton;
     private Button boardButton;
     private Button effectButton;
+    // The left column's width: SIDE, or as wide as its widest label needs (sideWidth).
+    private int side = SIDE;
     private EditBox hex;
     // The line typed for the text tool, and the buttons stepping its letters' height down and up.
     private EditBox lineBox;
@@ -258,7 +263,8 @@ public final class DesignerScreen extends Screen {
         thicknesses.clear();
         covered.clear();
         int top = PAD + BUTTON_HEIGHT + PAD;
-        sizeButton = addRenderableWidget(button(sizeLabel(), this::togglePicker, PAD, PAD, SIDE));
+        side = sideWidth();
+        sizeButton = addRenderableWidget(button(sizeLabel(), this::togglePicker, PAD, PAD, side));
         sizeButton.active = !sizeFixed;
         int edge = width - PAD - 3 * 44 + GAP;
         undoButton = addRenderableWidget(button(label("undo"), () -> gestures.key(Key.UNDO), edge, PAD, 42));
@@ -266,18 +272,18 @@ public final class DesignerScreen extends Screen {
         addRenderableWidget(button(label("clear"), () -> edit(gestures.editor().cleared()), edge + 88, PAD, 42));
         int y = top;
         for (Tool tool : List.of(Tool.DRAW, Tool.EDIT)) {
-            tools.put(tool, addRenderableWidget(button(label(tool.name()), () -> take(tool), PAD, y, SIDE)));
+            tools.put(tool, addRenderableWidget(button(label(tool.name()), () -> take(tool), PAD, y, side)));
             y += BUTTON_HEIGHT + GAP;
         }
         y += PAD;
         for (Thickness thickness : Thickness.values()) {
             thicknesses.put(thickness, addRenderableWidget(button(label(thickness.name()),
-                () -> edit(gestures.editor().thickened(thickness)), PAD, y, SIDE)));
+                () -> edit(gestures.editor().thickened(thickness)), PAD, y, side)));
             y += BUTTON_HEIGHT + GAP;
         }
-        boardButton = addRenderableWidget(button(boardLabel(), this::toggleBoard, PAD, y + PAD, SIDE));
+        boardButton = addRenderableWidget(button(boardLabel(), this::toggleBoard, PAD, y + PAD, side));
         effectButton = addRenderableWidget(button(effectLabel(), this::nextEffect, PAD, y + PAD + BUTTON_HEIGHT + GAP,
-            SIDE));
+            side));
         int paletteLeft = width - PAD - PALETTE;
         int hexTop = top + paletteRows() * (SWATCH + GAP) + PAD;
         hex = addRenderableWidget(new EditBox(font, paletteLeft, hexTop, PALETTE, 16, label("hex")));
@@ -372,6 +378,16 @@ public final class DesignerScreen extends Screen {
         return label(gestures.editor().design().backing() == Backing.BOARD ? "board.on" : "board.off");
     }
 
+    // The left column's width: SIDE, or as wide as the widest label it may show needs, in this language, so no label
+    // scrolls ("Effect: Write-on" is wider than SIDE).
+    private int sideWidth() {
+        List<Component> labels = new ArrayList<>(List.of(sizeLabel(), label("board.on"), label("board.off"),
+            label(Tool.DRAW.name()), label(Tool.EDIT.name())));
+        Arrays.stream(Thickness.values()).map(thickness -> label(thickness.name())).forEach(labels::add);
+        Arrays.stream(Effect.values()).map(effect -> label("effect." + effect.name())).forEach(labels::add);
+        return Math.max(SIDE, labels.stream().mapToInt(font::width).max().orElse(0) + LABEL_ROOM);
+    }
+
     // The effect of the next tube, and of the selected one while editing, which the effect button shows.
     private Component effectLabel() {
         return label("effect." + gestures.editor().effect().name());
@@ -390,7 +406,7 @@ public final class DesignerScreen extends Screen {
     // The room between the columns, under the top row and over the hint, as left, top, right, bottom: the grid's, and
     // the shapes panel's over it.
     private int[] room() {
-        return new int[] {PAD + SIDE + PAD, PAD + BUTTON_HEIGHT + PAD, width - PAD - PALETTE - PAD,
+        return new int[] {PAD + side + PAD, PAD + BUTTON_HEIGHT + PAD, width - PAD - PALETTE - PAD,
             height - PAD - BUTTON_HEIGHT - HINT * hintRows - PAD};
     }
 
