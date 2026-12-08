@@ -82,6 +82,7 @@ public final class NeonArtTests {
         tests.put("a make-believe player plays on the test's level", NeonArtTests::makeBelievePlayer);
         tests.putAll(SignGameTests.TESTS);
         tests.putAll(EditGameTests.TESTS);
+        tests.putAll(PlacedEditGameTests.TESTS);
         return tests;
     }
 

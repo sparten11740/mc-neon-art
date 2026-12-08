@@ -2,9 +2,11 @@ package dev.neonart.mc;
 
 import dev.neonart.NeonArt;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -45,5 +47,15 @@ public final class Mc {
         /*player.sendOverlayMessage(message);
         *///?} else
         player.displayClientMessage(message, true);
+    }
+
+    /** Whether a block is within a player's reach, as the server takes it for a use: a block's breadth to spare. */
+    public static boolean inReach(Player player, BlockPos pos) {
+        return player.isWithinBlockInteractionRange(pos, 1.0);
+    }
+
+    /** The server's tick count, which counts on while /tick freeze stops the levels'. */
+    public static long serverTicks(ServerPlayer player) {
+        return player.level().getServer().getTickCount();
     }
 }

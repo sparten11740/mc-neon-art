@@ -5,25 +5,46 @@ import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
 import dev.neonart.mc.Mc;
 import dev.neonart.net.rules.Edits;
+import dev.neonart.sign.SignBlock;
+import dev.neonart.sign.SignPlacing;
 import dev.neonart.sign.Signs;
+import dev.neonart.sign.rules.SignCells;
 import io.netty.buffer.ByteBuf;
 import java.util.Map;
+import java.util.Optional;
 import java.util.WeakHashMap;
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * The packets the designer sends the server, registered through the platform: {@link EditHeldSign}, a design for the
- * Neon Sign in one of a player's hands, checked by {@link Edits} and saved into it on the server thread. Nothing the
- * designer does reaches the server before its Done.
+ * The designer's packets, registered through the platform: {@link EditHeldSign}, a design for the Neon Sign in one of
+ * a player's hands; {@link OpenPlacedSign}, the server opening the designer on a placed sign as a player sneak-uses
+ * it, and keeping an editing session for them; and {@link EditPlacedSign}, that designer closing, with the design Done
+ * saved or none. Each design is checked by {@link Edits} and saved on the server thread. Nothing the designer does
+ * reaches the server before it closes.
  */
 public final class DesignPackets {
     // Each player's last saved edit, by the server's tick, which counts on while /tick freeze stops the levels'.
     private static final Map<ServerPlayer, Long> LAST_SAVED = new WeakHashMap<>();
+    // Each player's open editing session: closed as their designer closes, as a new one opens, or as they leave, a
+    // player coming back being another ServerPlayer.
+    private static final Map<ServerPlayer, Session> SESSIONS = new WeakHashMap<>();
+    // The platform the packets were registered through, which sends the client theirs and asks the loader's checks.
+    @Nullable
+    private static Platform platform;
+
+    /** A placed sign a player's designer is open on: the level it hangs in, its anchor, and its size as it opened. */
+    private record Session(Level level, BlockPos anchor, int width, int height) {
+    }
 
     /** A design for the Neon Sign in a player's main hand, or their off hand. */
     public record EditHeldSign(boolean offHand, Design design) implements CustomPacketPayload {
@@ -44,29 +65,58 @@ public final class DesignPackets {
         }
     }
 
+    /** The server opening the designer on a placed sign's design, its size fixed, for the client to show. */
+    public record OpenPlacedSign(Design design) implements CustomPacketPayload {
+        /** The packet's type. */
+        public static final Type<OpenPlacedSign> TYPE = new Type<>(Mc.id("open_placed_sign"));
+        /** How it is written: the design as a sign's item carries it. */
+        public static final StreamCodec<ByteBuf, OpenPlacedSign> CODEC = DesignCodecs.STREAM_CODEC
+            .map(OpenPlacedSign::new, OpenPlacedSign::design);
+
+        @Override
+        public Type<OpenPlacedSign> type() {
+            return TYPE;
+        }
+    }
+
+    /** The designer on a placed sign closing: the design its Done saved, or none where it closed without one. */
+    public record EditPlacedSign(Optional<Design> design) implements CustomPacketPayload {
+        /** The packet's type. */
+        public static final Type<EditPlacedSign> TYPE = new Type<>(Mc.id("edit_placed_sign"));
+        /** How it is written: whether a design follows, and the design, refused past the limits. */
+        public static final StreamCodec<ByteBuf, EditPlacedSign> CODEC = ByteBufCodecs
+            .optional(DesignCodecs.STREAM_CODEC).map(EditPlacedSign::new, EditPlacedSign::design);
+
+        @Override
+        public Type<EditPlacedSign> type() {
+            return TYPE;
+        }
+    }
+
     private DesignPackets() {
     }
 
     /** Registers the designer's packets through the loader's platform. */
     public static void register(Platform platform) {
+        DesignPackets.platform = platform;
         platform.serverbound(EditHeldSign.TYPE, EditHeldSign.CODEC, DesignPackets::editHeldSign);
+        platform.clientbound(OpenPlacedSign.TYPE, OpenPlacedSign.CODEC);
+        platform.serverbound(EditPlacedSign.TYPE, EditPlacedSign.CODEC, DesignPackets::editPlacedSign);
     }
 
     /**
-     * Forgets a player's last saved edit, as if they had made none: for a player standing in for another, as the
-     * GameTests' make-believe one does from test to test.
+     * Forgets a player's last saved edit and editing session, as if they had neither: for a player standing in for
+     * another, as the GameTests' make-believe one does from test to test.
      */
     public static void forget(ServerPlayer player) {
         LAST_SAVED.remove(player);
+        SESSIONS.remove(player);
     }
 
     /** Saves a design sent into the sign in the player's hand, where {@link Edits} takes it; what became of it. */
     public static Edits.Outcome editHeldSign(EditHeldSign edit, ServerPlayer player) {
         ItemStack stack = player.getItemInHand(edit.hand());
-        //? if >=1.21.11 {
-        /*long now = player.level().getServer().getTickCount();
-        *///?} else
-        long now = player.server.getTickCount();
+        long now = Mc.serverTicks(player);
         Edits.Outcome outcome = Edits.held(stack.is(Signs.item()), stack.get(Signs.designComponent()), edit.design(),
             now, LAST_SAVED.get(player));
         if (outcome == Edits.Outcome.SAVED) {
@@ -74,5 +124,67 @@ public final class DesignPackets {
             LAST_SAVED.put(player, now);
         }
         return outcome;
+    }
+
+    /**
+     * Opens the designer on a placed sign for a player, by its anchor, where it holds a design and they may change it:
+     * their editing session kept, in place of any before, and their client sent the design. Whether it opened.
+     */
+    public static boolean openPlaced(ServerPlayer player, BlockPos anchor) {
+        Level level = player.level();
+        BlockState state = level.getBlockState(anchor);
+        Design design = state.getBlock() instanceof SignBlock ? SignBlock.designAt(level, state, anchor) : null;
+        if (design == null || platform == null || !allowed(player, level, anchor, state)) {
+            return false;
+        }
+        SESSIONS.put(player, new Session(level, anchor, design.width(), design.height()));
+        platform.sendToPlayer(player, new OpenPlacedSign(design));
+        return true;
+    }
+
+    /**
+     * Closes a player's editing session, saving the design sent into its sign where {@link Edits} takes it, every cell
+     * lit anew; what became of it. A designer closed without a design leaves the sign unchanged.
+     */
+    public static Edits.Outcome editPlacedSign(EditPlacedSign edit, ServerPlayer player) {
+        Session session = SESSIONS.remove(player);
+        if (session == null || edit.design().isEmpty()) {
+            return session == null ? Edits.Outcome.NO_SESSION : Edits.Outcome.UNCHANGED;
+        }
+        Design sent = edit.design().get();
+        long now = Mc.serverTicks(player);
+        Edits.Outcome outcome = Edits.placed(atSign(player, session, sent), sent, now, LAST_SAVED.get(player));
+        if (outcome == Edits.Outcome.SAVED) {
+            SignBlock.redesign(session.level(), session.anchor(), sent);
+            LAST_SAVED.put(player, now);
+        }
+        return outcome;
+    }
+
+    // What the server finds of a session's sign as a design for it arrives.
+    private static Edits.AtSign atSign(ServerPlayer player, Session session, Design sent) {
+        Level level = session.level();
+        BlockPos anchor = session.anchor();
+        BlockState state = level.isLoaded(anchor) ? level.getBlockState(anchor) : null;
+        boolean anchored = state != null && state.getBlock() instanceof SignBlock && SignBlock.isAnchor(state);
+        Design onWall = anchored ? SignBlock.designAt(level, state, anchor) : null;
+        if (onWall == null) {
+            return new Edits.AtSign(session.width(), session.height(), null, false, false, false);
+        }
+        Direction facing = state.getValue(SignBlock.FACING);
+        boolean inReach = player.level() == level && SignCells.cells(onWall.width(), onWall.height()).stream()
+            .anyMatch(cell -> Mc.inReach(player, SignBlock.cellPos(anchor, facing, cell)));
+        int bytes = SignPlacing.bytesInChunk(level, anchor) - DesignCodecs.bytes(onWall) + DesignCodecs.bytes(sent);
+        return new Edits.AtSign(session.width(), session.height(), onWall, inReach,
+            allowed(player, level, anchor, state), bytes <= SignPlacing.CHUNK_BUDGET);
+    }
+
+    /**
+     * Whether a player may change a placed sign: they may build, may build at its anchor, and the loader, and claims
+     * hearing it, would let them break its anchor, as taking the sign down asks.
+     */
+    private static boolean allowed(ServerPlayer player, Level level, BlockPos anchor, BlockState state) {
+        return player.mayBuild() && level.mayInteract(player, anchor) && platform != null
+            && platform.mayBreak(level, player, anchor, state);
     }
 }

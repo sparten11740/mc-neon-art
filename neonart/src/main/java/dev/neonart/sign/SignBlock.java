@@ -2,13 +2,18 @@ package dev.neonart.sign;
 
 import dev.neonart.design.rules.Design;
 import dev.neonart.light.SignLights;
+import dev.neonart.mc.Mc;
+import dev.neonart.net.DesignPackets;
 import dev.neonart.sign.rules.SignCells;
 import dev.neonart.sign.rules.SignCells.Cell;
 import dev.neonart.sign.rules.SignCells.Side;
 import java.util.Map;
+import java.util.Set;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
@@ -30,6 +35,7 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -212,6 +218,43 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
             }
         }
         return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    /**
+     * Used while sneaking, which the game asks of a block only with both hands empty: on the server, the designer
+     * opened on the sign's design for the player, where they may change it ({@link DesignPackets#openPlaced}); on a
+     * client, the hand swung, the server deciding. Used otherwise, nothing.
+     */
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
+        BlockHitResult hit) {
+        if (!player.isSecondaryUseActive()) {
+            return InteractionResult.PASS;
+        }
+        if (player instanceof ServerPlayer serverPlayer) {
+            DesignPackets.openPlaced(serverPlayer, anchorOf(state, pos));
+        }
+        return Mc.success(level);
+    }
+
+    /**
+     * Gives a hung sign a design of its size: each of its cells lit where the design's tubes run through it, and only
+     * there, and its anchor holding the design, sent to the clients that see it.
+     */
+    public static void redesign(Level level, BlockPos anchor, Design design) {
+        Direction facing = level.getBlockState(anchor).getValue(FACING);
+        Set<Cell> lit = SignCells.lit(design);
+        for (Cell cell : SignCells.cells(design.width(), design.height())) {
+            BlockPos at = cellPos(anchor, facing, cell);
+            BlockState there = level.getBlockState(at);
+            boolean litNow = lit.contains(cell);
+            if (there.getBlock() instanceof SignBlock && cellOf(there).equals(cell) && there.getValue(LIT) != litNow) {
+                level.setBlock(at, there.setValue(LIT, litNow), Block.UPDATE_ALL);
+            }
+        }
+        if (level.getBlockEntity(anchor) instanceof SignBlockEntity sign) {
+            sign.setDesign(design);
+        }
     }
 
     /** What picking a cell gives: a Neon Sign carrying its anchor's design, or a blank one where there is none. */
