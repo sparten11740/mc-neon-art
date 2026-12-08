@@ -34,10 +34,11 @@ import net.minecraft.world.level.GameType;
 
 /**
  * Paying for a sign on the server (docs/backlog/20-paying-for-signs.md), as a make-believe player's edits reach the
- * packets' handlers: Done takes a held sign's bill from the inventory, or with anything missing takes nothing and
- * saves nothing; it designs one sign of a stack, in either hand, the rest given back, or dropped where the inventory
- * is full; an edit of a placed sign gives back what it takes away, dropped where the inventory is full; creative pays
- * nothing. The game rule is played (tools/playtest.mjs), as it is the whole server's and tests run side by side.
+ * packets' handlers: Done takes a held sign's bill from the inventory, or with anything missing takes nothing and saves
+ * nothing; it designs one sign of a stack, in either hand, the rest given back, or dropped where the inventory is full;
+ * an edit of a placed sign gives back what it takes away, dropped where the inventory is full; creative pays nothing; a
+ * name that is no item's is neither put away nor dropped, rather than looping. The game rule is played
+ * (tools/playtest.mjs), as it is the whole server's and tests run side by side.
  */
 final class PaymentGameTests {
     private static final int PINK = 0xFF2D95;
@@ -65,6 +66,7 @@ final class PaymentGameTests {
         tests.put("an edit of a placed sign gives back what it takes away", PaymentGameTests::placedGivesBack);
         tests.put("what an edit gives back is dropped where the inventory is full", PaymentGameTests::givenBackDropped);
         tests.put("creative pays nothing", PaymentGameTests::creativeFree);
+        tests.put("a name that is no item's is put away and dropped as nothing", PaymentGameTests::noItem);
         return tests;
     }
 
@@ -215,6 +217,16 @@ final class PaymentGameTests {
         Outcome was = send(player, InteractionHand.MAIN_HAND, DRAWN);
         check(was == Outcome.SAVED, "the edit should be saved, not " + was);
         check(DRAWN.equals(player.getMainHandItem().get(Signs.designComponent())), "the sign took no design");
+        helper.succeed();
+    }
+
+    private static void noItem(GameTestHelper helper) {
+        ServerPlayer player = holding(helper, GameType.SURVIVAL, InteractionHand.MAIN_HAND, blanks(1), Map.of());
+        PlayerPurse purse = new PlayerPurse(player);
+        int left = purse.put("minecraft:no_such_item", 3);
+        purse.drop("minecraft:no_such_item", 3);
+        check(left == 3, "3 of no item should be left over, not " + left);
+        check(dropped(player, stack -> true) == 0, "nothing should be dropped");
         helper.succeed();
     }
 }

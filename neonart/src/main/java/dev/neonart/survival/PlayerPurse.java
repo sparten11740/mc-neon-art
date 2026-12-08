@@ -6,11 +6,14 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * A player's inventory as a {@link Payment.Purse}, by item name: the one place a bill's items are counted and taken,
- * so the designer's bill on the client and the server taking it never disagree. Every slot of the inventory counts and
- * pays alike, the off hand's among them. A client only counts; taking, putting away and dropping are the server's.
+ * so the designer's bill on the client and the server taking it count alike, on inventories that may differ a moment
+ * as the client's catches up (a drawing the server then turns down is kept for the player). Every slot of the
+ * inventory counts and pays alike, the off hand's among them. A client only counts; taking, putting away and dropping
+ * are the server's. A name that is no item's puts away and drops nothing.
  */
 public final class PlayerPurse implements Payment.Purse {
     private final Player player;
@@ -51,6 +54,9 @@ public final class PlayerPurse implements Payment.Purse {
     @Override
     public int put(String item, int count) {
         Item wanted = Mc.item(item);
+        if (wanted == Items.AIR) {
+            return count;
+        }
         int left = count;
         while (left > 0) {
             ItemStack stack = new ItemStack(wanted);
@@ -68,6 +74,9 @@ public final class PlayerPurse implements Payment.Purse {
     @Override
     public void drop(String item, int count) {
         Item wanted = Mc.item(item);
+        if (wanted == Items.AIR) {
+            return;
+        }
         int left = count;
         while (left > 0) {
             ItemStack stack = new ItemStack(wanted);
