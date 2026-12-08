@@ -24,11 +24,13 @@ import dev.neonart.net.DesignPackets.EditPlacedSign;
 import dev.neonart.shapes.rules.Shape;
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -116,6 +118,8 @@ public final class DesignerScreen extends Screen {
     private String hintSaid = "";
     private final Map<Tool, Button> tools = new EnumMap<>(Tool.class);
     private final Map<Thickness, Button> thicknesses = new EnumMap<>(Thickness.class);
+    // The widgets the size picker hid, to show again once it is off them, and only them.
+    private final Set<AbstractWidget> covered = new HashSet<>();
     // The design the picture shows, uploaded; null until the first frame uploads it.
     private Design shown;
     private SizePicker picker;
@@ -228,6 +232,7 @@ public final class DesignerScreen extends Screen {
         hintRows = Arrays.stream(Tool.values()).mapToInt(tool -> hintLines(toolHint(tool)).size()).max().orElse(1);
         tools.clear();
         thicknesses.clear();
+        covered.clear();
         int top = PAD + BUTTON_HEIGHT + PAD;
         sizeButton = addRenderableWidget(button(sizeLabel(), this::togglePicker, PAD, PAD, SIDE));
         sizeButton.active = !sizeFixed;
@@ -569,13 +574,24 @@ public final class DesignerScreen extends Screen {
     }
 
     // The widgets the size picker lies over hidden while it is open, as a menu hides what it is over: the screen draws
-    // its widgets after the picker, which would otherwise show through it. Clicks reach none of them meanwhile.
+    // its widgets after the picker, which would otherwise show through it. Clicks reach none of them meanwhile. Only
+    // those it hid are shown again: a widget hidden for any other reason stays hidden.
     private void hideCovered() {
         int[] frame = picker == null ? null : pickerFrame();
         for (GuiEventListener child : children()) {
             if (child instanceof AbstractWidget widget) {
-                widget.visible = frame == null || !overlaps(widget, frame);
+                cover(widget, frame != null && overlaps(widget, frame));
             }
+        }
+    }
+
+    // A widget hidden as the size picker comes over it, and shown again once the picker is off it, if it hid it.
+    private void cover(AbstractWidget widget, boolean under) {
+        if (under && widget.visible) {
+            widget.visible = false;
+            covered.add(widget);
+        } else if (!under && covered.remove(widget)) {
+            widget.visible = true;
         }
     }
 
