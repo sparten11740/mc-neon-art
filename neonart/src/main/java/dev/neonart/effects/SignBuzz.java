@@ -12,8 +12,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Flicker's buzz: a sign with a flickering tube buzzing now and then, as one of its stutters starts
- * ({@link Effects#buzzes}), quietly, on the client alone, from the sign's middle, at most once a tick a sign. Heard
+ * Flicker's buzz: a sign with a flickering tube buzzing now and then, as a stutter of its first flickering tube starts
+ * ({@link Effects#signBuzzes}), quietly, on the client alone, from the sign's middle, at most once a tick a sign. Heard
  * only near it: played only with a player within {@link #HEARD} blocks, and falling away to nothing there (the sound's
  * attenuation, in the generated sounds.json).
  */
@@ -29,12 +29,12 @@ public final class SignBuzz {
     private SignBuzz() {
     }
 
-    /** Buzzes a sign this client tick where one of its flickering tubes stutters into a buzz now, near a player. */
+    /** Buzzes a sign this client tick where its first flickering tube stutters into a buzz now, near a player. */
     public static void tick(SignBlockEntity sign) {
         Level level = sign.getLevel();
         Design design = sign.design();
-        if (level == null || !level.isClientSide() || design == null || !buzzes(design, EffectClock.drawn(level),
-            sign.getBlockPos().asLong())) {
+        if (level == null || !level.isClientSide() || design == null
+            || !Effects.signBuzzes(design.tubes(), EffectClock.drawn(level), sign.getBlockPos().asLong())) {
             return;
         }
         Vec3 middle = SignSpace.inWorld(sign.getBlockPos(), sign.getBlockState().getValue(SignBlock.FACING),
@@ -49,15 +49,5 @@ public final class SignBuzz {
     /** How many buzzes this client has played. */
     public static int played() {
         return played;
-    }
-
-    // Whether any of a design's tubes buzzes at a tick, on a sign at a place packed as a long.
-    private static boolean buzzes(Design design, long tick, long place) {
-        for (int tube = 0; tube < design.tubes().size(); tube++) {
-            if (Effects.buzzes(design.tubes().get(tube).effect(), tick, Effects.seed(place, tube))) {
-                return true;
-            }
-        }
-        return false;
     }
 }

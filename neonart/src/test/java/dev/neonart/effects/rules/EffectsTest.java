@@ -6,10 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Tube;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 /** Each effect's brightness by the game's clock: within its bounds, the same for the same moment and tube. */
@@ -104,6 +110,26 @@ class EffectsTest {
             }
         }
         assertTrue(buzzes >= 30 && buzzes <= 240, "rarely, an hour: " + buzzes);
+    }
+
+    /** A sign buzzes as its first flickering tube does, however many of its tubes flicker: as rarely as one tube. */
+    @Test
+    void aSignBuzzesAsItsFirstFlickeringTubeDoesHoweverManyFlicker() {
+        long place = 0x1234_5678L;
+        Tube flickering = Tube.open(0xFF2D95, List.of(Point.sharp(4, 8), Point.sharp(28, 8)))
+            .withEffect(Effect.FLICKER);
+        List<Tube> tubes = new ArrayList<>(Collections.nCopies(20, flickering));
+        tubes.add(0, flickering.withEffect(Effect.STEADY));
+        int buzzes = 0;
+        for (int tick = 0; tick < HOUR; tick++) {
+            boolean sign = Effects.signBuzzes(tubes, tick, place);
+            assertEquals(Effects.buzzes(Effect.FLICKER, tick, Effects.seed(place, 1)), sign,
+                "as its first, at " + tick);
+            buzzes += sign ? 1 : 0;
+        }
+        assertTrue(buzzes >= 30 && buzzes <= 240, "rarely, an hour: " + buzzes);
+        List<Tube> blinking = List.of(flickering.withEffect(Effect.BLINK));
+        assertFalse(IntStream.range(0, HOUR).anyMatch(tick -> Effects.signBuzzes(blinking, tick, place)), "none");
     }
 
     @Test

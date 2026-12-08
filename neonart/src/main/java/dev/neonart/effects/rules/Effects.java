@@ -1,6 +1,8 @@
 package dev.neonart.effects.rules;
 
 import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.Tube;
+import java.util.List;
 
 /**
  * How bright a tube is under its effect at a moment of the game's clock, from 0, unlit, to 1, lit as a steady tube is:
@@ -112,6 +114,20 @@ public final class Effects {
         long spell = Math.floorDiv(tick, SPELL);
         long draw = mixed(seed ^ mixed(spell));
         return stutters(draw) && tick - spell * SPELL == stutterStart(draw) && (draw >>> 24 & 0xFF) < BUZZES;
+    }
+
+    /**
+     * Whether a sign buzzes at a tick: as the stutters of the first of its tubes that flickers start, so a sign buzzes
+     * as rarely however many of its tubes flicker, and the stutter heard is one seen. Its tubes in the design's order;
+     * a sign at a place, packed as a long.
+     */
+    public static boolean signBuzzes(List<Tube> tubes, long tick, long place) {
+        for (int tube = 0; tube < tubes.size(); tube++) {
+            if (tubes.get(tube).effect() == Effect.FLICKER) {
+                return buzzes(Effect.FLICKER, tick, seed(place, tube));
+            }
+        }
+        return false;
     }
 
     // Flicker at a tick: lit, but in some spells a stutter of a few ticks, each tick dark, half lit or lit.
