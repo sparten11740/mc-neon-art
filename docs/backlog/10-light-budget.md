@@ -26,6 +26,11 @@ the player walks.
 - [ ] A dense street (30 signs in view) measured with `/luminel owners`: drawn, set aside, and frame time, written in
   the commit; and the tubes' own meshes measured on the same street (quads drawn each frame), with far signs drawn
   from a coarser mesh (fewer samples along each curve, fewer faces round each tube) if they cost frames.
+- [ ] The client's meshes held to a budget: a mesh not drawn for a few seconds is dropped (stamped each frame it is
+  drawn, swept once a second), and their bytes held under a cap (about 64 MiB, least recently drawn first, past which
+  a sign is drawn from a coarser mesh), with `TubeMesh.MOST_QUADS` scaled by the design's area (about 1,024 a block)
+  so a single block cannot cost what a 6×4 does. Today a mesh lives as long as its block entity: a 1×1 of 512 points
+  builds 9,816 quads (0.60 MiB), and a chunk's budget holds about 95 of them.
 - [ ] A billboard play test: a 6×4 sign of many parallel tubes and a lettering sign on a wall, screenshotted near and
   far for each layout Luminel asks about (one light on the middle segment, one lower, two at a quarter and three
   quarters at 0.6, four at 0.25; pops at 8, 16 and 32 blocks), judged for stripes on the wall and floor. What it
