@@ -729,6 +729,113 @@ function checkDesigner(node) {
   must(node, "server time set noon");
 }
 
+/** Opens the designer for the sign in hand by using it in the air, looking straight up; what it then reports. */
+function openDesigner(node, x, y, row) {
+  must(node, `server tp @p ${x + 0.5} ${y} ${row + 4.5} 180 -90; wait 5t; mouse click right; wait 10t`);
+  return designer(node);
+}
+
+/** Whether the open designer's grid lies on the screen, clear of its columns, at a pixel's scale of one or more. */
+function gridFits(report) {
+  const [left, top] = report.grid.split(",").map(Number);
+  const [across, up] = report.pixels.split(",").map(Number);
+  const [width, height] = report.screen.split(",").map(Number);
+  const [paletteLeft] = report.palette.split(",").map(Number);
+  return report.scale >= 1 && left >= 70 && top >= 0 && left + across * report.scale <= paletteLeft
+    && top + up * report.scale <= height && paletteLeft < width;
+}
+
+// The designer's other tools, played. A blank sign used on a wall opens it too; the size picker makes the design 4 × 2;
+// a tube drawn, a second, and a third begun and dropped with Escape. Editing: a point of the first dragged, then
+// double-clicked smooth, the tube made bold and colored by its hex, the board turned on, the second tube selected and
+// deleted, Clear, and Undo bringing the first back. Done saves it as edited and the screen lets its texture go. At GUI
+// scales 1 to 4 the grid fits the screen beside its columns. Screenshotted while editing, and at GUI scale 4.
+function checkDesignerEdit(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 64;
+  must(node, `server fill ${x - 4} ${y} ${row} ${x + 4} ${y + 4} ${row} minecraft:white_concrete`);
+  send(node, "?server clear @p");
+  must(node, `server give @p ${SIGN} 1; wait 5t; select 0; server tp @p ${x + 0.5} ${y} ${row + 3.5} 180 0; `
+    + `wait 5t; use ${x},${y + 1},${row}; wait 10t`);
+  const onWall = designer(node);
+  expect(onWall.open === true, "a blank Neon Sign used on a wall opens the designer",
+    onWall.open ? `${onWall.pixels} pixels` : "not open");
+  if (onWall.open !== true) {
+    return;
+  }
+  clickButtons(node, "2 × 1");
+  const [pickerLeft, pickerTop, cell] = designer(node).picker.split(",").map(Number);
+  must(node, `click ${pickerLeft + 3.5 * cell},${pickerTop + 1.5 * cell}; wait 3t`);
+  const sized = designer(node);
+  clickPixels(node, [[8, 8], [24, 8], [40, 16]]);
+  must(node, "key press enter; wait 3t");
+  clickPixels(node, [[8, 24], [24, 24]]);
+  must(node, "key press enter; wait 3t");
+  clickPixels(node, [[48, 24]]);
+  must(node, "key press escape; wait 3t");
+  const dropped = designer(node);
+  clickButtons(node, "Edit");
+  const editing = designer(node);
+  must(node, `drag left ${onGrid(editing, [24, 8]).join(",")} ${onGrid(editing, [28, 4]).join(",")} 10t; wait 3t`);
+  const dragged = designer(node);
+  const corner = onGrid(editing, [28, 4]).join(",");
+  must(node, `click ${corner}; click ${corner}; wait 3t`);
+  const bent = designer(node);
+  clickButtons(node, "Bold");
+  const rows = must(node, "screen").rows ?? [];
+  const hex = rows.find((one) => one.label === "Hex color" || /edit|field|text/i.test(one.kind ?? ""));
+  if (!hex) {
+    throw new Error(`no hex field among ${rows.map((one) => `${one.kind}:${one.label}`).join(", ")}`);
+  }
+  must(node, `click ${hex.key}; wait 2t; key press end; ${"key press backspace; ".repeat(7)}type #00FF88; wait 3t`);
+  const typed = designer(node);
+  clickButtons(node, "Board: off");
+  clickPixels(node, [[16, 24]]);
+  const second = designer(node);
+  must(node, "key press delete; wait 3t");
+  const deleted = designer(node);
+  screenshot(node, "designer-edit");
+  clickButtons(node, "Clear");
+  const cleared = designer(node);
+  clickButtons(node, "Undo");
+  const restored = designer(node);
+  expect(sized.pixels === "64,32" && dropped.tubes === 2 && dropped.drawing === 0 && dropped.open
+    && dragged.shape === "8,8 28,4 40,16" && bent.shape === "8,8 28,4~ 40,16" && typed.color === "#00FF88"
+    && typed.thickness === "bold" && second.selected === 1 && second.hex === second.color && deleted.tubes === 1
+    && cleared.tubes === 0
+    && restored.tubes === 1 && restored.backing === "board",
+  "the size picker, Escape, a point dragged and bent, bold, a hex color, the board, delete, clear and undo each work",
+  `${sized.pixels} pixels; ${dropped.tubes} tubes, ${dropped.drawing} drawn after Escape; dragged ${dragged.shape}, `
+      + `bent ${bent.shape}; ${typed.thickness} in ${typed.color}; tube ${second.selected} selected, its color `
+      + `${second.color} in the hex field as ${second.hex}, `
+      + `${deleted.tubes} left deleted, ${cleared.tubes} cleared, ${restored.tubes} undone, ${restored.backing}`);
+  clickButtons(node, "Done");
+  must(node, "wait 10t");
+  const saved = held(node);
+  const closed = designer(node);
+  expect(saved.size === "4x2" && saved.tubes === 1 && saved.colors === "#00FF88" && saved.backing === "board"
+    && closed.open === false && closed.textures === 0,
+  "Done saves the design as edited, and the designer lets its texture go",
+  `the sign carries ${saved.size} with ${saved.tubes} tube in ${saved.colors} on ${saved.backing}; `
+      + `${closed.textures} textures left`);
+  const scales = [];
+  for (const scale of [1, 2, 3, 4]) {
+    must(node, `option guiScale ${scale}; wait 5t`);
+    const shown = openDesigner(node, x, y, row);
+    scales.push(`${scale}: ${shown.open ? `${shown.scale} a pixel in ${shown.screen}` : "not open"}`
+      + (shown.open && gridFits(shown) ? "" : " (does not fit)"));
+    if (scale === 4) {
+      screenshot(node, "designer-gui-scale-4");
+    }
+    must(node, "key press escape; wait 5t");
+  }
+  must(node, "option guiScale 0; wait 5t");
+  const after = designer(node);
+  expect(scales.every((line) => !line.includes("not open") && !line.includes("does not fit")) && after.textures === 0,
+    "at GUI scales 1 to 4 the designer's grid fits the screen beside its columns, its texture let go each time",
+    `${scales.join("; ")}; ${after.textures} textures left`);
+}
+
 /** The creative inventory's tab with a label, paging on to find it; null where no page has it. */
 function creativeTab(node, label) {
   for (let page = 0; page < 8; page++) {
@@ -788,6 +895,7 @@ const CHECKS = {
   "sign-lit": { run: checkSignLit, needs: "luminel",
     about: "with Luminel, signs light a white wall in their own colors" },
   designer: { run: checkDesigner, about: "the designer draws a loop and a zigzag, undoes, redoes and saves them" },
+  "designer-edit": { run: checkDesignerEdit, about: "the designer's size picker, editing tools, look and GUI scales" },
   "sign-edge": { run: checkSignEdge, needs: "luminel",
     about: "with Luminel, a tube along the edge between a sign's rows stands in for both" },
   "sign-shared": { run: checkSignShared, needs: "luminel",
