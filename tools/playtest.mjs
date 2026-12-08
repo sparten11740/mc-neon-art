@@ -2058,15 +2058,17 @@ function saveAndList(node, folder) {
   const scrolled = designer(node);
   must(node, `scroll -20 ${left + 2 * cell},${top + cell / 2}; wait 3t`);
   const bottom = designer(node);
+  const [, , , end, shown] = bottom.libraryPanel.split(",").map(Number);
+  const last = Math.ceil(listed.library.split("|").length / 4) - shown;
   const loop = cellMiddle(bottom, listed.library.split("|").indexOf("Playtest Loop"));
   const skipped = logged(node, "Skipped the saved design broken.json");
   expect(ours.join("|") === [...copies, "Playtest Loop"].join("|") && !listed.library.includes("broken") && skipped
-    && listed.tubes === 0 && scrolled.libraryPanel.endsWith(",1") && Number(bottom.libraryPanel.split(",")[3]) > 1,
+    && listed.tubes === 0 && scrolled.libraryPanel.split(",")[3] === "1" && end === last && last > 1,
     "Open lists the saved designs by name in order, a broken file left out and logged, and the wheel scrolls it a row "
-      + "a notch",
+      + "a notch, to its last rows and no further",
     `listed ${ours.length} of ours: ${ours.slice(-2).join(", ")}; broken ${listed.library.includes("broken")
       ? "listed" : "left out"}, ${skipped ? "logged" : "not logged"}; scrolled ${scrolled.libraryPanel}, then `
-      + `${bottom.libraryPanel}`);
+      + `${bottom.libraryPanel} (the last rows from ${last})`);
   must(node, `cursor ${loop}; wait 3t`);
   const hovered = designer(node);
   screenshot(node, "library-panel");

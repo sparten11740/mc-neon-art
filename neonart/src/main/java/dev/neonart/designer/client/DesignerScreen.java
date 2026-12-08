@@ -210,8 +210,8 @@ public final class DesignerScreen extends Screen {
      * picker hides those it lies over, by their labels, the line typed for the text tool and its letters' height, where
      * a click would set it and whether it fits there (x,y,fit) while the mouse is over the grid with the tool, the next
      * tube's effect, each tube's effect in order, the library panel's designs by name (an example's marked *) and its
-     * top left, cell and rows scrolled (x,y,cell,scroll) while it is open, and the tick of the game's clock the picture
-     * was painted at.
+     * top left, cell, rows scrolled and rows shown (x,y,cell,scroll,rows) while it is open, and the tick of the game's
+     * clock the picture was painted at.
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
@@ -261,7 +261,7 @@ public final class DesignerScreen extends Screen {
             showing.library.entries().stream().map(entry -> entry.name() + (entry.example() ? "*" : ""))
                 .collect(Collectors.joining("|")),
             showing.libraryShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.cell() + ","
-                + panel.scroll()).orElse(""), (long) showing.raster.moment()));
+                + panel.scroll() + "," + panel.rowsShown()).orElse(""), (long) showing.raster.moment()));
     }
 
     /** The shapes panel of the designer open now, for a play test to find a shape's cell; none while it is shut. */
@@ -1215,7 +1215,7 @@ public final class DesignerScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         Optional<LibraryPicker> shelf = libraryShown();
-        if (shelf.isPresent() && shelf.get().contains(mouseX, mouseY) && scrollY != 0) {
+        if (shelf.isPresent() && shelf.get().contains(mouseX, mouseY)) {
             library.scrolled(shelf.get(), scrollY);
             return true;
         }

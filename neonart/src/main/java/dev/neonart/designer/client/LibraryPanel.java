@@ -50,6 +50,8 @@ final class LibraryPanel {
     private boolean painted;
     private boolean open;
     private int scroll;
+    // The wheel's turns not yet come to a whole row, as a trackpad turns it a little at a time.
+    private double turning;
     // The saved design a right click asks to delete, by name; null while none is asked.
     @Nullable
     private String asking;
@@ -88,9 +90,12 @@ final class LibraryPanel {
             : Optional.empty();
     }
 
-    /** The panel scrolled a row up for a wheel turned up, or down. */
+    /** The panel scrolled a row up for each notch the wheel turned up, or down, a part of a notch kept for the next. */
     void scrolled(LibraryPicker panel, double turned) {
-        scroll = panel.scrolled(turned > 0 ? -1 : 1).scroll();
+        turning -= turned;
+        int rows = (int) turning;
+        turning -= rows;
+        scroll = panel.scrolled(rows).scroll();
     }
 
     /** The entry whose picture or name is at a place on the screen; none off them. */

@@ -114,8 +114,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("effects", "each tube's effect, in order")
             .field("library", "the designs the library panel lists, by name, in order, an example's marked *, "
                 + "split by |; read as the panel opens")
-            .field("libraryPanel", "the library panel's top left, cell and rows scrolled, x,y,cell,scroll, while it "
-                + "is open")
+            .field("libraryPanel", "the library panel's top left, cell, rows scrolled and rows shown, "
+                + "x,y,cell,scroll,rows, while it is open")
             .field("painted", "the tick of the game's clock the picture was painted at"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("shape", (context, args) -> shape(args.word(NAME)))
             .arg(NAME, ArgType.WORD)
