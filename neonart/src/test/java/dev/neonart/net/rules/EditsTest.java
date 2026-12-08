@@ -1,6 +1,8 @@
 package dev.neonart.net.rules;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Point;
@@ -49,6 +51,13 @@ class EditsTest {
     void anEditTenTicksAfterTheLastIsSavedButNotSooner() {
         assertEquals(Outcome.TOO_SOON, Edits.held(true, CARRIED, SENT, 109, 100L));
         assertEquals(Outcome.SAVED, Edits.held(true, CARRIED, SENT, 110, 100L));
+    }
+
+    @Test
+    void somethingDoneTenTicksAfterTheLastIsNotTooSoonButSoonerIs() {
+        assertTrue(Edits.tooSoon(109, 100L));
+        assertFalse(Edits.tooSoon(110, 100L));
+        assertFalse(Edits.tooSoon(5, null), "never done before");
     }
 
     @Test

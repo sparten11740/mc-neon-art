@@ -13,7 +13,7 @@ import javax.annotation.Nullable;
  * design past the limits before this is asked. A design not taken is ignored.
  */
 public final class Edits {
-    /** The fewest ticks between two of a player's saved edits. */
+    /** The fewest ticks between two of a player's saved edits, or two openings of a placed sign's designer. */
     public static final long APART = 10;
 
     /** What becomes of a design sent. */
@@ -69,7 +69,16 @@ public final class Edits {
         if (sent.equals(carried)) {
             return Outcome.UNCHANGED;
         }
-        return lastSaved != null && now - lastSaved < APART ? Outcome.TOO_SOON : Outcome.SAVED;
+        return tooSoon(now, lastSaved) ? Outcome.TOO_SOON : Outcome.SAVED;
+    }
+
+    /**
+     * Whether something a player does now, by the server's tick, comes too soon after the last time they did it, if
+     * ever: fewer than {@link #APART} ticks since. Asked of saved edits, and of opening a placed sign's designer, which
+     * sends the player its whole design.
+     */
+    public static boolean tooSoon(long now, @Nullable Long last) {
+        return last != null && now - last < APART;
     }
 
     /**

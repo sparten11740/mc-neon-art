@@ -7,10 +7,12 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.net.DesignPackets;
+import dev.neonart.net.DesignPackets.EditHeldSign;
 import dev.neonart.net.DesignPackets.EditPlacedSign;
 import dev.neonart.net.rules.Edits.Outcome;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignPlacing;
+import dev.neonart.sign.Signs;
 import dev.neonart.sign.rules.SignCells.Cell;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -39,7 +41,8 @@ import net.minecraft.world.phys.Vec3;
  * changed design into the sign, its cells lit anew. One is ignored, the sign left as it was, with no session open (none
  * opened by a use without sneaking, with something in hand, or by a player who may not build, or the last closed), the
  * sign gone or changed since it opened (another's edit saved, or another sign hung in its place), the design of another
- * size, the player too far, past the chunk's budget, unchanged, or too soon after the last.
+ * size, the player too far, past the chunk's budget, unchanged, or too soon after the player's last saved edit. A
+ * sneak-use too soon after the player's last opening opens nothing.
  */
 final class PlacedEditGameTests {
     private static final int WALL_Z = 5;
@@ -63,6 +66,7 @@ final class PlacedEditGameTests {
         tests.put("a use without sneaking, or with something in hand, opens nothing", PlacedEditGameTests::notOpened);
         tests.put("a player who may not build opens nothing", PlacedEditGameTests::notAllowed);
         tests.put("a designer closed without a design closes its session", PlacedEditGameTests::closedWithout);
+        tests.put("a sneak-use too soon after the last opening opens nothing", PlacedEditGameTests::reopenedTooSoon);
         tests.put("a placed sign's edit from too far is ignored", PlacedEditGameTests::tooFar);
         tests.put("a placed sign's edit for a sign gone is ignored", PlacedEditGameTests::gone);
         tests.put("a placed sign's edit after another's saved is ignored", PlacedEditGameTests::savedByAnother);
@@ -194,7 +198,7 @@ final class PlacedEditGameTests {
         takenDown(helper, anchor);
         check(hung(helper, RIGHT).equals(anchor), "the other sign should hang at the same anchor");
         checkClosed(helper, player, anchor, BOTH, Outcome.CHANGED, RIGHT);
-        use(helper, player, anchor, true);
+        player = opened(helper, anchor);
         takenDown(helper, anchor);
         Design small = Design.blank(1, 1).withTube(PINK);
         check(hung(helper, small).equals(anchor), "the small sign should hang at the same anchor");
@@ -246,12 +250,23 @@ final class PlacedEditGameTests {
         helper.succeed();
     }
 
+    private static void reopenedTooSoon(GameTestHelper helper) {
+        BlockPos anchor = hung(helper, LEFT);
+        ServerPlayer player = opened(helper, anchor);
+        checkClosed(helper, player, anchor, null, Outcome.UNCHANGED, LEFT);
+        use(helper, player, anchor, true);
+        checkClosed(helper, player, anchor, RIGHT, Outcome.NO_SESSION, LEFT);
+        helper.succeed();
+    }
+
+    /** A held sign's edit saved while the placed sign's designer is open: a player's edits of either kind wait. */
     private static void tooSoon(GameTestHelper helper) {
         BlockPos anchor = hung(helper, LEFT);
         ServerPlayer player = opened(helper, anchor);
-        checkClosed(helper, player, anchor, RIGHT, Outcome.SAVED, RIGHT);
-        use(helper, player, anchor, true);
-        checkClosed(helper, player, anchor, BOTH, Outcome.TOO_SOON, RIGHT);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Signs.item()));
+        Outcome held = DesignPackets.editHeldSign(new EditHeldSign(false, RIGHT), player);
+        check(held == Outcome.SAVED, "the held sign's edit should be saved, not " + held);
+        checkClosed(helper, player, anchor, BOTH, Outcome.TOO_SOON, LEFT);
         helper.succeed();
     }
 }

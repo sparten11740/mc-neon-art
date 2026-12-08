@@ -36,6 +36,8 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class DesignPackets {
     // Each player's last saved edit, by the server's tick, which counts on while /tick freeze stops the levels'.
     private static final Map<ServerPlayer, Long> LAST_SAVED = new WeakHashMap<>();
+    // When each player last opened a placed sign's designer, by the server's tick.
+    private static final Map<ServerPlayer, Long> LAST_OPENED = new WeakHashMap<>();
     // Each player's open editing session: closed as their designer closes, as a new one opens, or as they leave, a
     // player coming back being another ServerPlayer. A session keeps its level's dimension, not the level, so one left
     // by a player who dropped holds no stopped world.
@@ -107,11 +109,12 @@ public final class DesignPackets {
     }
 
     /**
-     * Forgets a player's last saved edit and editing session, as if they had neither: for a player standing in for
-     * another, as the GameTests' make-believe one does from test to test.
+     * Forgets a player's last saved edit, last opening and editing session, as if they had none: for a player standing
+     * in for another, as the GameTests' make-believe one does from test to test.
      */
     public static void forget(ServerPlayer player) {
         LAST_SAVED.remove(player);
+        LAST_OPENED.remove(player);
         SESSIONS.remove(player);
     }
 
@@ -130,10 +133,15 @@ public final class DesignPackets {
     }
 
     /**
-     * Opens the designer on a placed sign for a player, by its anchor, where it holds a design and they may change it:
-     * their editing session kept, in place of any before, and their client sent the design. Whether it opened.
+     * Opens the designer on a placed sign for a player, by its anchor, where it holds a design, they may change it,
+     * and their last opening was at least {@link Edits#APART} ticks before: their editing session kept, in place of any
+     * before, and their client sent the design. Whether it opened.
      */
     public static boolean openPlaced(ServerPlayer player, BlockPos anchor) {
+        long now = Mc.server(player).getTickCount();
+        if (Edits.tooSoon(now, LAST_OPENED.get(player))) {
+            return false;
+        }
         Level level = player.level();
         BlockState state = level.getBlockState(anchor);
         Design design = state.getBlock() instanceof SignBlock ? SignBlock.designAt(level, state, anchor) : null;
@@ -141,6 +149,7 @@ public final class DesignPackets {
             return false;
         }
         SESSIONS.put(player, new Session(level.dimension(), anchor, design));
+        LAST_OPENED.put(player, now);
         platform.sendToPlayer(player, new OpenPlacedSign(design));
         return true;
     }
