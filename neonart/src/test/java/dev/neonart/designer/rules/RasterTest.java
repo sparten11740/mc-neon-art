@@ -9,6 +9,7 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.tube.rules.TubeLook;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -78,6 +79,66 @@ class RasterTest {
             }
         }
         assertArrayEquals(Raster.of(recolored).pixels(), raster.pixels(), "as painted whole");
+    }
+
+    /** A smooth zigzag across a sign four blocks wide, of eight points eight pixels apart. */
+    private static Tube zigzag() {
+        List<Point> points = new ArrayList<>();
+        for (int x = 4; x <= 60; x += 8) {
+            points.add(Point.smooth(x, x % 16 == 4 ? 3 : 13));
+        }
+        return Tube.open(PINK, points);
+    }
+
+    private static Tube withPoint(Tube tube, int index, Point point) {
+        List<Point> points = new ArrayList<>(tube.points());
+        points.set(index, point);
+        return tube.withPoints(points);
+    }
+
+    /**
+     * A point of a zigzag across the picture dragged, then switched to sharp: each repaint writes round the four
+     * pieces that point shapes, 32 pixels across and the glow's reach either side, not the tube's whole box, the
+     * whole picture, and leaves the picture as painted whole.
+     */
+    @Test
+    void aDraggedPointRepaintsRoundThePiecesItShapesAlone() {
+        Tube zigzag = zigzag();
+        Design design = Design.blank(4, 1).withTube(zigzag);
+        Raster raster = Raster.of(design);
+        Point middle = zigzag.points().get(4);
+        Design dragged = design.withTubes(List.of(withPoint(zigzag, 4, middle.movedTo(middle.x() + 1, 6))));
+        int written = raster.paint(dragged);
+        double reach = 0.75 + TubeLook.GLOW;
+        long box = Math.round(((32 + 2 * reach) * Raster.SCALE + 4) * raster.height());
+        assertTrue(written > 0 && written <= box, written + " texels written, the pieces' box " + box);
+        assertArrayEquals(Raster.of(dragged).pixels(), raster.pixels(), "as painted whole, dragged");
+        Design sharp = dragged.withTubes(List.of(withPoint(dragged.tubes().get(0), 4,
+            dragged.tubes().get(0).points().get(4).withSharp(true))));
+        assertTrue(raster.paint(sharp) <= box);
+        assertArrayEquals(Raster.of(sharp).pixels(), raster.pixels(), "as painted whole, switched");
+    }
+
+    /**
+     * A tube reshaped under another, and one reshaped and moved to the end so it is painted over the other: each left
+     * as painted whole, the order of their overlap as the design has it.
+     */
+    @Test
+    void aReshapedTubeKeepsItsOrderAmongTheOthers() {
+        List<Point> along = new ArrayList<>();
+        for (int x = 2; x <= 62; x += 10) {
+            along.add(Point.sharp(x, 8));
+        }
+        Tube under = Tube.open(PINK, along);
+        Tube across = Tube.open(BLUE, List.of(Point.sharp(32, 2), Point.sharp(32, 14)));
+        Design design = Design.blank(4, 1).withTubes(List.of(under, across));
+        Tube reshaped = withPoint(under, along.size() - 1, Point.sharp(62, 10));
+        for (List<Tube> tubes : List.of(List.of(reshaped, across), List.of(across, reshaped))) {
+            Raster raster = Raster.of(design);
+            Design next = design.withTubes(tubes);
+            raster.paint(next);
+            assertArrayEquals(Raster.of(next).pixels(), raster.pixels(), "as painted whole: " + tubes.size());
+        }
     }
 
     @Test

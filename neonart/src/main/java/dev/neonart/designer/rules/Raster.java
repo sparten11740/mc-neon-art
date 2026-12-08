@@ -10,13 +10,16 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 /**
  * The designer's picture of a design, painted in plain Java so every version shows the same: {@link #SCALE} texels to
  * each of the grid's pixels, as ARGB, row by row from the top, the wall or the board behind, and each tube as it looks
  * lit: its glow fading out over what is behind, its glass, its bright core. Painted again only where tubes changed:
  * within the boxes of those taken away and of those put in, every tube that reaches into them painted again there, in
- * order; a design of another size or backing is painted whole.
+ * order. A tube reshaped in its place, as a point dragged or switched leaves it, is painted again only round the
+ * pieces of its path those points shape, as they ran and as they run. A design of another size or backing is painted
+ * whole.
  */
 public final class Raster {
     /** The texels to each of the grid's pixels, across and up. */
@@ -65,10 +68,46 @@ public final class Raster {
             return width * height;
         }
         List<int[]> boxes = new ArrayList<>();
-        changed(design.tubes(), next.tubes()).forEach(tube -> boxes.add(boxOf(tube)));
-        changed(next.tubes(), design.tubes()).forEach(tube -> boxes.add(boxOf(tube)));
+        int reshaped = reshaped(design.tubes(), next.tubes());
+        if (reshaped >= 0) {
+            boxesOfReshaping(design.tubes().get(reshaped), next.tubes().get(reshaped), boxes);
+        } else {
+            changed(design.tubes(), next.tubes()).forEach(tube -> boxes.add(boxOf(tube)));
+            changed(next.tubes(), design.tubes()).forEach(tube -> boxes.add(boxOf(tube)));
+        }
         design = next;
         return paintWithin(boxes);
+    }
+
+    /**
+     * Where the tubes differ in one tube alone, at the same place in both, and in its points' places or sharpness
+     * alone, as many of them: its place; -1 otherwise. The tubes painted after it still are, so only its own path
+     * changes the picture.
+     */
+    private static int reshaped(List<Tube> from, List<Tube> to) {
+        if (from.size() != to.size()) {
+            return -1;
+        }
+        int[] differ = IntStream.range(0, from.size()).filter(i -> !from.get(i).equals(to.get(i))).toArray();
+        if (differ.length != 1) {
+            return -1;
+        }
+        Tube was = from.get(differ[0]);
+        Tube now = to.get(differ[0]);
+        boolean reshaped = was.points().size() == now.points().size() && was.withPoints(now.points()).equals(now);
+        return reshaped ? differ[0] : -1;
+    }
+
+    // Adds the boxes round the pieces of a tube's path that its changed points shape, as they ran and as they run.
+    private void boxesOfReshaping(Tube was, Tube now, List<int[]> boxes) {
+        double reach = reach(was);
+        int[] pieces = IntStream.range(0, was.points().size())
+            .filter(point -> !was.points().get(point).equals(now.points().get(point)))
+            .flatMap(point -> TubePath.shapedBy(was, point).stream().mapToInt(Integer::intValue)).distinct().toArray();
+        for (int piece : pieces) {
+            boxes.add(boxAround(TubePath.piece(was, piece, TRACED), reach));
+            boxes.add(boxAround(TubePath.piece(now, piece, TRACED), reach));
+        }
     }
 
     private void paintWhole(Design next) {
@@ -137,8 +176,11 @@ public final class Raster {
 
     // The texels a tube paints, as x0, y0, x1, y1: round its curve, as far as its glow reaches, held to the picture.
     private int[] boxOf(Tube tube) {
-        float[] path = TubePath.sample(tube, TRACED);
-        double reach = reach(tube);
+        return boxAround(TubePath.sample(tube, TRACED), reach(tube));
+    }
+
+    // The texels round a polyline as far as a reach, as x0, y0, x1, y1, held to the picture.
+    private int[] boxAround(float[] path, double reach) {
         double least = Double.MAX_VALUE;
         double most = -Double.MAX_VALUE;
         double lowest = Double.MAX_VALUE;
