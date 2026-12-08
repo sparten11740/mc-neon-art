@@ -1344,8 +1344,9 @@ function glow(node, x, y, z) {
 // frame, seen along it from its west end: after 300 ticks the signs nearest keep all eight (F10's sign detail), the
 // farthest are cut to fewer, and none of the near half's lights are left out for the cap; a far sign may be caught
 // probing up, some of its lights past the cap until it merges back. With the 28 nearest taken down, the 12 left come
-// back to eight, each probing up once its hold is over (up to 640 ticks after a probe lost). Luminel's own count of
-// Neon Art's lights and what the street costs the frames are reported. Screenshotted both ways.
+// back to eight, each probing up once its hold is over: the setup leaves no hold past 320 ticks, so 800 cover the climb
+// back. While the game's ticks are frozen, no sign's detail changes. Luminel's own count of Neon Art's lights and what
+// the street costs the frames are reported. Screenshotted both ways.
 function checkSignDetail(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 168;
@@ -1367,6 +1368,12 @@ function checkSignDetail(node) {
   const byColumn = (rows, field) => [...Array(10).keys()].map((column) => inColumn(rows, column, field).join(","))
     .join(" ");
   const cost = streetCost(node);
+  const details = () => signs.map(({ at: [sx, sy, sz] }) => glow(node, sx, sy, sz + 1).detail).join(",");
+  must(node, "server tick freeze; wait 20t");
+  const frozen = details();
+  must(node, "wait 200t");
+  const stillFrozen = details();
+  must(node, "server tick unfreeze");
   const near = inColumn(street, 0, "detail");
   const far = inColumn(street, 9, "detail");
   const nearCapped = street.filter((each) => each.column < 5).reduce((sum, each) => sum + each.capped, 0);
@@ -1384,11 +1391,13 @@ function checkSignDetail(node) {
   screenshot(node, "sign-detail-left");
   must(node, "camera reset; server time set noon");
   expect(near.every((each) => each === 8) && far.some((each) => each < 8) && nearCapped === 0
-    && left.every((each) => each === 8),
+    && frozen === stillFrozen && left.every((each) => each === 8),
   "with Luminel, a wall of signs past the cap keeps its near signs whole and cuts its far ones, back to whole once "
     + "the near ones go",
   `detail by column, nearest first: ${byColumn(street, "detail")}; capped: `
-    + `${byColumn(street, "capped")}; Luminel: ${luminel}; ${cost}; with the 28 nearest taken down, the 12 left at `
+    + `${byColumn(street, "capped")}; Luminel: ${luminel}; ${cost}; frozen 200 ticks, the detail `
+    + `${frozen === stillFrozen ? "held" : `went from ${frozen} to ${stillFrozen}`}; with the 28 nearest taken down, `
+    + `the 12 left at `
     + `${left.join(",")} after ${waited} ticks`);
 }
 

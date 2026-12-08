@@ -219,7 +219,9 @@ public final class SignLights {
     private static volatile Renderer renderer = NONE;
     private static volatile Supplier<Object> clientLevel = () -> null;
     private static volatile Supplier<? extends Entity> viewer = () -> null;
+    // The client ticks in which signs ticked, and whether any has in this one.
     private static long clientTicks;
+    private static boolean signsTicked;
     // Where the viewer stood and the renderer's cap as the signs' first holds last came back.
     @Nullable
     private static Vec3 heldFrom;
@@ -259,6 +261,7 @@ public final class SignLights {
      * what it cast before, or nothing.
      */
     public static void tick(SignBlockEntity sign) {
+        signsTicked = true;
         Level level = sign.getLevel();
         Design design = sign.design();
         if (level == null || level != clientLevel.get() || design == null) {
@@ -403,11 +406,16 @@ public final class SignLights {
 
     /**
      * After each client tick: every 10, the detail of each sign casting in the client's level and drawn in the last
-     * second, the nearest the viewer first, counted in the client's own ticks, as the level's time follows the
-     * server's and jumps; each sign's first hold given back as the viewer moves 16 blocks or the renderer's cap
-     * changes.
+     * second, the nearest the viewer first; each sign's first hold given back as the viewer moves 16 blocks or the
+     * renderer's cap changes. Counted in the client's own ticks in which signs ticked: not by the level's time, which
+     * follows the server's and jumps, nor while the game is paused or its ticks frozen, when no sign ticks and none
+     * of its lights changes, so no check changes them unseen.
      */
     public static void clientTick() {
+        if (!signsTicked) {
+            return;
+        }
+        signsTicked = false;
         clientTicks++;
         if (clientTicks % CHECK_EVERY != 0 || DETAIL.isEmpty()) {
             return;
