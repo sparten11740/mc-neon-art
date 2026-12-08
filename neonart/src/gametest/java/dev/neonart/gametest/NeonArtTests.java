@@ -85,6 +85,7 @@ public final class NeonArtTests {
         tests.putAll(PlacedEditGameTests.TESTS);
         tests.putAll(RedstoneGameTests.TESTS);
         tests.putAll(CopyGameTests.TESTS);
+        tests.putAll(PaymentGameTests.TESTS);
         return tests;
     }
 

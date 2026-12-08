@@ -1,6 +1,8 @@
 package dev.neonart.gametest;
 
+import dev.neonart.mc.Mc;
 import dev.neonart.net.DesignPackets;
+import dev.neonart.survival.rules.Bill;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -59,6 +61,16 @@ final class GameTestKit {
         player.getInventory().selected = 0;
         //?}
         return player;
+    }
+
+    /**
+     * Gives a player 64 of every item a sign's bill may name, so their edits and copies pay without running short: in
+     * the slots above the hotbar (9 on), the hands and hotbar left as they are.
+     */
+    static void stocked(ServerPlayer player) {
+        for (int i = 0; i < Bill.ITEMS.size(); i++) {
+            player.getInventory().setItem(9 + i, new ItemStack(Mc.item(Bill.ITEMS.get(i)), 64));
+        }
     }
 
     /** Ticks the water at a block of the site once, as the level does when its tick comes: it flows on. */

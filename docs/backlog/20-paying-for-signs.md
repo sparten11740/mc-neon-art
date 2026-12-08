@@ -24,6 +24,20 @@ and a game rule makes signs free for a server.
   player's feet where it is full. In creative or with the game rule, nothing changes hands.
 - [ ] Refused with what is missing; nothing taken, the design unchanged.
 - [ ] Creative and the game rule pay nothing.
+- [ ] Done designs one sign of a stack held, which stays in the hand, the rest given back as they were, so a bill is
+  always one sign's. Copying a hung sign's design into a blank one pays the design's bill in full, as a design drawn
+  on a blank sign does; it keeps the blank stack in the hand and gives the copy.
+- [ ] The designer bills nothing where the game rule makes signs free, its client told as the player joins and as
+  that changes; Done waits while the player lacks anything the bill takes.
+
+## Design
+
+- `survival/rules/Payment`: pure, all or nothing, against a purse by item name.
+- `survival/PlayerPurse`: the inventory as that purse, every slot alike; the designer's bill counts through it too,
+  so the client and the server never disagree on what a player carries.
+- `survival/SignCosts`: who pays (not creative, nor where `/gamerule neonart:free_signs true`), paying, and telling
+  each client whether signs are free where its player stands. The rule is registered through the platform: the
+  game's registry of rules from 1.21.11, the loader's way before.
 
 ## Tests
 

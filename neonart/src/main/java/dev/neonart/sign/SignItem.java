@@ -3,6 +3,8 @@ package dev.neonart.sign;
 import dev.neonart.NeonArt;
 import dev.neonart.design.rules.Design;
 import dev.neonart.mc.Mc;
+import dev.neonart.survival.SignCosts;
+import dev.neonart.survival.rules.Bill;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
@@ -128,14 +130,21 @@ public abstract class SignItem extends Item {
     /**
      * A hung sign's design copied into a blank sign in a hand, on the server, which reads the design itself: the sign
      * in hand takes it where it is alone, or one of a stack is taken and a sign carrying it given, or dropped where the
-     * inventory is full; a player of infinite materials, as in creative, keeps the blank. Said over the hotbar. Nothing
-     * where the hung sign carries no design yet, the use passed on to open the designer.
+     * inventory is full; a player of infinite materials, as in creative, keeps the blank. A player paying for signs
+     * pays the design's whole bill, as for a design drawn on a blank sign, or is told what they lack and nothing is
+     * copied. Said over the hotbar. Nothing where the hung sign carries no design yet, the use passed on to open the
+     * designer.
      */
     private static InteractionResult copied(Level level, Player player, InteractionHand hand, @Nullable Design placed) {
         if (placed == null) {
             return InteractionResult.PASS;
         }
         if (!level.isClientSide()) {
+            Bill lacking = player instanceof ServerPlayer paying ? SignCosts.paid(paying, Bill.of(placed)) : Bill.NONE;
+            if (!lacking.isEmpty()) {
+                Mc.tell(player, SignCosts.lacking(lacking));
+                return Mc.success(level);
+            }
             ItemStack stack = player.getItemInHand(hand);
             ItemStack copy = Signs.stackOf(placed);
             if (stack.getCount() == 1 && !player.hasInfiniteMaterials()) {

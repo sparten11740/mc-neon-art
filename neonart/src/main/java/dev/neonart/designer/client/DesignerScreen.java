@@ -678,6 +678,10 @@ public final class DesignerScreen extends Screen {
 
     // Done: a tube being drawn finished, as Enter would, and the design sent for the sign where it changed.
     private void done() {
+        if (BillRow.waiting(billed())) {
+            tell(BillRow.waited());
+            return;
+        }
         Design design = gestures.editor().finished().design();
         saved = design.equals(opened) ? null : design;
         onClose();

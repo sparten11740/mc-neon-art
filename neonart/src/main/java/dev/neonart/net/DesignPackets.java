@@ -10,6 +10,8 @@ import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignPlacing;
 import dev.neonart.sign.Signs;
 import dev.neonart.sign.rules.SignCells;
+import dev.neonart.survival.SignCosts;
+import dev.neonart.survival.rules.Bill;
 import io.netty.buffer.ByteBuf;
 import java.util.Map;
 import java.util.Optional;
@@ -32,8 +34,9 @@ import net.minecraft.world.level.block.state.BlockState;
  * The designer's packets, registered through the platform: {@link EditHeldSign}, a design for the Neon Sign in one of
  * a player's hands; {@link OpenPlacedSign}, the server opening the designer on a placed sign as a player sneak-uses
  * it, and keeping an editing session for them; and {@link EditPlacedSign}, that designer closing, with the design Done
- * saved or none. Each design is checked by {@link Edits} and saved on the server thread. Nothing the designer does
- * reaches the server before it closes.
+ * saved or none. Each design is checked by {@link Edits}, paid for where the player pays ({@link SignCosts}: the
+ * design's bill after less its bill before, read on the server), and saved on the server thread. Nothing the designer
+ * does reaches the server before it closes.
  */
 public final class DesignPackets {
     // Each player's last saved edit, by the server's tick, which counts on while /tick freeze stops the levels'.
@@ -120,17 +123,27 @@ public final class DesignPackets {
         SESSIONS.remove(player);
     }
 
-    /** Saves a design sent into the sign in the player's hand, where {@link Edits} takes it; what became of it. */
+    /**
+     * Saves a design sent into one sign of the stack in the player's hand, where {@link Edits} takes it and the player
+     * pays its bill: that sign kept in the hand, the rest of the stack, as it was, given back. What became of it.
+     */
     public static Edits.Outcome editHeldSign(EditHeldSign edit, ServerPlayer player) {
         ItemStack stack = player.getItemInHand(edit.hand());
         // The server's tick, which counts on while /tick freeze stops the levels'.
         long now = Mc.server(player).getTickCount();
-        Edits.Outcome outcome = Edits.held(stack.is(Signs.item()), stack.get(Signs.designComponent()), edit.design(),
-            now, LAST_SAVED.get(player));
-        if (outcome == Edits.Outcome.SAVED) {
-            stack.set(Signs.designComponent(), edit.design());
-            LAST_SAVED.put(player, now);
+        Design before = stack.get(Signs.designComponent());
+        Edits.Outcome outcome = Edits.held(stack.is(Signs.item()), before, edit.design(), now, LAST_SAVED.get(player));
+        if (outcome != Edits.Outcome.SAVED || !paid(player, edit.design(), before)) {
+            return outcome == Edits.Outcome.SAVED ? Edits.Outcome.UNPAID : outcome;
         }
+        // The rest copied off first, so only the sign kept takes the design.
+        ItemStack rest = stack.copyWithCount(stack.getCount() - 1);
+        stack.setCount(1);
+        stack.set(Signs.designComponent(), edit.design());
+        if (!rest.isEmpty()) {
+            Mc.give(player, rest);
+        }
+        LAST_SAVED.put(player, now);
         return outcome;
     }
 
@@ -174,12 +187,27 @@ public final class DesignPackets {
         long now = Mc.server(player).getTickCount();
         Level level = Mc.server(player).getLevel(session.dimension());
         Edits.Outcome outcome = Edits.placed(atSign(player, level, session, sent), sent, now, LAST_SAVED.get(player));
+        if (outcome == Edits.Outcome.SAVED && !paid(player, sent, session.opened())) {
+            return Edits.Outcome.UNPAID;
+        }
         if (outcome == Edits.Outcome.SAVED) {
             SignBlock.redesign(level, session.anchor(), sent);
             LAST_SAVED.put(player, now);
         }
         told(outcome).ifPresent(message -> Mc.tell(player, message));
         return outcome;
+    }
+
+    /**
+     * Pays for a design taking the place of the one before, none for a blank sign, where the player pays: whether it
+     * is paid (or free), the player told what they lack where it is not.
+     */
+    private static boolean paid(ServerPlayer player, Design design, @Nullable Design before) {
+        Bill lacking = SignCosts.paid(player, Bill.of(design).minus(before == null ? Bill.NONE : Bill.of(before)));
+        if (!lacking.isEmpty()) {
+            Mc.tell(player, SignCosts.lacking(lacking));
+        }
+        return lacking.isEmpty();
     }
 
     /**

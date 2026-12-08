@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Paying an edit's bill from a stand-in purse: all of it or nothing, what is lacking named; what an edit gives back put
- * away, and dropped where the purse is full; a bill for a stack of signs.
+ * away, and dropped where the purse is full.
  */
 class PaymentTest {
     private static final String WHITE = "minecraft:white_dye";
@@ -46,13 +46,6 @@ class PaymentTest {
         Payment.pay(new Bill(Map.of(Bill.GLASS, -5, WHITE, -1)), purse);
         assertEquals(Map.of(Bill.GLASS, 3, WHITE, 1), purse.held);
         assertEquals(Map.of(Bill.GLASS, 2), purse.dropped);
-    }
-
-    @Test
-    void aStackOfSignsPaysForEach() {
-        Bill bill = new Bill(Map.of(Bill.GLASS, 2, Bill.CONCRETE, -1));
-        assertEquals(new Bill(Map.of(Bill.GLASS, 6, Bill.CONCRETE, -3)), bill.times(3));
-        assertEquals(Bill.NONE, Bill.NONE.times(16));
     }
 
     /** A purse holding some of each item, with room for as many of each in all, recording what it drops. */

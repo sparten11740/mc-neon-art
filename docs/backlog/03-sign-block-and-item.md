@@ -13,9 +13,9 @@ grid.
   recipe book once a player holds copper, redstone or glowstone), in Neon Art's own creative tab. It carries its
   design; one without a design is blank, and the tooltip says which ("Blank", or the grid's size, "3 × 2 blocks", even
   where no tube is drawn on it yet, as it hangs at that size).
-  Signs with the same design stack to 16 and stay out of shulker boxes and bundles. The tab also holds the example
-  designs (F12), so a sign can be hung without drawing one, and `/give` takes a design written out as the
-  `neonart:design` component.
+  Signs with the same design stack to 16 and stay out of shulker boxes and bundles; the designer's Done designs one
+  sign of a stack held, the rest given back as they were (F20). The tab also holds the example designs (F12), so a
+  sign can be hung without drawing one, and `/give` takes a design written out as the `neonart:design` component.
 - Used on a wall, a sign with a design hangs there, covering as many blocks as its grid, centered on the block clicked
   (the clicked block the lower left of the middle where the grid has no middle cell), running to the player's right
   and up. Every block it covers must be free (air, replaceable or water), have a solid wall behind it, lie within the

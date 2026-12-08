@@ -7,6 +7,8 @@ import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.sign.SignPlacing;
 import dev.neonart.sign.Signs;
+import dev.neonart.survival.PlayerPurse;
+import dev.neonart.survival.rules.Bill;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,10 +56,15 @@ final class CopyGameTests {
         tests.put("a creative player keeps the blank and is given the copy", CopyGameTests::creativeKeepsTheBlank);
         tests.put("a designed sign sneak-used on a hung sign keeps its own", CopyGameTests::aDesignedSignKeepsItsOwn);
         tests.put("a blank sign used without sneaking copies nothing", CopyGameTests::notSneaking);
+        tests.put("copying in survival pays the design's bill", CopyGameTests::paysTheBill);
+        tests.put("copying with an item missing copies nothing", CopyGameTests::lackingCopiesNothing);
         return tests;
     }
 
-    /** The wall built and the 2×2 sign hung on it; a player in a mode holding a stack, sneaking or not. */
+    /**
+     * The wall built and the 2×2 sign hung on it; a player in a mode holding a stack, sneaking or not, stocked to pay
+     * for a copy (F20).
+     */
     private static ServerPlayer hungAndHeld(GameTestHelper helper, GameType mode, ItemStack held, boolean sneaking) {
         for (int x = 0; x < 8; x++) {
             for (int y = 0; y < 5; y++) {
@@ -68,6 +75,7 @@ final class CopyGameTests {
         ServerPlayer player = GameTestKit.player(helper, mode);
         player.getInventory().clearContent();
         player.setItemInHand(InteractionHand.MAIN_HAND, held);
+        GameTestKit.stocked(player);
         player.setShiftKeyDown(sneaking);
         return player;
     }
@@ -131,5 +139,33 @@ final class CopyGameTests {
         useOnTheSign(helper, player);
         check(player.getMainHandItem().get(Signs.designComponent()) == null, "the sign in hand took a design");
         check(carrying(player, HUNG) == 0, "the player holds " + carrying(player, HUNG) + " copies");
+    }
+
+    /** The copy's bill, the hung design's in full, taken from the stocked inventory. */
+    private static void paysTheBill(GameTestHelper helper) {
+        ServerPlayer player = hungAndHeld(helper, GameType.SURVIVAL, Signs.blankStack(), true);
+        useOnTheSign(helper, player);
+        check(carrying(player, HUNG) == 1, "the player holds " + carrying(player, HUNG) + " copies");
+        PlayerPurse purse = new PlayerPurse(player);
+        for (Map.Entry<String, Integer> item : Bill.of(HUNG).items().entrySet()) {
+            int left = purse.count(item.getKey());
+            check(left == 64 - item.getValue(), "the player holds " + left + " " + item.getKey() + ", not "
+                + (64 - item.getValue()));
+        }
+        helper.succeed();
+    }
+
+    /** No glass panes: the copy refused, nothing taken, the blank kept. */
+    private static void lackingCopiesNothing(GameTestHelper helper) {
+        ServerPlayer player = hungAndHeld(helper, GameType.SURVIVAL, Signs.blankStack(), true);
+        PlayerPurse purse = new PlayerPurse(player);
+        purse.take(Bill.GLASS, purse.count(Bill.GLASS));
+        useOnTheSign(helper, player);
+        ItemStack hand = player.getMainHandItem();
+        check(hand.get(Signs.designComponent()) == null && hand.getCount() == 1,
+            "the sign in hand carries " + hand.get(Signs.designComponent()) + ", " + hand.getCount() + " of them");
+        check(carrying(player, HUNG) == 0, "the player holds " + carrying(player, HUNG) + " copies");
+        check(purse.count(Bill.COPPER) == 64, "the player holds " + purse.count(Bill.COPPER) + " copper, not 64");
+        helper.succeed();
     }
 }

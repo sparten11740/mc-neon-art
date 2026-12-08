@@ -102,13 +102,6 @@ public record Bill(Map<String, Integer> items) {
         return items.getOrDefault(item, 0);
     }
 
-    /** This bill for as many signs: each item as many times, for an edit of a held stack. */
-    public Bill times(int signs) {
-        Map<String, Integer> times = new LinkedHashMap<>();
-        items.forEach((item, count) -> times.put(item, count * signs));
-        return new Bill(times);
-    }
-
     /** Whether this bill names nothing. */
     public boolean isEmpty() {
         return items.isEmpty();

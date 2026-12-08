@@ -79,7 +79,7 @@ final class PlacedEditGameTests {
     }
 
     /** The wall built across the site and a sign of a design hung on it, facing north; its anchor, absolute. */
-    private static BlockPos hung(GameTestHelper helper, Design design) {
+    static BlockPos hung(GameTestHelper helper, Design design) {
         for (int x = 0; x < 8; x++) {
             for (int y = 0; y < 5; y++) {
                 helper.setBlock(new BlockPos(x, y, WALL_Z), Blocks.STONE.defaultBlockState());
@@ -90,10 +90,14 @@ final class PlacedEditGameTests {
         return placing.anchor();
     }
 
-    /** A survival player, sneak-using the sign at its anchor with both hands empty, as the server takes a use. */
-    private static ServerPlayer opened(GameTestHelper helper, BlockPos anchor) {
+    /**
+     * A survival player, sneak-using the sign at its anchor with both hands empty, as the server takes a use, then
+     * stocked to pay for edits (F20).
+     */
+    static ServerPlayer opened(GameTestHelper helper, BlockPos anchor) {
         ServerPlayer player = GameTestKit.player(helper, GameType.SURVIVAL);
         use(helper, player, anchor, true);
+        GameTestKit.stocked(player);
         return player;
     }
 
@@ -237,7 +241,10 @@ final class PlacedEditGameTests {
             ChunkFiller.fill(level, anchor, large, (room - growth) / DesignCodecs.bytes(large) + 1, filled);
             checkClosed(helper, opened(helper, anchor), anchor, large, Outcome.CHUNK_FULL, small);
             ChunkFiller.clear(level, List.of(filled.remove(filled.size() - 1)));
-            checkClosed(helper, opened(helper, anchor), anchor, large, Outcome.SAVED, large);
+            // In creative: the large design's glass is more than a stack, and paying is not what this tries.
+            ServerPlayer creative = opened(helper, anchor);
+            creative.setGameMode(GameType.CREATIVE);
+            checkClosed(helper, creative, anchor, large, Outcome.SAVED, large);
         } finally {
             ChunkFiller.clear(level, filled);
         }

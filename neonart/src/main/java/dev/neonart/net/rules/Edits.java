@@ -40,7 +40,9 @@ public final class Edits {
         /** Ignored: the player not allowed to build where the sign hangs. */
         NOT_ALLOWED,
         /** Ignored: the sign's chunk past its budget of designs with this one. */
-        CHUNK_FULL
+        CHUNK_FULL,
+        /** Ignored: the player, paying for signs, lacking some of what the edit's bill takes. */
+        UNPAID
     }
 
     /**

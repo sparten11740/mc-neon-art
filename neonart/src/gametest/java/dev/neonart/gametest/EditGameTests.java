@@ -50,10 +50,11 @@ final class EditGameTests {
         return tests;
     }
 
-    /** A survival player holding a stack in a hand, nothing in the other. */
+    /** A survival player holding a stack in a hand, stocked to pay for edits (F20). */
     private static ServerPlayer holding(GameTestHelper helper, InteractionHand hand, ItemStack stack) {
         ServerPlayer player = GameTestKit.player(helper, GameType.SURVIVAL);
         player.setItemInHand(hand, stack);
+        GameTestKit.stocked(player);
         return player;
     }
 

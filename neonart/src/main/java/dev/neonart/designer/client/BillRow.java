@@ -3,6 +3,7 @@ package dev.neonart.designer.client;
 import dev.neonart.NeonArt;
 import dev.neonart.design.rules.Design;
 import dev.neonart.mc.Mc;
+import dev.neonart.survival.PlayerPurse;
 import dev.neonart.survival.rules.Bill;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,9 +13,7 @@ import javax.annotation.Nullable;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
@@ -24,7 +23,8 @@ import net.minecraft.world.item.ItemStack;
  * its first block only), how many of each the player lacks, and what it gives back. Drawn as the items' icons with
  * their counts in a span along the top, where the title is drawn otherwise: a count white, red where the player lacks
  * some, green with a plus for what is given back; where they don't all fit, the last shown says how many more. The icon
- * under the mouse is explained in the hint. Nothing in creative, nor where the server says signs are free (F20).
+ * under the mouse is explained in the hint. Nothing in creative, nor where the server says signs are free (F20). Done
+ * waits while the player lacks anything the bill takes.
  */
 final class BillRow {
     private static final String KEY = NeonArt.MOD_ID + ".designer.bill.";
@@ -78,7 +78,7 @@ final class BillRow {
             billed = design;
         }
         Bill paid = bill.paid();
-        Bill lacking = paid.lacking(item -> carried(player, item));
+        Bill lacking = paid.lacking(new PlayerPurse(player)::count);
         List<Shown> shown = new ArrayList<>();
         paid.items().forEach((item, count) -> shown.add(new Shown(item, count, lacking.count(item), false)));
         bill.returned().items().forEach((item, count) -> shown.add(new Shown(item, count, 0, true)));
@@ -122,10 +122,20 @@ final class BillRow {
         return item.lacking() > 0 ? Component.translatable(KEY + "lacking", why, item.lacking()) : why;
     }
 
-    /** Everything the hint may say of a bill, of any item, for the room it may take. */
+    /** Whether Done waits on a bill shown: while the player lacks any of what it takes. */
+    static boolean waiting(List<Shown> shown) {
+        return shown.stream().anyMatch(item -> item.lacking() > 0);
+    }
+
+    /** What the hint says as Done waits on a bill. */
+    static Component waited() {
+        return Component.translatable(KEY + "waiting");
+    }
+
+    /** Everything the hint may say of a bill, of any item, as Done waits on one, for the room it may take. */
     static Stream<Component> hints() {
-        return Bill.ITEMS.stream().flatMap(item -> Stream.of(said(new Shown(item, WIDEST, WIDEST, false)),
-            said(new Shown(item, WIDEST, 0, true))));
+        return Stream.concat(Stream.of(waited()), Bill.ITEMS.stream().flatMap(item -> Stream.of(
+            said(new Shown(item, WIDEST, WIDEST, false)), said(new Shown(item, WIDEST, 0, true)))));
     }
 
     /**
@@ -170,18 +180,5 @@ final class BillRow {
             case Bill.REDSTONE -> "redstone";
             default -> "dye";
         };
-    }
-
-    // How many of an item, by its name, the player carries.
-    private static int carried(Player player, String item) {
-        Inventory inventory = player.getInventory();
-        int count = 0;
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (!stack.isEmpty() && BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(item)) {
-                count += stack.getCount();
-            }
-        }
-        return count;
     }
 }

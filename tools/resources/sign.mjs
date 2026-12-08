@@ -105,6 +105,8 @@ export function signResources(out) {
     [`${out.modId}.sign.refused.no_wall`]: "Every block of the sign needs a solid wall behind it",
     [`${out.modId}.sign.refused.chunk_full`]: "This chunk holds too many neon signs already",
     [`${out.modId}.sign.copied`]: "Design copied into your sign",
+    [`${out.modId}.sign.refused.lacking`]: "Missing %s",
+    [`${out.modId}.sign.lacking_item`]: "%s × %s",
     // The game rule, as 1.21.1 names its rules (in full) and as 1.21.11 on name them (by their id's parts).
     [`gamerule.${out.modId}:free_signs`]: "Free Neon Signs",
     [`gamerule.${out.modId}:free_signs.description`]: "Neon Signs take nothing from players' inventories",
