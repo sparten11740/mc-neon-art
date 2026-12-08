@@ -16,13 +16,16 @@ the design into the sign on the wall; **Cancel** or Escape leaves it as it was.
 ## Acceptance criteria
 
 - [x] Opened by a sneak-use with both hands empty, on any cell of the sign; the server opens an editing session
-  (player, anchor, size) as it handles the use.
+  (player, the sign's dimension and anchor, the design it opened on) as it handles the use, where the player may
+  build there, telling them why not, and at most every 10 ticks.
 - [x] The size picker shut: the sign's size fixed.
 - [x] Done sends the design to the server, which handles it on the server thread and checks it: the codec's limits,
-  the session it opened, the player still within reach of the nearest cell, the sign still there and the same size,
+  the session it opened, the sign still there and still the one opened (its design unchanged since, so no other
+  player's edit or sign is overwritten), the design of its size, the player still within reach of the nearest cell,
   `player.mayBuild()`, `level.mayInteract` and the loader's break check (which claim mods hook into), and the
   chunk's design budget (F03). A design the same as the sign's is ignored, and a player's edits are at least 10
-  ticks apart. It then saves it, recomputing every cell's light. Anything else is ignored.
+  ticks apart. It then saves it, recomputing every cell's light. Anything else is ignored, the player told why over
+  the hotbar where they could have met it.
 
 ## Design
 
@@ -36,5 +39,8 @@ the design into the sign on the wall; **Cancel** or Escape leaves it as it was.
 
 - Unit: the packet's check rule.
 - GameTests: the handler saves a valid design, and ignores one from too far, with no session open, for a sign gone,
-  of another size, past the chunk's budget, unchanged, or too soon after the last.
-- Played: sneak-use a placed sign, recolor a tube, Done; screenshotted. `sign-edit` on all 10 nodes.
+  changed by another player's edit saved first, replaced by another sign (of its size or another), of another
+  size, past the chunk's budget, unchanged, or too soon after the last; a sneak-use too soon after the last opening
+  opens nothing.
+- Played: sneak-use a placed sign, recolor a tube, Done; screenshotted. Done from too far, and a sneak-use in
+  adventure mode, each told why. `sign-edit` on all 10 nodes.
