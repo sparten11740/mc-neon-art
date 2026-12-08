@@ -69,6 +69,24 @@ public final class Strokes {
         return new Stroke(Arrays.stream(words).skip(1).map(Strokes::key).toList(), words[0].equals("c"));
     }
 
+    /**
+     * A place on a figure's grid, at so many steps of its whole, scaled between two edges in pixels and snapped to the
+     * nearer edge's nearest pixel, a tie going to the edge: points either side of the middle stay as far from it, so a
+     * figure symmetric on its grid comes out symmetric, and a curve's points halfway between pixels keep it full
+     * rather than drawing it in. A place past either end scales on past that edge; on a grid of no steps, every place
+     * is the low edge.
+     */
+    public static int scaled(int at, int of, int low, int high) {
+        if (of == 0) {
+            return low;
+        }
+        return at * 2 <= of ? low + fromEdge(at, of, high - low) : high - fromEdge(of - at, of, high - low);
+    }
+
+    private static int fromEdge(int at, int of, int across) {
+        return (int) Math.ceil((double) at * across / of - 0.5);
+    }
+
     private static Key key(String word) {
         boolean smooth = word.endsWith("~");
         String[] xy = (smooth ? word.substring(0, word.length() - 1) : word).split(",");

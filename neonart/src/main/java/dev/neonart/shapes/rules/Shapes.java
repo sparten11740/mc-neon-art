@@ -76,23 +76,12 @@ public final class Shapes {
 
     // A key point's place in the box: scaled, snapped, then mirrored or turned over as the drag went.
     private static Point placed(Shape shape, Box box, Key key) {
-        int x = scaled(key.x(), shape.width(), box.left(), box.right());
-        int y = scaled(key.y(), shape.height(), box.bottom(), box.top());
+        int x = Strokes.scaled(key.x(), shape.width(), box.left(), box.right());
+        int y = Strokes.scaled(key.y(), shape.height(), box.bottom(), box.top());
         boolean mirrored = shape.facing() != Facing.UPRIGHT && box.toX() < box.fromX();
         boolean turned = shape.facing() == Facing.BOTH && box.toY() > box.fromY();
         int mirroredX = mirrored ? box.left() + box.right() - x : x;
         int turnedY = turned ? box.bottom() + box.top() - y : y;
         return key.sharp() ? Point.sharp(mirroredX, turnedY) : Point.smooth(mirroredX, turnedY);
-    }
-
-    // A place on a shape's grid, at so far of its whole, scaled between two edges and snapped to the nearer edge's
-    // nearest pixel, a tie going to the edge: points either side of the middle stay as far from it, and a curve's
-    // points halfway between pixels keep it full rather than drawing it in.
-    private static int scaled(int at, int of, int low, int high) {
-        return at * 2 <= of ? low + fromEdge(at, of, high - low) : high - fromEdge(of - at, of, high - low);
-    }
-
-    private static int fromEdge(int at, int of, int across) {
-        return (int) Math.ceil((double) at * across / of - 0.5);
     }
 }

@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A line set in the Tube style: its top left where it was put, its capitals the height asked for, its glyphs spaced by
- * their widths, in the look given; refused whole where it reaches past the grid or the design's limits, and nothing set
- * for a blank line.
+ * their widths, each the same and as symmetric as drawn wherever it stands, in the look given; refused whole where it
+ * reaches past the grid or the design's limits, and nothing set for a blank line.
  */
 class LetteringTest {
     private static final int PINK = 0xFF2D95;
@@ -40,6 +40,27 @@ class LetteringTest {
         int narrow = Lettering.bounds("II", 12, 0, 12).orElseThrow().right();
         assertEquals(10 + 3 + 0, wide, "an M ten across, then an I");
         assertEquals(0 + 3 + 0, narrow, "an I takes no width but its gap");
+    }
+
+    @Test
+    void aGlyphComesOutTheSameWhereverItStandsAndAsSymmetricAsDrawn() {
+        Design large = Design.blank(8, 3);
+        for (int height : List.of(6, 8, 10, 16, 20, 40)) {
+            List<Tube> tubes = Lettering.set(large, "OOO", height, 0, height, PINK, Thickness.REGULAR);
+            List<Integer> first = xs(tubes.get(0));
+            for (Tube later : tubes.subList(1, 3)) {
+                int shift = xs(later).get(0) - first.get(0);
+                assertEquals(first, xs(later).stream().map(x -> x - shift).toList(), "an O at " + height + " moved on");
+            }
+            int across = first.stream().mapToInt(x -> x).min().orElseThrow()
+                + first.stream().mapToInt(x -> x).max().orElseThrow();
+            assertEquals(first.stream().sorted().toList(), first.stream().map(x -> across - x).sorted().toList(),
+                "an O at " + height + " mirrored on itself");
+        }
+    }
+
+    private static List<Integer> xs(Tube tube) {
+        return tube.points().stream().map(Point::x).toList();
     }
 
     @Test

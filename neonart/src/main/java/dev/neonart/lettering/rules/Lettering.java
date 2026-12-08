@@ -14,9 +14,10 @@ import java.util.Optional;
 
 /**
  * A line of text set in the {@link TubeFont} at a height, as tubes on a design's grid: its capitals so many pixels
- * high, the line's top left at a place, each glyph's key points scaled from the font's grid and snapped to the pixels,
- * the glyphs spaced by their widths. A line is set whole or not at all: one reaching past the grid, or past a design's
- * limits, is refused.
+ * high, the line's top left at a place. Each glyph is a whole number of pixels wide (an even one where it is on the
+ * font's grid), its key points scaled between its edges as {@link Strokes#scaled} snaps them, so a glyph comes out the
+ * same, and as symmetric as it is drawn, wherever it stands; the glyphs are spaced by their widths and a gap, in whole
+ * pixels. A line is set whole or not at all: one reaching past the grid, or past a design's limits, is refused.
  */
 public final class Lettering {
     /** The heights a line is set at, in pixels: from 4 to a whole block and on to the most a sign is high. */
@@ -47,12 +48,14 @@ public final class Lettering {
     public record Bounds(int left, int bottom, int right, int top) {
     }
 
-    /** A line laid out: each glyph with its left, in pixels; the pixels a grid step takes; the baseline. */
-    private record Laid(List<Glyph> glyphs, List<Double> lefts, double scale, int baseline) {
+    /** A line laid out: each glyph with its left, in pixels; the pixels a grid step takes; the baseline and top. */
+    private record Laid(List<Glyph> glyphs, List<Integer> lefts, double scale, int baseline, int top) {
         // A glyph's key point's place, x and y, snapped: off the grid where the line reaches past it.
         int[] at(int glyph, Key key) {
-            return new int[] {(int) Math.round(lefts.get(glyph) + key.x() * scale),
-                (int) Math.round(baseline + key.y() * scale)};
+            Glyph shape = glyphs.get(glyph);
+            int left = lefts.get(glyph);
+            return new int[] {Strokes.scaled(key.x(), shape.width(), left, left + across(shape.width(), scale)),
+                Strokes.scaled(key.y(), TubeFont.CAP, baseline, top)};
         }
 
         Point place(int glyph, Key key) {
@@ -64,13 +67,24 @@ public final class Lettering {
     private static Laid laid(String line, int height, int x, int y) {
         double scale = (double) height / TubeFont.CAP;
         List<Glyph> glyphs = TubeFont.glyphs(line);
-        List<Double> lefts = new ArrayList<>();
-        double left = x;
+        List<Integer> lefts = new ArrayList<>();
+        int left = x;
         for (Glyph glyph : glyphs) {
             lefts.add(left);
-            left += (glyph.width() + TubeFont.GAP) * scale;
+            left += across(glyph.width(), scale) + pixels(TubeFont.GAP, scale);
         }
-        return new Laid(glyphs, lefts, scale, y - height);
+        return new Laid(glyphs, lefts, scale, y - height, y);
+    }
+
+    // So many of the font's grid steps, in whole pixels.
+    private static int pixels(int steps, double scale) {
+        return (int) Math.round(steps * scale);
+    }
+
+    // A glyph's width in whole pixels: even where its width on the font's grid is, so a key point in its middle stays
+    // on a pixel.
+    private static int across(int steps, double scale) {
+        return steps % 2 == 0 ? 2 * pixels(steps, scale / 2) : pixels(steps, scale);
     }
 
     /**
