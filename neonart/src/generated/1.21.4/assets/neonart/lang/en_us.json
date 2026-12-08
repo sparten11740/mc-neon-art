@@ -99,6 +99,7 @@
   "neonart.designer.thin": "Thin",
   "neonart.designer.title": "Neon Sign Designer",
   "neonart.designer.undo": "Undo",
+  "neonart.sign.copied": "Design copied into your sign",
   "neonart.sign.edit_refused.changed": "The sign changed while you edited it; your edit wasn't saved",
   "neonart.sign.edit_refused.gone": "The sign is gone; your edit wasn't saved",
   "neonart.sign.edit_refused.too_far": "You're too far from the sign; your edit wasn't saved",

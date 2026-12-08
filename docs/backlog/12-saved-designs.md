@@ -15,7 +15,7 @@ A builder making a street wants the same logo on five buildings, and wants to ke
 
 ## Acceptance criteria
 
-- [ ] Copy from a placed sign into a blank item, in survival too, server-checked.
+- [x] Copy from a placed sign into a blank item, in survival too, server-checked.
 - [ ] Save, open and delete in the library; a broken file skipped with a log line, never a crash.
 - [ ] The example designs, each opened and placed once.
 

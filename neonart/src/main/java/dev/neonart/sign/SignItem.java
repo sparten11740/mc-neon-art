@@ -6,6 +6,7 @@ import dev.neonart.mc.Mc;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
+import javax.annotation.Nullable;
 import net.minecraft.ChatFormatting;
 //? if >=26.2 {
 /*import net.minecraft.advancements.triggers.CriteriaTriggers;
@@ -81,19 +82,26 @@ public abstract class SignItem extends Item {
 
     /**
      * Used on a block, a sign with a design hangs on the face clicked, or says over the hotbar why it may not; a blank
-     * sign passes the use on to {@code use}, which opens the designer. Both sides check, so the hand swings only where
-     * the sign hangs; only the server places, and tells of it as placing a block does, once for the whole sign at its
-     * anchor: to advancements asking for a block placed, and to sculk sensors and wardens hearing it.
+     * sign used while sneaking on a hung sign copies its design ({@link #copied}), and otherwise passes the use on to
+     * {@code use}, which opens the designer. Both sides check, so the hand swings only where the sign hangs; only the
+     * server places, and tells of it as placing a block does, once for the whole sign at its anchor: to advancements
+     * asking for a block placed, and to sculk sensors and wardens hearing it.
      */
     @Override
     public InteractionResult useOn(UseOnContext context) {
         ItemStack stack = context.getItemInHand();
         Design design = stack.get(Signs.designComponent());
+        Level level = context.getLevel();
+        Player player = context.getPlayer();
+        BlockState clicked = level.getBlockState(context.getClickedPos());
+        if (design == null && player != null && player.isSecondaryUseActive()
+            && clicked.getBlock() instanceof SignBlock) {
+            Design placed = SignBlock.designAt(level, clicked, context.getClickedPos());
+            return copied(level, player, context.getHand(), placed);
+        }
         if (design == null) {
             return InteractionResult.PASS;
         }
-        Level level = context.getLevel();
-        Player player = context.getPlayer();
         SignPlacing placing = SignPlacing.at(context.getClickedPos(), context.getClickedFace(), design);
         Optional<Component> refusal = placing.refusal(level, player, stack);
         if (refusal.isPresent()) {
@@ -113,6 +121,30 @@ public abstract class SignItem extends Item {
             SoundType sound = Signs.block().defaultBlockState().getSoundType();
             level.playSound(null, placing.anchor(), sound.getPlaceSound(), SoundSource.BLOCKS, sound.getVolume(),
                 sound.getPitch());
+        }
+        return Mc.success(level);
+    }
+
+    /**
+     * A hung sign's design copied into a blank sign in a hand, on the server, which reads the design itself: the sign
+     * in hand takes it where it is alone, or one of a stack is taken and a sign carrying it given, or dropped where the
+     * inventory is full; a player of infinite materials, as in creative, keeps the blank. Said over the hotbar. Nothing
+     * where the hung sign carries no design yet, the use passed on to open the designer.
+     */
+    private static InteractionResult copied(Level level, Player player, InteractionHand hand, @Nullable Design placed) {
+        if (placed == null) {
+            return InteractionResult.PASS;
+        }
+        if (!level.isClientSide()) {
+            ItemStack stack = player.getItemInHand(hand);
+            ItemStack copy = Signs.stackOf(placed);
+            if (stack.getCount() == 1 && !player.hasInfiniteMaterials()) {
+                player.setItemInHand(hand, copy);
+            } else {
+                stack.consume(1, player);
+                Mc.give(player, copy);
+            }
+            Mc.tell(player, Component.translatable(NeonArt.MOD_ID + ".sign.copied"));
         }
         return Mc.success(level);
     }

@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
@@ -43,6 +44,11 @@ public final class Mc {
     /** Says something to a player over their hotbar. */
     public static void tell(Player player, Component message) {
         player.displayClientMessage(message, true);
+    }
+
+    /** Gives a player an item on the server: into their inventory, or dropped at their feet where it is full. */
+    public static void give(Player player, ItemStack stack) {
+        player.getInventory().placeItemBackInInventory(stack);
     }
 
     /** Whether a block is within a player's reach, as the server takes it for a use: a block's breadth to spare. */

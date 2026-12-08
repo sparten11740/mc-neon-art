@@ -8,9 +8,13 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+//? if >=26.3 {
+/*import net.minecraft.util.Prediction;
+*///?}
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
@@ -48,6 +52,17 @@ public final class Mc {
         /*player.sendOverlayMessage(message);
         *///?} else
         player.displayClientMessage(message, true);
+    }
+
+    /**
+     * Gives a player an item on the server: into their inventory, or dropped at their feet where it is full, the drop
+     * unpredicted by the client from 26.3.
+     */
+    public static void give(Player player, ItemStack stack) {
+        //? if >=26.3 {
+        /*player.getInventory().placeItemBackInInventory(stack, Prediction.SERVER_ONLY);
+        *///?} else
+        player.getInventory().placeItemBackInInventory(stack);
     }
 
     /** Whether a block is within a player's reach, as the server takes it for a use: a block's breadth to spare. */
