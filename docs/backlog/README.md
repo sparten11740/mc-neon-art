@@ -52,7 +52,7 @@ the work.
 | F13 | [English and German](13-translations.md) | todo | F05 to F12, F19, F20 |
 | F14 | [Release v1](14-release-v1.md) | todo | F01 to F13, F17, F19, F20 |
 | F18 | [Signs in survival](18-survival.md) | done | F05, F17 |
-| F19 | [Survival costs: the bill](19-survival-bill.md) | todo | F18, F09 |
+| F19 | [Survival costs: the bill](19-survival-bill.md) | done | F18, F09 |
 | F20 | [Paying for a sign](20-paying-for-signs.md) | todo | F19, F17 |
 
 ### After v1

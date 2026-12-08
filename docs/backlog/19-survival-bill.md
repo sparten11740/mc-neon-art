@@ -1,6 +1,6 @@
 # F19 Survival costs: the bill
 
-Milestone: M3 · Status: todo · Depends on: F18, F09
+Milestone: M3 · Status: done · Depends on: F18, F09
 
 ## Why
 
