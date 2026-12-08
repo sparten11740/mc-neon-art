@@ -3,6 +3,7 @@ package dev.neonart.tube.rules;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
 import java.util.List;
+import java.util.stream.IntStream;
 
 /**
  * The path a tube runs along, sampled into a polyline in its design's pixels: through each of its points, straight
@@ -41,6 +42,32 @@ public final class TubePath {
             out.add(last.x(), last.y());
         }
         return out.toArray();
+    }
+
+    /** One piece of the tube's polyline, x and y in turn, from the piece's first point to its second, both included. */
+    public static float[] piece(Tube tube, int piece, double tolerance) {
+        Point from = point(tube, piece);
+        Point to = point(tube, piece + 1);
+        FloatList out = new FloatList(8);
+        out.add(from.x(), from.y());
+        double[][] controls = controls(tube, piece);
+        if (controls != null) {
+            cut(controls, 0, 1, tolerance, MOST_CUTS, out);
+        }
+        out.add(to.x(), to.y());
+        return out.toArray();
+    }
+
+    /**
+     * The pieces whose path a point of the tube shapes, by its place or its sharpness, in order: each piece's path
+     * follows from its own two points and the one on either side, so the two pieces either side of the point and one
+     * more each way, counted round where the tube is closed. Any other piece runs the same with the point elsewhere.
+     */
+    public static List<Integer> shapedBy(Tube tube, int point) {
+        int pieces = pieces(tube);
+        return IntStream.rangeClosed(point - 2, point + 1)
+            .map(piece -> tube.closed() ? Math.floorMod(piece, pieces) : piece)
+            .filter(piece -> piece >= 0 && piece < pieces).distinct().sorted().boxed().toList();
     }
 
     /** How many pieces run between the tube's points: one fewer than its points, or as many where it is closed. */

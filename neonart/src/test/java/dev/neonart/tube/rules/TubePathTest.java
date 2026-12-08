@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -105,6 +107,73 @@ class TubePathTest {
         Tube tube = Tube.open(PINK, List.of(Point.sharp(0, 0), Point.smooth(64, 64), Point.sharp(128, 0)));
         float[] path = TubePath.sample(tube, 1e-9);
         assertTrue(path.length / 2 <= 1 + 2 * TubePath.MOST_CUTS, (path.length / 2) + " samples");
+    }
+
+    /** Six smooth points zigzagging, so every piece bends. */
+    private static final List<Point> ZIGZAG = List.of(Point.smooth(2, 2), Point.smooth(8, 12), Point.smooth(14, 3),
+        Point.smooth(20, 13), Point.smooth(26, 4), Point.smooth(30, 12));
+
+    /** A tube's pieces, each from its point to the next, laid end to end, are its path. */
+    @Test
+    void piecesEndToEndAreThePath() {
+        for (Tube tube : List.of(Tube.open(PINK, ZIGZAG), Tube.loop(PINK, ZIGZAG))) {
+            assertArrayEquals(sampled(tube), joined(tube), tube.closed() ? "closed" : "open");
+        }
+    }
+
+    // A tube's pieces laid end to end, each piece's last point dropped as the next begins with it, or a closed tube's
+    // first does.
+    private static float[] joined(Tube tube) {
+        List<Float> joined = new ArrayList<>();
+        for (int piece = 0; piece < TubePath.pieces(tube); piece++) {
+            float[] path = TubePath.piece(tube, piece, TOLERANCE);
+            int kept = tube.closed() || piece < TubePath.pieces(tube) - 1 ? path.length - 2 : path.length;
+            for (int i = 0; i < kept; i++) {
+                joined.add(path[i]);
+            }
+        }
+        float[] out = new float[joined.size()];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = joined.get(i);
+        }
+        return out;
+    }
+
+    /** A point shapes the pieces either side of it and one more each way, held to an open tube's ends. */
+    @Test
+    void aPointShapesTheTwoPiecesBesideItAndOneMoreEachWay() {
+        Tube open = Tube.open(PINK, ZIGZAG);
+        assertEquals(List.of(0, 1), TubePath.shapedBy(open, 0));
+        assertEquals(List.of(1, 2, 3, 4), TubePath.shapedBy(open, 3));
+        assertEquals(List.of(3, 4), TubePath.shapedBy(open, 5));
+        assertEquals(List.of(0, 1, 4, 5), TubePath.shapedBy(Tube.loop(PINK, ZIGZAG), 0));
+    }
+
+    /**
+     * Each point of a tube moved, or switched between smooth and sharp: every piece whose path changed is one it
+     * shapes, open or closed.
+     */
+    @Test
+    void noPieceAPointDoesNotShapeChangesWithIt() {
+        for (Tube tube : List.of(Tube.open(PINK, ZIGZAG), Tube.loop(PINK, ZIGZAG))) {
+            for (int point = 0; point < ZIGZAG.size(); point++) {
+                Point was = ZIGZAG.get(point);
+                checkShapedBy(tube, point, was.movedTo(was.x() + 3, was.y() - 2));
+                checkShapedBy(tube, point, was.withSharp(true));
+            }
+        }
+    }
+
+    private static void checkShapedBy(Tube tube, int point, Point moved) {
+        List<Point> points = new ArrayList<>(tube.points());
+        points.set(point, moved);
+        Tube changed = tube.withPoints(points);
+        for (int piece = 0; piece < TubePath.pieces(tube); piece++) {
+            boolean same = Arrays.equals(TubePath.piece(tube, piece, TOLERANCE),
+                TubePath.piece(changed, piece, TOLERANCE));
+            assertTrue(same || TubePath.shapedBy(tube, point).contains(piece), (tube.closed() ? "closed" : "open")
+                + ", point " + point + " to " + moved + " changed piece " + piece);
+        }
     }
 
     private static float[] sampled(Tube tube) {
