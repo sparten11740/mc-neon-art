@@ -2,6 +2,7 @@ package dev.neonart.sign;
 
 import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
+import dev.neonart.light.SignLights;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -57,6 +58,15 @@ public abstract class SignBlockEntity extends BlockEntity {
     protected void loaded(@Nullable Design loaded) {
         design = loaded;
         bytes = loaded == null ? 0 : DesignCodecs.bytes(loaded);
+    }
+
+    /** Gone from its level, on a client: its light goes with it ({@link SignLights}). */
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level != null && level.isClientSide()) {
+            SignLights.gone(this);
+        }
     }
 
     @Override

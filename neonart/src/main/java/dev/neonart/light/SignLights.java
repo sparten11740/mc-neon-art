@@ -1,0 +1,139 @@
+package dev.neonart.light;
+
+import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Limits;
+import dev.neonart.light.rules.LightFit;
+import dev.neonart.light.rules.LightFit.Segment;
+import dev.neonart.sign.SignBlock;
+import dev.neonart.sign.SignBlockEntity;
+import dev.neonart.sign.SignSpace;
+import dev.neonart.sign.Signs;
+import dev.neonart.tube.rules.TubeMesh;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Each sign's light, cast through a light renderer where one is installed (Luminel's, by its integration under
+ * {@code dev.neonart.compat}): the lights {@link LightFit} fits to its design, placed in the world along its tubes'
+ * axis ({@link SignSpace}), in their colors, facing out of its wall, standing in for the game light its blocks give
+ * and reaching as far. Handed over whole each client tick of the sign, in view or not, so its light goes on falling on
+ * what is in view though the sign is not, and goes soon after the sign stops ticking. A sign casts only while it is
+ * lit, holds a design and stands in the client's own level, never a contraption's: otherwise, and once it is gone,
+ * its lights are let go. Fitted again only when its design changes. With no light renderer nothing is fitted, handed
+ * over or ticked. Client main thread only.
+ */
+public final class SignLights {
+    /** What casts the signs' lights: a light renderer's integration. */
+    public interface Renderer {
+        /**
+         * Casts a sign's lights this client tick, in its level, the client's own (typed {@code Object}, as a renderer's
+         * API may name nothing of the game's): each whole, by its key, in place of what it cast last.
+         */
+        void cast(Object sign, Object level, List<Placed> lights);
+
+        /** Lets a sign's lights go, each fading out: the sign gone, dark, blank or out of the client's level. */
+        void gone(Object sign);
+    }
+
+    /** A light's key among its sign's: its color, and its rank among that color's lights, longest first. */
+    public record Key(int color, int rank) {
+    }
+
+    /**
+     * A sign's light in the world, in blocks: from one end to the other along its tubes' axis, facing out of the wall
+     * (level, its length one), its color as RGB, the game light it stands in for, and its key among the sign's lights.
+     */
+    public record Placed(Key key, double x1, double y1, double z1, double x2, double y2, double z2, double facingX,
+        double facingZ, int color, int light) {
+    }
+
+    /** The light renderer that casts nothing, as where none is installed. */
+    private static final Renderer NONE = new Renderer() {
+        @Override
+        public void cast(Object sign, Object level, List<Placed> lights) {
+        }
+
+        @Override
+        public void gone(Object sign) {
+        }
+    };
+
+    /** A sign's lights as last cast: for its design, from its anchor, facing its way. */
+    private record Cast(Design design, BlockPos anchor, Direction facing, List<Placed> lights) {
+    }
+
+    private static final Map<SignBlockEntity, Cast> CAST = new WeakHashMap<>();
+    private static volatile Renderer renderer = NONE;
+    private static volatile Supplier<Object> clientLevel = () -> null;
+
+    private SignLights() {
+    }
+
+    /** Casts the signs' lights through a light renderer from now on, in place of none: as the client starts. */
+    public static void castThrough(Renderer lights) {
+        renderer = lights;
+    }
+
+    /** Tells the signs which level is the client's own, the only one whose signs cast: as the client starts. */
+    public static void inLevel(Supplier<Object> level) {
+        clientLevel = level;
+    }
+
+    /** Whether a light renderer is installed, so the signs tick on the client to cast through it. */
+    public static boolean casts() {
+        return renderer != NONE;
+    }
+
+    /** Casts a sign's lights for this client tick, or lets them go where it casts none. */
+    public static void tick(SignBlockEntity sign) {
+        Level level = sign.getLevel();
+        Design design = sign.design();
+        BlockState state = sign.getBlockState();
+        if (level == null || level != clientLevel.get() || design == null || !state.getValue(SignBlock.LIT)) {
+            gone(sign);
+            return;
+        }
+        Direction facing = state.getValue(SignBlock.FACING);
+        BlockPos anchor = sign.getBlockPos();
+        Cast cast = CAST.get(sign);
+        if (cast == null || !cast.anchor().equals(anchor) || cast.facing() != facing
+            || cast.design() != design && !cast.design().equals(design)) {
+            cast = new Cast(design, anchor, facing, placed(anchor, facing, LightFit.fit(design)));
+            CAST.put(sign, cast);
+        } else if (cast.design() != design) {
+            // The same design sent again, as a chunk's update carries it: kept, nothing fitted again.
+            cast = new Cast(design, anchor, facing, cast.lights());
+            CAST.put(sign, cast);
+        }
+        renderer.cast(sign, level, cast.lights());
+    }
+
+    /** Lets a sign's lights go, where it cast any: gone from its level, dark, blank or in another level. */
+    public static void gone(SignBlockEntity sign) {
+        if (CAST.remove(sign) != null) {
+            renderer.gone(sign);
+        }
+    }
+
+    /** A design's lights as fitted, as a sign anchored at a place, facing a way, casts them in the world. */
+    static List<Placed> placed(BlockPos anchor, Direction facing, List<Segment> fitted) {
+        double axis = TubeMesh.AXIS / Limits.PIXELS;
+        return fitted.stream().map(segment -> placed(anchor, facing, segment, axis)).toList();
+    }
+
+    private static Placed placed(BlockPos anchor, Direction facing, Segment segment, double axis) {
+        Vec3 one = SignSpace.inWorld(anchor, facing, segment.x1() / Limits.PIXELS, segment.y1() / Limits.PIXELS,
+            axis);
+        Vec3 other = SignSpace.inWorld(anchor, facing, segment.x2() / Limits.PIXELS, segment.y2() / Limits.PIXELS,
+            axis);
+        return new Placed(new Key(segment.color(), segment.rank()), one.x, one.y, one.z, other.x, other.y, other.z,
+            facing.getStepX(), facing.getStepZ(), segment.color(), Signs.LIGHT);
+    }
+}

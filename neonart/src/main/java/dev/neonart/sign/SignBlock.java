@@ -1,6 +1,7 @@
 package dev.neonart.sign;
 
 import dev.neonart.design.rules.Design;
+import dev.neonart.light.SignLights;
 import dev.neonart.sign.rules.SignCells;
 import dev.neonart.sign.rules.SignCells.Cell;
 import dev.neonart.sign.rules.SignCells.Side;
@@ -19,6 +20,8 @@ import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -116,6 +119,20 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return isAnchor(state) ? Signs.blockEntityType().create(pos, state) : null;
+    }
+
+    /**
+     * On a client with a light renderer installed, the anchor's block entity ticks to cast the sign's light
+     * ({@link SignLights}); nowhere else does a sign tick.
+     */
+    @Nullable
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state,
+        BlockEntityType<T> type) {
+        if (!level.isClientSide() || type != Signs.blockEntityType() || !SignLights.casts()) {
+            return null;
+        }
+        return (tickLevel, pos, tickState, sign) -> SignLights.tick((SignBlockEntity) sign);
     }
 
     /** Hung where a solid face of the block behind it, its wall, looks out the way it faces. */
