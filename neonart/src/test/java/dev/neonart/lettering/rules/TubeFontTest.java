@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 /**
  * The Tube style: every character listed has a glyph of at most 4 strokes on the 4 by 6 grid in half steps, as wide as
  * its rightmost key point; lowercase is set as the capitals and "<3" as the heart; a character not in the style is left
- * out of a line, and a line holding one may not be typed.
+ * out of a line, and a line holding one, or a "<" beginning no heart, may not be typed.
  */
 class TubeFontTest {
     private static final String LISTED = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789&!?.,'\"-+#@$%:/()*♥";
@@ -51,6 +51,8 @@ class TubeFontTest {
         assertEquals(Optional.empty(), TubeFont.glyph('é'));
         assertEquals(TubeFont.glyphs("CAFE"), TubeFont.glyphs("CAFÉE"), "the accented E left out");
         assertTrue(TubeFont.typable("Joe's <3 & co."));
+        assertTrue(TubeFont.typable("I <"), "a heart being typed");
+        assertFalse(TubeFont.typable("A<B"), "a < beginning no heart");
         assertFalse(TubeFont.typable("café"));
         assertFalse(TubeFont.typable("a_b"));
     }
