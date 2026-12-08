@@ -10,7 +10,9 @@
 // naming checks plays only those. With no dev client of the node running, one is started (./gradlew
 // :neonart:<node>:runClient with Blockpilot's release, or with the jar --blockpilot-jar names, to try one built
 // locally), with the mods --mods names beside Neon Art, from Modrinth (Sodium and Iris for a look under shaders, say)
-// or as jars built locally (Luminel's for the node, say), and closed again at the end, unless --keep. The checks play
+// or as jars built locally (Luminel's for the node, say, {node} in a jar's path standing for the node's name, so one
+// --mods serves --nodes all), and closed again at the end, unless --keep. A check that needs a mod plays only where
+// --mods brings it, and one that reads what is drawn without a mod only where it does not. The checks play
 // in a fresh flat world, made for them and deleted again once every check held; a failed run leaves it to be looked at.
 // The exit code is 0 when every check held, 1 when one failed, and 2 when a game could not be started or reached.
 import { spawn, spawnSync } from "node:child_process";
@@ -215,6 +217,24 @@ const FRAMED_STAR = {
   width: 3, height: 2, backing: "board", tubes: [
     { points: [[2, 2], [46, 2], [46, 30], [2, 30]], closed: true, color: 0xFFD8A8 },
     { points: star(24, 16, 12, 5), closed: true, color: 0xFFE14D },
+  ],
+};
+
+// A pink heart and a blue arrow, two blocks square each on a board, to light a wall in two colors.
+const PINK = 0xFF2D95;
+const BLUE = 0x2D6BFF;
+// How far a white surface lit by a sign must lean to its color, 0-255 over the mean of the other channels.
+const LIT_LEANS = 30;
+const PINK_HEART = {
+  width: 2, height: 2, backing: "board", tubes: [
+    { points: [[16, 5], [5, 17, false], [10, 27, false], [16, 23], [22, 27, false], [27, 17, false]], closed: true,
+      color: PINK },
+  ],
+};
+const BLUE_ARROW = {
+  width: 2, height: 2, backing: "board", tubes: [
+    { points: [[4, 16], [26, 16]], closed: false, color: BLUE },
+    { points: [[18, 8], [27, 16], [18, 24]], closed: false, color: BLUE },
   ],
 };
 
@@ -441,6 +461,52 @@ function seenInNether(node, x, row) {
   return seen;
 }
 
+/**
+ * A two-block-square design hung by a creative player on the wall block at x y row, clicked from three blocks south:
+ * its anchor in front of that block, its cells running east and up.
+ */
+function hangSquare(node, design, x, y, row) {
+  // Clearing an empty inventory clears nothing, which the game answers as a failure.
+  send(node, "?server clear @p");
+  must(node, `server give @p ${signOf(design)} 1; wait 5t; select 0; `
+    + `server tp @p ${x + 0.5} ${y - 1} ${row + 3.5} 180 0; wait 5t; use ${x},${y},${row}; wait 5t`);
+}
+
+/** How much a region's color leans to one channel over the mean of the other two, 0-255. */
+const leans = (region, channel) => region[channel] - (["r", "g", "b"].filter((other) => other !== channel)
+  .reduce((sum, other) => sum + region[other], 0) / 2);
+
+// With Luminel, a pink heart and a blue arrow hung five blocks apart on a white concrete wall at midnight light it in
+// their own colors: the wall a block left of the heart reads pink and a block right of the arrow blue, as the sign's
+// own warm game light, which the signs' light stands in for, never would; so does the floor in front of each. Each
+// sign's halo gives way to its light, which shows whole. Screenshotted from the front and along the wall.
+function checkSignLit(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 72;
+  must(node, `server fill ${x - 9} ${y} ${row} ${x + 9} ${y + 4} ${row} minecraft:white_concrete; `
+    + `server fill ${x - 9} ${y - 1} ${row + 1} ${x + 9} ${y - 1} ${row + 8} minecraft:white_concrete; `
+    + "server time set midnight; server weather clear");
+  hangSquare(node, PINK_HEART, x - 4, y + 1, row);
+  hangSquare(node, BLUE_ARROW, x + 3, y + 1, row);
+  must(node, `server tp @p ${x + 0.5} ${y} ${row + 10.5} 180 0; `
+    + `camera at ${x + 0.5},${y + 2},${row + 9} look ${x + 0.5},${y + 2},${row + 1}; wait 60t`);
+  screenshot(node, "sign-lit-front");
+  const wall = (across) => `@${across},${y + 2},${row + 1.02}`;
+  const floor = (across) => `@${across},${y + 0.02},${row + 2}`;
+  const seen = must(node, `pixels pinkWall=${wall(x - 4.5)} blueWall=${wall(x + 5.5)} pinkFloor=${floor(x - 3)} `
+    + `blueFloor=${floor(x + 4)} r=0.15`);
+  must(node, `camera at ${x + 8.5},${y + 1.5},${row + 4} look ${x - 2},${y + 1},${row + 1}; wait 20t`);
+  screenshot(node, "sign-lit-along");
+  must(node, "camera reset; server time set noon");
+  const rgb = ({ r, g, b }) => `${Math.round(r)},${Math.round(g)},${Math.round(b)}`;
+  const pink = leans(seen.pinkWall, "r") >= LIT_LEANS && leans(seen.pinkFloor, "r") >= LIT_LEANS;
+  const blue = leans(seen.blueWall, "b") >= LIT_LEANS && leans(seen.blueFloor, "b") >= LIT_LEANS;
+  expect(pink && blue,
+    "with Luminel, a pink and a blue sign light the white wall and floor beside them pink and blue",
+    `wall ${rgb(seen.pinkWall)} by the heart and ${rgb(seen.blueWall)} by the arrow, floor ${rgb(seen.pinkFloor)} `
+      + `and ${rgb(seen.blueFloor)}`);
+}
+
 /** The creative inventory's tab with a label, paging on to find it; null where no page has it. */
 function creativeTab(node, label) {
   for (let page = 0; page < 8; page++) {
@@ -495,7 +561,10 @@ const CHECKS = {
   "sign-heard": { run: checkSignHeard, about: "a sculk sensor hears a sign hung" },
   "sign-refused": { run: checkSignRefused, about: "a sign without a wall or room is refused, saying why" },
   "sign-taken-down": { run: checkSignTakenDown, about: "breaking a sign's block takes it down, dropping one" },
-  "sign-drawn": { run: checkSignDrawn, about: "a sign's tubes are drawn, bright at midnight and at noon" },
+  "sign-drawn": { run: checkSignDrawn, without: "luminel",
+    about: "a sign's tubes are drawn, bright at midnight and at noon" },
+  "sign-lit": { run: checkSignLit, needs: "luminel",
+    about: "with Luminel, signs light a white wall in their own colors" },
   "sign-picked": { run: checkSignPicked, about: "picking a sign in creative gives its design" },
   "sign-tab": { run: checkSignTab, about: "the creative tab lists the blank sign and the examples" },
   "sign-crafted": { run: checkSignCrafted, about: "a survival player crafts a sign from the recipe book" },
@@ -510,7 +579,7 @@ function playNode(node, chosen, clientProperties, keep) {
   let reached = true;
   const failedBefore = failures.length;
   try {
-    started = reachGame(node, clientProperties);
+    started = reachGame(node, clientProperties.map((property) => property.replaceAll("{node}", node)));
     const start = freshWorld(node);
     chosen.forEach((name) => runCheck(name, node, start));
     leaveWorld(node, failures.length === failedBefore);
@@ -528,6 +597,26 @@ function playNode(node, chosen, clientProperties, keep) {
     closeGame(node);
   }
   return reached;
+}
+
+/**
+ * The ids of the mods --mods brings: a Modrinth project's, before its version; a jar's, its name up to the first dash
+ * (luminel-1.1.0+1.21.1-neoforge.jar brings luminel).
+ */
+function broughtMods(mods) {
+  return (mods ?? "").split(",").filter(Boolean)
+    .map((mod) => (mod.endsWith(".jar") ? basename(mod).split("-")[0] : mod.split(":")[0]).toLowerCase());
+}
+
+/** Why a check does not play beside the mods brought, or nothing where it does. */
+function whyNot({ needs, without }, brought) {
+  if (needs && !brought.includes(needs)) {
+    return `it needs ${needs}, which --mods does not bring`;
+  }
+  if (without && brought.includes(without)) {
+    return `it reads what is drawn without ${without}, which --mods brings`;
+  }
+  return null;
 }
 
 function main() {
@@ -560,7 +649,14 @@ function main() {
     return 2;
   }
   const wanted = (name) => (named.length ? named.includes(name) : !args.includes("--smoke") || CHECKS[name].smoke);
-  const chosen = Object.keys(CHECKS).filter(wanted);
+  const brought = broughtMods(valueOf("--mods"));
+  const chosen = Object.keys(CHECKS).filter(wanted).filter((name) => {
+    const why = whyNot(CHECKS[name], brought);
+    if (why) {
+      console.log(`skipping ${name}: ${why}`);
+    }
+    return !why;
+  });
   const clientProperties = [blockpilotJar ? `-Pneonart.blockpilotJar=${blockpilotJar}`
     : `-Pneonart.blockpilot=${BLOCKPILOT_VERSION}`];
   // A jar is named by its whole path, as Gradle would read a relative one from the node's folder.
