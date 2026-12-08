@@ -156,7 +156,7 @@ public final class SignLights {
      * for an empty stretch), and as fitted in its own space, the empty stretches left out; whether every light is of
      * steady tubes, so it is cast lit whole each tick.
      */
-    private record Cast(Building<DetailLevels> fitting, BlockPos anchor, Direction facing,
+    record Cast(@Nullable Building<DetailLevels> fitting, BlockPos anchor, Direction facing,
         @Nullable DetailLevels levels, List<List<Placed>> placed, List<List<Segment>> fitted, boolean steady) {
         // The light of a stretch of so many, as bright as its stretch is for the tick the frames draw; none for an
         // empty stretch.
@@ -381,8 +381,8 @@ public final class SignLights {
             facing.getStepZ(), segment.color(), Signs.LIGHT, segment.share(), 1, !Effects.snaps(effect));
     }
 
-    // A sign's lights at every detail of its levels, placed from its anchor facing its way; none before they land.
-    private static Cast cast(Building<DetailLevels> fitting, BlockPos anchor, Direction facing,
+    /** A sign's lights at every detail of its levels, placed from its anchor facing its way; none before they land. */
+    static Cast cast(@Nullable Building<DetailLevels> fitting, BlockPos anchor, Direction facing,
         @Nullable DetailLevels levels) {
         List<List<Placed>> placed = new ArrayList<>();
         List<List<Segment>> fitted = new ArrayList<>();

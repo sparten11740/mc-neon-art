@@ -10,11 +10,14 @@ import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.light.SignLights.Placed;
+import dev.neonart.light.rules.DetailLevels;
 import dev.neonart.light.rules.LightFit;
 import dev.neonart.light.rules.LightFit.Segment;
+import dev.neonart.light.rules.SignDetail;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.sign.Signs;
 import dev.neonart.tube.rules.TubeMesh;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -97,6 +100,40 @@ class SignLightsTest {
             holds.add(SignLights.firstHold(ANCHOR.relative(along, spacing * sign)));
         }
         return holds;
+    }
+
+    /**
+     * A sign of five lights casts them at every detail in stretch order, its empty stretches left out, each paired by
+     * its place with the light it was fitted as, as its halos pair them.
+     */
+    @Test
+    void eachLightCastPairsWithItsFitByPlace() {
+        List<Tube> tubes = new ArrayList<>();
+        int[] colors = {0xFF2D95, 0x2D6BFF, 0x2DFF6A, 0xFFE6C4, 0xB02DFF};
+        for (int tube = 0; tube < colors.length; tube++) {
+            tubes.add(Tube.open(colors[tube], List.of(Point.sharp(4 + 18 * tube, 8), Point.sharp(14 + 18 * tube, 8))));
+        }
+        SignLights.Cast cast = SignLights.cast(null, ANCHOR, Direction.SOUTH, DetailLevels.of(Design.blank(6, 1)
+            .withTubes(tubes)));
+        assertEquals(5, cast(cast, SignDetail.MOST).size(), "three of eight stretches empty");
+        for (int stretches = SignDetail.MOST; stretches >= 1; stretches /= 2) {
+            List<Segment> fitted = cast.fittedAt(stretches);
+            List<Placed> placed = fitted.stream().map(light -> SignLights.placed(ANCHOR, Direction.SOUTH, light))
+                .toList();
+            assertEquals(placed, cast(cast, stretches), stretches + " stretches");
+        }
+    }
+
+    // The lights a cast gives at so many stretches, stretch by stretch, the empty ones left out.
+    private static List<Placed> cast(SignLights.Cast cast, int stretches) {
+        List<Placed> lights = new ArrayList<>();
+        for (int stretch = 0; stretch < stretches; stretch++) {
+            Placed light = cast.at(stretches, stretch, 0);
+            if (light != null) {
+                lights.add(light);
+            }
+        }
+        return lights;
     }
 
     /** Facing any way, a sign's light lies where SignSpace puts its tube and faces the way the sign does. */
