@@ -20,8 +20,11 @@ import dev.neonart.design.rules.Tube;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
@@ -76,17 +79,20 @@ class DesignCodecsTest {
 
     /**
      * The largest design: 8 by 3 blocks, 64 closed tubes of 16 points making 1,024, every point far out on the grid,
-     * and every field that can be left out as its default set otherwise.
+     * and every field that can be left out as its default set otherwise, each tube's effect the one with the longest
+     * name, as names are saved in full.
      */
     private static Design largest() {
         List<Tube> tubes = new ArrayList<>();
         int perTube = Limits.MAX_POINTS / Limits.MAX_TUBES;
+        Effect longest = Arrays.stream(Effect.values()).max(Comparator.comparingInt(effect -> effect.name().length()))
+            .orElseThrow();
         for (int tube = 0; tube < Limits.MAX_TUBES; tube++) {
             List<Point> points = new ArrayList<>();
             for (int i = 0; i < perTube; i++) {
                 points.add(Point.sharp(127 - i % 2, 47 - i / 2));
             }
-            tubes.add(new Tube(points, true, 0xFFFFFF - tube, Thickness.BOLD, Effect.STEADY));
+            tubes.add(new Tube(points, true, 0xFFFFFF - tube, Thickness.BOLD, longest));
         }
         return Design.blank(8, 3).withBacking(Backing.BOARD).withTubes(tubes);
     }
@@ -130,6 +136,21 @@ class DesignCodecsTest {
         assertFalse(tube(json, 0).has("effect"), "steady, the default, is left out");
         assertFalse(tube(json, 1).has("thickness"), "regular is left out");
         assertFalse(tube(json, 1).has("closed"), "open is left out");
+    }
+
+    @Test
+    void everyEffectIsSavedByItsNameAndLoadsAsItself() {
+        for (Effect effect : Effect.values()) {
+            Tube tube = HEART_AND_LINE.tubes().get(0).withEffect(effect);
+            Design design = HEART_AND_LINE.withTubes(List.of(tube));
+            JsonObject json = saved(design);
+            String name = effect == Effect.STEADY ? null : effect.name().toLowerCase(Locale.ROOT);
+            assertEquals(name, tube(json, 0).has("effect") ? tube(json, 0).get("effect").getAsString() : null);
+            assertEquals(design, DesignCodecs.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+            assertTrue(arrives(json), effect + " over the network");
+        }
+        Design writing = HEART_AND_LINE.withTubes(List.of(HEART_AND_LINE.tubes().get(0).withEffect(Effect.WRITE_ON)));
+        assertEquals("write_on", tube(saved(writing), 0).get("effect").getAsString(), "as saved, whatever the enum");
     }
 
     @Test
