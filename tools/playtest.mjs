@@ -748,8 +748,9 @@ function gridFits(report) {
 // The designer's other tools, played. A blank sign used on a wall opens it too; the size picker makes the design 4 × 2;
 // a tube drawn, a second, and a third begun and dropped with Escape. Editing: a point of the first dragged, then
 // double-clicked smooth, the tube made bold and colored by its hex, the board turned on, the second tube selected and
-// deleted, Clear, and Undo bringing the first back. Done saves it as edited and the screen lets its texture go. At GUI
-// scales 1 to 4 the grid fits the screen beside its columns. Screenshotted while editing, and at GUI scale 4.
+// deleted, Clear, and Undo bringing the first back. Done saves it as edited, nothing reaching the sign before, and the
+// screen lets its texture go; Cancel, and Escape, leave the sign as it was. At GUI scales 1 to 4 the grid fits the
+// screen beside its columns. Screenshotted while editing, and at GUI scale 4.
 function checkDesignerEdit(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 64;
@@ -809,15 +810,32 @@ function checkDesignerEdit(node) {
       + `bent ${bent.shape}; ${typed.thickness} in ${typed.color}; tube ${second.selected} selected, its color `
       + `${second.color} in the hex field as ${second.hex}, `
       + `${deleted.tubes} left deleted, ${cleared.tubes} cleared, ${restored.tubes} undone, ${restored.backing}`);
+  const before = held(node);
   clickButtons(node, "Done");
   must(node, "wait 10t");
   const saved = held(node);
   const closed = designer(node);
-  expect(saved.size === "4x2" && saved.tubes === 1 && saved.colors === "#00FF88" && saved.backing === "board"
-    && closed.open === false && closed.textures === 0,
-  "Done saves the design as edited, and the designer lets its texture go",
-  `the sign carries ${saved.size} with ${saved.tubes} tube in ${saved.colors} on ${saved.backing}; `
-      + `${closed.textures} textures left`);
+  expect(before.sign === true && before.size === "blank" && saved.size === "4x2" && saved.tubes === 1
+    && saved.colors === "#00FF88" && saved.backing === "board" && closed.open === false && closed.textures === 0,
+  "nothing reaches the sign before Done, which saves the design as edited; the designer lets its texture go",
+  `before Done the sign was ${before.size}; after, it carries ${saved.size} with ${saved.tubes} tube in `
+      + `${saved.colors} on ${saved.backing}; ${closed.textures} textures left`);
+  openDesigner(node, x, y, row);
+  clickButtons(node, "Draw");
+  clickPixels(node, [[8, 24], [24, 24]]);
+  must(node, "key press enter; wait 3t");
+  const drawnMore = designer(node);
+  clickButtons(node, "Cancel");
+  must(node, "wait 10t");
+  const cancelled = held(node);
+  openDesigner(node, x, y, row);
+  clickButtons(node, "Clear");
+  must(node, "key press escape; wait 10t");
+  const escaped = held(node);
+  const shut = designer(node);
+  expect(drawnMore.tubes === 2 && cancelled.tubes === 1 && escaped.tubes === 1 && shut.open === false,
+    "Cancel, and Escape with no tube being drawn, close the designer and leave the sign as it was",
+    `${drawnMore.tubes} tubes drawn, ${cancelled.tubes} kept on Cancel; cleared, ${escaped.tubes} kept on Escape`);
   const scales = [];
   for (const scale of [1, 2, 3, 4]) {
     must(node, `option guiScale ${scale}; wait 5t`);
