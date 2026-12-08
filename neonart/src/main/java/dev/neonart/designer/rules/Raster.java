@@ -1,0 +1,268 @@
+package dev.neonart.designer.rules;
+
+import dev.neonart.design.rules.Backing;
+import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Tube;
+import dev.neonart.tube.rules.TubeLook;
+import dev.neonart.tube.rules.TubePath;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The designer's picture of a design, painted in plain Java so every version shows the same: {@link #SCALE} texels to
+ * each of the grid's pixels, as ARGB, row by row from the top, the wall or the board behind, and each tube as it looks
+ * lit: its glow fading out over what is behind, its glass, its bright core. Painted again only where tubes changed:
+ * within the boxes of those taken away and of those put in, every tube that reaches into them painted again there, in
+ * order; a design of another size or backing is painted whole.
+ */
+public final class Raster {
+    /** The texels to each of the grid's pixels, across and up. */
+    public static final int SCALE = 4;
+    /** What stands behind the tubes where the design has no board: a dim wall. */
+    static final int WALL = 0xFF2B2B31;
+    // How closely a tube's curve is followed, in pixels: finer than a texel.
+    private static final double TRACED = 0.1;
+
+    private Design design;
+    private int width;
+    private int height;
+    private int[] pixels;
+
+    private Raster(Design design) {
+        paintWhole(design);
+    }
+
+    /** A design's picture, painted whole. */
+    public static Raster of(Design design) {
+        return new Raster(design);
+    }
+
+    /** The picture's width in texels. */
+    public int width() {
+        return width;
+    }
+
+    /** The picture's height in texels. */
+    public int height() {
+        return height;
+    }
+
+    /** The picture's texels, as ARGB, row by row from the top: the raster's own, read only. */
+    public int[] pixels() {
+        return pixels;
+    }
+
+    /**
+     * Paints another design: only within the boxes of the tubes it changed where it keeps the size and backing, whole
+     * otherwise. How many texels it wrote.
+     */
+    public int paint(Design next) {
+        if (next.width() != design.width() || next.height() != design.height() || next.backing() != design.backing()) {
+            paintWhole(next);
+            return width * height;
+        }
+        List<int[]> boxes = new ArrayList<>();
+        changed(design.tubes(), next.tubes()).forEach(tube -> boxes.add(boxOf(tube)));
+        changed(next.tubes(), design.tubes()).forEach(tube -> boxes.add(boxOf(tube)));
+        design = next;
+        return paintWithin(boxes);
+    }
+
+    private void paintWhole(Design next) {
+        design = next;
+        width = next.pixelsAcross() * SCALE;
+        height = next.pixelsUp() * SCALE;
+        pixels = new int[width * height];
+        paintWithin(List.of(new int[] {0, 0, width, height}));
+    }
+
+    // The tubes of one list not in the other, counted, so a tube drawn twice and taken away once is one.
+    private static List<Tube> changed(List<Tube> from, List<Tube> to) {
+        Map<Tube, Integer> left = new HashMap<>();
+        to.forEach(tube -> left.merge(tube, 1, Integer::sum));
+        List<Tube> gone = new ArrayList<>();
+        for (Tube tube : from) {
+            int kept = left.getOrDefault(tube, 0);
+            left.put(tube, kept - 1);
+            if (kept <= 0) {
+                gone.add(tube);
+            }
+        }
+        return gone;
+    }
+
+    // Paints again every texel within the boxes, as x0, y0, x1, y1 in texels, x1 and y1 past the box; how many.
+    private int paintWithin(List<int[]> boxes) {
+        boolean[] dirty = new boolean[width * height];
+        int[] bounds = {width, height, 0, 0};
+        int written = 0;
+        int behind = design.backing() == Backing.BOARD ? TubeLook.BOARD_COLOR : WALL;
+        for (int[] box : boxes) {
+            written += mark(box, dirty, bounds, behind);
+        }
+        for (Tube tube : design.tubes()) {
+            int[] box = within(boxOf(tube), bounds);
+            if (box[0] < box[2] && box[1] < box[3]) {
+                paintTube(tube, box, dirty);
+            }
+        }
+        return written;
+    }
+
+    // Marks a box's texels to paint, set to what stands behind, and grows the bounds round it; how many it marked.
+    private int mark(int[] box, boolean[] dirty, int[] bounds, int behind) {
+        int[] held = within(box, new int[] {0, 0, width, height});
+        int marked = 0;
+        for (int y = held[1]; y < held[3]; y++) {
+            for (int x = held[0]; x < held[2]; x++) {
+                marked += dirty[y * width + x] ? 0 : 1;
+                dirty[y * width + x] = true;
+                pixels[y * width + x] = behind;
+            }
+        }
+        bounds[0] = Math.min(bounds[0], held[0]);
+        bounds[1] = Math.min(bounds[1], held[1]);
+        bounds[2] = Math.max(bounds[2], held[2]);
+        bounds[3] = Math.max(bounds[3], held[3]);
+        return marked;
+    }
+
+    private static int[] within(int[] box, int[] bounds) {
+        return new int[] {Math.max(box[0], bounds[0]), Math.max(box[1], bounds[1]), Math.min(box[2], bounds[2]),
+            Math.min(box[3], bounds[3])};
+    }
+
+    // The texels a tube paints, as x0, y0, x1, y1: round its curve, as far as its glow reaches, held to the picture.
+    private int[] boxOf(Tube tube) {
+        float[] path = TubePath.sample(tube, TRACED);
+        double reach = reach(tube);
+        double least = Double.MAX_VALUE;
+        double most = -Double.MAX_VALUE;
+        double lowest = Double.MAX_VALUE;
+        double highest = -Double.MAX_VALUE;
+        for (int i = 0; i < path.length; i += 2) {
+            least = Math.min(least, path[i]);
+            most = Math.max(most, path[i]);
+            lowest = Math.min(lowest, path[i + 1]);
+            highest = Math.max(highest, path[i + 1]);
+        }
+        int up = design.pixelsUp();
+        return within(new int[] {(int) Math.floor((least - reach) * SCALE) - 1,
+            (int) Math.floor((up - highest - reach) * SCALE) - 1, (int) Math.ceil((most + reach) * SCALE) + 1,
+            (int) Math.ceil((up - lowest + reach) * SCALE) + 1}, new int[] {0, 0, width, height});
+    }
+
+    private static double reach(Tube tube) {
+        return tube.thickness().pixels() / 2 + TubeLook.GLOW;
+    }
+
+    // Paints a tube over the marked texels within a box, from each texel's distance to its curve, those within its
+    // reach.
+    private void paintTube(Tube tube, int[] box, boolean[] dirty) {
+        int across = box[2] - box[0];
+        float[] distance = new float[across * (box[3] - box[1])];
+        Arrays.fill(distance, Float.MAX_VALUE);
+        float[] path = TubePath.sample(tube, TRACED);
+        int samples = path.length / 2;
+        int pieces = tube.closed() ? samples : samples - 1;
+        double reach = reach(tube);
+        for (int i = 0; i < pieces; i++) {
+            int j = (i + 1) % samples;
+            nearer(path[2 * i], path[2 * i + 1], path[2 * j], path[2 * j + 1], reach, box, distance);
+        }
+        int rgb = tube.color() & 0xFFFFFF;
+        int core = TubeLook.core(rgb);
+        float glass = tube.thickness().pixels() / 2;
+        for (int i = 0; i < distance.length; i++) {
+            int at = (box[1] + i / across) * width + box[0] + i % across;
+            pixels[at] = dirty[at] && distance[i] < reach * reach
+                ? lit(pixels[at], rgb, core, glass, Math.sqrt(distance[i])) : pixels[at];
+        }
+    }
+
+    /**
+     * A texel's color with a tube painted over it, at a distance from the tube's curve, in the order the world draws
+     * it: its glow over what is behind, whole under the glass and fading out to its reach; its core; its glass over
+     * the core. Each edge is softened across a texel.
+     */
+    static int lit(int behind, int rgb, int core, float glass, double distance) {
+        double glowing = distance <= glass ? 1 : Math.max(0, 1 - (distance - glass) / TubeLook.GLOW);
+        int out = over(behind, rgb, TubeLook.GLOW_ALPHA / 255.0 * glowing);
+        if (distance >= glass + 0.5 / SCALE) {
+            return out;
+        }
+        out = over(out, core, covered(glass * TubeLook.CORE, distance));
+        return over(out, rgb, TubeLook.GLASS_ALPHA / 255.0 * covered(glass, distance));
+    }
+
+    // How much of a texel a disc's edge covers, at a distance from its middle, softened across a texel.
+    private static double covered(double radius, double distance) {
+        return Math.max(0, Math.min(1, (radius - distance) * SCALE + 0.5));
+    }
+
+    // A color laid over an opaque one, as RGB, as opaque as a share.
+    private static int over(int behind, int rgb, double share) {
+        if (share <= 0) {
+            return behind;
+        }
+        int r = mix(behind >> 16 & 0xFF, rgb >> 16 & 0xFF, share);
+        int g = mix(behind >> 8 & 0xFF, rgb >> 8 & 0xFF, share);
+        int b = mix(behind & 0xFF, rgb & 0xFF, share);
+        return 0xFF000000 | r << 16 | g << 8 | b;
+    }
+
+    private static int mix(int from, int to, double share) {
+        return (int) (from + (to - from) * share + 0.5);
+    }
+
+    // Lowers each texel's squared distance within a box to that to a piece of the curve, row by row, only across the
+    // texels of each row within reach of the piece: those beside the part of it within reach of the row.
+    private void nearer(double ax, double ay, double bx, double by, double reach, int[] box, float[] distance) {
+        int up = design.pixelsUp();
+        int y0 = Math.max(box[1], (int) Math.floor((up - Math.max(ay, by) - reach) * SCALE));
+        int y1 = Math.min(box[3], (int) Math.ceil((up - Math.min(ay, by) + reach) * SCALE));
+        for (int y = y0; y < y1; y++) {
+            double gy = up - (y + 0.5) / SCALE;
+            double[] span = within(ay, by, gy, reach);
+            if (span == null) {
+                continue;
+            }
+            double from = ax + (bx - ax) * span[0];
+            double to = ax + (bx - ax) * span[1];
+            int x0 = Math.max(box[0], (int) Math.floor((Math.min(from, to) - reach) * SCALE));
+            int x1 = Math.min(box[2], (int) Math.ceil((Math.max(from, to) + reach) * SCALE));
+            int row = (y - box[1]) * (box[2] - box[0]) - box[0];
+            for (int x = x0; x < x1; x++) {
+                distance[row + x] = Math.min(distance[row + x], squared((x + 0.5) / SCALE, gy, ax, ay, bx, by));
+            }
+        }
+    }
+
+    // The part of a piece, as a share along it from its start to its end, within a reach of a row's height; null for
+    // none.
+    private static double[] within(double ay, double by, double gy, double reach) {
+        double dy = by - ay;
+        if (dy == 0) {
+            return Math.abs(ay - gy) <= reach ? new double[] {0, 1} : null;
+        }
+        double one = (gy - reach - ay) / dy;
+        double other = (gy + reach - ay) / dy;
+        double from = Math.max(0, Math.min(one, other));
+        double to = Math.min(1, Math.max(one, other));
+        return from <= to ? new double[] {from, to} : null;
+    }
+
+    // How far a place lies from a piece, squared.
+    private static float squared(double x, double y, double ax, double ay, double bx, double by) {
+        double dx = bx - ax;
+        double dy = by - ay;
+        double length = dx * dx + dy * dy;
+        double t = length == 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / length));
+        double ox = x - ax - t * dx;
+        double oy = y - ay - t * dy;
+        return (float) (ox * ox + oy * oy);
+    }
+}
