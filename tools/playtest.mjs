@@ -598,7 +598,7 @@ function checkSignEdge(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 40;
   must(node, `server fill ${x - 3} ${y} ${row} ${x + 3} ${y + 4} ${row} minecraft:white_concrete; `
-    + "server time set midnight; server weather clear");
+    + "server time set midnight; server weather clear; wait 20t");
   const before = standIns(node);
   hangSquare(node, PINK_EDGE, x, y + 1, row);
   must(node, `server tp @p ${x + 0.5} ${y} ${row + 6.5} 180 0; camera at ${x + 0.5},${y + 2},${row + 5} `
@@ -615,7 +615,6 @@ function checkSignEdge(node) {
   hangSquare(node, PINK_BOTTOM, x + 2, y + 2, row);
   must(node, `server tp @p ${x + 0.5} ${y} ${row + 6.5} 180 0; wait 60t`);
   const bottom = standIns(node);
-  must(node, "server time set noon");
   expect(bottom.lights - lantern.lights === 1 && bottom.blocks - lantern.blocks === 1,
     "with Luminel, a tube along a sign's outer edge stands in for no block beyond it",
     `Luminel's stand-ins ${lantern.text || "unread"} before the sign over the sea lantern was hung, `
