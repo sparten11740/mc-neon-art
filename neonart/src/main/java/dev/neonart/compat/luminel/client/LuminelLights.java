@@ -4,6 +4,7 @@ import dev.luminel.api.Light;
 import dev.luminel.api.LightGroup;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightState;
+import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitDrawing;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LitQuads;
@@ -99,10 +100,14 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
         return group != null && group.whyFor(key) == LightState.PAST_CAP;
     }
 
-    /** The most lights Luminel draws a frame, by the player's setting where lower than its backend's. */
+    /**
+     * The most lights Luminel draws a frame, by the player's setting where lower than its backend's; no cap while it
+     * draws none, as before its first frame, where its status says a cap of 0.
+     */
     @Override
     public int maxLights() {
-        return LuminelApi.status().maxLights();
+        LightStatus status = LuminelApi.status();
+        return status.drawing() ? status.maxLights() : Integer.MAX_VALUE;
     }
 
     /**

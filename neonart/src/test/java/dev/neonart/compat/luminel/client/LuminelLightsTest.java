@@ -146,6 +146,8 @@ class LuminelLightsTest {
         assertEquals(256, lights.maxLights());
         luminel.status(LuminelApi.status().maxLights(48));
         assertEquals(48, lights.maxLights());
+        luminel.status(LightStatus.none());
+        assertEquals(Integer.MAX_VALUE, lights.maxLights(), "no cap while Luminel draws none, not one of 0");
     }
 
     @Test
