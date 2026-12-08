@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -195,7 +196,8 @@ public final class DesignerScreen extends Screen {
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
         int selected, String selectedPoints, String color, String hex, String thickness, String backing,
         String picker, String hint, String title, boolean sizeFixed, String holding, String shapes, String said,
-        String hidden, String line, int letters, String lettering, String effect, String effects, long painted) {
+        String hidden, String crowded, String line, int letters, String lettering, String effect, String effects,
+        long painted) {
     }
 
     /** How many of the designer's textures are made and not yet let go: none once every designer has closed. */
@@ -224,7 +226,8 @@ public final class DesignerScreen extends Screen {
                 : picker.left() + "," + picker.top() + "," + picker.cell(), showing.hintReport(),
             showing.titleReport(), showing.sizeFixed, editor.shape().name().toLowerCase(Locale.ROOT),
             showing.shapesShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.cell()).orElse(""),
-            showing.hintSaid, showing.hiddenReport(), editor.line().text(), editor.line().height(),
+            showing.hintSaid, showing.hiddenReport(), showing.crowdedReport(), editor.line().text(),
+            editor.line().height(),
             showing.letteringSaid, editor.effect().name().toLowerCase(Locale.ROOT), editor.design().tubes().stream()
                 .map(tube -> tube.effect().name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(" ")),
             (long) showing.raster.moment()));
@@ -261,12 +264,12 @@ public final class DesignerScreen extends Screen {
     @Override
     protected void init() {
         showing = this;
+        side = sideWidth();
         hintRows = hints().stream().mapToInt(hint -> hintLines(hint).size()).max().orElse(1);
         tools.clear();
         thicknesses.clear();
         covered.clear();
         int top = PAD + BUTTON_HEIGHT + PAD;
-        side = sideWidth();
         sizeButton = addRenderableWidget(button(sizeLabel(), this::togglePicker, PAD, PAD, side));
         sizeButton.active = !sizeFixed;
         int edge = width - PAD - 3 * 44 + GAP;
@@ -336,9 +339,24 @@ public final class DesignerScreen extends Screen {
             Limits.MAX_POINTS) : label("hint.text." + fit.name());
     }
 
-    // A hint's lines, wrapped to the screen's width.
+    // A hint's lines, wrapped to the room between the columns, so it never runs under their buttons.
     private List<FormattedCharSequence> hintLines(Component hint) {
-        return font.split(hint, width - 2 * PAD);
+        int[] between = between();
+        return font.split(hint, between[1] - between[0]);
+    }
+
+    // Where a hint's lines are drawn, each as left, top, right, bottom: centered between the columns, the last just
+    // over Done.
+    private List<int[]> hintBoxes(List<FormattedCharSequence> lines) {
+        int[] between = between();
+        int middle = (between[0] + between[1]) / 2;
+        List<int[]> boxes = new ArrayList<>(lines.size());
+        for (int i = 0; i < lines.size(); i++) {
+            int across = font.width(lines.get(i));
+            int top = height - PAD - BUTTON_HEIGHT - HINT * (lines.size() - i);
+            boxes.add(new int[] {middle - across / 2, top, middle - across / 2 + across, top + font.lineHeight});
+        }
+        return boxes;
     }
 
     // The title's left and right, centered between the size button and Undo, or 0, 0 where it does not fit there: it
@@ -361,6 +379,26 @@ public final class DesignerScreen extends Screen {
     private String hiddenReport() {
         return children().stream().filter(child -> child instanceof AbstractWidget widget && !widget.visible)
             .map(child -> ((AbstractWidget) child).getMessage().getString()).collect(Collectors.joining(","));
+    }
+
+    // The labels of the widgets shown that any hint's lines would be drawn over, for the play tests: none where every
+    // hint keeps clear of the buttons and fields.
+    private String crowdedReport() {
+        Set<String> crowded = new TreeSet<>();
+        for (Component hint : hints()) {
+            for (int[] box : hintBoxes(hintLines(hint))) {
+                crowded.addAll(widgetsUnder(box));
+            }
+        }
+        return String.join(",", crowded);
+    }
+
+    // The labels of the widgets shown that a box, as left, top, right, bottom, lies over.
+    private List<String> widgetsUnder(int[] box) {
+        return children().stream().filter(child -> child instanceof AbstractWidget widget && widget.visible
+            && widget.getX() < box[2] && box[0] < widget.getX() + widget.getWidth() && widget.getY() < box[3]
+            && box[1] < widget.getY() + widget.getHeight())
+            .map(child -> ((AbstractWidget) child).getMessage().getString()).toList();
     }
 
     // The title's span and the room for it, for the play tests.
@@ -410,8 +448,14 @@ public final class DesignerScreen extends Screen {
     // The room between the columns, under the top row and over the hint, as left, top, right, bottom: the grid's, and
     // the shapes panel's over it.
     private int[] room() {
-        return new int[] {PAD + side + PAD, PAD + BUTTON_HEIGHT + PAD, width - PAD - PALETTE - PAD,
+        int[] between = between();
+        return new int[] {between[0], PAD + BUTTON_HEIGHT + PAD, between[1],
             height - PAD - BUTTON_HEIGHT - HINT * hintRows - PAD};
+    }
+
+    // The room across between the columns, as left and right: the grid's and the hint's.
+    private int[] between() {
+        return new int[] {PAD + side + PAD, width - PAD - PALETTE - PAD};
     }
 
     // The shapes panel while it is open: over the grid's room against the palette's column, as large as fits.
@@ -599,9 +643,9 @@ public final class DesignerScreen extends Screen {
             : hint(editor, hoveredShape, hovered, letteringAt);
         hintSaid = hint.getString();
         List<FormattedCharSequence> lines = hintLines(hint);
+        List<int[]> boxes = hintBoxes(lines);
         for (int i = 0; i < lines.size(); i++) {
-            graphics.drawString(font, lines.get(i), width / 2 - font.width(lines.get(i)) / 2,
-                height - PAD - BUTTON_HEIGHT - HINT * (lines.size() - i), HINT_TEXT, false);
+            graphics.drawString(font, lines.get(i), boxes.get(i)[0], boxes.get(i)[1], HINT_TEXT, false);
         }
         int[] titleSpan = titleSpan();
         if (titleSpan[1] > titleSpan[0]) {

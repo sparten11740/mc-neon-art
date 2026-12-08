@@ -66,5 +66,5 @@ placed sign in F17:
   under `/tick freeze`, two edits of a held sign `Edits.APART` server ticks apart both saved) and `designer-edit`
   (the size picker, Escape, dragging and bending a point, bold, a hex color, the board, a swatch after the hex field,
   delete, clear, undo by its shortcut; nothing saved before Done; Cancel and Escape keep the sign, Escape asking
-  first after a change and leaving the line's field; the grid, hint and title fit at GUI scales 1 to 4, its texture
-  let go).
+  first after a change and leaving the line's field; the grid, hint and title fit at GUI scales 1 to 4, every hint
+  clear of the buttons, its texture let go).

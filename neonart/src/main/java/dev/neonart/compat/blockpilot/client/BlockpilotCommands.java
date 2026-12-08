@@ -91,6 +91,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("shapes", "the shapes panel's top left and cell, x,y,cell, while it is open")
             .field("said", "the hint's words as last drawn: the tool's, a swatch's or a shape's under the mouse")
             .field("hidden", "the labels of the widgets hidden, as the size picker hides those it lies over")
+            .field("crowded", "the labels of the widgets shown that any hint's lines would be drawn over")
             .field("line", "the line typed for the text tool")
             .field("letters", "the line's letters' height, in pixels")
             .field("lettering", "where a click would set the line, x,y, and whether it fits there: set, empty, "
@@ -152,6 +153,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("backing", report.backing()).put("picker", report.picker()).put("hint", report.hint())
             .put("title", report.title()).put("fixed", report.sizeFixed()).put("holding", report.holding())
             .put("shapes", report.shapes()).put("said", report.said()).put("hidden", report.hidden())
+            .put("crowded", report.crowded())
             .put("line", report.line()).put("letters", report.letters()).put("lettering", report.lettering())
             .put("effect", report.effect()).put("effects", report.effects()).put("painted", report.painted()));
     }

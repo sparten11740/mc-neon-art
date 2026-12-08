@@ -779,8 +779,8 @@ function gridFits(report) {
 // elsewhere) bringing the first back. Done saves it as edited, nothing reaching the sign before, and the screen lets
 // its texture go; Cancel, and Escape, leave the sign as it was, Escape in the line's field only leaving it, the line
 // dropped, and Escape after Clear asking first, the hint saying so, and closing when pressed again. At GUI scales 1 to
-// 4 the grid fits the screen beside
-// its columns and above the hint, which wraps to the screen, and the title keeps clear of the buttons. Screenshotted
+// 4 the grid fits the screen beside its columns and above the hint, which wraps between the columns, every hint clear
+// of the buttons and fields, and the title keeps clear of the buttons. Screenshotted
 // with the size picker open, while editing, and at GUI scale 4.
 function checkDesignerEdit(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
@@ -893,8 +893,8 @@ function checkDesignerEdit(node) {
     must(node, `option guiScale ${scale}; wait 5t`);
     const shown = openDesigner(node, x, y, row);
     scales.push(`${scale}: ${shown.open ? `${shown.scale} a pixel in ${shown.screen}, hint ${shown.hint}, `
-      + `title ${shown.title}` : "not open"}`
-      + (shown.open && gridFits(shown) ? "" : " (does not fit)"));
+      + `title ${shown.title}${shown.crowded ? `, a hint over ${shown.crowded}` : ""}` : "not open"}`
+      + (shown.open && gridFits(shown) && !shown.crowded ? "" : " (does not fit)"));
     if (scale === 4) {
       screenshot(node, "designer-gui-scale-4");
     }
@@ -904,7 +904,7 @@ function checkDesignerEdit(node) {
   const after = designer(node);
   expect(scales.every((line) => !line.includes("not open") && !line.includes("does not fit")) && after.textures === 0,
     "at GUI scales 1 to 4 the designer fits: grid beside its columns and above the hint, hint and title within the "
-      + "screen, its texture let go each time",
+      + "screen, every hint clear of the buttons and fields, its texture let go each time",
     `${scales.join("; ")}; ${after.textures} textures left`);
 }
 
