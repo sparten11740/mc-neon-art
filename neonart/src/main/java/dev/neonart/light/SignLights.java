@@ -271,6 +271,11 @@ public final class SignLights {
         return renderer.reach(Signs.LIGHT);
     }
 
+    /** What casts the signs' lights now, as told; casting nothing before a light renderer is. */
+    public static Renderer renderer() {
+        return renderer;
+    }
+
     /** Tells the signs where they are seen from, for their detail: as the client starts. */
     public static void seenThrough(View camera) {
         view = camera;
@@ -380,7 +385,7 @@ public final class SignLights {
     }
 
     /** A light as fitted, as a sign anchored at a place, facing a way, casts it in the world, lit whole. */
-    static Placed placed(BlockPos anchor, Direction facing, Segment segment) {
+    public static Placed placed(BlockPos anchor, Direction facing, Segment segment) {
         double axis = TubeMesh.AXIS / Limits.PIXELS;
         Vec3 one = SignSpace.inWorld(anchor, facing, segment.x1() / Limits.PIXELS, segment.y1() / Limits.PIXELS,
             axis);

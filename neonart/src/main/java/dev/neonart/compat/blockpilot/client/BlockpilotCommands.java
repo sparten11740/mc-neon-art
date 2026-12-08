@@ -1,5 +1,6 @@
 package dev.neonart.compat.blockpilot.client;
 
+import dev.blockpilot.api.Action;
 import dev.blockpilot.api.ArgType;
 import dev.blockpilot.api.BlockpilotApi;
 import dev.blockpilot.api.CommandSpec;
@@ -44,13 +45,15 @@ import net.minecraft.world.level.block.state.BlockState;
  * open designer's grid and palette lie and what its editor holds, so a play test can click a design's pixels,
  * {@code neonart:shape} where a shape's cell lies in the open shapes panel, so it can pick one, and
  * {@code neonart:held} what design the sign in hand carries, as the server saved it, and {@code neonart:placed} the
- * design a hung sign holds, as the server sent it. Run on the client thread, as the halos are written and the screen
- * drawn. Entered by {@link dev.neonart.compat.Compat}'s client table where Blockpilot
- * is loaded.
+ * design a hung sign holds, as the server sent it; {@code neonart:lights} lays a hung sign's light another way, for the
+ * light renderer's billboard question ({@link LightTrials}). Run on the client thread, as the halos are written and the
+ * screen drawn. Entered by {@link dev.neonart.compat.Compat}'s client table where Blockpilot is loaded.
  */
 public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     // The placed query's argument: a block of a hung sign.
     private static final String AT = "at";
+    // The lights action's argument: a layout's name, or the sign's own.
+    private static final String LAYOUT = "layout";
     // The shape query's argument: a shape's name.
     private static final String NAME = "name";
     // How far ahead the glow query looks for a sign's next buzz, in ticks: four minutes.
@@ -145,6 +148,35 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("buzzes", "how many buzzes this client has played, of any sign")
             .field("buzzNext", "the next tick the frames draw a buzz of this sign at, within four minutes; -1 "
                 + "for none"));
+        BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.action("lights",
+            (context, args) -> done(lights(args.position(AT), args.word(LAYOUT))))
+            .arg(AT, ArgType.POSITION)
+            .keyword(LAYOUT, "own", "middle", "low", "two", "four", "rows")
+            .help("lays the light of the Neon Sign hung at a block, by any of its cells, another way for a play test, "
+                + "or its own again: one light across the middle, one low, two at 0.6, four at 0.25, or one through "
+                + "each block row")
+            .field("layout", "the layout laid"));
+    }
+
+    // A hung sign's light laid out another way, or its own again.
+    private static Result lights(Position at, String layout) {
+        Minecraft minecraft = Minecraft.getInstance();
+        BlockPos pos = blockAt(at);
+        if (minecraft.level == null || pos == null) {
+            return Result.error("no_world");
+        }
+        BlockState state = minecraft.level.getBlockState(pos);
+        BlockPos anchor = state.getBlock() instanceof SignBlock ? SignBlock.anchorOf(state, pos) : pos;
+        if (!(minecraft.level.getBlockEntity(anchor) instanceof SignBlockEntity sign)) {
+            return Result.error("no_sign");
+        }
+        LightTrials.lay(sign, LightTrials.Layout.named(layout));
+        return Result.ok(new Fields().put("layout", layout));
+    }
+
+    // An action done as it starts, its result that given.
+    private static Action done(Result result) {
+        return () -> result;
     }
 
     private static Result designer() {
