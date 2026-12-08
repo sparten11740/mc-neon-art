@@ -29,8 +29,8 @@ the player walks.
 - [ ] The client's meshes held to a budget: a mesh not drawn for a few seconds is dropped (stamped each frame it is
   drawn, swept once a second), and their bytes held under a cap (about 64 MiB, least recently drawn first, past which
   a sign is drawn from a coarser mesh), with a design's quads held to `min(MOST_QUADS, 1,024 × its blocks)`, so a
-  single block cannot cost what a 6×4 does and no sign costs more than today's 16,384. Today a mesh lives as long as its block entity: a 1×1 of 512 points
-  builds 9,816 quads (0.60 MiB), and a chunk's budget holds about 95 of them.
+  single block cannot cost what a 6×4 does and no sign costs more than today's 16,384. Today a mesh lives as long as
+  its block entity: a 1×1 of 512 points builds 9,816 quads (0.60 MiB), and a chunk's budget holds about 95 of them.
 - [ ] A billboard play test: a 6×4 sign of many parallel tubes and a lettering sign on a wall, screenshotted near and
   far for each layout Luminel asks about (one light on the middle segment, one lower, two at a quarter and three
   quarters at 0.6, four at 0.25; pops at 8, 16 and 32 blocks), judged for stripes on the wall and floor. What it
