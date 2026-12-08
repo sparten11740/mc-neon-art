@@ -15,13 +15,13 @@ the player walks.
 ## Acceptance criteria
 
 - [x] A sign's detail follows the cap rather than distance: 8, 4, 2 or 1 lights, each fitted to an equal stretch of its
-  tubes under a key of its own. Every 10 client ticks, nearest sign first, `whyFor(key) == PAST_CAP` decides, for the
-  lights `inSightFor(key)` says were in sight, a sign with none in sight let be (Luminel 1.0.0-alpha.2): two capped
+  tubes under a key of its own. Every 10 client ticks, nearest sign first, `why(key) == PAST_CAP` decides, for the
+  lights `inSight(key)` says were in sight, a sign with none in sight let be (Luminel 1.0.0-alpha.2): two capped
   checks merge it in one jump (each merged light keeping the key of its part shown most); a quiet hold (40 to 70 ticks,
   jittered) probes it back up by halves, and a probe that loses merges back and doubles the hold, up to 640. Changes 30
   ticks apart, `now` in client ticks. `light/rules/SignDetail` is the controller, which Luminel's panel reviewed.
   `SignLights` runs one for each sign over `DetailLevels`, and it sets the sign's Luminel group.
-- [ ] The halo drawn per key at 1 − `shownFor(key)`, and none at 0, so a far sign drawn whole draws no halo and a
+- [ ] The halo drawn per key at 1 − `shown(key)`, and none at 0, so a far sign drawn whole draws no halo and a
   sign cut to its last light draws one soft rectangle (9 quads).
 - [x] A dense street (30 signs in view) measured with `/luminel owners`: drawn, set aside, and frame time, written in
   the commit; and the tubes' own meshes measured on the same street (quads drawn each frame), with far signs drawn

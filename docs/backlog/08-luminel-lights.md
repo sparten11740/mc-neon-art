@@ -23,13 +23,13 @@ pack Luminel leaves alone, or past Luminel's cap, the sign keeps its own glow (F
   length, a light in several cells taking its smallest share, so no cell is lit more than once over. Cells counted as
   Luminel counts a stand-in's blocks (grown by 1/64, ends drawn in by 2/64): a light along an edge stands in for both.
   Lights kept half a pixel inside the sign's border, so they stand in for no block beyond it.
-- [x] Lights kept by the sign's own keys: one group per sign (`groupFor(sign, level)`), each light by its color and
+- [x] Lights kept by the sign's own keys: one group per sign (`keyedGroupFor(sign, level)`), each light by its color and
   rank, so editing one color's tubes leaves the others' lights steady.
 - [x] Set every client tick from the block entity (a client ticker, only once a light renderer is installed), never
   from the renderer; the group made for the client's level, leased 10 ticks, forgotten when the sign goes; never for
   a contraption's level. The light holds under `/tick freeze`, while the signs stop ticking.
 - [x] The halo drawn over Luminel's light (`drawAfterLights`) into `frame.beforeTranslucents()`, blended, each glow quad
-  at `1 - shownFor` of the light it stands for (`HaloShares`, within a block, same color), whole where it stands for
+  at `1 - shown` of the light it stands for (`HaloShares`, within a block, same color), whole where it stands for
   none and where Luminel does not draw. Only signs drawn that frame, nearest first, each whole or not at all; a sign
   without room draws its glow in the frame's pass for at least 20 frames (`Crowding`).
 - [x] The board drawn in the world's light at each of its cells, the cores alone at full brightness: Luminel relights
