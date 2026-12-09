@@ -142,6 +142,25 @@ class DetailLevelsTest {
             + " runs end to end");
     }
 
+    /**
+     * Every light at every level lies INSIDE the sign's border, as the fit's do: two slashes side by side on a 2 x 1
+     * sign, whose middle reaches past the top and bottom unless held, the stripes, and every example.
+     */
+    @Test
+    void everyLightAtEveryLevelLiesInsideTheBorder() {
+        List<Design> designs = new ArrayList<>(ExampleDesigns.ALL);
+        designs.add(stripes(12));
+        designs.add(Design.blank(2, 1).withTubes(List.of(
+            Tube.open(PINK, List.of(Point.sharp(1, 1), Point.sharp(15, 15))),
+            Tube.open(BLUE, List.of(Point.sharp(17, 1), Point.sharp(31, 15))))));
+        for (Design design : designs) {
+            DetailLevels levels = DetailLevels.of(design);
+            for (int stretches = SignDetail.MOST; stretches >= 1; stretches /= 2) {
+                lights(levels, stretches).forEach(light -> assertInside(design, light));
+            }
+        }
+    }
+
     /** Two tubes at a right angle merge between their farthest ends, across the corner. */
     @Test
     void tubesAtACornerMergeBetweenTheirFarthestEnds() {
@@ -198,6 +217,15 @@ class DetailLevelsTest {
         Design design = Design.blank(2, 2).withTubes(List.of(Tube.open(PINK, List.of(from, to)),
             Tube.open(BLUE, List.of(otherFrom, otherTo))));
         return DetailLevels.of(design).fitted(1, 0);
+    }
+
+    // Fails unless a light lies INSIDE a design's border at both ends, so all along, the sign being convex.
+    private static void assertInside(Design design, Segment light) {
+        double low = LightFit.INSIDE - 1e-4;
+        double across = design.pixelsAcross() - low;
+        double up = design.pixelsUp() - low;
+        assertTrue(Stream.of(light.x1(), light.x2()).allMatch(x -> x >= low && x <= across)
+            && Stream.of(light.y1(), light.y2()).allMatch(y -> y >= low && y <= up), light + " on " + design);
     }
 
     // Each light of so many merged from two lights has its longer part first.

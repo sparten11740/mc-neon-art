@@ -16,13 +16,13 @@ import javax.annotation.Nullable;
  * the design's own fit ({@link LightFit}), as many as it has, and each coarser level pairs the nearest lights of the
  * one before, once for the design, so stretch k of n lights is exactly stretches 2k and 2k + 1 of 2n, as the detail
  * merges and splits them, the longer of a pair first. A pair lying within 30 degrees of parallel, as two tubes side by
- * side or one split in two, merges down its middle, along the pair's mean way, spanning both; any other pair runs
- * between its farthest ends, cutting across what lies between, which nearest pairing keeps short; it keeps the color,
- * effect and rank of its longer part, and its reach and brightness are a part's, never wider. Each level's lights take
- * their shares of the game light of the cells they cross afresh ({@link StandInShares}), so a sign stands in for its
- * own game light as one light of its level does at every detail; a level whose lights leave a lit cell to the game
- * light, as merged lights cutting across a board may, stands in for the sign's every cell instead, its box, each light
- * by length.
+ * side or one split in two, merges down its middle, along the pair's mean way, spanning both, held INSIDE the border as
+ * the fit's lights are; any other pair runs between its farthest ends, cutting across what lies between, which nearest
+ * pairing keeps short; it keeps the color, effect and rank of its longer part, and its reach and brightness are a
+ * part's, never wider. Each level's lights take their shares of the game light of the cells they cross afresh ({@link
+ * StandInShares}), so a sign stands in for its own game light as one light of its level does at every detail; a level
+ * whose lights leave a lit cell to the game light, as merged lights cutting across a board may, stands in for the
+ * sign's every cell instead, its box, each light by length.
  */
 public final class DetailLevels {
     // The cosine of the widest angle two lights may lie apart and still merge down their middle: 30 degrees.
@@ -52,8 +52,9 @@ public final class DetailLevels {
         for (int leaf = 0; leaf < SignDetail.MOST; leaf++) {
             nodes.add(new Node(leaf < fit.size() ? fit.get(leaf) : null, List.of()));
         }
+        Border border = Border.of(design);
         while (nodes.size() > 1) {
-            nodes = paired(nodes);
+            nodes = paired(nodes, border);
         }
         List<List<Segment>> levels = new ArrayList<>();
         List<Boolean> boxed = new ArrayList<>();
@@ -105,7 +106,7 @@ public final class DetailLevels {
 
     // A level's nodes, paired into half as many: only as many pairs of lights merged as the level has too many lights
     // for, nearest first, each other light paired with an empty stretch, and the empty ones with each other.
-    private static List<Node> paired(List<Node> nodes) {
+    private static List<Node> paired(List<Node> nodes, Border border) {
         List<Node> lights = nodes.stream().filter(node -> node.light() != null).toList();
         Deque<Node> empty = new ArrayDeque<>(nodes.stream().filter(node -> node.light() == null).toList());
         boolean[] taken = new boolean[lights.size()];
@@ -114,28 +115,28 @@ public final class DetailLevels {
             int[] nearest = nearest(lights, taken);
             taken[nearest[0]] = true;
             taken[nearest[1]] = true;
-            paired.add(longerFirst(lights.get(nearest[0]), lights.get(nearest[1])));
+            paired.add(longerFirst(lights.get(nearest[0]), lights.get(nearest[1]), border));
         }
         for (int light = 0; light < lights.size(); light++) {
             if (!taken[light]) {
-                paired.add(pair(lights.get(light), empty.pop()));
+                paired.add(pair(lights.get(light), empty.pop(), border));
             }
         }
         while (!empty.isEmpty()) {
-            paired.add(pair(empty.pop(), empty.pop()));
+            paired.add(pair(empty.pop(), empty.pop(), border));
         }
         return paired;
     }
 
     // Two nodes as one, their lights merged.
-    private static Node pair(Node first, Node second) {
-        return new Node(merged(first.light(), second.light()), List.of(first, second));
+    private static Node pair(Node first, Node second, Border border) {
+        return new Node(merged(first.light(), second.light(), border), List.of(first, second));
     }
 
     // Two lights as one, the longer first: the merged light looks as its longer part does, so the detail's splitting
     // it, which leaves its key on the first, keeps the key's look.
-    private static Node longerFirst(Node one, Node other) {
-        return one.light().length() >= other.light().length() ? pair(one, other) : pair(other, one);
+    private static Node longerFirst(Node one, Node other, Border border) {
+        return one.light().length() >= other.light().length() ? pair(one, other, border) : pair(other, one, border);
     }
 
     // The two lights not yet taken lying nearest each other, by their places, first by place.
@@ -169,15 +170,15 @@ public final class DetailLevels {
     }
 
     // Two lights as one, as the longer is otherwise: down the middle of the pair where they lie near parallel, as two
-    // tubes side by side or one split in two, else between their farthest ends; the one there is where the other is
-    // none.
-    private static @Nullable Segment merged(@Nullable Segment one, @Nullable Segment other) {
+    // tubes side by side or one split in two, held to the border, else between their farthest ends; the one there is
+    // where the other is none.
+    private static @Nullable Segment merged(@Nullable Segment one, @Nullable Segment other, Border border) {
         if (one == null || other == null) {
             return one == null ? other : one;
         }
         Segment longer = one.length() >= other.length() ? one : other;
         Segment shorter = longer == one ? other : one;
-        float[] ends = nearParallel(longer, shorter) ? alongMiddle(longer, shorter) : farthestEnds(one, other);
+        float[] ends = nearParallel(longer, shorter) ? alongMiddle(longer, shorter, border) : farthestEnds(one, other);
         return new Segment(ends[0], ends[1], ends[2], ends[3], longer.color(), longer.rank(), longer.share(),
             longer.stretch());
     }
@@ -191,8 +192,10 @@ public final class DetailLevels {
     }
 
     // The ends of a light down the middle of two near parallel ones: along their mean way, by length, the longer's
-    // way on, through their middle, by length, from the end of either lying farthest back to the one farthest on.
-    private static float[] alongMiddle(Segment longer, Segment shorter) {
+    // way on, through their middle, by length, from the end of either lying farthest back to the one farthest on, cut
+    // to the border, which a slanted or staggered pair's would otherwise cross. Their middle lies between ends inside
+    // the border, so inside it, and the light cut keeps it.
+    private static float[] alongMiddle(Segment longer, Segment shorter, Border border) {
         double dx = longer.x2() - longer.x1();
         double dy = longer.y2() - longer.y1();
         double sx = shorter.x2() - shorter.x1();
@@ -215,8 +218,39 @@ public final class DetailLevels {
             back = Math.min(back, along);
             on = Math.max(on, along);
         }
-        return new float[] {(float) (middleX + back * wayX / way), (float) (middleY + back * wayY / way),
-            (float) (middleX + on * wayX / way), (float) (middleY + on * wayY / way)};
+        double[] span = {back, on};
+        cut(span, middleX, wayX / way, border.across());
+        cut(span, middleY, wayY / way, border.up());
+        return new float[] {Border.held(middleX + span[0] * wayX / way, border.across()),
+            Border.held(middleY + span[0] * wayY / way, border.up()),
+            Border.held(middleX + span[1] * wayX / way, border.across()),
+            Border.held(middleY + span[1] * wayY / way, border.up())};
+    }
+
+    // A span along a line through a point cut to where the line lies within the border on one axis, from INSIDE to its
+    // far side given, the line's step on that axis for each pixel along it given.
+    private static void cut(double[] span, double from, double step, double far) {
+        if (step != 0) {
+            double one = (LightFit.INSIDE - from) / step;
+            double other = (far - from) / step;
+            span[0] = Math.max(span[0], Math.min(one, other));
+            span[1] = Math.min(span[1], Math.max(one, other));
+        }
+    }
+
+    /**
+     * The rectangle a sign's lights are held to, {@link LightFit#INSIDE} inside its border, as the fit holds its own:
+     * by its far side on each axis, its near sides at INSIDE.
+     */
+    private record Border(double across, double up) {
+        static Border of(Design design) {
+            return new Border(design.pixelsAcross() - LightFit.INSIDE, design.pixelsUp() - LightFit.INSIDE);
+        }
+
+        // A coordinate held within the border on one axis, to its far side given, against rounding.
+        static float held(double at, double far) {
+            return (float) Math.max(LightFit.INSIDE, Math.min(far, at));
+        }
     }
 
     // The ends of a light between the farthest ends of two, in the order they come among the four.
