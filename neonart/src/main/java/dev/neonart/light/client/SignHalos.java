@@ -5,7 +5,6 @@ import dev.neonart.light.SignLights;
 import dev.neonart.light.SignLights.Placed;
 import dev.neonart.light.rules.HaloShares;
 import dev.neonart.light.rules.LightFit.Segment;
-import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
 import dev.neonart.sign.client.SignDrawing;
 import dev.neonart.sign.client.SignMeshes;
@@ -102,13 +101,13 @@ public final class SignHalos {
         int quads = 0;
         for (SignBlockEntity sign : leftOut) {
             Strengths strengths = halos.get(sign);
-            whole += strengths == null ? 0 : strengths.glow().count();
+            whole += strengths == null ? 0 : strengths.glow().count() * strengths.sides();
             quads += written.contains(sign) ? quads(strengths) : 0;
         }
         return new Frame(leftOut.size(), whole, quads, crowded);
     }
 
-    // A sign's halo quads at any strength this frame.
+    // A sign's halo quads at any strength this frame, on each side it is drawn.
     private static int quads(@Nullable Strengths strengths) {
         if (strengths == null) {
             return 0;
@@ -117,7 +116,7 @@ public final class SignHalos {
         for (int quad = 0; quad < strengths.glow().count(); quad++) {
             quads += strengths.of(quad) > 0 ? 1 : 0;
         }
-        return quads;
+        return quads * strengths.sides();
     }
 
     // Writes a sign's halo at its strengths, which the batch has room for; the sign.
@@ -127,15 +126,19 @@ public final class SignHalos {
             return sign;
         }
         BlockPos anchor = sign.getBlockPos();
-        Matrix4f frame = SignDrawing.frame(new Matrix4f().translation((float) (anchor.getX() - camera.x),
-            (float) (anchor.getY() - camera.y), (float) (anchor.getZ() - camera.z)),
-            sign.getBlockState().getValue(SignBlock.FACING));
-        SignDrawing.drawFaded(batch, frame, strengths.glow(), strengths, strengths.lit());
+        Matrix4f pose = new Matrix4f().translation((float) (anchor.getX() - camera.x),
+            (float) (anchor.getY() - camera.y), (float) (anchor.getZ() - camera.z));
+        for (Matrix4f frame : SignDrawing.frames(pose, SignDrawing.Held.of(sign))) {
+            SignDrawing.drawFaded(batch, frame, strengths.glow(), strengths, strengths.lit());
+        }
         return sign;
     }
 
-    /** A sign's glow, the strength each of its quads is drawn at this frame, and how bright its tubes are. */
-    private record Strengths(TubeMesh.Quads glow, int[] lightOf, float[] strength, Brightness lit)
+    /**
+     * A sign's glow, the strength each of its quads is drawn at this frame, how bright its tubes are, and on how many
+     * sides it is drawn: two for a free sign.
+     */
+    private record Strengths(TubeMesh.Quads glow, int[] lightOf, float[] strength, Brightness lit, int sides)
         implements SignDrawing.Strength {
         @Override
         public float of(int quad) {
@@ -155,7 +158,8 @@ public final class SignHalos {
         for (int i = 0; i < strength.length; i++) {
             strength[i] = 1 - SignLights.shown(sign, lights.get(i));
         }
-        return new Strengths(mesh.layer(Layer.GLOW), sharesOf(mesh, SignLights.fittedBy(sign)), strength, lit);
+        return new Strengths(mesh.layer(Layer.GLOW), sharesOf(mesh, SignLights.fittedBy(sign)), strength, lit,
+            sign.mount().twoSided() ? 2 : 1);
     }
 
     private static int[] sharesOf(TubeMesh mesh, List<Segment> lights) {

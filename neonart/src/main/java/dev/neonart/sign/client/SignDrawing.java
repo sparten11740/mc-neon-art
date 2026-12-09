@@ -10,10 +10,14 @@ import dev.neonart.mc.Mc;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
 import dev.neonart.sign.SignSpace;
+import dev.neonart.sign.rules.Mount;
+import dev.neonart.sign.rules.MountParts;
+import dev.neonart.sign.rules.MountParts.Box;
 import dev.neonart.tube.rules.TubeLook;
 import dev.neonart.tube.rules.TubeMesh;
 import dev.neonart.tube.rules.TubeMesh.Layer;
 import java.util.Arrays;
+import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
@@ -42,6 +46,13 @@ import org.joml.Vector3fc;
 public final class SignDrawing {
     /** The texture every layer is drawn on: white, its color all in its vertices. */
     public static final ResourceLocation WHITE = Mc.id("textures/misc/white.png");
+    /** Where a free sign's two faces meet, out from where a wall would be, in blocks: the blocks' middle. */
+    public static final float MIDDLE = 0.5F;
+    /**
+     * How the faces of the metal a sign is held by are shaded, in {@link #boxFaces}' order, as the game shades a
+     * block's: its top whole, its bottom at half, its faces toward and away from the wall at 0.8 and its sides at 0.6.
+     */
+    private static final float[] SHADES = {1, 0.5F, 0.8F, 0.8F, 0.6F, 0.6F};
     /** The way to the game's first light, from 1.21.1 on: (0.2, 1, -0.7), its length one. */
     private static final Vector3fc TOWARD_LIGHT = new Vector3f(0.2F, 1, -0.7F).normalize();
     // The board and tube quads drawn in the frame's passes since the client started. Render thread only.
@@ -77,6 +88,31 @@ public final class SignDrawing {
             int col = Math.max(0, Math.min(width - 1, (int) Math.floor(x)));
             int row = Math.max(0, Math.min(height - 1, (int) Math.floor(y)));
             return packed[row * width + col];
+        }
+
+        /** The same light as the back of a free sign meets it, its grid seen from behind: each row the other way. */
+        CellLights mirrored() {
+            int[] flipped = new int[packed.length];
+            for (int row = 0; row < height; row++) {
+                for (int col = 0; col < width; col++) {
+                    flipped[row * width + col] = packed[row * width + width - 1 - col];
+                }
+            }
+            return new CellLights(width, height, flipped);
+        }
+    }
+
+    /**
+     * How a sign is held, as drawing it asks each frame: the way it faces, its mount and its size; on its wall, a block
+     * big, for one carrying no design.
+     */
+    public record Held(Direction facing, Mount mount, int width, int height) {
+        /** How a sign's anchor says it is held. */
+        public static Held of(SignBlockEntity sign) {
+            Direction facing = sign.getBlockState().getValue(SignBlock.FACING);
+            Design design = sign.design();
+            return design == null ? new Held(facing, Mount.WALL, 1, 1)
+                : new Held(facing, sign.mount(), design.width(), design.height());
         }
     }
 
@@ -134,6 +170,95 @@ public final class SignDrawing {
     public static Matrix4f frame(Matrix4f anchor, Direction facing) {
         return new Matrix4f(anchor).translate(0.5F, 0, 0.5F).rotateY(SignSpace.turn(facing))
             .translate(-0.5F, 0, -0.5F);
+    }
+
+    /**
+     * The frames a sign's tubes are drawn in, from the pose of its anchor's block: its own on a wall; for a free sign
+     * ({@link Mount#twoSided}) two, their walls back to back in the blocks' middle, the back one turned half round
+     * about the sign's upright middle, so the design reads from behind as it does from the front.
+     */
+    public static List<Matrix4f> frames(Matrix4f anchor, Held held) {
+        Matrix4f own = frame(anchor, held.facing());
+        if (!held.mount().twoSided()) {
+            return List.of(own);
+        }
+        float across = held.width() / 2F;
+        return List.of(new Matrix4f(own).translate(0, 0, MIDDLE), new Matrix4f(own).translate(across, 0, MIDDLE)
+            .rotateY((float) Math.PI).translate(-across, 0, 0));
+    }
+
+    /**
+     * Draws a whole sign's solid layers, as it is held, from the pose of its anchor's block: its board and cores in
+     * each of its frames ({@link #frames}), the back one's board lit as its cells meet it, and the metal it is held by.
+     */
+    public static void drawSolid(VertexConsumer to, Matrix4f anchor, Held held, TubeMesh mesh, CellLights lights,
+        Brightness lit) {
+        List<Matrix4f> frames = frames(anchor, held);
+        for (int side = 0; side < frames.size(); side++) {
+            drawSolid(to, frames.get(side), mesh, side == 0 ? lights : lights.mirrored(), lit);
+        }
+        drawMount(to, frame(anchor, held.facing()), MountParts.of(held.mount(), held.width(), held.height()), lights);
+    }
+
+    /** Draws a whole sign's see-through layers, as it is held, in each of its frames ({@link #frames}). */
+    public static void drawSeeThrough(VertexConsumer to, Matrix4f anchor, Held held, TubeMesh mesh,
+        boolean glowOverLight, Brightness lit) {
+        for (Matrix4f frame : frames(anchor, held)) {
+            drawSeeThrough(to, frame, mesh, glowOverLight, lit);
+        }
+    }
+
+    /**
+     * Draws the metal a sign is held by ({@link MountParts}), placed by its own frame, into a solid render type's: each
+     * box lit by the world's light at its cell, as the board is, its faces shaded as the game shades a block's, the top
+     * lightest and the bottom darkest.
+     */
+    static void drawMount(VertexConsumer to, Matrix4f frame, List<Box> parts, CellLights lights) {
+        for (Box box : parts) {
+            drawBox(vertices(to, lights.at((box.x1() + box.x2()) / 2, (box.y1() + box.y2()) / 2)), frame, box);
+        }
+        quadsDrawn += SHADES.length * parts.size();
+    }
+
+    // Writes a box's faces into corners, placed by a pose, each face shaded.
+    private static void drawBox(Corners to, Matrix4f frame, Box box) {
+        Vector3f at = new Vector3f();
+        float[] faces = boxFaces(box);
+        for (int face = 0; face < SHADES.length; face++) {
+            int argb = shaded(box.argb(), SHADES[face]);
+            for (int corner = 4 * face; corner < 4 * face + 4; corner++) {
+                frame.transformPosition(faces[3 * corner], faces[3 * corner + 1], faces[3 * corner + 2], at);
+                to.corner(at.x, at.y, at.z, argb);
+            }
+        }
+    }
+
+    /**
+     * A box's six faces as quads, corner by corner, each wound counterclockwise seen from outside: top, bottom, then
+     * the faces toward and away from where a wall would be, then right and left.
+     */
+    static float[] boxFaces(Box box) {
+        float x1 = box.x1();
+        float y1 = box.y1();
+        float z1 = box.z1();
+        float x2 = box.x2();
+        float y2 = box.y2();
+        float z2 = box.z2();
+        return new float[] {
+            x1, y2, z1, x1, y2, z2, x2, y2, z2, x2, y2, z1,
+            x1, y1, z1, x2, y1, z1, x2, y1, z2, x1, y1, z2,
+            x1, y1, z2, x2, y1, z2, x2, y2, z2, x1, y2, z2,
+            x1, y1, z1, x1, y2, z1, x2, y2, z1, x2, y1, z1,
+            x2, y1, z1, x2, y2, z1, x2, y2, z2, x2, y1, z2,
+            x1, y1, z1, x1, y1, z2, x1, y2, z2, x1, y2, z1};
+    }
+
+    // A color as ARGB with its red, green and blue scaled by a shade from 0 to 1.
+    private static int shaded(int argb, float by) {
+        int red = Math.round(((argb >> 16) & 0xFF) * by);
+        int green = Math.round(((argb >> 8) & 0xFF) * by);
+        int blue = Math.round((argb & 0xFF) * by);
+        return argb & 0xFF000000 | red << 16 | green << 8 | blue;
     }
 
     /**

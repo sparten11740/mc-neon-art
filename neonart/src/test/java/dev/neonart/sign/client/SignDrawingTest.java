@@ -14,6 +14,10 @@ import dev.neonart.effects.rules.Brightness;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.light.client.OverLight;
 import dev.neonart.sign.client.SignDrawing.CellLights;
+import dev.neonart.sign.client.SignDrawing.Held;
+import dev.neonart.sign.rules.Mount;
+import dev.neonart.sign.rules.MountParts;
+import dev.neonart.sign.rules.MountParts.Box;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.tube.rules.TubeLook;
 import dev.neonart.tube.rules.TubeMesh;
@@ -22,6 +26,7 @@ import dev.neonart.tube.rules.TubeMesh.Quads;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -76,6 +81,60 @@ class SignDrawingTest {
                 assertEquals(lit.z, drawn.z, 1e-3, facing + " z");
             }
         }
+    }
+
+    /**
+     * A free sign is drawn twice, back to back in its blocks' middle, the back turned half round about the sign's
+     * upright middle, never mirrored: a point at its left, out from its wall, lands at its right, as far behind.
+     */
+    @Test
+    void aFreeSignIsDrawnBackToBackInItsBlocksMiddle() {
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            Matrix4f own = SignDrawing.frame(new Matrix4f(), facing);
+            assertEquals(List.of(own), SignDrawing.frames(new Matrix4f(), new Held(facing, Mount.WALL, 3, 2)));
+            List<Matrix4f> frames = SignDrawing.frames(new Matrix4f(), new Held(facing, Mount.HANGING, 3, 2));
+            assertEquals(2, frames.size());
+            Vector3f front = frames.get(0).transformPosition(new Vector3f(0, 1, 0.1F));
+            Vector3f back = frames.get(1).transformPosition(new Vector3f(0, 1, 0.1F));
+            assertWhere(own, front, 0, 1, 0.6F, facing + "'s front");
+            assertWhere(own, back, 3, 1, 0.4F, facing + "'s back");
+            assertEquals(1, frames.get(1).determinant(), 1e-5, facing + "'s back mirrors");
+        }
+    }
+
+    /** The metal's faces are wound counterclockwise seen from outside, so the game, culling by winding, keeps them. */
+    @Test
+    void theMetalsFacesFaceOut() {
+        Box box = new Box(0.1F, 0.2F, 0.3F, 0.5F, 0.7F, 0.6F, MountParts.IRON);
+        float[] faces = SignDrawing.boxFaces(box);
+        Vector3f middle = new Vector3f(0.3F, 0.45F, 0.45F);
+        assertEquals(6 * 4 * 3, faces.length);
+        for (int face = 0; face < 6; face++) {
+            Vector3f[] corners = new Vector3f[4];
+            for (int corner = 0; corner < 4; corner++) {
+                int at = 3 * (4 * face + corner);
+                corners[corner] = new Vector3f(faces[at], faces[at + 1], faces[at + 2]);
+            }
+            Vector3f normal = new Vector3f(corners[1]).sub(corners[0]).cross(new Vector3f(corners[2]).sub(corners[0]));
+            Vector3f out = new Vector3f(corners[0]).add(corners[2]).mul(0.5F).sub(middle);
+            assertTrue(normal.dot(out) > 0, "face " + face + " faces in");
+        }
+    }
+
+    /** The back of a free sign meets its cells' light as seen from behind, each row the other way round. */
+    @Test
+    void theBackMeetsTheCellsLightMirrored() {
+        CellLights lights = new CellLights(3, 2, new int[] {1, 2, 3, 4, 5, 6});
+        assertEquals(List.of(3, 2, 1, 6, 5, 4), Arrays.stream(lights.mirrored().packed()).boxed().toList());
+        assertEquals(3, lights.mirrored().at(0.5F, 0.5F));
+    }
+
+    // Where a point drawn lies in a sign's own space, its frame given.
+    private static void assertWhere(Matrix4f own, Vector3f drawn, float x, float y, float z, String what) {
+        Vector3f in = new Matrix4f(own).invert().transformPosition(new Vector3f(drawn));
+        assertEquals(x, in.x, 1e-5, what + " x");
+        assertEquals(y, in.y, 1e-5, what + " y");
+        assertEquals(z, in.z, 1e-5, what + " z");
     }
 
     private static void assertAlong(Matrix4f frame, Vector3f way, int x, int y, int z, String what) {

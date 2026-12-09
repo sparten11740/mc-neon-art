@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.neonart.effects.rules.Brightness;
 import dev.neonart.light.client.SignHalos;
 import dev.neonart.sign.NeonSignBlockEntity;
-import dev.neonart.sign.SignBlock;
+import dev.neonart.sign.rules.Mount;
 import dev.neonart.tube.rules.TubeMesh;
 import javax.annotation.Nullable;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -30,13 +30,13 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
      */
     private static final int SEE_THROUGH_ORDER = 1;
     /**
-     * What a frame draws of a sign: its mesh, none where it carries no design or none is built yet, its facing, the
+     * What a frame draws of a sign: its mesh, none where it carries no design or none is built yet, how it is held, the
      * light the world gives each of its cells and how bright its tubes are.
      */
     public static final class State extends BlockEntityRenderState {
         @Nullable
         private TubeMesh mesh;
-        private Direction facing = Direction.SOUTH;
+        private SignDrawing.Held held = new SignDrawing.Held(Direction.SOUTH, Mount.WALL, 1, 1);
         private SignDrawing.CellLights cellLights = SignDrawing.CellLights.all(1, 1, 0);
         private boolean glowOverLight;
         private Brightness brightness = Brightness.STEADY;
@@ -55,7 +55,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         @Nullable ModelFeatureRenderer.CrumblingOverlay crumbling) {
         BlockEntityRenderer.super.extractRenderState(sign, state, partialTick, camera, crumbling);
         state.mesh = SignMeshes.of(sign);
-        state.facing = sign.getBlockState().getValue(SignBlock.FACING);
+        state.held = SignDrawing.Held.of(sign);
         state.cellLights = SignDrawing.cellLights(sign);
         state.brightness = SignDrawing.brightness(sign, state.mesh, partialTick);
         state.glowOverLight = SignHalos.overLight(sign, state.brightness);
@@ -78,15 +78,14 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         if (mesh == null) {
             return;
         }
-        Direction facing = state.facing;
+        SignDrawing.Held held = state.held;
         SignDrawing.CellLights cellLights = state.cellLights;
         boolean glowOverLight = state.glowOverLight;
         Brightness lit = state.brightness;
         collector.submitCustomGeometry(pose, RenderTypes.entityCutout(SignDrawing.WHITE), (last, consumer) ->
-            SignDrawing.drawSolid(consumer, SignDrawing.frame(last.pose(), facing), mesh, cellLights, lit));
+            SignDrawing.drawSolid(consumer, last.pose(), held, mesh, cellLights, lit));
         collector.order(SEE_THROUGH_ORDER).submitCustomGeometry(pose,
             RenderTypes.entityTranslucentEmissive(SignDrawing.WHITE), (last, consumer) ->
-                SignDrawing.drawSeeThrough(consumer, SignDrawing.frame(last.pose(), facing), mesh, glowOverLight,
-                    lit));
+                SignDrawing.drawSeeThrough(consumer, last.pose(), held, mesh, glowOverLight, lit));
     }
 }
