@@ -370,29 +370,111 @@ function checkSignHeard(node) {
     `the sensor ${before} before, ${after} after`);
 }
 
-// A sign used on the floor, and on a wall where a block stands in the way of one of its cells, is refused with the
-// reason over the hotbar, and stays in hand; nothing of it is placed. Screenshotted with the second reason showing.
+// A sign hung on chains under a lone block, which holds neither of its top corners, and one on a wall where a block
+// stands in the way of one of its cells, are refused with the reason over the hotbar, and the sign stays in hand;
+// nothing of it is placed. Screenshotted with the second reason showing.
 function checkSignRefused(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 16;
   must(node, `server fill ${x - 4} ${y} ${row} ${x + 4} ${y + 3} ${row} minecraft:stone; `
-    + `server setblock ${x + 1} ${y + 2} ${row + 1} minecraft:glass; server give @p ${signOf(FRAMED_STAR)} 1; wait 5t; `
-    + `select 0; server tp @p ${x + 0.5} ${y} ${row + 3.5} 180 0; wait 5t`);
-  const onFloor = now(node);
-  send(node, `use ${x},${y - 1},${row + 2}`);
-  const floor = said(node, onFloor, "*hangs*").length;
+    + `server setblock ${x + 1} ${y + 2} ${row + 1} minecraft:glass; server setblock ${x} ${y + 3} ${row + 2} `
+    + `minecraft:stone; server give @p ${signOf(FRAMED_STAR)} 1; wait 5t; select 0; `
+    + `server tp @p ${x + 0.5} ${y} ${row + 3.5} 180 0; wait 5t`);
+  const underBlock = now(node);
+  send(node, `use ${x},${y + 3},${row + 2} at 0.5,0,0.5`);
+  const corners = said(node, underBlock, "*corners*").length;
+  must(node, `server setblock ${x} ${y + 3} ${row + 2} minecraft:air`);
   const inTheWay = now(node);
   send(node, `wait ${USE_DELAY}; use ${x},${y + 1},${row}; option hud on`);
   screenshot(node, "sign-refused");
   must(node, "option hud off");
   const room = said(node, inTheWay, "*room*").length;
-  const covered = [`${x},${y},${row + 2}`, ...[0, 1].flatMap((up) => [-1, 0, 1]
-    .map((across) => `${x + across},${y + 1 + up},${row + 1}`))];
+  const covered = [0, 1].flatMap((up) => [-1, 0, 1].flatMap((across) => [`${x + across},${y + 1 + up},${row + 1}`,
+    `${x + across},${y + 1 + up},${row + 2}`]));
   const placed = standing(node, covered.map((at) => ({ at })));
   const inHand = itemsIn(node, "entity @p", "weapon.mainhand", signOf(FRAMED_STAR));
-  expect(floor > 0 && room > 0 && placed === 0 && inHand === 1,
-    "a sign used on the floor or with a block in its way is refused, saying why, and stays in hand",
-    `"hangs on a wall" said ${floor} times, "no room" ${room}, ${placed} blocks placed, ${inHand} in hand`);
+  expect(corners > 0 && room > 0 && placed === 0 && inHand === 1,
+    "a sign hung where its corners have nothing over them, or with a block in its way, is refused, saying why, and "
+      + "stays in hand",
+    `"top corners" said ${corners} times, "no room" ${room}, ${placed} blocks placed, ${inHand} in hand`);
+}
+
+// --- Mounts (F15) ----------------------------------------------------------------------------------------------------
+
+// A pink arrow two blocks across with no board, pointing to its right, and the same on a board, so a free sign's back
+// shows how it reads: on a board it points to the viewer's right from either side, two faces back to back; with none
+// it is its tubes alone, pointing the other way from behind, as glass does.
+const PINK_ARROW = {
+  width: 2, height: 1, backing: "none", tubes: [
+    { points: [[4, 8], [26, 8]], closed: false, color: PINK },
+    { points: [[19, 3], [27, 8], [19, 13]], closed: false, color: PINK },
+  ],
+};
+const PINK_ARROW_BOARD = { ...PINK_ARROW, backing: "board" };
+
+/**
+ * The pink arrow in a hotbar slot used by a creative player standing at a place on a point of a block (each from 0 to
+ * 1, as Blockpilot aims), so the look runs from their eyes to that point; the anchor's facing and the mount it saved,
+ * and how many of its two cells stand at the places given.
+ */
+function mountedArrow(node, slot, [px, py, pz], [bx, by, bz], at, cells) {
+  must(node, `select ${slot}; server tp @p ${px} ${py} ${pz}; wait 5t; use ${bx},${by},${bz} at ${at}; wait 5t`);
+  const anchor = must(node, `block ${cells[0]}`);
+  // A sign on a wall saves no mount, so reading one fails.
+  const [saved] = anchor.id === SIGN ? send(node, `?nbt ${cells[0]} path=mount`) : [{}];
+  return { facing: anchor.props?.facing, mount: saved.value ?? null,
+    standing: standing(node, cells.map((cell) => ({ at: cell }))) };
+}
+
+// Mounts picked by where a sign is used and the look (F15), at midnight, every sign facing south, an arrow on a board
+// on the bracket and the chains and one with no board on the post and the base:
+// - used on the east face of a wall running north from beside it, at a glancing look from the south, it stands out on
+//   a bracket, its left column against the wall;
+// - used under a bar of stone three blocks long, it hangs on chains from both its top corners;
+// - used on top of a fence it stands on a post, and on a stone block on a base.
+// Each anchor saves its mount. Screenshotted from in front and from behind, where the arrows on boards point the
+// viewer's way too, and those with none the other way. Then each one's support taken away takes the sign down with
+// it: the wall beside the bracket, the bar over the chains, the fence under the post and the block under the base.
+function checkMounts(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 120;
+  send(node, "?server time set midnight");
+  send(node, "?server clear @p");
+  must(node, `server gamemode creative @p; server weather clear; `
+    + `server fill ${x - 4} ${y} ${row - 1} ${x - 4} ${y + 3} ${row + 1} minecraft:stone; `
+    + `server fill ${x + 1} ${y + 3} ${row} ${x + 3} ${y + 3} ${row} minecraft:stone; `
+    + `server setblock ${x + 6} ${y} ${row} minecraft:oak_fence; `
+    + `server setblock ${x + 10} ${y} ${row} minecraft:stone; `
+    + `server give @p ${signOf(PINK_ARROW_BOARD)} 4; server give @p ${signOf(PINK_ARROW)} 4; wait 5t`);
+  const along = (cx, cy) => [`${cx},${cy},${row}`, `${cx + 1},${cy},${row}`];
+  const held = {
+    bracket: mountedArrow(node, 0, [x - 2.7, y, row + 4.5], [x - 4, y + 1, row], "0.99,0.5,0.5", along(x - 3, y + 1)),
+    hanging: mountedArrow(node, 0, [x + 2.5, y, row + 3.5], [x + 2, y + 3, row], "0.5,0,0.5", along(x + 2, y + 2)),
+    post: mountedArrow(node, 1, [x + 6.5, y, row + 3.5], [x + 6, y, row], "0.5,1,0.5", along(x + 6, y + 1)),
+    base: mountedArrow(node, 1, [x + 10.5, y, row + 3.5], [x + 10, y, row], "0.5,1,0.5", along(x + 10, y + 1)),
+  };
+  must(node, `server tp @p ${x + 4.5} ${y} ${row + 12.5} 180 0; option hud off; `
+    + `camera at ${x + 4.5},${y + 2.5},${row + 8} look ${x + 4.5},${y + 1.5},${row}; wait 40t`);
+  screenshot(node, "mounts-front");
+  must(node, `camera at ${x + 4.5},${y + 2.5},${row - 8} look ${x + 4.5},${y + 1.5},${row}; wait 40t`);
+  screenshot(node, "mounts-back");
+  must(node, "camera reset");
+  must(node, `server setblock ${x - 4} ${y + 1} ${row} minecraft:air; `
+    + `server fill ${x + 1} ${y + 3} ${row} ${x + 3} ${y + 3} ${row} minecraft:air; `
+    + `server setblock ${x + 6} ${y} ${row} minecraft:air; server setblock ${x + 10} ${y} ${row} minecraft:air; `
+    + "wait 5t");
+  const cellsOf = (cells) => cells.map((at) => ({ at }));
+  const left = {
+    bracket: standing(node, cellsOf(along(x - 3, y + 1))), hanging: standing(node, cellsOf(along(x + 2, y + 2))),
+    post: standing(node, cellsOf(along(x + 6, y + 1))), base: standing(node, cellsOf(along(x + 10, y + 1))),
+  };
+  takeDown(node, [[[x - 5, y, row - 2], [x + 12, y + 4, row + 2]]]);
+  const right = Object.entries(held).every(([name, { facing, mount, standing: stood }]) => facing === "south"
+    && mount === (name === "bracket" ? "bracket_left" : name) && stood === 2 && left[name] === 0);
+  const told = Object.entries(held).map(([name, { facing, mount, standing: stood }]) =>
+    `${name}: ${stood} of 2 facing ${facing} as ${mount}, ${left[name]} left without its support`).join("; ");
+  expect(right, "a sign stands out on a bracket, hangs on chains and stands on a post and a base as it is used, "
+    + "facing the player, and falls with its support", told);
 }
 
 // With Flan, a Fabric claim mod implementing the Common Protection API, a survival player's framed star hung from
@@ -2450,6 +2532,7 @@ const CHECKS = {
   "sign-heard": { run: checkSignHeard, about: "a sculk sensor hears a sign hung" },
   "sign-refused": { run: checkSignRefused, about: "a sign without a wall or room is refused, saying why" },
   "sign-taken-down": { run: checkSignTakenDown, about: "breaking a sign's block takes it down, dropping one" },
+  mounts: { run: checkMounts, about: "a sign on a bracket, chains, a post and a base by the look, held by each" },
   claims: { run: checkClaims, needs: "flan",
     about: "with Flan, a sign reaching into a claim from outside is refused; one beside it hangs" },
   "sign-drawn": { run: checkSignDrawn, without: "luminel",
