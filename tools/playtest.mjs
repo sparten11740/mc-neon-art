@@ -1184,9 +1184,10 @@ function placeShapes(node, sized) {
 // open, its pictures painted again in the look. Every frame, then the heart, the star and the
 // arrow, picked from the panel and placed by dragging a box, each in a swatch of its own, the arrow dragged leftward
 // so it points left; the arrow undone in one step and redone. A plain click places the star a block across, centered
-// where clicked. In Edit, the rectangle and the heart selected and recolored blue. Done saves every tube into the sign,
-// which then hangs on the wall. Screenshotted with the panel open, in the first look and in blue and bold, with the
-// shapes placed, the heart selected in blue and in warm white, and hung.
+// where clicked. In Edit, the rectangle and the heart selected and recolored blue, the heart showing its handles while
+// the mouse is on the stage and brackets while it is at the palette. Done saves every tube into the sign, which then
+// hangs on the wall. Screenshotted with the panel open, in the first look and in blue and bold, with the shapes placed,
+// the heart selected in blue and in warm white, each with the mouse at the palette and on the stage, and hung.
 function checkShapes(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 88;
@@ -1252,15 +1253,25 @@ function checkShapes(node) {
   clickPixels(node, [[38, 20]]);
   const heart = designer(node);
   clickSwatch(node, sized, 10);
+  const bracketed = designer(node);
   screenshot(node, "shapes-placed");
+  // The mouse on the stage, on no tube: low in the empty bottom row (a pixel's y counts up from the grid's foot).
+  const handled = hoverPixel(node, sized, [60, 8]);
+  screenshot(node, "shapes-placed-handles");
   // The heart in warm white, near its handles' spark, so only their outlines tell its smooth points; then blue again.
   clickSwatch(node, sized, 0);
   screenshot(node, "shapes-placed-warm");
+  hoverPixel(node, sized, [60, 8]);
+  screenshot(node, "shapes-placed-warm-handles");
   clickSwatch(node, sized, 10);
   clickButtons(node, "Done");
   must(node, "wait 10t");
   const saved = held(node);
   const colors = (saved.colors ?? "").split(",");
+  expect(bracketed.marked === "brackets" && handled.marked === "handles" && handled.hoveredTube === -1,
+    "the heart selected shows its handles while the mouse is on the stage, and brackets once it is at the palette",
+    `at the palette ${bracketed.marked || "none"}, on the stage ${handled.marked || "none"} over tube `
+      + `${handled.hoveredTube}`);
   expect(hovering.hoveredTube === 11 && hovering.selected === 0,
     "in Edit the tube a click would select is marked under the mouse before the click",
     `the heart's tip under the mouse marks tube ${hovering.hoveredTube}, tube ${hovering.selected} still selected`);

@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Test;
  * The chrome's fills: a control in ink without its corners round its face, lit along its top edge while idle or under
  * the mouse; a selected one in the pool, its light rim and its lit foot inside the ink, its glow of two bands drawn
  * apart; a toggle that is on lit only along its foot; a disabled one flat; the keyboard's focus a spark ring outside;
- * a field sunk in ink; a chosen picture's square rings; a point's handle, solid or a window; refusals dashed two on,
- * two off from every corner.
+ * a field sunk in ink; a chosen picture's square rings; a point's handle, solid or a window; a selection's brackets;
+ * refusals dashed two on, two off from every corner.
  */
 class ChromeTest {
     // The color the last fill over a unit gives it, or none where nothing fills it.
@@ -141,6 +141,26 @@ class ChromeTest {
             assertEquals(OptionalInt.of(Chrome.INK), at(handle, 20, 22));
             assertEquals(OptionalInt.empty(), at(handle, 23, 20), "one size on every point");
         }
+    }
+
+    @Test
+    void aSelectionsBracketsAreSparkLsInInkAtTheBoxsCornersLeavingItShowing() {
+        List<Fill> brackets = Chrome.brackets(10, 10, 30, 20);
+        assertEquals(OptionalInt.of(Chrome.SPARK), at(brackets, 8, 8), "the top left corner");
+        assertEquals(OptionalInt.of(Chrome.SPARK), at(brackets, 10, 8), "its arm along the top");
+        assertEquals(OptionalInt.of(Chrome.INK), at(brackets, 11, 8), "capped in ink");
+        assertEquals(OptionalInt.empty(), at(brackets, 12, 8), "cut down to the corner");
+        assertEquals(OptionalInt.of(Chrome.SPARK), at(brackets, 8, 10), "its arm down the side");
+        assertEquals(OptionalInt.of(Chrome.INK), at(brackets, 8, 11));
+        assertEquals(OptionalInt.of(Chrome.INK), at(brackets, 9, 9), "in ink on the inside");
+        assertEquals(OptionalInt.of(Chrome.INK), at(brackets, 7, 7), "and on the outside");
+        assertEquals(OptionalInt.of(Chrome.SPARK), at(brackets, 31, 21), "the bottom right corner");
+        assertEquals(OptionalInt.of(Chrome.SPARK), at(brackets, 29, 21));
+        assertEquals(OptionalInt.of(Chrome.INK), at(brackets, 28, 21));
+        assertEquals(OptionalInt.of(Chrome.SPARK), at(brackets, 31, 8), "the top right one");
+        assertEquals(OptionalInt.of(Chrome.SPARK), at(brackets, 8, 21), "the bottom left one");
+        assertTrue(brackets.stream().noneMatch(fill -> fill.x0() < 30 && fill.x1() > 10 && fill.y0() < 20
+            && fill.y1() > 10), "the box left showing");
     }
 
     @Test

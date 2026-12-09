@@ -52,6 +52,8 @@ public final class Chrome {
     public static final int SNAP_LINE = 0x10FFA2E9;
     /** How far a dash and the gap after it run, in the screen's units. */
     public static final int DASH = 2;
+    /** How far a selection bracket's spark runs along each side from its corner, in the screen's units. */
+    public static final int BRACKET = 3;
 
     private Chrome() {
     }
@@ -201,6 +203,34 @@ public final class Chrome {
             return fills;
         }
         return List.of(new Fill(x - 3, y - 3, x + 3, y + 3, INK), new Fill(x - 2, y - 2, x + 2, y + 2, argb));
+    }
+
+    /**
+     * Brackets round what is selected, outside a box from its top left up to its bottom right: a chosen picture's
+     * ink, spark and ink rings cut down to their corners, a spark L at each with arms of {@link #BRACKET} from its
+     * corner, in ink on both sides and capped in ink, so they read over a bright glow and leave the tube showing.
+     */
+    public static List<Fill> brackets(int x0, int y0, int x1, int y1) {
+        // The top left one: its ink, the spark's arms over it, each spark unit of an arm from the corner out.
+        List<Fill> corner = List.of(new Fill(x0 - 3, y0 - 3, x0 + BRACKET - 1, y0, INK),
+            new Fill(x0 - 3, y0, x0, y0 + BRACKET - 1, INK), new Fill(x0 - 2, y0 - 2, x0 + BRACKET - 2, y0 - 1, SPARK),
+            new Fill(x0 - 2, y0 - 1, x0 - 1, y0 + BRACKET - 2, SPARK));
+        List<Fill> fills = new ArrayList<>();
+        for (Fill fill : corner) {
+            Fill across = across(fill, x0 + x1);
+            fills.addAll(List.of(fill, across, down(fill, y0 + y1), down(across, y0 + y1)));
+        }
+        return fills;
+    }
+
+    // A fill mirrored left for right across a span, given the sum of its two edges.
+    private static Fill across(Fill fill, int sum) {
+        return new Fill(sum - fill.x1(), fill.y0(), sum - fill.x0(), fill.y1(), fill.argb());
+    }
+
+    // A fill mirrored top for bottom across a span, given the sum of its two edges.
+    private static Fill down(Fill fill, int sum) {
+        return new Fill(fill.x0(), sum - fill.y1(), fill.x1(), sum - fill.y0(), fill.argb());
     }
 
     /**

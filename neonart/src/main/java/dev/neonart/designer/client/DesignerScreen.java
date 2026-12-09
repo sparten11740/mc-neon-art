@@ -11,6 +11,7 @@ import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.rules.Chrome;
 import dev.neonart.designer.rules.ChromeIcons;
 import dev.neonart.designer.rules.ChromeIcons.Icon;
@@ -41,6 +42,7 @@ import dev.neonart.shapes.rules.Shape;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.IntSummaryStatistics;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -195,6 +197,8 @@ public final class DesignerScreen extends Screen {
     private String letteringSaid = "";
     // The tube a click would select with Edit in hand, under the mouse as last drawn; none else.
     private int hoveredTube = Editor.NONE;
+    // How the tube selected showed as last drawn: by its handles, by brackets, or empty for none.
+    private String marked = "";
 
     /**
      * The designer on a sign's design, or a blank one (a new design of two blocks across), its size fixed or not,
@@ -249,7 +253,8 @@ public final class DesignerScreen extends Screen {
      * down (x,y,card,scroll,rows,across,stepX,stepY) while it is open, the bill in survival
      * ({@link BillRow#report}) and where its icons lie, the tick of the game's clock the picture was painted at, and
      * how many points the picture shows, the tube being drawn reaching where a click would lay its next, and the tube
-     * a click would select with Edit in hand under the mouse, -1 for none.
+     * a click would select with Edit in hand under the mouse, -1 for none, and how the tube selected shows: by its
+     * handles, by brackets, or empty for none.
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
@@ -258,7 +263,7 @@ public final class DesignerScreen extends Screen {
         String shapes, String said, String hidden, String crowded, String menu, String line, int letters,
         String lettering,
         String effect, String effects, String library, String libraryPanel, String bill, String billAt,
-        long painted, int shownPoints, int hoveredTube) {
+        long painted, int shownPoints, int hoveredTube, String marked) {
     }
 
     /** The player's library of saved designs, which the designer saves into and opens from, as the client starts. */
@@ -307,7 +312,7 @@ public final class DesignerScreen extends Screen {
             BillRow.report(showing.billed()),
             BillRow.at(showing.billed(), showing.billSpan()[0], showing.billSpan()[1], BILL_TOP),
             (long) showing.raster.moment(), showing.shown == null ? 0 : showing.shown.pointCount(),
-            showing.hoveredTube));
+            showing.hoveredTube, showing.marked));
     }
 
     /** The shapes panel of the designer open now, for a play test to find a shape's cell; none while it is shut. */
@@ -1251,16 +1256,14 @@ public final class DesignerScreen extends Screen {
         return pixel % Limits.PIXELS == 0 ? Chrome.BLOCK_LINE : Chrome.SNAP_LINE;
     }
 
-    // The selected tube's points while editing, and muted, the tube's a click would select under the mouse; the drawn
-    // tube's while drawing and, there, where a click would lay one.
+    // The selected tube marked while editing, and muted, the points of the tube a click would select under the mouse;
+    // the drawn tube's while drawing and, there, where a click would lay one.
     private void drawPoints(GuiGraphics graphics, Grid grid, Editor editor, double mouseX, double mouseY) {
         hoveredTube = editTubeAt(grid, editor, mouseX, mouseY);
         if (hoveredTube != Editor.NONE && hoveredTube != editor.selected()) {
             drawPoints(graphics, grid, editor.design().tubes().get(hoveredTube).points(), Chrome.MUTED);
         }
-        if (editor.tool() == Tool.EDIT && editor.selected() != Editor.NONE) {
-            drawPoints(graphics, grid, editor.design().tubes().get(editor.selected()).points(), Chrome.SPARK);
-        }
+        marked = drawSelection(graphics, grid, editor, mouseX, mouseY);
         if (editor.tool() != Tool.DRAW) {
             return;
         }
@@ -1271,10 +1274,39 @@ public final class DesignerScreen extends Screen {
         }
     }
 
+    // The tube selected in Edit marked: by its handles while the mouse is on the stage with nothing over it, or while
+    // a drag is held, so they are there to grab; elsewhere, as at the inspector, by brackets that leave the whole tube
+    // showing. How it is marked: handles, brackets, or empty for none.
+    private String drawSelection(GuiGraphics graphics, Grid grid, Editor editor, double mouseX, double mouseY) {
+        if (editor.tool() != Tool.EDIT || editor.selected() == Editor.NONE) {
+            return "";
+        }
+        Tube tube = editor.design().tubes().get(editor.selected());
+        if (gestures.isDragging() || (nothingOverStage() && inside(room(), mouseX, mouseY))) {
+            drawPoints(graphics, grid, tube.points(), Chrome.SPARK);
+            return "handles";
+        }
+        Paint.fill(graphics, brackets(grid, tube));
+        return "brackets";
+    }
+
+    // Brackets round a tube's box and its reach beyond its points, on the screen.
+    private static List<Chrome.Fill> brackets(Grid grid, Tube tube) {
+        int reach = tube.thickness().reach();
+        IntSummaryStatistics across = tube.points().stream().mapToInt(Point::x).summaryStatistics();
+        IntSummaryStatistics down = tube.points().stream().mapToInt(Point::y).summaryStatistics();
+        return Chrome.brackets(grid.screenX(across.getMin() - reach), grid.screenY(down.getMin() - reach),
+            grid.screenX(across.getMax() + reach), grid.screenY(down.getMax() + reach));
+    }
+
+    // Whether no picker, menu or panel lies over the stage.
+    private boolean nothingOverStage() {
+        return picker == null && menu == null && !shapesOpen && !library.isOpen();
+    }
+
     // The tube a click would select with Edit in hand, under the mouse while nothing lies over the grid; none else.
     private int editTubeAt(Grid grid, Editor editor, double mouseX, double mouseY) {
-        boolean over = editor.tool() == Tool.EDIT && picker == null && menu == null && !shapesOpen
-            && !library.isOpen() && grid.contains(mouseX, mouseY, REACH);
+        boolean over = editor.tool() == Tool.EDIT && nothingOverStage() && grid.contains(mouseX, mouseY, REACH);
         return over ? Hits.selected(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), REACH / grid.scale())
             : Editor.NONE;
     }
