@@ -114,8 +114,9 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("effects", "each tube's effect, in order")
             .field("library", "the designs the library panel lists, by name, in order, an example's marked *, "
                 + "split by |; read as the panel opens")
-            .field("libraryPanel", "the library panel's top left, cell, rows scrolled and rows shown, "
-                + "x,y,cell,scroll,rows, while it is open")
+            .field("libraryPanel", "the library panel's top left, a card's width, rows scrolled and rows shown, cards "
+                + "to a row, and from one card to the next across and down, x,y,card,scroll,rows,across,stepX,stepY, "
+                + "while it is open")
             .field("bill", "in survival, what Done would take, each item as name=count, /lacking where the player is "
                 + "short, and =+count for what it gives back, split by spaces; nothing in creative")
             .field("billAt", "the bill's first icon's top left, the step to the next and how many "

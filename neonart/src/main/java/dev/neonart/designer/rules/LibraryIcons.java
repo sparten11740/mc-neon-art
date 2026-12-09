@@ -14,7 +14,7 @@ public final class LibraryIcons implements Picture {
     /** A design's square's side, in texels: one block's, as the designer paints it. */
     public static final int SIDE = Limits.PIXELS * Raster.SCALE;
     /** The squares to a row. */
-    public static final int ACROSS = LibraryPicker.ACROSS;
+    public static final int ACROSS = 4;
     private final int rows;
     private final int[] pixels;
 
@@ -22,7 +22,7 @@ public final class LibraryIcons implements Picture {
         rows = Math.max(1, (designs.size() + ACROSS - 1) / ACROSS);
         pixels = new int[ACROSS * SIDE * rows * SIDE];
         for (int index = 0; index < designs.size(); index++) {
-            paint(designs.get(index), u(index), v(index));
+            paint(designs.get(index), index);
         }
     }
 
@@ -41,17 +41,25 @@ public final class LibraryIcons implements Picture {
         return index / ACROSS * SIDE;
     }
 
-    // A design painted smaller into its square at u, v: by its larger side in blocks, centered.
-    private void paint(Design design, int u, int v) {
+    /**
+     * The texels a design of so many blocks across and up is painted in, by its place among them: made smaller by its
+     * larger side in blocks, centered in its square.
+     */
+    public static DesignerLayout.Box painted(int index, int blocksAcross, int blocksUp) {
+        int by = Math.max(1, Math.max(blocksAcross, blocksUp));
+        int across = blocksAcross * SIDE / by;
+        int up = blocksUp * SIDE / by;
+        return new DesignerLayout.Box(u(index) + (SIDE - across) / 2, v(index) + (SIDE - up) / 2, across, up);
+    }
+
+    // A design painted smaller into its square, by its place among them: by its larger side in blocks, centered.
+    private void paint(Design design, int index) {
         Raster raster = Raster.of(design);
         int by = Math.max(design.width(), design.height());
-        int across = raster.width() / by;
-        int up = raster.height() / by;
-        int left = u + (SIDE - across) / 2;
-        int top = v + (SIDE - up) / 2;
-        for (int y = 0; y < up; y++) {
-            for (int x = 0; x < across; x++) {
-                pixels[(top + y) * width() + left + x] = mean(raster, x * by, y * by, by);
+        DesignerLayout.Box box = painted(index, design.width(), design.height());
+        for (int y = 0; y < box.height(); y++) {
+            for (int x = 0; x < box.width(); x++) {
+                pixels[(box.y() + y) * width() + box.x() + x] = mean(raster, x * by, y * by, by);
             }
         }
     }

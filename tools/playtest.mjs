@@ -2814,13 +2814,13 @@ function saveAndList(node, folder) {
   clickButtons(node, "Open", "Clear", "Open");
   const listed = designer(node);
   const ours = listed.library.split("|").filter((name) => name.startsWith("Playtest "));
-  const [left, top, cell] = listed.libraryPanel.split(",").map(Number);
-  must(node, `scroll -1 ${left + 2 * cell},${top + cell / 2}; wait 3t`);
+  const first = cellMiddle(listed, 0);
+  must(node, `scroll -1 ${first}; wait 3t`);
   const scrolled = designer(node);
-  must(node, `scroll -20 ${left + 2 * cell},${top + cell / 2}; wait 3t`);
+  must(node, `scroll -20 ${first}; wait 3t`);
   const bottom = designer(node);
-  const [, , , end, shown] = bottom.libraryPanel.split(",").map(Number);
-  const last = Math.ceil(listed.library.split("|").length / 4) - shown;
+  const [, , , end, shown, across] = bottom.libraryPanel.split(",").map(Number);
+  const last = Math.ceil(listed.library.split("|").length / across) - shown;
   const loop = cellMiddle(bottom, listed.library.split("|").indexOf("Playtest Loop"));
   const skipped = logged(node, "Skipped the saved design broken.json");
   expect(ours.join("|") === [...copies, "Playtest Loop"].join("|") && !listed.library.includes("broken") && skipped
@@ -2934,11 +2934,11 @@ function hangExample(node, name, [across, up], [left, bottom, row], x) {
     + `hung ${hung.size} with ${hung.tubes} (${hung.points} points)${same ? ", the same" : ""}`;
 }
 
-/** The middle of a design's cell in the library panel, by its place among those listed, as the report has it. */
+/** The middle of a design's card in the library panel, by its place among those listed, as the report has it. */
 function cellMiddle(report, index) {
-  const [left, top, cell, scroll] = report.libraryPanel.split(",").map(Number);
-  const row = Math.floor(index / 4) - scroll;
-  return `${left + (index % 4) * cell + cell / 2},${top + row * (cell + 10) + cell / 2}`;
+  const [left, top, card, scroll, , across, stepX, stepY] = report.libraryPanel.split(",").map(Number);
+  const row = Math.floor(index / across) - scroll;
+  return `${left + (index % across) * stepX + Math.floor(card / 2)},${top + row * stepY + Math.floor(stepY / 2)}`;
 }
 
 /** Whether the node's client log has a line saying something. */

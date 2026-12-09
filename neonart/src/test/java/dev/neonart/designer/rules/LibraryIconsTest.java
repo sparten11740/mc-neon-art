@@ -43,6 +43,7 @@ class LibraryIconsTest {
             }
         }
         assertEquals(64, LibraryIcons.v(4));
+        assertEquals(new DesignerLayout.Box(u, 16, 64, 32), LibraryIcons.painted(1, 2, 1), "the texels it is in");
     }
 
     // The mean of the two by two texels of a picture so wide from a top left, each of A, R, G and B alike.

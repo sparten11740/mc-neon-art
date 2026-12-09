@@ -218,7 +218,8 @@ public final class DesignerScreen extends Screen {
      * picker hides those it lies over, by their labels, the line typed for the text tool and its letters' height, where
      * a click would set it and whether it fits there (x,y,fit) while the mouse is over the grid with the tool, the next
      * tube's effect, each tube's effect in order, the library panel's designs by name (an example's marked *) and its
-     * top left, cell, rows scrolled and rows shown (x,y,cell,scroll,rows) while it is open, the bill in survival
+     * top left, a card's width, rows scrolled and shown, cards to a row and the steps from card to card across and
+     * down (x,y,card,scroll,rows,across,stepX,stepY) while it is open, the bill in survival
      * ({@link BillRow#report}) and where its icons lie, and the tick of the game's clock the picture was painted at.
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
@@ -269,8 +270,10 @@ public final class DesignerScreen extends Screen {
                 .map(tube -> tube.effect().name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(" ")),
             showing.library.entries().stream().map(entry -> entry.name() + (entry.example() ? "*" : ""))
                 .collect(Collectors.joining("|")),
-            showing.libraryShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.cell() + ","
-                + panel.scroll() + "," + panel.rowsShown()).orElse(""), BillRow.report(showing.billed()),
+            showing.libraryShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.card() + ","
+                + panel.scroll() + "," + panel.rowsShown() + "," + panel.across() + "," + (panel.card()
+                + LibraryPicker.GAP) + "," + (panel.cardHeight() + LibraryPicker.GAP)).orElse(""),
+            BillRow.report(showing.billed()),
             BillRow.at(showing.billed(), showing.billSpan()[0], showing.billSpan()[1], BILL_TOP),
             (long) showing.raster.moment()));
     }

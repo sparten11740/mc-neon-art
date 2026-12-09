@@ -4,8 +4,10 @@ import dev.neonart.NeonArt;
 import dev.neonart.design.DesignLibrary;
 import dev.neonart.design.rules.Design;
 import dev.neonart.designer.rules.Chrome;
+import dev.neonart.designer.rules.DesignerLayout;
 import dev.neonart.designer.rules.LibraryIcons;
 import dev.neonart.designer.rules.LibraryPicker;
+import dev.neonart.designer.rules.Words;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,8 +32,8 @@ final class LibraryPanel {
     /** How long something said of the library shows in the hint, and a Save's ask to replace stays, in milliseconds. */
     static final long SAID_MILLIS = 3000;
     private static final String KEY = NeonArt.MOD_ID + ".designer.library.";
-    // The largest side of a cell, in the screen's units.
-    private static final int CELL = 48;
+    // The largest side of a picture's square, in the screen's units.
+    private static final int PICTURE = 48;
     // The most room a name takes in the hint, in the screen's units, so a long one doesn't wrap the hint onto more
     // lines than the grid leaves room for.
     private static final int NAME_ROOM = 80;
@@ -109,8 +111,8 @@ final class LibraryPanel {
 
     /** The panel while it is open, in a room on the screen as left, top, right and bottom. */
     Optional<LibraryPicker> shown(int[] room) {
-        return open ? Optional.of(LibraryPicker.fit(room[0], room[1], room[2], room[3], CELL, entries.size(), scroll))
-            : Optional.empty();
+        return open ? Optional.of(LibraryPicker.fit(room[0], room[1], room[2], room[3], PICTURE, entries.size(),
+            scroll)) : Optional.empty();
     }
 
     /**
@@ -201,16 +203,15 @@ final class LibraryPanel {
     }
 
     /**
-     * The panel drawn, a popup: each entry's picture in its cell, its name under it (an example's muted), the one
-     * under the mouse ringed muted, the one a right click asks about dashed, as what is refused.
+     * The panel drawn over the stage's popup: each entry's card, its picture in a border as the canvas's over its name,
+     * content in the text's color, an example's as a saved one's; the one under the mouse ringed muted, the one a right
+     * click asks about dashed, as what is refused.
      */
     void draw(GuiGraphics graphics, Font font, LibraryPicker panel, int mouseX, int mouseY) {
         if (!painted) {
             icons.upload(LibraryIcons.of(entries.stream().map(Entry::design).toList()));
             painted = true;
         }
-        Paint.fill(graphics, Chrome.popup(panel.left() - 3, panel.top() - 3, panel.left() + panel.width() + 3,
-            panel.top() + panel.height() + 3));
         OptionalInt hovered = panel.entryAt(mouseX, mouseY);
         for (int index = 0; index < entries.size(); index++) {
             if (panel.shown(index)) {
@@ -219,20 +220,36 @@ final class LibraryPanel {
         }
     }
 
-    // An entry's picture and name in its cell, ringed where it is under the mouse, dashed where it is asked about.
+    // An entry's card: its picture in a border as the canvas's, its name under it on up to two lines, centered; ringed
+    // round both with a unit between where it is under the mouse, dashed there where it is asked about.
     private void drawEntry(GuiGraphics graphics, Font font, LibraryPicker panel, int index, boolean hovered) {
         Entry entry = entries.get(index);
-        int x = panel.cellLeft(index);
-        int y = panel.cellTop(index);
-        int cell = panel.cell();
-        icons.draw(graphics, x + 1, y + 1, cell - 2, cell - 2, LibraryIcons.u(index), LibraryIcons.v(index),
-            LibraryIcons.SIDE, LibraryIcons.SIDE);
-        String name = Paint.fitted(font, entry.name(), cell - 2);
-        Paint.text(graphics, font, name, x + (cell - font.width(name)) / 2, y + cell + 1,
-            entry.example() ? Chrome.MUTED : Chrome.TEXT);
+        Design design = entry.design();
+        DesignerLayout.Box picture = panel.picture(index, design.width(), design.height());
+        DesignerLayout.Box texels = LibraryIcons.painted(index, design.width(), design.height());
+        icons.draw(graphics, picture.x(), picture.y(), picture.width(), picture.height(), texels.x(), texels.y(),
+            texels.width(), texels.height());
+        DesignerLayout.Box framed = picture.grown(1);
+        Paint.fill(graphics, Chrome.rings(framed.x(), framed.y(), framed.right(), framed.bottom(), Chrome.INK,
+            Chrome.RULE, Chrome.INK));
+        List<String> lines = Words.wrapped(entry.name(), panel.card() - 2, LibraryPicker.LINES, font::width);
+        int middle = panel.cardLeft(index) + panel.card() / 2;
+        int widest = 0;
+        for (int line = 0; line < lines.size(); line++) {
+            String text = lines.get(line);
+            widest = Math.max(widest, font.width(text));
+            Paint.text(graphics, font, text, middle - font.width(text) / 2,
+                panel.nameTop(index) + line * LibraryPicker.NAME, Chrome.TEXT);
+        }
+        int left = Math.min(picture.x() - LibraryPicker.BORDER, middle - widest / 2) - 2;
+        int right = Math.max(picture.right() + LibraryPicker.BORDER, middle - widest / 2 + widest + 1) + 2;
+        int top = picture.y() - LibraryPicker.BORDER - 2;
+        int bottom = panel.nameTop(index) + (Math.max(1, lines.size()) - 1) * LibraryPicker.NAME + font.lineHeight + 2;
         boolean asked = entry.name().equals(asking) && !entry.example();
-        Paint.fill(graphics, asked ? Chrome.dashed(x, y, x + cell, y + cell, Chrome.REFUSED)
-            : DesignerScreen.cellRings(x, y, cell, false, hovered));
+        if (asked || hovered) {
+            Paint.fill(graphics, asked ? Chrome.dashed(left, top, right, bottom, Chrome.REFUSED)
+                : Chrome.ring(left, top, right, bottom, Chrome.MUTED, false));
+        }
     }
 
     /**

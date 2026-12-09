@@ -8,45 +8,68 @@ import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
 
 /**
- * The library panel's cells: four to a row against the room's top right, as large as a row fits up to the largest,
- * each with its name under it; a click on a cell or its name finds its design, none past the last; scrolled by rows,
- * held to the rows there are.
+ * The library panel's cards: as many columns as cards of the least width fit, sharing the room out from its left; a
+ * picture as large as its card and two rows leave room for, down to the least, up to the largest, its design's
+ * proportions kept, standing on its name's line; a click on a card finds its design, none between cards or past the
+ * last; scrolled by rows, held to the rows there are.
  */
 class LibraryPickerTest {
     @Test
-    void theCellsAreAsLargeAsARowFitsAgainstTheTopRight() {
+    void asManyColumnsAsCardsOfTheLeastWidthFitShareTheRoomFromItsLeft() {
         LibraryPicker roomy = LibraryPicker.fit(100, 20, 500, 400, 48, 6, 0);
-        assertEquals(48, roomy.cell(), "the largest");
-        assertEquals(500 - 4 * 48, roomy.left());
-        assertEquals(6, roomy.rowsShown(), "380 high, 58 a row");
-        LibraryPicker narrow = LibraryPicker.fit(100, 20, 260, 400, 48, 6, 0);
-        assertEquals(40, narrow.cell(), "160 across, four to a row");
+        assertEquals(5, roomy.across(), "400 across, 76 a card and its gap");
+        assertEquals(76, roomy.card());
+        assertEquals(100, roomy.left(), "from the room's left");
+        assertTrue(500 - roomy.left() - roomy.width() < roomy.across(), "the room shared out");
+        assertEquals(48, roomy.picture(), "the largest");
+        assertEquals(4, roomy.rowsShown(), "380 high, 80 a row and its gap");
+        assertEquals(2, LibraryPicker.fit(100, 20, 260, 400, 48, 6, 0).across(), "160 across");
+        LibraryPicker narrow = LibraryPicker.fit(0, 0, 40, 400, 48, 6, 0);
+        assertEquals(1, narrow.across(), "one column at least");
+        assertEquals(34, narrow.picture(), "the picture within its card's border");
+        LibraryPicker low = LibraryPicker.fit(0, 0, 300, 140, 48, 6, 0);
+        assertEquals(40, low.picture(), "smaller, for two rows in a room 140 high");
+        assertEquals(2, low.rowsShown());
+        assertEquals(LibraryPicker.SMALLEST, LibraryPicker.fit(0, 0, 300, 60, 48, 6, 0).picture(), "down to the least");
     }
 
     @Test
-    void aClickOnACellOrItsNameFindsItsDesign() {
-        LibraryPicker panel = LibraryPicker.fit(0, 0, 160, 300, 40, 6, 0);
+    void aPictureKeepsItsProportionsStandingOnItsNamesLine() {
+        LibraryPicker panel = LibraryPicker.fit(0, 0, 152, 400, 48, 6, 0);
+        assertEquals(new DesignerLayout.Box(13, 27, 48, 24), panel.picture(0, 2, 1), "a wide design across the middle");
+        assertEquals(new DesignerLayout.Box(103, 3, 24, 48), panel.picture(1, 1, 2), "a tall one its square's height");
+        assertEquals(panel.picture(0, 2, 1).bottom(), panel.picture(1, 1, 2).bottom(), "both on the same line");
+        assertEquals(56, panel.nameTop(0), "the name under the border");
+        assertEquals(panel.nameTop(0) + LibraryPicker.LINES * LibraryPicker.NAME, panel.cardHeight(), "two lines");
+    }
+
+    @Test
+    void aClickOnACardFindsItsDesign() {
+        LibraryPicker panel = LibraryPicker.fit(0, 0, 152, 400, 48, 6, 0);
         assertEquals(OptionalInt.of(0), panel.entryAt(5, 5));
-        assertEquals(OptionalInt.of(1), panel.entryAt(45, 45), "on the second's name");
-        assertEquals(OptionalInt.of(5), panel.entryAt(45, 55), "the second row's second");
-        assertEquals(OptionalInt.empty(), panel.entryAt(125, 55), "past the last");
+        assertEquals(OptionalInt.of(1), panel.entryAt(80, 70), "on the second's name");
+        assertEquals(OptionalInt.empty(), panel.entryAt(76, 5), "between cards");
+        assertEquals(OptionalInt.empty(), panel.entryAt(5, 77), "between rows");
+        assertEquals(OptionalInt.of(5), panel.entryAt(80, 165), "the third row's second");
+        assertEquals(OptionalInt.empty(), panel.entryAt(5, 245), "past the last");
         assertEquals(OptionalInt.empty(), panel.entryAt(5, -1), "off the panel");
-        assertEquals(40, panel.cellLeft(5));
-        assertEquals(50, panel.cellTop(5));
+        assertEquals(78, panel.cardLeft(5));
+        assertEquals(160, panel.cardTop(5));
     }
 
     @Test
     void itScrollsByRowsHeldToTheRowsThereAre() {
-        LibraryPicker panel = LibraryPicker.fit(0, 0, 160, 100, 40, 14, 0);
+        LibraryPicker panel = LibraryPicker.fit(0, 0, 152, 156, 48, 14, 0);
         assertEquals(2, panel.rowsShown());
-        assertFalse(panel.shown(8), "the third row");
-        LibraryPicker down = panel.scrolled(5);
-        assertEquals(2, down.scroll(), "four rows, two shown");
-        assertTrue(down.shown(8));
+        assertFalse(panel.shown(4), "the third row");
+        LibraryPicker down = panel.scrolled(2);
+        assertEquals(2, down.scroll());
+        assertTrue(down.shown(4));
         assertFalse(down.shown(3));
-        assertEquals(OptionalInt.of(8), down.entryAt(5, 5));
-        assertEquals(0, down.cellTop(8));
+        assertEquals(OptionalInt.of(4), down.entryAt(5, 5));
+        assertEquals(0, down.cardTop(4));
+        assertEquals(5, panel.scrolled(9).scroll(), "seven rows, two shown");
         assertEquals(0, down.scrolled(-9).scroll());
-        assertEquals(0, LibraryPicker.fit(0, 0, 160, 100, 40, 3, 7).scroll(), "one row, none to scroll");
+        assertEquals(0, LibraryPicker.fit(0, 0, 152, 156, 48, 3, 7).scroll(), "one row, none to scroll");
     }
 }
