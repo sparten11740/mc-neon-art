@@ -704,7 +704,7 @@ public final class DesignerScreen extends Screen {
     private void togglePicker() {
         panelsShut();
         picker = picker != null || sizeFixed ? null
-            : new SizePicker(sizeButton.getX(), sizeButton.getY() + sizeButton.getHeight() + DesignerLayout.GAP,
+            : new SizePicker(sizeButton.getX(), sizeButton.getY() + sizeButton.getHeight() + DesignerLayout.GAP + 1,
                 PICKER_CELL);
     }
 
