@@ -14,6 +14,7 @@ import dev.neonart.sign.SignItem;
 import dev.neonart.sign.Signs;
 import dev.neonart.sign.client.NeonSignRenderer;
 import dev.neonart.sign.client.SignMeshes;
+import dev.neonart.sign.client.SignPreview;
 import dev.neonart.sign.client.SignView;
 import dev.neonart.survival.SignCosts;
 import net.minecraft.client.Minecraft;
@@ -29,6 +30,7 @@ public final class NeonArtClient {
     /** Hands the loader the client's drawing. */
     public static void init(ClientPlatform platform) {
         platform.blockEntityRenderer(Signs::blockEntityType, NeonSignRenderer::new);
+        platform.replaceBlockOutline(SignPreview::outline);
         SignLights.inLevel(() -> Minecraft.getInstance().level);
         SignLights.seenThrough(new SignView());
         platform.everyTick(SignLights::clientTick);
