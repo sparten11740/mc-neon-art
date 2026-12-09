@@ -133,14 +133,15 @@ public abstract class SignItem extends Item {
     }
 
     /**
-     * How a sign used on a block is held ({@link Mounting}): by where the player looks, or for one of none, as a
-     * machine using it, as by one looking straight at the face; on a post where the block clicked is a fence or a wall.
+     * How a sign used on a block is held ({@link Mounting}): by where the player looks, from their eyes to the point
+     * clicked ({@link Mounting#look}), or for one of none, as a machine using it, as by one looking straight at the
+     * face; on a post where the block clicked is a fence or a wall.
      */
     private static Mounting mounting(UseOnContext context, BlockState clicked) {
         Direction face = context.getClickedFace();
         Player player = context.getPlayer();
-        Vec3 look = player != null ? player.getLookAngle()
-            : new Vec3(-face.getStepX(), -face.getStepY(), -face.getStepZ());
+        Vec3 look = player != null ? Mounting.look(player.getEyePosition(), context.getClickLocation(),
+            player.getLookAngle()) : new Vec3(-face.getStepX(), -face.getStepY(), -face.getStepZ());
         return Mounting.of(face, look, clicked.is(BlockTags.FENCES) || clicked.is(BlockTags.WALLS));
     }
 

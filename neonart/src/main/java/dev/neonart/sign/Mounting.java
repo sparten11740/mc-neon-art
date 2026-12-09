@@ -34,6 +34,16 @@ public record Mounting(Mount mount, Direction facing) {
         return new Mounting(SignSpace.right(facing) == face ? Mount.BRACKET_LEFT : Mount.BRACKET_RIGHT, facing);
     }
 
+    /**
+     * The way a player looks at the point they clicked: from their eyes to it, as their client aimed the click, which
+     * reaches the server before the turn that aimed it, so the way it last heard them face may be a tick old; that way
+     * only where the point is as good as at their eyes.
+     */
+    public static Vec3 look(Vec3 eyes, Vec3 clicked, Vec3 facing) {
+        Vec3 toward = clicked.subtract(eyes);
+        return toward.lengthSqr() < 1e-6 ? facing : toward;
+    }
+
     /** The way of the four back toward a player looking the way given: north for one looking straight up or down. */
     static Direction backAlong(Vec3 look) {
         if (Math.abs(look.x) > Math.abs(look.z)) {

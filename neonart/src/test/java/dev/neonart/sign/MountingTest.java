@@ -54,4 +54,20 @@ class MountingTest {
         assertEquals(Direction.EAST, Mounting.backAlong(new Vec3(-0.6, 0, -0.5)));
         assertEquals(Direction.NORTH, Mounting.backAlong(new Vec3(0, -1, 0)), "straight down");
     }
+
+    /**
+     * A click's look runs from the eyes to the point clicked, whichever way the server last heard them face: here
+     * straight at a wall's west face, where the click, from well along the wall, lands a bracket.
+     */
+    @Test
+    void aClicksLookRunsFromTheEyesToThePointClicked() {
+        Vec3 eyes = new Vec3(4.5, 2.5, 1.5);
+        Vec3 east = new Vec3(1, 0, 0);
+        Vec3 look = Mounting.look(eyes, new Vec3(6, 1.5, 5.5), east);
+        assertEquals(1.5, look.x, 1e-9);
+        assertEquals(-1, look.y, 1e-9);
+        assertEquals(4, look.z, 1e-9);
+        assertEquals(new Mounting(Mount.BRACKET_LEFT, Direction.NORTH), Mounting.of(Direction.WEST, look, false));
+        assertEquals(east, Mounting.look(eyes, eyes.add(0, 0.0001, 0), east), "a point at the eyes");
+    }
 }

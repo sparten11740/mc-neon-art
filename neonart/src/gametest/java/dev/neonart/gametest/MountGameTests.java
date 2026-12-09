@@ -18,9 +18,9 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * The mounts' GameTests (docs/backlog/15-mounts.md): the 2×2 sign used by the make-believe player, standing before the
- * site's middle, stands on a base or on a post, or hangs on chains, as where it is used and the look pick, facing back
- * toward them, north, so its cells run west (to the viewer's right) and up from its anchor, which saves the mount; and
- * the block holding it going takes it down, dropping one.
+ * site's middle, stands on a base, on a post or out on a bracket, or hangs on chains, as where it is used and the look
+ * pick, facing back toward them, north, so its cells run west (to the viewer's right) and up from its anchor, which
+ * saves the mount; and the block holding it going takes it down, dropping one.
  */
 final class MountGameTests {
     /** Every test, by name. */
@@ -34,6 +34,7 @@ final class MountGameTests {
         tests.put("on a block's top a sign stands on a base", helper -> stands(helper, Blocks.STONE, Mount.BASE));
         tests.put("on a fence's top a sign stands on a post", helper -> stands(helper, Blocks.OAK_FENCE, Mount.POST));
         tests.put("under two blocks a sign hangs on chains", MountGameTests::hangs);
+        tests.put("along a wall a sign stands out on a bracket, as clicked", MountGameTests::onABracket);
         return tests;
     }
 
@@ -60,6 +61,23 @@ final class MountGameTests {
             Mount.HANGING);
         helper.setBlock(over.west(), Blocks.AIR.defaultBlockState());
         SignGameTests.checkTakenDown(helper, cellsFrom(over.below(2)), 1);
+    }
+
+    /**
+     * Two blocks of a wall east of the player, the lower used on its west face from well along it, glancing: the sign
+     * stands out on a bracket, its left column against the wall, though the server last heard the player face
+     * straight at the wall, as a click reaches it before the turn that aimed it; gone with the wall's upper block.
+     */
+    private static void onABracket(GameTestHelper helper) {
+        BlockPos wall = new BlockPos(6, 1, 5);
+        helper.setBlock(wall, Blocks.STONE.defaultBlockState());
+        helper.setBlock(wall.above(), Blocks.STONE.defaultBlockState());
+        ServerPlayer player = GameTestKit.player(helper, GameType.SURVIVAL);
+        player.setYRot(-90);
+        player.setYHeadRot(-90);
+        placed(helper, player, wall, Direction.WEST, wall.west(), Mount.BRACKET_LEFT);
+        helper.setBlock(wall.above(), Blocks.AIR.defaultBlockState());
+        SignGameTests.checkTakenDown(helper, cellsFrom(wall.west()), 1);
     }
 
     // Uses the 2×2 sign on a face of a block, and fails unless it stands whole, facing north from the anchor given,
