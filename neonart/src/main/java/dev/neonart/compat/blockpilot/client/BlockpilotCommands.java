@@ -171,7 +171,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
                 + "for every cell, or one upright through the middle doing so; or its own finest lights (finest), "
                 + "its far light (far), that stacked as many times as the finest lights' shares it stands for "
                 + "(stacked), half as many (half_stacked), finest and stacked at half brightness (finest_dim, "
-                + "stacked_dim), or its two lights a level nearer, each stacked so (two_stacked)")
+                + "stacked_dim), its two lights a level nearer, each stacked so (two_stacked), that at half "
+                + "brightness (two_stacked_dim), or its four lights two levels nearer, each stacked so (four_stacked)")
             .field("layout", "the layout laid"));
     }
 
