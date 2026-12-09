@@ -337,11 +337,13 @@ class EditorTest {
     }
 
     @Test
-    void aLineThatDoesNotFitLeavesTheEditorAsItWas() {
+    void aLineClickedAtAnEdgeIsSetHalfATubeInAndOneTooLargeLeavesTheEditorAsItWas() {
+        Editor low = Editor.of(BLANK).writing("HI").thickened(Thickness.BOLD);
+        assertEquals(Point.sharp(1, 13), low.letteringPlace(Point.sharp(0, 8)), "lifted off the foot, in off the left");
+        assertEquals(List.of(Point.sharp(1, 1), Point.sharp(1, 13)), low.lettered(Point.sharp(0, 8)).design().tubes()
+            .get(0).points(), "set there: the H's left stroke a pixel in, up from its foot a pixel up");
         Editor writing = Editor.of(BLANK).writing("OPEN BAR");
-        assertSame(writing, writing.lettered(Point.sharp(0, 24)), "past the right edge");
-        Editor low = Editor.of(BLANK).writing("HI");
-        assertSame(low, low.lettered(Point.sharp(0, 8)), "its foot below the grid");
+        assertSame(writing, writing.lettered(Point.sharp(0, 24)), "wider than the grid");
         Editor blank = Editor.of(BLANK).writing("  ");
         assertSame(blank, blank.lettered(Point.sharp(0, 24)), "nothing typed but spaces");
     }

@@ -16,4 +16,9 @@ public enum Thickness {
     public float pixels() {
         return pixels;
     }
+
+    /** How many whole pixels the tube reaches to each side of its points: half its thickness, rounded up. */
+    public int reach() {
+        return (int) Math.ceil(pixels / 2);
+    }
 }

@@ -189,13 +189,13 @@ class GesturesTest {
 
     @Test
     void aLineIsSetWithItsTopLeftWhereClickedSnappedAndARightPressSetsNothing() {
-        Gestures gestures = new Gestures(Editor.of(Design.blank(2, 1)).writing("I").lettersHigh(12));
+        Gestures gestures = new Gestures(Editor.of(Design.blank(2, 1)).writing("I").lettersHigh(8));
         gestures.press(5.2, 13.4, Button.RIGHT, false, REACH, 0);
         assertTrue(gestures.editor().design().tubes().isEmpty());
         gestures.press(5.2, 13.4, Button.LEFT, false, REACH, 0);
-        assertEquals(List.of(Point.sharp(4, 0), Point.sharp(4, 12)), points(gestures), "from 4,12, snapped, down");
+        assertEquals(List.of(Point.sharp(4, 4), Point.sharp(4, 12)), points(gestures), "from 4,12, snapped, down");
         gestures.press(9.4, 14.6, Button.LEFT, true, REACH, 0);
-        assertEquals(List.of(Point.sharp(9, 3), Point.sharp(9, 15)),
+        assertEquals(List.of(Point.sharp(9, 7), Point.sharp(9, 15)),
             gestures.editor().design().tubes().get(1).points(), "with Shift, from the pixel clicked");
     }
 }

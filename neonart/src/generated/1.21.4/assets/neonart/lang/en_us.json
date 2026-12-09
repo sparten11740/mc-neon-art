@@ -60,7 +60,7 @@
   "neonart.designer.hint.shape": "Drag a box to place the shape, Shift keeps proportions; arrows point the way you drag",
   "neonart.designer.hint.text": "Type a line on the right, then click where its top left goes; Shift for every pixel",
   "neonart.designer.hint.text.empty": "Nothing to set: type a line on the right, or make its letters larger",
-  "neonart.designer.hint.text.off_grid": "The line reaches past the grid: click further in, or make its letters smaller",
+  "neonart.designer.hint.text.off_grid": "The line is larger than the grid: make its letters smaller, or the line shorter",
   "neonart.designer.hint.text.past_limits": "No room for the line: a sign holds at most %s tubes and %s points",
   "neonart.designer.letters": "%s px",
   "neonart.designer.letters.larger": "+",

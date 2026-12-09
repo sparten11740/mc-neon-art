@@ -96,7 +96,7 @@ export function designerResources(out) {
     [`${key}.letters.smaller`]: "-",
     [`${key}.letters.larger`]: "+",
     [`${key}.hint.text.empty`]: "Nothing to set: type a line on the right, or make its letters larger",
-    [`${key}.hint.text.off_grid`]: "The line reaches past the grid: click further in, or make its letters smaller",
+    [`${key}.hint.text.off_grid`]: "The line is larger than the grid: make its letters smaller, or the line shorter",
     [`${key}.hint.text.past_limits`]: "No room for the line: a sign holds at most %s tubes and %s points",
     ...Object.fromEntries(Object.entries(COLORS).map(([name, words]) => [`${key}.color.${name}`, words])),
     ...Object.fromEntries(Object.entries(SHAPES).map(([name, words]) => [`${key}.shape.${name}`, words])),

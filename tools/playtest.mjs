@@ -1296,9 +1296,11 @@ function fineBetweenUnits(node) {
 // The text tool (F07), at midnight on a white wall: a blank Neon Sign used in the air opens the designer, made 3 × 1
 // by the size picker. Clicking the text field takes up the text tool; "opn" is typed, then "_e" before its last
 // letter, the "_" kept out as the Tube style hasn't it and the cursor kept where it was, so the line reads "open";
-// the mouse over the grid previews the line where a click sets it, and a click sets OPEN in capitals, whole, undone in
-// one step; further right the line is refused, the hint saying why, and a click there sets nothing. With Shift held,
-// the preview snaps where a click would, the mouse a quarter of a GUI unit past a pixel's middle. A second sign,
+// the mouse over the grid previews the line where a click sets it, a pixel in from the grid's top so no tube is cut,
+// and a click sets OPEN in capitals, whole, undone in one step; further right the line is moved back in, set where the
+// preview showed; at 20 pixels high, taller than the grid, it is refused, the hint saying why, and a click sets
+// nothing. With Shift held, a narrow line's preview snaps where a click would, the mouse a quarter of a GUI unit past
+// a pixel's middle. A second sign,
 // made 3 × 2, takes a two-line name, the - button stepping the letters down: JOE'S at 10 pixels over BAR and a heart
 // at 8. Done saves each, and both hang on the wall, lit. Screenshotted with the preview, the refusal, the two lines,
 // and hung.
@@ -1324,27 +1326,37 @@ function checkLettering(node) {
   clickButtons(node, "Undo");
   const undone = designer(node);
   clickButtons(node, "Redo");
-  const refused = hoverPixel(node, sized, [12, 16]);
-  screenshot(node, "lettering-refused");
+  const moved = hoverPixel(node, sized, [12, 16]);
   clickPixels(node, [[12, 16]]);
+  const twice = designer(node);
+  clickButtons(node, "Undo", "+", "+");
+  const refused = hoverPixel(node, sized, [4, 16]);
+  screenshot(node, "lettering-refused");
+  clickPixels(node, [[4, 16]]);
   const kept = designer(node);
+  clickButtons(node, "-", "-");
+  typeLine(node, "i");
   const fine = fineBetweenUnits(node);
   clickButtons(node, "Done");
   must(node, "wait 10t");
   const first = held(node);
-  expect(sized.pixels === "48,16" && typed.tool === "text" && typed.line === "open" && preview.lettering === "4,16,set"
+  expect(sized.pixels === "48,16" && typed.tool === "text" && typed.line === "open" && preview.lettering === "4,15,set"
     && set.tubes === 5 && undone.tubes === 0 && first.tubes === 5,
   "the text field takes up the text tool and keeps out what the style hasn't; the mouse over the grid previews the "
-      + "line, and a click sets OPEN whole, undone in one step, which Done saves",
+      + "line a pixel in from the grid's top, and a click sets OPEN whole, undone in one step, which Done saves",
   `${sized.pixels} pixels; ${typed.tool} tool with "${typed.line}"; the preview at ${preview.lettering || "none"}; `
       + `${set.tubes} tubes set, ${undone.tubes} after Undo; the sign carries ${first.tubes}`);
-  expect(refused.lettering === "12,16,off_grid" && refused.said.startsWith("The line reaches past the grid")
-    && kept.tubes === 5,
-  "further right the line is refused, the hint saying why, and a click there sets nothing",
-  `the preview at ${refused.lettering || "none"}; the hint says "${refused.said}"; ${kept.tubes} tubes after the `
-      + "click");
-  expect(fine.shown.lettering?.startsWith("21,12,") === true,
-    "with Shift, the preview snaps where a click would, the mouse between GUI units",
+  const [movedX] = (moved.lettering ?? "").split(",").map(Number);
+  expect(movedX > 4 && movedX < 12 && moved.lettering.endsWith(",15,set") && twice.tubes === 10,
+    "further right the line is moved back in, a pixel off the grid's right, and set where the preview showed",
+    `the preview at ${moved.lettering || "none"} for a click at 12,16; ${twice.tubes} tubes after the click`);
+  expect(refused.letters === 20 && refused.lettering === "4,16,off_grid"
+    && refused.said.startsWith("The line is larger than the grid") && kept.tubes === 5,
+  "letters taller than the grid are refused, the hint saying why, and a click sets nothing",
+  `${refused.letters} pixels high: the preview at ${refused.lettering || "none"}; the hint says "${refused.said}"; `
+      + `${kept.tubes} tubes after the click`);
+  expect(fine.shown.lettering?.startsWith("21,13,") === true,
+    "with Shift, a narrow line's preview snaps where a click would, the mouse between GUI units",
     `GUI scale ${fine.gui}, ${fine.scale} units a pixel: the preview at ${fine.shown.lettering || "none"} for the `
       + "mouse just past the middle of pixel 20");
   must(node, "select 1");
@@ -2064,6 +2076,7 @@ function checkEffects(node) {
   "the effect button opens a menu of the effects, the next tube's selected, shut by a pick, by Escape and by a click "
     + "off it, which lays no point",
   `listed ${listed.menu || "nothing"}; after a pick ${picked.menu || "shut"}, after Escape `
+    + `${escaped.menu || "shut"}, after a click off it ${clickedOff.menu || "shut"} with ${clickedOff.drawing} `
     + `${escaped.menu || "shut"}, after a click off it ${clickedOff.menu || "shut"} with ${clickedOff.drawing} `
     + "points laid");
   expect(blinking.effect === "blink" && blinking.effects === "blink" && later.painted > blinking.painted

@@ -123,6 +123,32 @@ public final class Lettering {
         return keys;
     }
 
+    /**
+     * Where a line set at a height, asked for with its top left at x,y, goes so its tubes keep within a design's grid:
+     * moved by as little as brings its key points an inset in from the grid's sides, across and up, so no tube is cut
+     * by an edge; onto the grid alone where it is too long for the inset; where asked for a line with no key points,
+     * or one longer than the grid. As x and y, never below 0.
+     */
+    public static Point held(Design design, String line, int height, Point at, int inset) {
+        Optional<Bounds> box = bounds(line, height, at.x(), at.y());
+        if (box.isEmpty()) {
+            return at;
+        }
+        int x = at.x() + inside(box.get().left(), box.get().right(), design.pixelsAcross(), inset);
+        int y = at.y() + inside(box.get().bottom(), box.get().top(), design.pixelsUp(), inset);
+        return new Point(Math.max(0, x), Math.max(0, y), at.sharp());
+    }
+
+    // How far a span from low to high moves to lie an inset in from 0 and the most; within them where it is too long
+    // for the inset; not at all where it is longer than that.
+    private static int inside(int low, int high, int most, int inset) {
+        if (high - low > most) {
+            return 0;
+        }
+        int keep = high - low <= most - 2 * inset ? inset : 0;
+        return low < keep ? keep - low : Math.min(0, most - keep - high);
+    }
+
     /** What setting a line at a height, its top left at x,y, on a design comes to. */
     public static Fit fit(Design design, String line, int height, int x, int y) {
         Optional<Bounds> box = bounds(line, height, x, y);

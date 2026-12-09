@@ -1087,14 +1087,16 @@ public final class DesignerScreen extends Screen {
         return same ? new double[] {x, y} : new double[] {mouseX, mouseY};
     }
 
-    // Where a click would set the line in hand: the point snapped under the mouse, finely with Shift, while the text
-    // tool is in hand and nothing lies over the grid; null otherwise.
+    // Where a click would set the line in hand: the point snapped under the mouse, finely with Shift, and moved as far
+    // as keeps the line's tubes within the grid, while the text tool is in hand and nothing lies over the grid; null
+    // otherwise.
     @Nullable
     private Point letteringAt(Grid grid, double mouseX, double mouseY) {
         Editor editor = gestures.editor();
         boolean over = editor.tool() == Tool.TEXT && picker == null && !shapesOpen && !library.isOpen()
             && grid.contains(mouseX, mouseY, REACH);
-        return over ? Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), hasShift()) : null;
+        return over ? editor.letteringPlace(Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY),
+            hasShift())) : null;
     }
 
     // Where the line in hand would be set: its top left marked and the box its key points reach outlined, in spark

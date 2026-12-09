@@ -118,12 +118,22 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     }
 
     /**
-     * The line in hand set with its top left at a point, in the next tube's look, its last tube selected: one change.
-     * A line that doesn't fit there, as {@link Lettering#fit} tells, leaves the editor as it was.
+     * Where the line in hand goes for a click at a point, its top left: moved by as little as keeps its tubes within
+     * the grid, the next tube's reach in from its edges, as {@link Lettering#held} tells.
+     */
+    public Point letteringPlace(Point at) {
+        return Lettering.held(design(), line.text(), line.height(), at, thickness.reach());
+    }
+
+    /**
+     * The line in hand set for a click at a point, its top left where {@link #letteringPlace} puts it, in the next
+     * tube's look, its last tube selected: one change. A line that doesn't fit there, as {@link Lettering#fit} tells,
+     * leaves the editor as it was.
      */
     public Editor lettered(Point at) {
         Design before = design();
-        List<Tube> set = Lettering.set(before, line.text(), line.height(), at.x(), at.y(), color, thickness)
+        Point place = letteringPlace(at);
+        List<Tube> set = Lettering.set(before, line.text(), line.height(), place.x(), place.y(), color, thickness)
             .stream().map(tube -> tube.withEffect(effect)).toList();
         if (set.isEmpty()) {
             return this;

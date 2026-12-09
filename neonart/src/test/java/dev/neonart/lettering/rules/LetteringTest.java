@@ -17,9 +17,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A line set in the Tube style: its top left where it was put, its capitals the height asked for, its glyphs spaced by
- * their widths, each the same and as symmetric as drawn wherever it stands, in the look given; refused whole where it
- * reaches past the grid or the design's limits, and nothing set for a blank line; its height stepped through the
- * heights.
+ * their widths, each the same and as symmetric as drawn wherever it stands, in the look given; held in from the grid's
+ * edges by an inset, so no tube is cut; refused whole where it reaches past the grid or the design's limits, and
+ * nothing set for a blank line; its height stepped through the heights.
  */
 class LetteringTest {
     private static final int PINK = 0xFF2D95;
@@ -82,6 +82,21 @@ class LetteringTest {
         assertEquals(96, Lettering.stepped(80, 3), "the most kept");
         assertEquals(16, Lettering.stepped(14, 1), "from between the steps, up to the one above");
         assertEquals(12, Lettering.stepped(14, -1), "and down to the one below");
+    }
+
+    @Test
+    void aLineIsHeldAnInsetInFromTheGridsEdgesByAsLittleAsItTakes() {
+        assertEquals(Point.sharp(1, 15), Lettering.held(WIDE, "BAR", 12, Point.sharp(0, 16), 1),
+            "BAR at the top left corner, moved in a pixel each way");
+        assertEquals(Point.sharp(4, 14), Lettering.held(WIDE, "BAR", 12, Point.sharp(4, 14), 1), "in already");
+        int right = Lettering.bounds("BAR", 12, 0, 12).orElseThrow().right();
+        assertEquals(Point.sharp(48 - 1 - right, 13), Lettering.held(WIDE, "BAR", 12, Point.sharp(40, 4), 1),
+            "past the right edge and the foot, brought back in");
+        assertEquals(Point.sharp(1, 16), Lettering.held(WIDE, "BAR", 16, Point.sharp(0, 16), 1),
+            "as tall as the design: in off the left, and up and down onto the grid alone");
+        assertEquals(Point.sharp(0, 13), Lettering.held(WIDE, "OPEN BAR", 12, Point.sharp(0, 12), 1),
+            "wider than the design: where asked across, lifted off the foot");
+        assertEquals(Fit.SET, Lettering.fit(WIDE, "BAR", 12, 48 - 1 - right, 13));
     }
 
     @Test
