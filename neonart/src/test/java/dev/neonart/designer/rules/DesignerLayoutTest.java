@@ -69,7 +69,7 @@ class DesignerLayoutTest {
 
     @Test
     void theSwatchesAreAsLargeAsTheHeightLeavesRoomFor() {
-        assertEquals(15, DesignerLayout.fit(320, 240, ENGLISH, wrapping(ENGLISH_HINT)).swatch());
+        assertEquals(16, DesignerLayout.fit(320, 240, ENGLISH, wrapping(ENGLISH_HINT)).swatch());
         assertEquals(DesignerLayout.LARGEST_SWATCH, DesignerLayout.fit(640, 360, ENGLISH, wrapping(ENGLISH_HINT))
             .swatch());
         DesignerLayout layout = DesignerLayout.fit(640, 360, ENGLISH, wrapping(ENGLISH_HINT));
@@ -84,7 +84,7 @@ class DesignerLayoutTest {
     }
 
     @Test
-    void aHintCentersOnDonesLabelAndTheTraysEndLevel() {
+    void aHintCentersOnDonesLabelTheTraysEndLevelAndThePaletteFillsItsColumn() {
         DesignerLayout layout = DesignerLayout.fit(427, 240, ENGLISH, wrapping(ENGLISH_HINT));
         assertEquals(2, layout.statusRows(), "English's longest hint wraps once");
         assertEquals(layout.done().y() + (DesignerLayout.BUTTON - 9) / 2, layout.hintTop(1),
@@ -92,6 +92,9 @@ class DesignerLayoutTest {
         assertEquals(layout.done().y(), layout.hintTop(2), "two lines as high as Done");
         List<Box> trays = layout.trays();
         assertEquals(trays.get(3).bottom(), trays.get(4).bottom(), "the rail's tray and the inspector's end level");
+        assertEquals(16, layout.swatch());
+        assertEquals(layout.hex().right() - layout.chip().x(), layout.palette().width(),
+            "the palette its column's width");
     }
 
     @Test

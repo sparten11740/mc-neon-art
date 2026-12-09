@@ -53,7 +53,7 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
     private static final int INSPECTOR = 70;
     // The inspector's controls under the palette, as high as they stand: the hex, the thicknesses, the effect, the
     // line and the letters, with the gaps between.
-    private static final int UNDER_PALETTE = SECTION + FIELD + SECTION + BUTTON + GAP + BUTTON + SECTION + FIELD + GAP
+    private static final int UNDER_PALETTE = GAP + FIELD + SECTION + BUTTON + GAP + BUTTON + SECTION + FIELD + GAP
         + SMALL;
 
     /** A box on the screen, from its top left, so wide and high. */
@@ -119,7 +119,7 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         int across = Math.max(INSPECTOR, swatches);
         int inspectorLeft = width - PAD - across;
         Box palette = new Box(inspectorLeft + (across - swatches) / 2, middleTop, swatches, swatches);
-        Box chip = new Box(inspectorLeft, palette.bottom() + SECTION, FIELD, FIELD);
+        Box chip = new Box(inspectorLeft, palette.bottom() + GAP, FIELD, FIELD);
         Box hex = new Box(chip.right() + GAP, chip.y(), across - FIELD - GAP, FIELD);
         List<Box> strokes = row(inspectorLeft, hex.bottom() + SECTION, across, 3);
         Box effect = new Box(inspectorLeft, strokes.get(0).bottom() + GAP, across, BUTTON);
