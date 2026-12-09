@@ -274,10 +274,12 @@ public final class Raster implements Picture {
         int samples = path.length / 2;
         int pieces = tube.closed() ? samples : samples - 1;
         double reach = reach(tube);
+        List<Behind> behind = behind(index);
         for (int i = 0; i < pieces; i++) {
             int j = (i + 1) % samples;
             nearer(new Piece(path[2 * i], path[2 * i + 1], path[2 * j], path[2 * j + 1], along[i] / length,
-                along[i + 1] / length), reach, box, new Nearest(distance, offsets, shares));
+                along[i + 1] / length), reach, box, new Nearest(distance, offsets, shares,
+                skipped(behind, along[i], along[i + 1])));
         }
         int rgb = tube.color() & 0xFFFFFF;
         int core = TubeLook.core(rgb);
@@ -300,14 +302,40 @@ public final class Raster implements Picture {
     private record Cut(Piece piece, double reach) {
     }
 
-    // The stretches of the tubes a tube crosses behind, near each crossing; none where it crosses itself, whose passes
-    // are painted as one.
+    // The stretches of the other tubes a tube crosses behind, near each crossing; where it crosses itself, its earlier
+    // pass is left out as its pieces are gone over (behind).
     private List<Cut> cuts(int index) {
         List<Cut> cuts = new ArrayList<>();
         for (Crossing crossing : crossings.under(index)) {
             cuts.addAll(crossing.over() == index ? List.of() : cutsAt(crossing));
         }
         return cuts;
+    }
+
+    /**
+     * Where a tube crosses itself: its earlier pass, from one length along it to another, left out within the cuts of
+     * its later pass, which lies about a length along it.
+     */
+    private record Behind(float from, float to, float later, List<Cut> cuts) {
+        // The cuts a piece of the tube, from one length along it to another, is left out within: only a piece of the
+        // earlier pass, and none near the later too, as a tight loop's two passes may be.
+        List<Cut> of(float start, float end) {
+            boolean earlier = end >= from && start <= to;
+            boolean near = end >= later - NEAR_CROSSING && start <= later + NEAR_CROSSING;
+            return earlier && !near ? cuts : List.of();
+        }
+    }
+
+    // Each place a tube crosses itself, the earlier pass behind the later.
+    private List<Behind> behind(int index) {
+        return crossings.under(index).stream().filter(crossing -> crossing.over() == index)
+            .map(crossing -> new Behind((float) (crossing.underAlong() - NEAR_CROSSING),
+                (float) (crossing.underAlong() + NEAR_CROSSING), crossing.overAlong(), cutsAt(crossing))).toList();
+    }
+
+    // The cuts a piece of a tube, from one length along it to another, is left out within, where it crosses itself.
+    private static List<Cut> skipped(List<Behind> behind, float start, float end) {
+        return behind.isEmpty() ? List.of() : behind.stream().flatMap(at -> at.of(start, end).stream()).toList();
     }
 
     // The stretch of the tube in front at a crossing, within NEAR_CROSSING along it either way.
@@ -402,9 +430,9 @@ public final class Raster implements Picture {
     /**
      * What is kept of each texel within a box as a tube's curve is gone over: its squared distance to the nearest place
      * on the curve so far, how far right and up of that place it lies, and, where kept, how far along the tube the
-     * place lies, as a share of its length.
+     * place lies, as a share of its length; and the cuts within which the piece gone over leaves texels be.
      */
-    private record Nearest(float[] distance, float[] offsets, float[] shares) {
+    private record Nearest(float[] distance, float[] offsets, float[] shares, List<Cut> skip) {
     }
 
     // Lowers each texel's squared distance within a box to that to a piece of the curve, row by row, only across the
@@ -453,6 +481,9 @@ public final class Raster implements Picture {
     // how far right and up of the place on the piece nearest it the texel lies and, where shares are kept, how far
     // along the tube that place lies.
     private static void closer(Piece piece, double x, double y, int at, Nearest nearest) {
+        if (!nearest.skip().isEmpty() && cut(nearest.skip(), x, y)) {
+            return;
+        }
         double t = piece.nearest(x, y);
         double ox = x - piece.ax() - t * (piece.bx() - piece.ax());
         double oy = y - piece.ay() - t * (piece.by() - piece.ay());

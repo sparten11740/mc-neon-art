@@ -208,4 +208,18 @@ class RasterTest {
         assertTrue((beside & 0xFF) < (away & 0xFF) / 2,
             "the blue left out beside the pink: " + Integer.toHexString(beside) + ", " + Integer.toHexString(away));
     }
+
+    /** A tube crossing itself is left out on its earlier pass beside its later, as one tube crossing another is. */
+    @Test
+    void aTubeCrossingItselfIsLeftOutOnItsEarlierPassBesideItsLater() {
+        Design hourglass = Design.blank(1, 1).withTube(Tube.open(BLUE, List.of(Point.sharp(2, 2), Point.sharp(14, 14),
+            Point.sharp(14, 2), Point.sharp(2, 14))));
+        Raster raster = Raster.of(hourglass);
+        double out = (0.75 + Raster.GAP / 2) / Math.sqrt(2);
+        int beside = at(raster, hourglass, 8 + out, 8 + out);
+        int away = at(raster, hourglass, 5, 5);
+        assertTrue((beside & 0xFF) < (away & 0xFF) / 2,
+            "the earlier pass left out beside the later: " + Integer.toHexString(beside) + ", "
+                + Integer.toHexString(away));
+    }
 }
