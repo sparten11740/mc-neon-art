@@ -1,0 +1,56 @@
+package dev.neonart.designer.rules;
+
+import dev.neonart.designer.rules.DesignerLayout.Box;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * A menu of a control's settings, opened from its button over what lies beside it, as a popup: a column of buttons as
+ * high as the designer's, in a frame reaching round them as far as a selected one's glow and a unit more; under its
+ * button or to its left, clear of the button's focus ring, and held within a box, as the stage it opens over, so it
+ * covers nothing beyond.
+ */
+public record Menu(Box frame, List<Box> options) {
+    /** How far the frame reaches round the options: a selected one's glow and a unit more. */
+    public static final int REACH = 3;
+    // The room kept from the menu's button: its focus ring's unit and the gap between controls.
+    private static final int OFF = DesignerLayout.GAP + 1;
+
+    /** A menu of so many options so wide under its button, from its left, held within a box. */
+    public static Menu below(Box button, int width, int count, Box within) {
+        return held(button.x(), button.bottom() + OFF + REACH, width, count, within);
+    }
+
+    /** A menu of so many options so wide to its button's left, from its top, held within a box. */
+    public static Menu beside(Box button, int width, int count, Box within) {
+        return held(button.x() - OFF - REACH - width, button.y(), width, count, within);
+    }
+
+    /** Whether a place on the screen lies within the menu's frame. */
+    public boolean contains(double screenX, double screenY) {
+        return screenX >= frame.x() && screenX < frame.right() && screenY >= frame.y() && screenY < frame.bottom();
+    }
+
+    // How high a column of so many options stands.
+    private static int height(int count) {
+        return count * DesignerLayout.BUTTON + (count - 1) * DesignerLayout.GAP;
+    }
+
+    // The menu of so many options so wide from their top left as near a place as keeps the frame within a box, its
+    // right and foot first, then its left and top.
+    private static Menu held(int x, int y, int width, int count, Box within) {
+        int left = Math.max(within.x() + REACH, Math.min(x, within.right() - REACH - width));
+        int top = Math.max(within.y() + REACH, Math.min(y, within.bottom() - REACH - height(count)));
+        return of(left, top, width, count);
+    }
+
+    // The menu of so many options so wide from their top left.
+    private static Menu of(int x, int y, int width, int count) {
+        List<Box> options = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            options.add(new Box(x, y + i * (DesignerLayout.BUTTON + DesignerLayout.GAP), width, DesignerLayout.BUTTON));
+        }
+        return new Menu(new Box(x - REACH, y - REACH, width + 2 * REACH, height(count) + 2 * REACH),
+            List.copyOf(options));
+    }
+}

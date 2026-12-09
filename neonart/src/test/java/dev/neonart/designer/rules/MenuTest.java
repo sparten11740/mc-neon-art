@@ -1,0 +1,52 @@
+package dev.neonart.designer.rules;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.neonart.designer.rules.DesignerLayout.Box;
+import org.junit.jupiter.api.Test;
+
+/**
+ * A menu of a control's settings: a column of buttons in a frame reaching three round them, under its button or to its
+ * left, clear of the button's focus ring a unit round it, held within a box: the screen within its edge, or a stage.
+ */
+class MenuTest {
+    // A screen of 427 by 240 within its edge of six.
+    private static final Box SCREEN = new Box(6, 6, 415, 228);
+
+    @Test
+    void underItsButtonFromItsLeftClearOfItsFocusRing() {
+        Box button = new Box(66, 6, 20, 20);
+        Menu menu = Menu.below(button, 100, 3, SCREEN);
+        assertEquals(new Box(66, 32, 100, 20), menu.options().get(0));
+        assertEquals(new Box(66, 76, 100, 20), menu.options().get(2), "a gap of two between options");
+        assertEquals(new Box(63, 29, 106, 70), menu.frame());
+        assertTrue(menu.frame().y() > button.bottom(), "clear of the ring along the button's foot");
+        assertEquals(318, Menu.below(new Box(400, 6, 20, 20), 100, 3, SCREEN).options().get(0).x(),
+            "held off the screen's right edge");
+    }
+
+    @Test
+    void toItsButtonsLeftHeldOffTheFootOfTheScreenOrTheStage() {
+        Box button = new Box(351, 160, 70, 20);
+        Menu menu = Menu.beside(button, 60, 6, SCREEN);
+        assertEquals(285, menu.options().get(0).x());
+        assertTrue(menu.frame().right() < button.x() - 1, "clear of the ring along the button's left");
+        assertEquals(240 - DesignerLayout.PAD, menu.frame().bottom(), "raised to keep off the foot");
+        assertEquals(new Box(282, 98, 66, 136), menu.frame());
+        assertEquals(new Box(285, 161, 60, 20), Menu.beside(new Box(351, 161, 70, 20), 60, 3, SCREEN).options()
+            .get(0), "level with its button where there is room");
+        Box stage = new Box(35, 31, 312, 180);
+        assertEquals(new Box(281, 75, 66, 136), Menu.beside(button, 60, 6, stage).frame(),
+            "within the stage, off its foot and its right");
+    }
+
+    @Test
+    void aPlaceIsOnTheMenuWithinItsFrame() {
+        Menu menu = Menu.below(new Box(66, 6, 20, 20), 100, 3, SCREEN);
+        assertTrue(menu.contains(63, 29));
+        assertFalse(menu.contains(169, 50), "past its right");
+        assertFalse(menu.contains(70, 28), "above it");
+    }
+}
