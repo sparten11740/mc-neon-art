@@ -50,7 +50,6 @@ rest of the outline is dashed too.
 
 ## Acceptance criteria
 
-- [ ] Bracket, post and hanging mounts, each chosen by where the sign is placed, with a preview. The mounts and
-  base are in; the preview is not.
+- [x] Bracket, post and hanging mounts, each chosen by where the sign is placed, with a preview.
 - [ ] Flat on a floor or under a ceiling, free-standing on a base, and inside a glass block or pane.
 - [x] Two-sided signs: the design drawn on the back, the light cast both ways.
