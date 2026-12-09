@@ -49,7 +49,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * neonart:shape} where a shape's cell lies in the open shapes panel, so it can pick one, and {@code neonart:held} what
  * design the sign in hand carries, as the server saved it, and {@code neonart:placed} the design a hung sign holds, as
  * the server sent it, and {@code neonart:preview} where the sign in hand would go; {@code neonart:lights} lays a hung
- * sign's light another way, for the light renderer's billboard question ({@link LightTrials}). Run on the client
+ * sign's light another way, for the light renderer's billboard question ({@link LightTrials}), and {@code
+ * neonart:language} switches the game's language, for a play of the words in German. Run on the client
  * thread, as the halos are written and the screen drawn. Entered by {@link dev.neonart.compat.Compat}'s client table
  * where Blockpilot is loaded.
  */
@@ -60,6 +61,9 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     private static final String LAYOUT = "layout";
     // The shape query's argument: a shape's name.
     private static final String NAME = "name";
+    // The language action's argument, and the languages Neon Art speaks.
+    private static final String CODE = "code";
+    private static final List<String> LANGUAGES = List.of("en_us", "de_de");
     // How far ahead the glow query looks for a sign's next buzz, in ticks: four minutes.
     private static final int BUZZ_AHEAD = 4 * 60 * 20;
 
@@ -199,6 +203,26 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
                 + "stacked_dim), its two lights a level nearer, each stacked so (two_stacked), that at half "
                 + "brightness (two_stacked_dim), or its four lights two levels nearer, each stacked so (four_stacked)")
             .field("layout", "the layout laid"));
+        BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.action("language",
+            (context, args) -> done(language(args.word(CODE))))
+            .arg(CODE, ArgType.WORD)
+            .help("switches the game's language as its language screen does, for a play test of the words in another: "
+                + "en_us or de_de, the languages Neon Art speaks; the resources reload, so a screen opened once they "
+                + "have speaks it")
+            .field("language", "the language switched to"));
+    }
+
+    // The game's language switched as its language screen switches it, the resources reloading; refused for one Neon
+    // Art doesn't speak.
+    private static Result language(String code) {
+        if (!LANGUAGES.contains(code)) {
+            return Result.error("unknown_language");
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        minecraft.getLanguageManager().setSelected(code);
+        minecraft.options.languageCode = code;
+        minecraft.reloadResourcePacks();
+        return Result.ok(new Fields().put("language", code));
     }
 
     // A hung sign's light laid out another way, or its own again; refused without a light renderer, as nothing casts.
