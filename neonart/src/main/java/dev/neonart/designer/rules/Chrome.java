@@ -1,0 +1,208 @@
+package dev.neonart.designer.rules;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * How the designer's chrome is drawn, as fills of the screen's units, the same on every version: a night scene lit by
+ * the mod's own light, in the identity's colors for hue 340. The screen is a plum panel; controls stand in trays of the
+ * night's ground, each with a 1 unit ink border whose corner units are left out, as the icons' outlines are rounded;
+ * pictures (the canvas, swatches, cells) keep square corners. The light pink marks state only: what is selected glows
+ * behind, in at most two flat bands, with a light rim and a lit bar along its foot, like a tube.
+ */
+public final class Chrome {
+    /** The screen's panel, over the world, nearly opaque, so what lies behind never changes what reads on it. */
+    public static final int BACKDROP = 0xF2260F1F;
+    /** The panel's plum, opaque: a popup's, and a disabled control's face. */
+    public static final int PANEL = 0xFF260F1F;
+    /** The night's ground: the trays the controls stand in, and the stage round the canvas. */
+    public static final int GROUND = 0xFF1D0616;
+    /** The outline on everything. */
+    public static final int INK = 0xFF12040E;
+    /** A control's face. */
+    public static final int RAISED = 0xFF341A2C;
+    /** A control's face under the mouse. */
+    public static final int HOVER = 0xFF44233A;
+    /** Dividers, the canvas's bezel and a control's lit top edge. */
+    public static final int RULE = 0xFF4F3345;
+    /** The lit top edge under the mouse, a step up from the rule. */
+    public static final int RULE_LIT = 0xFF5A3D50;
+    /** The glow behind what is selected, and a selected control's face. */
+    public static final int POOL = 0xFF551C45;
+    /** The glow's outer band. */
+    public static final int POOL_DIM = 0xFF3D1232;
+    /** The mod's own light: what is selected, and in progress. */
+    public static final int LIGHT = 0xFFFF5CB4;
+    /** The tube at full flash: selected labels, keyboard focus, a chosen swatch's ring. */
+    public static final int SPARK = 0xFFFFD9EE;
+    /** Labels and readouts. */
+    public static final int TEXT = 0xFFF2E3EC;
+    /** Hints, section labels, placeholders and an idle field's border. */
+    public static final int MUTED = 0xFFA991A1;
+    /** A disabled control's label. */
+    public static final int DISABLED = 0xFF7C6675;
+    /** The title, as the wordmark's accent. */
+    public static final int ACCENT = 0xFFFFA2E9;
+    /** What is refused, dashed: a warm off-white, never pink or red. */
+    public static final int REFUSED = 0xFFFFE8C8;
+    /** The canvas's block lines, the accent faint, lightening what lies under them. */
+    public static final int BLOCK_LINE = 0x28FFA2E9;
+    /** The canvas's snapping lines, fainter. */
+    public static final int SNAP_LINE = 0x10FFA2E9;
+    /** How far a dash and the gap after it run, in the screen's units. */
+    public static final int DASH = 2;
+
+    private Chrome() {
+    }
+
+    /** A control's state, as its face shows it. */
+    public enum State {
+        IDLE, HOVER, SELECTED, DISABLED
+    }
+
+    /** A box filled on the screen, from its top left up to its bottom right, as ARGB. */
+    public record Fill(int x0, int y0, int x1, int y1, int argb) {
+    }
+
+    /** A control's state: disabled while it is inactive, selected while it is chosen, else under the mouse or idle. */
+    public static State state(boolean active, boolean chosen, boolean hovered) {
+        if (!active) {
+            return State.DISABLED;
+        }
+        return chosen ? State.SELECTED : hovered ? State.HOVER : State.IDLE;
+    }
+
+    /** The color a control's label is drawn in, in a state. */
+    public static int label(State state) {
+        return switch (state) {
+            case SELECTED -> SPARK;
+            case DISABLED -> DISABLED;
+            default -> TEXT;
+        };
+    }
+
+    /**
+     * A button of a size at a place: an ink border without its corners round its face, a lit top edge on an idle or
+     * hovered one; a selected one glowing round it, a light rim inside the ink and a lit bar of two along its foot; a
+     * disabled one sunk, flat; and a spark ring outside it while the keyboard's focus is on it.
+     */
+    public static List<Fill> button(int x, int y, int width, int height, State state, boolean focused) {
+        List<Fill> fills = new ArrayList<>();
+        int x1 = x + width;
+        int y1 = y + height;
+        if (state == State.SELECTED) {
+            fills.addAll(glow(x, y, x1, y1));
+        }
+        int face = switch (state) {
+            case HOVER -> HOVER;
+            case SELECTED -> POOL;
+            case DISABLED -> PANEL;
+            default -> RAISED;
+        };
+        fills.addAll(box(x, y, x1, y1, INK, face));
+        if (state == State.IDLE || state == State.HOVER) {
+            fills.add(new Fill(x + 1, y + 1, x1 - 1, y + 2, state == State.HOVER ? RULE_LIT : RULE));
+        }
+        if (state == State.SELECTED) {
+            fills.addAll(lit(x + 1, y + 1, x1 - 1, y1 - 1));
+        }
+        if (focused) {
+            fills.addAll(ring(x - 1, y - 1, x1 + 1, y1 + 1, SPARK, true));
+        }
+        return fills;
+    }
+
+    /**
+     * A text field's well: sunk in ink, its border muted, or spark while it has the keyboard; lit as a selected
+     * control is, with a glow round it and a bar along its foot, while its tool is in hand.
+     */
+    public static List<Fill> field(int x, int y, int width, int height, boolean focused, boolean lit) {
+        List<Fill> fills = new ArrayList<>();
+        int x1 = x + width;
+        int y1 = y + height;
+        if (lit) {
+            fills.addAll(glow(x, y, x1, y1));
+        }
+        fills.addAll(box(x, y, x1, y1, focused ? SPARK : MUTED, INK));
+        if (lit) {
+            fills.add(new Fill(x + 1, y1 - 3, x1 - 1, y1 - 1, LIGHT));
+        }
+        return fills;
+    }
+
+    /** A tray the controls of a group stand in, from its top left up to its bottom right: the night's ground in ink. */
+    public static List<Fill> tray(int x0, int y0, int x1, int y1) {
+        return box(x0, y0, x1, y1, INK, GROUND);
+    }
+
+    /** A panel over the rest, as a popup is, from its top left up to its bottom right: the panel's plum in ink. */
+    public static List<Fill> popup(int x0, int y0, int x1, int y1) {
+        return box(x0, y0, x1, y1, INK, PANEL);
+    }
+
+    /**
+     * A box with a border of one round a face, from its top left up to its bottom right, the border's corner units left
+     * out.
+     */
+    public static List<Fill> box(int x0, int y0, int x1, int y1, int border, int face) {
+        List<Fill> fills = new ArrayList<>(ring(x0, y0, x1, y1, border, true));
+        fills.add(new Fill(x0 + 1, y0 + 1, x1 - 1, y1 - 1, face));
+        return fills;
+    }
+
+    /**
+     * An outline of one, from its top left up to its bottom right, its corner units left out where it is cut, as round
+     * a control, or kept, as round a picture.
+     */
+    public static List<Fill> ring(int x0, int y0, int x1, int y1, int argb, boolean cut) {
+        int in = cut ? 1 : 0;
+        return List.of(new Fill(x0 + in, y0, x1 - in, y0 + 1, argb), new Fill(x0 + in, y1 - 1, x1 - in, y1, argb),
+            new Fill(x0, y0 + 1, x0 + 1, y1 - 1, argb), new Fill(x1 - 1, y0 + 1, x1, y1 - 1, argb));
+    }
+
+    /**
+     * Square rings round a picture, from its top left up to its bottom right, the first color innermost, each the next
+     * one out: a chosen swatch's ink, spark and ink, which show on warm white and on black alike.
+     */
+    public static List<Fill> rings(int x0, int y0, int x1, int y1, int... argbs) {
+        List<Fill> fills = new ArrayList<>();
+        for (int i = 0; i < argbs.length; i++) {
+            fills.addAll(ring(x0 - i, y0 - i, x1 + i, y1 + i, argbs[i], false));
+        }
+        return fills;
+    }
+
+    /**
+     * A dashed outline, from its top left up to its bottom right, as round what is refused: dashes of {@link #DASH}
+     * with as much between, along each side from its corner.
+     */
+    public static List<Fill> dashed(int x0, int y0, int x1, int y1, int argb) {
+        List<Fill> fills = new ArrayList<>();
+        for (int x = x0; x < x1; x += 2 * DASH) {
+            int to = Math.min(x + DASH, x1);
+            fills.add(new Fill(x, y0, to, y0 + 1, argb));
+            fills.add(new Fill(x, y1 - 1, to, y1, argb));
+        }
+        for (int y = y0 + 2 * DASH; y < y1 - 1; y += 2 * DASH) {
+            int to = Math.min(y + DASH, y1 - 1);
+            fills.add(new Fill(x0, y, x0 + 1, to, argb));
+            fills.add(new Fill(x1 - 1, y, x1, to, argb));
+        }
+        return fills;
+    }
+
+    // The glow behind a selected control, from its top left up to its bottom right: the pool a unit out, its dimmer
+    // band a unit further, each without its corners.
+    private static List<Fill> glow(int x0, int y0, int x1, int y1) {
+        List<Fill> fills = new ArrayList<>(ring(x0 - 2, y0 - 2, x1 + 2, y1 + 2, POOL_DIM, true));
+        fills.addAll(ring(x0 - 1, y0 - 1, x1 + 1, y1 + 1, POOL, true));
+        return fills;
+    }
+
+    // A selected control's light inside its ink, from the face's top left up to its bottom right: a rim along the top
+    // and sides, and a bar of two along the foot in its place.
+    private static List<Fill> lit(int x0, int y0, int x1, int y1) {
+        return List.of(new Fill(x0, y0, x1, y0 + 1, LIGHT), new Fill(x0, y0 + 1, x0 + 1, y1 - 2, LIGHT),
+            new Fill(x1 - 1, y0 + 1, x1, y1 - 2, LIGHT), new Fill(x0, y1 - 2, x1, y1, LIGHT));
+    }
+}

@@ -1,0 +1,121 @@
+package dev.neonart.designer.rules;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.neonart.designer.rules.Chrome.Fill;
+import dev.neonart.designer.rules.Chrome.State;
+import java.util.List;
+import java.util.OptionalInt;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The chrome's fills: a control in ink without its corners round its face, lit along its top edge while idle or under
+ * the mouse; a selected one in the pool, glowing round it in two bands, its light rim and its lit foot inside the ink;
+ * a disabled one flat; the keyboard's focus a spark ring outside; a field sunk in ink; a chosen picture's square rings;
+ * refusals dashed two on, two off.
+ */
+class ChromeTest {
+    // The color the last fill over a unit gives it, or none where nothing fills it.
+    private static OptionalInt at(List<Fill> fills, int x, int y) {
+        OptionalInt argb = OptionalInt.empty();
+        for (Fill fill : fills) {
+            if (x >= fill.x0() && x < fill.x1() && y >= fill.y0() && y < fill.y1()) {
+                argb = OptionalInt.of(fill.argb());
+            }
+        }
+        return argb;
+    }
+
+    @Test
+    void anIdleButtonIsInkWithoutItsCornersRoundItsFaceLitAlongItsTop() {
+        List<Fill> button = Chrome.button(10, 20, 40, 20, State.IDLE, false);
+        assertEquals(OptionalInt.empty(), at(button, 10, 20), "the top left corner left out");
+        assertEquals(OptionalInt.empty(), at(button, 49, 39), "the bottom right corner left out");
+        assertEquals(OptionalInt.of(Chrome.INK), at(button, 11, 20), "the top edge in ink");
+        assertEquals(OptionalInt.of(Chrome.INK), at(button, 10, 21), "the left edge in ink");
+        assertEquals(OptionalInt.of(Chrome.RULE), at(button, 30, 21), "the lit top edge");
+        assertEquals(OptionalInt.of(Chrome.RAISED), at(button, 30, 30), "the face");
+        assertEquals(OptionalInt.empty(), at(button, 9, 30), "nothing outside it");
+    }
+
+    @Test
+    void underTheMouseOnlyTheFaceAndItsTopEdgeLightenAStep() {
+        List<Fill> button = Chrome.button(10, 20, 40, 20, State.HOVER, false);
+        assertEquals(OptionalInt.of(Chrome.HOVER), at(button, 30, 30));
+        assertEquals(OptionalInt.of(Chrome.RULE_LIT), at(button, 30, 21));
+        assertEquals(OptionalInt.of(Chrome.INK), at(button, 30, 20));
+    }
+
+    @Test
+    void aSelectedButtonGlowsRoundAndIsLitInsideItsInkAlongItsFootByTwo() {
+        List<Fill> button = Chrome.button(10, 20, 40, 20, State.SELECTED, false);
+        assertEquals(OptionalInt.of(Chrome.POOL), at(button, 30, 19), "the glow's pool a unit out");
+        assertEquals(OptionalInt.of(Chrome.POOL_DIM), at(button, 30, 18), "its dimmer band a unit further");
+        assertEquals(OptionalInt.empty(), at(button, 8, 18), "the glow's corners left out");
+        assertEquals(OptionalInt.of(Chrome.INK), at(button, 30, 20), "the ink kept");
+        assertEquals(OptionalInt.of(Chrome.LIGHT), at(button, 30, 21), "the rim along the top");
+        assertEquals(OptionalInt.of(Chrome.LIGHT), at(button, 11, 30), "and down the sides");
+        assertEquals(OptionalInt.of(Chrome.LIGHT), at(button, 30, 37), "the foot's bar");
+        assertEquals(OptionalInt.of(Chrome.LIGHT), at(button, 30, 38), "two high");
+        assertEquals(OptionalInt.of(Chrome.INK), at(button, 30, 39), "inside the ink");
+        assertEquals(OptionalInt.of(Chrome.POOL), at(button, 30, 30), "the face in the pool");
+        assertEquals(Chrome.SPARK, Chrome.label(State.SELECTED));
+    }
+
+    @Test
+    void aDisabledButtonIsFlatAndItsLabelDim() {
+        List<Fill> button = Chrome.button(10, 20, 40, 20, State.DISABLED, false);
+        assertEquals(OptionalInt.of(Chrome.PANEL), at(button, 30, 21), "no lit edge");
+        assertEquals(OptionalInt.of(Chrome.PANEL), at(button, 30, 30));
+        assertEquals(Chrome.DISABLED, Chrome.label(State.DISABLED));
+        assertEquals(State.DISABLED, Chrome.state(false, true, true), "disabled over chosen and hovered");
+        assertEquals(State.SELECTED, Chrome.state(true, true, true), "chosen over hovered");
+        assertEquals(State.HOVER, Chrome.state(true, false, true));
+        assertEquals(State.IDLE, Chrome.state(true, false, false));
+    }
+
+    @Test
+    void theKeyboardsFocusIsASparkRingOutsideTheInk() {
+        List<Fill> button = Chrome.button(10, 20, 40, 20, State.IDLE, true);
+        assertEquals(OptionalInt.of(Chrome.SPARK), at(button, 30, 19));
+        assertEquals(OptionalInt.of(Chrome.SPARK), at(button, 50, 30));
+        assertEquals(OptionalInt.of(Chrome.INK), at(button, 30, 20));
+        assertFalse(Chrome.button(10, 20, 40, 20, State.IDLE, false).stream()
+            .anyMatch(fill -> fill.argb() == Chrome.SPARK), "no ring without the focus");
+    }
+
+    @Test
+    void aFieldIsSunkInInkItsBorderMutedOrSparkAndLitWhileItsToolIs() {
+        List<Fill> field = Chrome.field(0, 0, 60, 16, false, false);
+        assertEquals(OptionalInt.of(Chrome.MUTED), at(field, 30, 0));
+        assertEquals(OptionalInt.of(Chrome.INK), at(field, 30, 8));
+        assertEquals(OptionalInt.empty(), at(field, 0, 0), "its corners left out");
+        assertEquals(OptionalInt.of(Chrome.SPARK), at(Chrome.field(0, 0, 60, 16, true, false), 30, 0));
+        List<Fill> lit = Chrome.field(0, 0, 60, 16, false, true);
+        assertEquals(OptionalInt.of(Chrome.LIGHT), at(lit, 30, 13), "the foot's bar");
+        assertEquals(OptionalInt.of(Chrome.POOL), at(lit, 30, -1), "the glow");
+    }
+
+    @Test
+    void aChosenPicturesRingsAreSquareTheFirstInnermost() {
+        List<Fill> rings = Chrome.rings(10, 10, 26, 26, Chrome.INK, Chrome.SPARK, Chrome.INK);
+        assertEquals(OptionalInt.of(Chrome.INK), at(rings, 10, 10), "the inner ring's corner kept");
+        assertEquals(OptionalInt.of(Chrome.SPARK), at(rings, 9, 9));
+        assertEquals(OptionalInt.of(Chrome.INK), at(rings, 8, 8));
+        assertEquals(OptionalInt.empty(), at(rings, 12, 12), "the picture left showing");
+    }
+
+    @Test
+    void aRefusalIsDashedTwoOnTwoOff() {
+        List<Fill> dashed = Chrome.dashed(0, 0, 20, 12, Chrome.REFUSED);
+        assertEquals(OptionalInt.of(Chrome.REFUSED), at(dashed, 0, 0));
+        assertEquals(OptionalInt.of(Chrome.REFUSED), at(dashed, 1, 0));
+        assertEquals(OptionalInt.empty(), at(dashed, 2, 0));
+        assertEquals(OptionalInt.empty(), at(dashed, 3, 0));
+        assertEquals(OptionalInt.of(Chrome.REFUSED), at(dashed, 4, 11), "along the foot too");
+        assertEquals(OptionalInt.of(Chrome.REFUSED), at(dashed, 19, 4), "and down the sides");
+        assertTrue(dashed.stream().allMatch(fill -> fill.x1() <= 20 && fill.y1() <= 12), "within the box");
+    }
+}
