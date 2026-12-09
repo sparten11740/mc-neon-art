@@ -3,6 +3,8 @@ package dev.neonart.sign;
 import dev.neonart.NeonArt;
 import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
+import dev.neonart.sign.rules.Mount;
+import dev.neonart.sign.rules.Mount.Hold;
 import dev.neonart.sign.rules.SignCells;
 import dev.neonart.sign.rules.SignCells.Cell;
 import java.util.List;
@@ -22,35 +24,55 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 
 /**
- * Hanging a sign: where its cells go for a design placed on a block's face, whether it may hang there, and hanging it.
- * Every cell it would cover is checked: within the world's height and border, a block the player may build at, free
- * (air, a replaceable block or water) and with a solid wall behind it; and the anchor's chunk keeps within its budget
- * of designs, so no chunk's data grows past what a client takes. A sign hangs whole or not at all.
+ * Hanging a sign: where its cells go for a design placed on a block's face, held as {@link Mounting} picks, whether it
+ * may hang there, and hanging it. Every cell it would cover is checked: within the world's height and border, a block
+ * the player may build at, free (air, a replaceable block or water), and held where its mount holds it ({@link
+ * Mount#hold}); and the anchor's chunk keeps within its budget of designs, so no chunk's data grows past what a client
+ * takes. A sign hangs whole or not at all.
  */
 public final class SignPlacing {
     /** The most bytes of designs a chunk holds: an eighth of the most a client takes in one packet, compressed. */
     public static final int CHUNK_BUDGET = 256 * 1024;
 
     private final Direction facing;
+    private final Mount mount;
     private final Design design;
     private final BlockPos anchor;
 
-    private SignPlacing(Direction facing, Design design, BlockPos anchor) {
-        this.facing = facing;
+    private SignPlacing(Mounting mounting, Design design, BlockPos anchor) {
+        this.facing = mounting.facing();
+        this.mount = mounting.mount();
         this.design = design;
         this.anchor = anchor;
     }
 
     /**
-     * A design placed on a block's face: the sign faces out of it, its cell for the block clicked ({@link
-     * SignCells#clicked}) in front of that face.
+     * A design placed on a block's face, held as given, in the block before that face: on a wall, its cell for the
+     * block clicked ({@link SignCells#clicked}) there; on a bracket, its column against the wall there, its middle row
+     * level with it; standing, its bottom row's middle cell there, over the post or base; hanging, its top row's.
      */
-    public static SignPlacing at(BlockPos clicked, Direction face, Design design) {
+    public static SignPlacing at(BlockPos clicked, Direction face, Design design, Mounting mounting) {
         Cell middle = SignCells.clicked(design.width(), design.height());
         BlockPos inFront = clicked.relative(face);
-        BlockPos anchor = face.getAxis().isHorizontal()
-            ? inFront.relative(SignBlock.right(face), -middle.col()).below(middle.row()) : inFront;
-        return new SignPlacing(face, design, anchor);
+        Direction right = SignBlock.right(mounting.facing());
+        BlockPos anchor = switch (mounting.mount()) {
+            case WALL -> inFront.relative(right, -middle.col()).below(middle.row());
+            case BRACKET_LEFT -> inFront.below(middle.row());
+            case BRACKET_RIGHT -> inFront.relative(right, 1 - design.width()).below(middle.row());
+            case POST, BASE -> inFront.relative(right, -middle.col());
+            case HANGING -> inFront.relative(right, -middle.col()).below(design.height() - 1);
+        };
+        return new SignPlacing(mounting, design, anchor);
+    }
+
+    /** A design placed flat on a wall, its face clicked, as by a player looking straight at it. */
+    public static SignPlacing at(BlockPos clicked, Direction face, Design design) {
+        return at(clicked, face, design, new Mounting(Mount.WALL, face));
+    }
+
+    /** How the sign is held. */
+    public Mount mount() {
+        return mount;
     }
 
     /** Where the sign's anchor goes. */
@@ -69,10 +91,7 @@ public final class SignPlacing {
      * placing it, is asked no permission.
      */
     public Optional<Component> refusal(Level level, @Nullable Player player, ItemStack stack) {
-        if (!facing.getAxis().isHorizontal()) {
-            return refused("not_on_a_wall");
-        }
-        for (BlockPos cell : cells()) {
+        for (Cell cell : SignCells.cells(design.width(), design.height())) {
             Optional<Component> refusal = refusal(level, player, stack, cell);
             if (refusal.isPresent()) {
                 return refusal;
@@ -88,7 +107,8 @@ public final class SignPlacing {
             .mapToInt(entity -> entity instanceof SignBlockEntity sign ? sign.bytes() : 0).sum();
     }
 
-    private Optional<Component> refusal(Level level, @Nullable Player player, ItemStack stack, BlockPos cell) {
+    private Optional<Component> refusal(Level level, @Nullable Player player, ItemStack stack, Cell placed) {
+        BlockPos cell = SignBlock.cellPos(anchor, facing, placed);
         if (level.isOutsideBuildHeight(cell) || !level.getWorldBorder().isWithinBounds(cell)) {
             return refused("outside_world");
         }
@@ -101,8 +121,16 @@ public final class SignPlacing {
         if (!there.canBeReplaced() || !fluid.isEmpty() && !fluid.is(FluidTags.WATER)) {
             return refused("no_room");
         }
-        BlockPos wall = cell.relative(facing.getOpposite());
-        return level.getBlockState(wall).isFaceSturdy(level, wall, facing) ? Optional.empty() : refused("no_wall");
+        Hold hold = mount.hold(placed, design.width(), design.height());
+        if (hold == null || SignBlock.holds(level, cell, SignSpace.toward(facing, hold), hold)) {
+            return Optional.empty();
+        }
+        return refused(switch (hold) {
+            case BEHIND -> "no_wall";
+            case LEFT, RIGHT -> "no_bracket_wall";
+            case ABOVE -> "no_ceiling";
+            case BELOW -> "no_footing";
+        });
     }
 
     private static Optional<Component> refused(String why) {
@@ -110,9 +138,9 @@ public final class SignPlacing {
     }
 
     /**
-     * Hangs the sign, every cell at once, the anchor first with its design. Each cell placed is the neighbor its
-     * neighbors placed before it expect, so none goes. Its cells holding water hold it on; those its tubes run through
-     * are lit; each is on or off as the design answers the redstone signal at the cells it hangs in.
+     * Hangs the sign, every cell at once, the anchor first with its design and mount. Each cell placed is the neighbor
+     * its neighbors placed before it expect, so none goes. Its cells holding water hold it on; those its tubes run
+     * through are lit; each is on or off as the design answers the redstone signal at the cells it hangs in.
      */
     public void place(Level level) {
         Set<Cell> lit = SignCells.lit(design);
@@ -123,7 +151,7 @@ public final class SignPlacing {
             level.setBlock(at, Signs.block().cell(facing, cell, design.width(), design.height(), lit.contains(cell), on,
                 water), Block.UPDATE_ALL);
             if (cell.col() == 0 && cell.row() == 0 && level.getBlockEntity(at) instanceof SignBlockEntity sign) {
-                sign.setDesign(design);
+                sign.setDesign(design, mount);
             }
         }
     }

@@ -91,6 +91,12 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
         Direction.SOUTH, Block.box(0, 0, 0, 16, 16, DEPTH),
         Direction.EAST, Block.box(0, 0, 0, DEPTH, 16, 16),
         Direction.WEST, Block.box(16 - DEPTH, 0, 0, 16, 16, 16));
+    /** A free sign's cell's outline, by the way it faces: a slab through the block's middle, tubes on both sides. */
+    private static final Map<Direction, VoxelShape> FREE_SHAPES = Map.of(
+        Direction.NORTH, Block.box(0, 0, 8 - DEPTH, 16, 16, 8 + DEPTH),
+        Direction.SOUTH, Block.box(0, 0, 8 - DEPTH, 16, 16, 8 + DEPTH),
+        Direction.EAST, Block.box(8 - DEPTH, 0, 0, 8 + DEPTH, 16, 16),
+        Direction.WEST, Block.box(8 - DEPTH, 0, 0, 8 + DEPTH, 16, 16));
 
     protected SignBlock(Properties properties) {
         super(properties);
@@ -373,9 +379,19 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
         return design == null ? Signs.blankStack() : Signs.stackOf(design);
     }
 
+    /** A thin slab against its wall, or through the block's middle for a free sign ({@link Mount#twoSided}). */
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPES.get(state.getValue(FACING));
+        return (mountAt(level, state, pos).twoSided() ? FREE_SHAPES : SHAPES).get(state.getValue(FACING));
+    }
+
+    /** How a cell's sign is held, as its anchor says; on its wall where the anchor is not there or not loaded. */
+    public static Mount mountAt(BlockGetter level, BlockState state, BlockPos pos) {
+        BlockPos anchor = anchorOf(state, pos);
+        if (level instanceof LevelReader reader && !reader.hasChunkAt(anchor)) {
+            return Mount.WALL;
+        }
+        return level.getBlockEntity(anchor) instanceof SignBlockEntity sign ? sign.mount() : Mount.WALL;
     }
 
     /** Players and mobs pass through it, as through a wall sign. */
