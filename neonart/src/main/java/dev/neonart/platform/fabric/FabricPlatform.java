@@ -5,6 +5,7 @@ import dev.neonart.NeonArtTab;
 import dev.neonart.Platform;
 import dev.neonart.mc.Mc;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -25,6 +26,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 *///?} else
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -53,7 +55,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * made with Fabric API's builder (its item group API up to 1.21.11, its creative tab API, named as the game names
  * tabs, from 26.1).
  */
-final class FabricPlatform implements Platform {
+public final class FabricPlatform implements Platform {
     /** The phase Neon Art hears Fabric's events in when it should hear them after every other listener. */
     private static final ResourceLocation AFTER_OTHERS = Mc.id("after_others");
     /** Neon Art's own creative menu tab, and the stacks listed in it. */
@@ -71,6 +73,17 @@ final class FabricPlatform implements Platform {
     @Override
     public String name() {
         return "Fabric";
+    }
+
+    @Override
+    public Optional<String> modVersion(String modId) {
+        return versionOf(modId);
+    }
+
+    /** The version of a mod loaded, by its id, as Fabric's metadata gives it: for both halves of the mod. */
+    public static Optional<String> versionOf(String modId) {
+        return FabricLoader.getInstance().getModContainer(modId)
+            .map(mod -> mod.getMetadata().getVersion().getFriendlyString());
     }
 
     @Override

@@ -13,7 +13,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
@@ -35,7 +34,7 @@ public final class NeoForgeClientPlatform implements ClientPlatform {
 
     @Override
     public Optional<String> modVersion(String modId) {
-        return ModList.get().getModContainerById(modId).map(mod -> mod.getModInfo().getVersion().toString());
+        return NeoForgePlatform.versionOf(modId);
     }
 
     @Override

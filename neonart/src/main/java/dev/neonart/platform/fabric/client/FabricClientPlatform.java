@@ -1,6 +1,7 @@
 package dev.neonart.platform.fabric.client;
 
 import dev.neonart.client.ClientPlatform;
+import dev.neonart.platform.fabric.FabricPlatform;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -20,8 +21,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 public final class FabricClientPlatform implements ClientPlatform {
     @Override
     public Optional<String> modVersion(String modId) {
-        return FabricLoader.getInstance().getModContainer(modId)
-            .map(mod -> mod.getMetadata().getVersion().getFriendlyString());
+        return FabricPlatform.versionOf(modId);
     }
 
     @Override

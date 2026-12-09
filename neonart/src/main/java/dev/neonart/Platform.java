@@ -1,6 +1,7 @@
 package dev.neonart;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -35,6 +36,9 @@ import net.minecraft.world.level.block.state.BlockState;
 public interface Platform {
     /** The loader's name, as players know it. */
     String name();
+
+    /** The version of a mod loaded, by its id, as its metadata gives it; none where it is not loaded. */
+    Optional<String> modVersion(String modId);
 
     /** Registers a block by its name, made from fresh properties when the game registers blocks. */
     <T extends Block> Supplier<T> block(String name, Function<BlockBehaviour.Properties, T> factory,

@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
@@ -42,6 +43,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.ICancellableEvent;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -155,6 +157,16 @@ public final class NeoForgePlatform implements Platform {
     @Override
     public String name() {
         return "NeoForge";
+    }
+
+    @Override
+    public Optional<String> modVersion(String modId) {
+        return versionOf(modId);
+    }
+
+    /** The version of a mod loaded, by its id, as NeoForge's mod list gives it: for both halves of the mod. */
+    public static Optional<String> versionOf(String modId) {
+        return ModList.get().getModContainerById(modId).map(mod -> mod.getModInfo().getVersion().toString());
     }
 
     @Override
