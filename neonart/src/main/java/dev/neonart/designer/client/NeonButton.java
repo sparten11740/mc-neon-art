@@ -1,7 +1,10 @@
 package dev.neonart.designer.client;
 
 import dev.neonart.designer.rules.Chrome;
+import dev.neonart.designer.rules.ChromeIcons;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -11,36 +14,86 @@ import net.minecraft.network.chat.Component;
 /**
  * A designer's button, drawn in the {@link Chrome}: still the game's button, so its label, narration, focus, keys and
  * click sound stay the game's, and play tests find it by its label as before. Its face shows whether it is chosen, as
- * the tool in hand is, under the mouse or disabled; the keyboard's focus rings it only while the keyboard was used
- * last, so a click leaves no ring. Only the method it draws in differs by version.
+ * the tool in hand is, on, as a toggle, under the mouse or disabled; the keyboard's focus rings it only while the
+ * keyboard was used last, so a click leaves no ring. It shows its label, or an icon ({@link ChromeIcons}) with the
+ * label kept for narration and the play tests, or an icon and words of its own beside it, as the effect's name alone.
+ * Only the method it draws in differs by version.
  */
 final class NeonButton extends Button {
-    // How far a label keeps from the button's sides, at least.
+    // How far a label keeps from the button's sides, at least, and from an icon beside it.
     private static final int LABEL_INSET = 3;
     private BooleanSupplier chosen = () -> false;
+    private BooleanSupplier on = () -> false;
+    @Nullable
+    private ChromeIcons.Icon icon;
+    @Nullable
+    private DesignerTexture icons;
+    @Nullable
+    private Supplier<String> words;
 
     NeonButton(Component label, Runnable pressed, int x, int y, int width, int height) {
         super(x, y, width, height, label, button -> pressed.run(), DEFAULT_NARRATION);
     }
 
-    /** The button shown chosen while something holds, as a tool while it is in hand. */
+    /** The button shown chosen while something holds, as a tool while it is in hand: picked of several. */
     NeonButton chosenWhile(BooleanSupplier holds) {
         chosen = holds;
         return this;
     }
 
-    // The face for the state, and the label centered on it, cut short with an ellipsis where it is wider than the face.
+    /** The button shown on while something holds, as a toggle: lit along its foot. */
+    NeonButton onWhile(BooleanSupplier holds) {
+        on = holds;
+        return this;
+    }
+
+    /** The button showing an icon from the chrome's icons' texture in place of its label. */
+    NeonButton icon(ChromeIcons.Icon shown, DesignerTexture texture) {
+        icon = shown;
+        icons = texture;
+        return this;
+    }
+
+    /** The button showing words of its own, beside its icon if it has one, its label kept for narration. */
+    NeonButton showing(Supplier<String> shown) {
+        words = shown;
+        return this;
+    }
+
+    /** Whether the button shows an icon alone, so the status line names it under the mouse. */
+    boolean iconOnly() {
+        return icon != null && words == null;
+    }
+
+    // The face for the state, then the icon centered, or beside the words, or the label centered, cut short with an
+    // ellipsis where it is wider than the room.
     private void paint(GuiGraphics graphics) {
         Minecraft minecraft = Minecraft.getInstance();
         boolean ringed = isFocused() && minecraft.getLastInputType().isKeyboard();
         Chrome.State state = Chrome.state(active, chosen.getAsBoolean(), isHovered());
-        Paint.fill(graphics, Chrome.button(getX(), getY(), getWidth(), getHeight(), state, ringed));
+        Paint.fill(graphics, Chrome.button(getX(), getY(), getWidth(), getHeight(), state, on.getAsBoolean(), ringed));
+        int iconTop = getY() + (getHeight() - ChromeIcons.GLYPH) / 2;
+        if (iconOnly()) {
+            drawIcon(graphics, getX() + (getWidth() - ChromeIcons.GLYPH) / 2, iconTop, state);
+            return;
+        }
         Font font = minecraft.font;
+        int left = getX() + LABEL_INSET;
+        if (icon != null) {
+            drawIcon(graphics, left + 1, iconTop, state);
+            left += ChromeIcons.CELL + LABEL_INSET;
+        }
+        int right = getX() + getWidth() - LABEL_INSET;
         // The message's plain words: from 1.21.11 an inactive button's message carries the game's grey over any color.
-        String label = Paint.fitted(font, getMessage().getString(), getWidth() - 2 * LABEL_INSET);
-        int x = getX() + (getWidth() - font.width(label)) / 2;
-        int y = getY() + (getHeight() - font.lineHeight) / 2 + 1;
-        Paint.text(graphics, font, label, x, y, Chrome.label(state));
+        String label = Paint.fitted(font, words == null ? getMessage().getString() : words.get(), right - left);
+        int x = icon == null ? (left + right - font.width(label)) / 2 : left;
+        Paint.text(graphics, font, label, x, getY() + (getHeight() - font.lineHeight) / 2 + 1, Chrome.label(state));
+    }
+
+    // The icon at a place, tinted for the state.
+    private void drawIcon(GuiGraphics graphics, int x, int y, Chrome.State state) {
+        icons.draw(graphics, x, y, ChromeIcons.CELL, ChromeIcons.CELL, ChromeIcons.u(icon), ChromeIcons.v(state),
+            ChromeIcons.CELL, ChromeIcons.CELL);
     }
 
     //? if >=26.1 {

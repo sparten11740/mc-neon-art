@@ -1218,7 +1218,9 @@ function typeLine(node, text) {
 /** Types into one of the open designer's fields, by its label, clearing what it held first: up to 40 letters. */
 function typeField(node, label, text) {
   const rows = must(node, "screen").rows ?? [];
-  const field = rows.find((one) => one.label === label);
+  // A field before a button of the same label, as the line's field before the rail's Text.
+  const field = rows.find((one) => one.label === label && one.kind === "text")
+    ?? rows.find((one) => one.label === label);
   if (!field) {
     throw new Error(`no ${label} field among ${rows.map((one) => `${one.kind}:${one.label}`).join(", ")}`);
   }
@@ -2763,11 +2765,14 @@ function checkLibrary(node) {
   }
 }
 
-// The library check's saving, listing, opening and deleting, the designer open on a blank design.
+// The library check's saving, listing, opening and deleting, the designer open on a blank design. The name field and
+// Save show along the top of the library panel, Open opening and shutting it.
 function saveAndList(node, folder) {
-  clickButtons(node, "Save");
+  clickButtons(node, "Open", "Save");
   const unnamed = designer(node);
+  clickButtons(node, "Open");
   clickPixels(node, [[4, 8], [8, 12], [12, 8], [8, 4], [4, 8]]);
+  clickButtons(node, "Open");
   typeField(node, "Name", "Playtest Loop");
   must(node, "key press enter; wait 3t");
   const saved = designer(node);
@@ -2806,7 +2811,7 @@ function saveAndList(node, folder) {
     `again: "${resaved.said}"; undone: "${undoneAsks}"; another's name: "${askedFirst}"; 3.5 s later: "${late}"; `
       + `at once: "${replaced}"`);
   writeFileSync(join(folder, "broken.json"), "{ not a design");
-  clickButtons(node, "Clear", "Open");
+  clickButtons(node, "Open", "Clear", "Open");
   const listed = designer(node);
   const ours = listed.library.split("|").filter((name) => name.startsWith("Playtest "));
   const [left, top, cell] = listed.libraryPanel.split(",").map(Number);

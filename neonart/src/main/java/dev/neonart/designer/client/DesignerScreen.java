@@ -13,6 +13,10 @@ import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.rules.Chrome;
+import dev.neonart.designer.rules.ChromeIcons;
+import dev.neonart.designer.rules.ChromeIcons.Icon;
+import dev.neonart.designer.rules.DesignerLayout;
+import dev.neonart.designer.rules.DesignerLayout.Box;
 import dev.neonart.designer.rules.DiscardAsk;
 import dev.neonart.designer.rules.Editor;
 import dev.neonart.designer.rules.Editor.Tool;
@@ -81,34 +85,17 @@ import net.minecraft.client.input.MouseButtonEvent;
  */
 public final class DesignerScreen extends Screen {
     private static final String KEY = NeonArt.MOD_ID + ".designer.";
-    // The screen's spacing, a button's height, and the left column's width, in the screen's units.
-    private static final int PAD = 6;
-    // The top of the bill's icons, in the top row of buttons.
-    private static final int BILL_TOP = PAD + 2;
-    private static final int BUTTON_HEIGHT = 20;
-    private static final int GAP = 2;
-    private static final int SIDE = 64;
-    // The room a button's label needs beside it, in GUI pixels: a button scrolls a label wider than itself less 4.
-    private static final int LABEL_ROOM = 8;
-    // The palette's swatches, four to a row, and the room its column takes.
-    private static final int SWATCH = 16;
-    private static final int SWATCHES_ACROSS = 4;
-    private static final int PALETTE = SWATCHES_ACROSS * (SWATCH + GAP) - GAP;
-    // The size picker's cells, the hint's line, and how near a point a click finds it, in the screen's units.
+    // The top of the bill's icons, in the top row of buttons, in the screen's units.
+    private static final int BILL_TOP = DesignerLayout.PAD + 2;
+    // The size picker's cells, and how near a point a click finds it, in the screen's units.
     private static final int PICKER_CELL = 12;
     // The largest side of a cell of the shapes panel, in the screen's units.
     private static final int SHAPE_CELL = 24;
-    private static final int HINT = 12;
     private static final double REACH = 6;
     // The most characters a line typed for the text tool holds.
     private static final int LINE_LENGTH = 32;
-    // How far a tray reaches round the controls standing in it, and the stage round the canvas's bezel, in the
-    // screen's units.
-    private static final int TRAY = 3;
+    // How far the canvas keeps within the stage, its bezel between, in the screen's units.
     private static final int STAGE = 4;
-    // A field's height, and the side of the chip showing the color beside the hex field.
-    private static final int FIELD = 16;
-    private static final int CHIP = 16;
 
     // The designer open now, for the play tests' report; null while none is.
     private static DesignerScreen showing;
@@ -152,13 +139,22 @@ public final class DesignerScreen extends Screen {
     @Nullable
     private Component notice;
     private long noticeUntil;
+    // Whether what was last said refuses something, as Done waiting on the bill does.
+    private boolean noticeRefusing;
     // Whether Enter is held since it saved from the name field: its repeats save nothing, so holding it never confirms
     // a Save's ask to replace.
     private boolean enterHeld;
     // The hint's words as last drawn, for the play tests.
     private String hintSaid = "";
-    // The trays the controls stand in, each as left, top, right, bottom.
-    private final List<int[]> trays = new ArrayList<>();
+    // Where the controls lie, by the screen's size, as last laid out.
+    private DesignerLayout layout;
+    // The chrome's icons, uploaded as the screen first lays out.
+    private final DesignerTexture chromeIcons = new DesignerTexture("chrome");
+    private boolean iconsUploaded;
+    // What every effect's label begins with, which the effect button leaves out beside its icon.
+    private String effectPrefix = "";
+    // The library's Save, shown with the name field while the library panel is open.
+    private Button saveButton;
     // The widgets the size picker hid, to show again once it is off them, and only them.
     private final Set<AbstractWidget> covered = new HashSet<>();
     // The design the picture shows, uploaded; null until the first frame uploads it.
@@ -172,8 +168,6 @@ public final class DesignerScreen extends Screen {
     private Button switchingButton;
     // Whether Escape closes now, or asks first, as something changed.
     private final DiscardAsk discard = new DiscardAsk();
-    // The left column's width: SIDE, or as wide as its widest label needs (sideWidth).
-    private int side = SIDE;
     private NeonField hex;
     // The line typed for the text tool, and the buttons stepping its letters' height down and up.
     private NeonField lineBox;
@@ -181,8 +175,6 @@ public final class DesignerScreen extends Screen {
     private Button larger;
     // Where a click would set the line in hand and whether it fits there (x,y,fit), as last drawn, for the play tests.
     private String letteringSaid = "";
-    // The most rows a tool's hint takes at the screen's width, which the grid leaves room for.
-    private int hintRows = 1;
 
     /**
      * The designer on a sign's design, or a blank one (a new design of two blocks across), its size fixed or not,
@@ -261,7 +253,7 @@ public final class DesignerScreen extends Screen {
             .stream().map(point -> point.x() + "," + point.y() + (point.sharp() ? "" : "~"))
             .collect(Collectors.joining(" "));
         return Optional.of(new Report(showing.width, showing.height, grid.left(), grid.top(), grid.scale(),
-            grid.pixelsAcross(), grid.pixelsUp(), swatch[0], swatch[1], SWATCH + GAP,
+            grid.pixelsAcross(), grid.pixelsUp(), swatch[0], swatch[1], showing.layout.swatch() + DesignerLayout.GAP,
             editor.tool().name().toLowerCase(Locale.ROOT), editor.design().tubes().size(), editor.design().pointCount(),
             editor.drawing().size(), editor.selected(), points, Palette.hex(editor.color()), showing.hex.getValue(),
             editor.thickness().name().toLowerCase(Locale.ROOT),
@@ -337,84 +329,122 @@ public final class DesignerScreen extends Screen {
     @Override
     protected void init() {
         showing = this;
-        side = sideWidth();
-        hintRows = hints().stream().mapToInt(hint -> hintLines(hint).size()).max().orElse(1);
-        trays.clear();
         covered.clear();
-        int top = PAD + BUTTON_HEIGHT + PAD;
-        sizeButton = addRenderableWidget(button(sizeLabel(), this::togglePicker, PAD, PAD, side));
+        if (!iconsUploaded) {
+            chromeIcons.upload(ChromeIcons.of());
+            iconsUploaded = true;
+        }
+        effectPrefix = effectPrefix();
+        layout = laidOut();
+        DesignerLayout at = layout;
+        sizeButton = addRenderableWidget(button(sizeLabel(), this::togglePicker, at.size()));
         sizeButton.active = !sizeFixed;
-        int edge = width - PAD - 3 * 44 + GAP;
-        undoButton = addRenderableWidget(button(label("undo"), () -> keyGesture(Key.UNDO), edge, PAD, 42));
-        redoButton = addRenderableWidget(button(label("redo"), () -> keyGesture(Key.REDO), edge + 44, PAD, 42));
-        addRenderableWidget(button(label("clear"), () -> edit(gestures.editor().cleared()), edge + 88, PAD, 42));
-        int y = top;
-        for (Tool tool : List.of(Tool.DRAW, Tool.EDIT)) {
-            addRenderableWidget(button(label(tool.name()), () -> take(tool), PAD, y, side)
-                .chosenWhile(() -> gestures.editor().tool() == tool));
-            y += BUTTON_HEIGHT + GAP;
-        }
-        y += PAD;
-        for (Thickness thickness : Thickness.values()) {
-            addRenderableWidget(button(label(thickness.name()), () -> edit(gestures.editor().thickened(thickness)),
-                PAD, y, side).chosenWhile(() -> gestures.editor().thickness() == thickness));
-            y += BUTTON_HEIGHT + GAP;
-        }
-        boardButton = addRenderableWidget(button(boardLabel(), this::toggleBoard, PAD, y + PAD, side)
-            .chosenWhile(() -> gestures.editor().design().backing() == Backing.BOARD));
-        effectButton = addRenderableWidget(button(effectLabel(), this::nextEffect, PAD, y + PAD + BUTTON_HEIGHT + GAP,
-            side));
-        switchingButton = addRenderableWidget(button(switchingLabel(), this::nextSwitching, PAD,
-            y + PAD + 2 * (BUTTON_HEIGHT + GAP), side));
-        int paletteLeft = width - PAD - PALETTE;
-        int hexTop = top + paletteRows() * (SWATCH + GAP) + PAD;
-        hex = addRenderableWidget(new NeonField(font, paletteLeft + CHIP + GAP, hexTop, PALETTE - CHIP - GAP, FIELD,
-            label("hex")));
+        boardButton = addRenderableWidget(button(boardLabel(), this::toggleBoard, at.board())
+            .icon(Icon.BOARD, chromeIcons).onWhile(() -> gestures.editor().design().backing() == Backing.BOARD));
+        switchingButton = addRenderableWidget(button(switchingLabel(), this::nextSwitching, at.redstone())
+            .icon(Icon.REDSTONE, chromeIcons)
+            .onWhile(() -> gestures.editor().design().switching() != Switching.ALWAYS_ON));
+        undoButton = addRenderableWidget(button(label("undo"), () -> keyGesture(Key.UNDO), at.undo())
+            .icon(Icon.UNDO, chromeIcons));
+        redoButton = addRenderableWidget(button(label("redo"), () -> keyGesture(Key.REDO), at.redo())
+            .icon(Icon.REDO, chromeIcons));
+        addRenderableWidget(button(label("open"), this::toggleLibrary, at.library()).icon(Icon.LIBRARY, chromeIcons)
+            .chosenWhile(library::isOpen));
+        addRenderableWidget(button(label(Tool.DRAW.name()), () -> take(Tool.DRAW), at.tools().get(0))
+            .icon(Icon.DRAW, chromeIcons).chosenWhile(() -> gestures.editor().tool() == Tool.DRAW));
+        addRenderableWidget(button(label(Tool.EDIT.name()), () -> take(Tool.EDIT), at.tools().get(1))
+            .icon(Icon.EDIT, chromeIcons).chosenWhile(() -> gestures.editor().tool() == Tool.EDIT));
+        addRenderableWidget(button(label("shapes"), this::toggleShapes, at.tools().get(2))
+            .icon(Icon.SHAPES, chromeIcons).chosenWhile(() -> shapesOpen || gestures.editor().tool() == Tool.SHAPE));
+        addRenderableWidget(button(label("text"), this::takeText, at.tools().get(3)).icon(Icon.TEXT, chromeIcons)
+            .chosenWhile(() -> gestures.editor().tool() == Tool.TEXT));
+        addRenderableWidget(button(label("clear"), () -> edit(gestures.editor().cleared()), at.clear())
+            .icon(Icon.CLEAR, chromeIcons));
+        hex = addRenderableWidget(field(at.hex(), label("hex")));
         hex.setMaxLength(7);
         hex.setValue(Palette.hex(gestures.editor().color()));
         hex.setResponder(this::typedHex);
-        int shapesTop = hexTop + FIELD + PAD;
-        addRenderableWidget(button(label("shapes"), this::toggleShapes, paletteLeft, shapesTop, PALETTE)
-            .chosenWhile(() -> gestures.editor().tool() == Tool.SHAPE));
-        int lineTop = shapesTop + BUTTON_HEIGHT + GAP;
-        lineBox = addRenderableWidget(new NeonField(font, paletteLeft, lineTop, PALETTE, FIELD, label("text"))
+        List<Icon> strokes = List.of(Icon.THIN, Icon.REGULAR, Icon.BOLD);
+        for (Thickness thickness : Thickness.values()) {
+            addRenderableWidget(button(label(thickness.name()), () -> edit(gestures.editor().thickened(thickness)),
+                at.strokes().get(thickness.ordinal())).icon(strokes.get(thickness.ordinal()), chromeIcons)
+                .chosenWhile(() -> gestures.editor().thickness() == thickness));
+        }
+        effectButton = addRenderableWidget(button(effectLabel(), this::nextEffect, at.effect())
+            .icon(Icon.EFFECT, chromeIcons).showing(() -> effectLabel().getString().substring(effectPrefix.length())));
+        lineBox = addRenderableWidget(field(at.line(), label("text"))
             .litWhile(() -> gestures.editor().tool() == Tool.TEXT));
         lineBox.setMaxLength(LINE_LENGTH);
         lineBox.hinted(label("text.hint"));
         lineBox.setValue(gestures.editor().line().text());
         lineBox.setResponder(this::typedLine);
-        int lettersTop = lineTop + FIELD + GAP;
-        smaller = addRenderableWidget(button(label("letters.smaller"), () -> stepLetters(-1), paletteLeft, lettersTop,
-            BUTTON_HEIGHT));
-        larger = addRenderableWidget(button(label("letters.larger"), () -> stepLetters(1),
-            paletteLeft + PALETTE - BUTTON_HEIGHT, lettersTop, BUTTON_HEIGHT));
-        // The library's name, Save and Open at the column's foot, Save and Open beside Done and Cancel.
-        int libraryTop = height - PAD - BUTTON_HEIGHT;
-        nameBox = addRenderableWidget(new NeonField(font, paletteLeft, libraryTop - GAP - FIELD, PALETTE, FIELD,
-            label("name")));
+        smaller = addRenderableWidget(button(label("letters.smaller"), () -> stepLetters(-1), at.smaller()));
+        larger = addRenderableWidget(button(label("letters.larger"), () -> stepLetters(1), at.larger()));
+        // The library's name and Save, along the top of its panel, shown while it is open.
+        nameBox = addRenderableWidget(field(at.name(), label("name")));
         nameBox.setMaxLength(DesignLibrary.LONGEST_NAME);
         nameBox.hinted(label("name.hint"));
-        int half = (PALETTE - GAP) / 2;
-        addRenderableWidget(button(label("save"), this::saveDesign, paletteLeft, libraryTop, half));
-        addRenderableWidget(button(label("open"), this::toggleLibrary, paletteLeft + PALETTE - half, libraryTop,
-            half));
-        int bottom = height - PAD - BUTTON_HEIGHT;
-        addRenderableWidget(button(label("done"), this::done, width / 2 - 72, bottom, 70));
-        addRenderableWidget(button(label("cancel"), this::onClose, width / 2 + 2, bottom, 70));
-        trays.add(around(sizeButton.getX(), PAD, side, BUTTON_HEIGHT));
-        trays.add(around(edge, PAD, width - PAD - edge, BUTTON_HEIGHT));
-        trays.add(around(PAD, top, side, switchingButton.getY() + BUTTON_HEIGHT - top));
-        trays.add(around(paletteLeft, top, PALETTE, libraryTop + BUTTON_HEIGHT - top));
-        trays.add(around(width / 2 - 72, bottom, 144, BUTTON_HEIGHT));
+        saveButton = addRenderableWidget(button(label("save"), this::saveDesign, at.save()));
+        shelved();
+        addRenderableWidget(button(label("done"), this::done, at.done()));
+        addRenderableWidget(button(label("cancel"), this::onClose, at.cancel()));
     }
 
-    private static NeonButton button(Component label, Runnable pressed, int x, int y, int width) {
-        return new NeonButton(label, pressed, x, y, width, BUTTON_HEIGHT);
+    private static NeonButton button(Component label, Runnable pressed, Box box) {
+        return new NeonButton(label, pressed, box.x(), box.y(), box.width(), box.height());
     }
 
-    // A tray round controls taking a box, as left, top, right, bottom.
-    private static int[] around(int x, int y, int across, int up) {
-        return new int[] {x - TRAY, y - TRAY, x + across + TRAY, y + up + TRAY};
+    private NeonField field(Box box, Component label) {
+        return new NeonField(font, box.x(), box.y(), box.width(), box.height(), label);
+    }
+
+    // Where the controls lie on the screen as it is, for the labels in the player's language, the status line as many
+    // rows as its longest hint wraps to.
+    private DesignerLayout laidOut() {
+        int sizeWidth = font.width(Component.translatable(KEY + "size", Limits.MAX_WIDTH, Limits.MAX_HEIGHT));
+        DesignerLayout.Widths widths = new DesignerLayout.Widths(sizeWidth, font.width(label("done")),
+            font.width(label("cancel")), font.width(label("save")), DesignerLayout.BUTTON);
+        List<Component> hints = hints();
+        return DesignerLayout.fit(width, height, widths,
+            across -> hints.stream().mapToInt(hint -> font.split(hint, across).size()).max().orElse(1));
+    }
+
+    // The library's name field and Save shown while its panel is open, and the keyboard taken from them as it shuts.
+    private void shelved() {
+        boolean open = library.isOpen();
+        nameBox.visible = open;
+        saveButton.visible = open;
+        if (!open && (getFocused() == nameBox || getFocused() == saveButton)) {
+            setFocused(null);
+        }
+    }
+
+    // What every effect's label begins with ("Effect: " in English), which the effect button leaves out beside its
+    // icon; nothing in a language whose labels share no beginning.
+    private String effectPrefix() {
+        List<String> labels = Arrays.stream(Effect.values()).map(effect -> label("effect." + effect.name()).getString())
+            .toList();
+        String first = labels.get(0);
+        int shared = first.length();
+        for (String other : labels) {
+            shared = Math.min(shared, commonLength(first, other));
+        }
+        return first.substring(0, shared);
+    }
+
+    // How many characters two words begin with alike.
+    private static int commonLength(String one, String other) {
+        int length = 0;
+        while (length < Math.min(one.length(), other.length()) && one.charAt(length) == other.charAt(length)) {
+            length++;
+        }
+        return length;
+    }
+
+    // The text tool taken up from the rail: the line's field given the keyboard, as a click on it gives it.
+    private void takeText() {
+        setFocused(lineBox);
+        typedLine(lineBox.getValue());
     }
 
     // A tool's hint, said under the grid.
@@ -445,24 +475,26 @@ public final class DesignerScreen extends Screen {
             Limits.MAX_POINTS) : label("hint.text." + fit.name());
     }
 
-    // A hint's lines, wrapped to the room between the columns, so it never runs under their buttons.
+    // A hint's lines, wrapped to the status line's width, so it never runs under Done.
     private List<FormattedCharSequence> hintLines(Component hint) {
-        int[] between = between();
-        return font.split(hint, between[1] - between[0]);
+        return font.split(hint, layout.status().width());
     }
 
-    // Where a hint's lines are drawn, each as left, top, right, bottom: centered between the columns, the last just
-    // over Done.
+    // Where a hint's lines are drawn, each as left, top, right, bottom: from the status line's left, the last on its
+    // last row, beside Done.
     private List<int[]> hintBoxes(List<FormattedCharSequence> lines) {
-        int[] between = between();
-        int middle = (between[0] + between[1]) / 2;
+        Box status = layout.status();
         List<int[]> boxes = new ArrayList<>(lines.size());
         for (int i = 0; i < lines.size(); i++) {
-            int across = font.width(lines.get(i));
-            int top = height - PAD - BUTTON_HEIGHT - HINT * (lines.size() - i);
-            boxes.add(new int[] {middle - across / 2, top, middle - across / 2 + across, top + font.lineHeight});
+            int top = hintTop(lines.size()) + i * DesignerLayout.HINT;
+            boxes.add(new int[] {status.x(), top, status.x() + font.width(lines.get(i)), top + font.lineHeight});
         }
         return boxes;
+    }
+
+    // The top of a hint's first line, of so many: its last on the status line's last row.
+    private int hintTop(int lines) {
+        return layout.status().bottom() - font.lineHeight - (lines - 1) * DesignerLayout.HINT;
     }
 
     // The bill of the design as Done would save it, for the player as they are now: nothing in creative, nor while
@@ -471,16 +503,17 @@ public final class DesignerScreen extends Screen {
         return bill.shown(gestures.editor().finished().design(), minecraft == null ? null : minecraft.player);
     }
 
-    // The span the bill is drawn along, as left and right: between the size button and Undo, where the title is.
+    // The span the bill is drawn along, as left and right: between the sign's tray and the history's, where the title
+    // is.
     private int[] billSpan() {
-        return new int[] {sizeButton.getX() + sizeButton.getWidth() + GAP, undoButton.getX() - GAP};
+        return new int[] {layout.titleFrom(), layout.titleTo()};
     }
 
-    // The title's left and right, centered between the size button and Undo, or 0, 0 where it does not fit there: it
-    // is left out, the screen's narration saying it still.
+    // The title's left and right, centered between the sign's tray and the history's, or 0, 0 where it does not fit
+    // there: it is left out, the screen's narration saying it still.
     private int[] titleSpan() {
-        int from = sizeButton.getX() + sizeButton.getWidth() + GAP;
-        int to = undoButton.getX() - GAP;
+        int from = layout.titleFrom();
+        int to = layout.titleTo();
         int across = font.width(title);
         return across > to - from ? new int[] {0, 0} : new int[] {(from + to - across) / 2, (from + to + across) / 2};
     }
@@ -489,12 +522,12 @@ public final class DesignerScreen extends Screen {
     private String hintReport() {
         List<FormattedCharSequence> lines = hintLines(toolHint(gestures.editor().tool()));
         int widest = lines.stream().mapToInt(font::width).max().orElse(0);
-        return lines.size() + "," + widest + "," + (height - PAD - BUTTON_HEIGHT - HINT * lines.size());
+        return lines.size() + "," + widest + "," + hintTop(lines.size());
     }
 
-    // The labels of the widgets hidden now, for the play tests.
+    // The labels of the widgets the size picker hides now, for the play tests.
     private String hiddenReport() {
-        return children().stream().filter(child -> child instanceof AbstractWidget widget && !widget.visible)
+        return children().stream().filter(covered::contains)
             .map(child -> ((AbstractWidget) child).getMessage().getString()).collect(Collectors.joining(","));
     }
 
@@ -526,7 +559,7 @@ public final class DesignerScreen extends Screen {
     // The title's span and the room for it, for the play tests.
     private String titleReport() {
         int[] span = titleSpan();
-        return span[0] + "," + span[1] + "," + (sizeButton.getX() + sizeButton.getWidth()) + "," + undoButton.getX();
+        return span[0] + "," + span[1] + "," + layout.titleFrom() + "," + layout.titleTo();
     }
 
     private static Component label(String name) {
@@ -542,17 +575,6 @@ public final class DesignerScreen extends Screen {
         return label(gestures.editor().design().backing() == Backing.BOARD ? "board.on" : "board.off");
     }
 
-    // The left column's width: SIDE, or as wide as the widest label it may show needs, in this language, so no label
-    // scrolls ("Effect: Write-on" is wider than SIDE).
-    private int sideWidth() {
-        List<Component> labels = new ArrayList<>(List.of(sizeLabel(), label("board.on"), label("board.off"),
-            label(Tool.DRAW.name()), label(Tool.EDIT.name())));
-        Arrays.stream(Thickness.values()).map(thickness -> label(thickness.name())).forEach(labels::add);
-        Arrays.stream(Effect.values()).map(effect -> label("effect." + effect.name())).forEach(labels::add);
-        Arrays.stream(Switching.values()).map(switching -> label("switching." + switching.name())).forEach(labels::add);
-        return Math.max(SIDE, labels.stream().mapToInt(font::width).max().orElse(0) + LABEL_ROOM);
-    }
-
     // The effect of the next tube, and of the selected one while editing, which the effect button shows.
     private Component effectLabel() {
         return label("effect." + gestures.editor().effect().name());
@@ -563,10 +585,6 @@ public final class DesignerScreen extends Screen {
         return label("switching." + gestures.editor().design().switching().name());
     }
 
-    private static int paletteRows() {
-        return (Palette.SWATCHES.size() + SWATCHES_ACROSS - 1) / SWATCHES_ACROSS;
-    }
-
     /** Where the design's grid lies now: on the stage between the columns, as large as fits within its bezel. */
     private Grid grid() {
         int[] room = room();
@@ -574,24 +592,21 @@ public final class DesignerScreen extends Screen {
             room[3] - room[1] - 2 * STAGE);
     }
 
-    // The room between the columns, under the top row and over the hint, as left, top, right, bottom: the grid's, and
-    // the shapes panel's over it.
+    // The stage between the rail and the inspector, as left, top, right, bottom: the grid's, and the panels' over it.
     private int[] room() {
-        int[] between = between();
-        return new int[] {between[0], PAD + BUTTON_HEIGHT + PAD, between[1],
-            height - PAD - BUTTON_HEIGHT - HINT * hintRows - PAD};
+        return corners(layout.room());
     }
 
-    // The room across between the columns, as left and right: the grid's and the hint's.
-    private int[] between() {
-        return new int[] {PAD + side + PAD, width - PAD - PALETTE - PAD};
+    // A box as left, top, right, bottom.
+    private static int[] corners(Box box) {
+        return new int[] {box.x(), box.y(), box.right(), box.bottom()};
     }
 
-    // The shapes panel while it is open: over the grid's room against the palette's column, as large as fits.
+    // The shapes panel while it is open: on the stage against the inspector, within its bezel, as large as fits.
     private Optional<ShapePicker> shapesShown() {
         int[] room = room();
-        return shapesOpen ? Optional.of(ShapePicker.fit(room[0], room[1], room[2], room[3], SHAPE_CELL))
-            : Optional.empty();
+        return shapesOpen ? Optional.of(ShapePicker.fit(room[0] + STAGE, room[1] + STAGE, room[2] - STAGE,
+            room[3] - STAGE, SHAPE_CELL)) : Optional.empty();
     }
 
     // A change made by a button, the hex color or the size picker, rather than on the grid.
@@ -665,7 +680,14 @@ public final class DesignerScreen extends Screen {
     // Something said of the library, shown in the hint a while.
     private void tell(Component said) {
         notice = said;
+        noticeRefusing = false;
         noticeUntil = now() + LibraryPanel.SAID_MILLIS;
+    }
+
+    // Something refused, shown in the hint a while in the refusal's off-white.
+    private void refuse(Component said) {
+        tell(said);
+        noticeRefusing = true;
     }
 
     // What was said of the library, while it still shows.
@@ -673,15 +695,17 @@ public final class DesignerScreen extends Screen {
         return notice != null && now() < noticeUntil ? Optional.of(notice) : Optional.empty();
     }
 
-    // The library panel while it is open, over the grid's room as the shapes panel is.
+    // The library panel while it is open, on the stage under its name and Save.
     private Optional<LibraryPicker> libraryShown() {
-        return library.shown(room());
+        int[] shelf = corners(layout.shelf());
+        return library.shown(new int[] {shelf[0] + STAGE, shelf[1], shelf[2] - STAGE, shelf[3] - STAGE});
     }
 
     private void togglePicker() {
         panelsShut();
         picker = picker != null || sizeFixed ? null
-            : new SizePicker(sizeButton.getX(), sizeButton.getY() + BUTTON_HEIGHT + GAP, PICKER_CELL);
+            : new SizePicker(sizeButton.getX(), sizeButton.getY() + sizeButton.getHeight() + DesignerLayout.GAP,
+                PICKER_CELL);
     }
 
     // The next effect in turn, after the last the first again.
@@ -718,7 +742,7 @@ public final class DesignerScreen extends Screen {
     // Done: a tube being drawn finished, as Enter would, and the design sent for the sign where it changed.
     private void done() {
         if (BillRow.waiting(billed())) {
-            tell(BillRow.waited());
+            refuse(BillRow.waited());
             return;
         }
         Design design = gestures.editor().finished().design();
@@ -745,6 +769,8 @@ public final class DesignerScreen extends Screen {
         }
         texture.release();
         icons.release();
+        chromeIcons.release();
+        iconsUploaded = false;
         library.release();
         iconsLook = null;
         showing = showing == this ? null : showing;
@@ -821,6 +847,7 @@ public final class DesignerScreen extends Screen {
         double[] mouse = exact(mouseX, mouseY);
         Point letteringAt = letteringAt(grid, mouse[0], mouse[1]);
         refresh(letteringAt);
+        shelved();
         hideCovered();
         Editor editor = gestures.editor();
         undoButton.active = editor.history().canUndo();
@@ -846,37 +873,54 @@ public final class DesignerScreen extends Screen {
         Optional<LibraryPicker> shelf = libraryShown();
         List<BillRow.Shown> billed = billed();
         int[] billSpan = billSpan();
-        Component hint = discard.asking(editor.design(), now()) ? label("hint.discard")
-            : noticeNow().or(() -> shelf.flatMap(panel -> library.hint(panel, mouseX, mouseY)))
-                .or(() -> bill.hint(billed, billSpan[0], billSpan[1], BILL_TOP, mouseX, mouseY))
-                .orElseGet(() -> hint(editor, hoveredShape, hovered, letteringAt));
+        boolean asking = discard.asking(editor.design(), now());
+        Optional<Component> said = noticeNow().or(() -> shelf.flatMap(panel -> library.hint(panel, mouseX, mouseY)))
+            .or(() -> bill.hint(billed, billSpan[0], billSpan[1], BILL_TOP, mouseX, mouseY)).or(this::namedUnderMouse);
+        Component hint = asking ? label("hint.discard")
+            : said.orElseGet(() -> hint(editor, hoveredShape, hovered, letteringAt));
+        boolean refusing = asking || noticeRefusing && noticeNow().isPresent()
+            || said.isEmpty() && hoveredShape == null && hovered == null && refusedAt(editor, letteringAt).isPresent();
         hintSaid = hint.getString();
         List<FormattedCharSequence> lines = hintLines(hint);
         List<int[]> boxes = hintBoxes(lines);
         for (int i = 0; i < lines.size(); i++) {
-            Paint.text(graphics, font, lines.get(i), boxes.get(i)[0], boxes.get(i)[1], Chrome.MUTED);
+            Paint.text(graphics, font, lines.get(i), boxes.get(i)[0], boxes.get(i)[1],
+                refusing ? Chrome.REFUSED : Chrome.MUTED);
         }
         int[] titleSpan = titleSpan();
         if (!billed.isEmpty()) {
             bill.draw(graphics, font, billed, billSpan[0], billSpan[1], BILL_TOP);
         } else if (titleSpan[1] > titleSpan[0]) {
-            Paint.text(graphics, font, title.getString(), titleSpan[0], PAD + 6, Chrome.ACCENT);
+            Paint.text(graphics, font, title.getString(), titleSpan[0], BILL_TOP + 4, Chrome.ACCENT);
         }
         if (picker != null) {
             drawPicker(graphics, mouseX, mouseY);
         }
         shapes.ifPresent(panel -> drawShapes(graphics, panel, editor, hoveredShape));
-        shelf.ifPresent(panel -> library.draw(graphics, font, panel, mouseX, mouseY));
+        if (shelf.isPresent()) {
+            Paint.fill(graphics, Chrome.popup(room()[0], room()[1], room()[2], room()[3]));
+            library.draw(graphics, font, shelf.get(), mouseX, mouseY);
+        }
     }
 
     // The panel over the world, the trays the controls stand in, and the stage, the canvas's bezel on it.
     private void drawChrome(GuiGraphics graphics, Grid grid) {
         graphics.fill(0, 0, width, height, Chrome.BACKDROP);
-        trays.forEach(tray -> Paint.fill(graphics, Chrome.tray(tray[0], tray[1], tray[2], tray[3])));
+        layout.trays().forEach(tray -> Paint.fill(graphics, Chrome.tray(tray.x(), tray.y(), tray.right(),
+            tray.bottom())));
         int[] room = room();
         Paint.fill(graphics, Chrome.tray(room[0], room[1], room[2], room[3]));
         Paint.fill(graphics, Chrome.rings(grid.left() - 1, grid.top() - 1, grid.left() + grid.width() + 1,
             grid.top() + grid.height() + 1, Chrome.INK, Chrome.RULE, Chrome.INK));
+    }
+
+    // The name of the icon button under the mouse, or with the keyboard's focus while the keyboard was used last: it
+    // shows no words of its own.
+    private Optional<Component> namedUnderMouse() {
+        boolean keyboard = minecraft != null && minecraft.getLastInputType().isKeyboard();
+        return children().stream().filter(child -> child instanceof NeonButton button && button.visible
+            && button.iconOnly() && (button.isHovered() || keyboard && button.isFocused()))
+            .map(child -> ((NeonButton) child).getMessage()).findFirst();
     }
 
     // The hint under the grid: the shape or the swatch under the mouse named, why the line in hand isn't set where the
@@ -889,9 +933,14 @@ public final class DesignerScreen extends Screen {
         if (swatch != null) {
             return Component.translatable(KEY + "color." + swatch.name()).append(" " + Palette.hex(swatch.rgb()));
         }
+        return refusedAt(editor, letteringAt).map(DesignerScreen::refusal).orElseGet(() -> toolHint(editor.tool()));
+    }
+
+    // Why the line in hand isn't set where a click would set it, if it isn't: none with no line typed.
+    private static Optional<Fit> refusedAt(Editor editor, @Nullable Point letteringAt) {
         Fit fit = letteringAt == null ? Fit.SET : fitAt(editor, letteringAt);
         boolean refused = fit != Fit.SET && !(fit == Fit.EMPTY && editor.line().text().isBlank());
-        return refused ? refusal(fit) : toolHint(editor.tool());
+        return refused ? Optional.of(fit) : Optional.empty();
     }
 
     // Whether the line in hand sets with its top left at a point, or why not.
@@ -967,8 +1016,8 @@ public final class DesignerScreen extends Screen {
         }
         Component letters = Component.translatable(KEY + "letters", editor.line().height());
         int middle = (smaller.getX() + smaller.getWidth() + larger.getX()) / 2;
-        Paint.text(graphics, font, letters.getString(), middle - font.width(letters) / 2, smaller.getY() + 6,
-            Chrome.TEXT);
+        Paint.text(graphics, font, letters.getString(), middle - font.width(letters) / 2,
+            smaller.getY() + (smaller.getHeight() - font.lineHeight) / 2 + 1, Chrome.TEXT);
     }
 
     // The shapes panel over the grid: each shape's picture in the next tube's look, painted again where the look
@@ -1058,8 +1107,7 @@ public final class DesignerScreen extends Screen {
             Paint.fill(graphics, swatch(box, swatch.rgb(), swatch.rgb() == color, over));
             hovered = over ? swatch : hovered;
         }
-        int chip = hex.getX() - GAP - CHIP;
-        Paint.fill(graphics, swatch(new int[] {chip, hex.getY(), chip + CHIP, hex.getY() + CHIP}, color, false, false));
+        Paint.fill(graphics, swatch(corners(layout.chip()), color, false, false));
         return hovered;
     }
 
@@ -1082,9 +1130,7 @@ public final class DesignerScreen extends Screen {
 
     // A swatch's box, as x0, y0, x1, y1.
     private int[] swatchBox(int index) {
-        int left = width - PAD - PALETTE + index % SWATCHES_ACROSS * (SWATCH + GAP);
-        int top = PAD + BUTTON_HEIGHT + PAD + index / SWATCHES_ACROSS * (SWATCH + GAP);
-        return new int[] {left, top, left + SWATCH, top + SWATCH};
+        return corners(layout.swatchBox(index));
     }
 
     private static boolean inside(int[] box, double x, double y) {
@@ -1125,11 +1171,18 @@ public final class DesignerScreen extends Screen {
     }
 
     // The size picker over the grid, a popup: each cell a size, those up to the one under the mouse lit in the pool
-    // with a light rim, the rest a raised face lit along its top, those too large sunk in the ground.
+    // on ink, one light rim round them all, the rest a raised face lit along its top, those too large sunk in the
+    // ground.
     private void drawPicker(GuiGraphics graphics, int mouseX, int mouseY) {
         SizePicker.Size hovered = picker.sizeAt(mouseX, mouseY).orElse(null);
         int[] frame = pickerFrame();
         Paint.fill(graphics, Chrome.popup(frame[0], frame[1], frame[2], frame[3]));
+        if (hovered != null) {
+            int right = picker.left() + hovered.width() * PICKER_CELL;
+            int bottom = picker.top() + hovered.height() * PICKER_CELL;
+            graphics.fill(picker.left(), picker.top(), right, bottom, Chrome.INK);
+            Paint.fill(graphics, Chrome.ring(picker.left(), picker.top(), right, bottom, Chrome.LIGHT, false));
+        }
         for (int row = 0; row < Limits.MAX_HEIGHT; row++) {
             for (int col = 0; col < Limits.MAX_WIDTH; col++) {
                 boolean lit = hovered != null && col < hovered.width() && row < hovered.height();
@@ -1148,7 +1201,7 @@ public final class DesignerScreen extends Screen {
     // A size picker's cell, from its top left up to its bottom right: lit, pickable or too large.
     private static List<Chrome.Fill> sizeCell(int x0, int y0, int x1, int y1, boolean lit, boolean fits) {
         if (lit) {
-            return Chrome.box(x0, y0, x1, y1, Chrome.LIGHT, Chrome.POOL);
+            return List.of(new Chrome.Fill(x0, y0, x1, y1, Chrome.POOL));
         }
         if (!fits) {
             return List.of(new Chrome.Fill(x0, y0, x1, y1, Chrome.GROUND));
