@@ -86,7 +86,23 @@ public final class NeonArtTests {
         tests.putAll(RedstoneGameTests.TESTS);
         tests.putAll(CopyGameTests.TESTS);
         tests.putAll(PaymentGameTests.TESTS);
+        tests.putAll(optional("dev.neonart.gametest.ClaimGameTests"));
         return tests;
+    }
+
+    /**
+     * The tests of a class built into a node only beside another mod's API, by name, as its TESTS keeps them: none on a
+     * node built without it, whose build leaves its sources out (integrations.gradle.kts).
+     */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Consumer<GameTestHelper>> optional(String className) {
+        try {
+            return (Map<String, Consumer<GameTestHelper>>) Class.forName(className).getDeclaredField("TESTS").get(null);
+        } catch (ClassNotFoundException e) {
+            return Map.of();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(className + " keeps no tests", e);
+        }
     }
 
     /**

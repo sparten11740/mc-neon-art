@@ -58,14 +58,14 @@ final class SignGameTests {
     /** The row of the site the wall stands in. */
     private static final int WALL_Z = 5;
     /** The block of the wall clicked to hang a sign, and where a 2×2 sign's cells go from it. */
-    private static final BlockPos CLICK = new BlockPos(4, 1, WALL_Z);
+    static final BlockPos CLICK = new BlockPos(4, 1, WALL_Z);
     private static final BlockPos ANCHOR = new BlockPos(4, 1, 4);
     private static final BlockPos RIGHT_OF_ANCHOR = new BlockPos(3, 1, 4);
     private static final BlockPos ABOVE_ANCHOR = new BlockPos(4, 2, 4);
-    private static final BlockPos FAR_CELL = new BlockPos(3, 2, 4);
-    private static final List<BlockPos> CELLS = List.of(ANCHOR, RIGHT_OF_ANCHOR, ABOVE_ANCHOR, FAR_CELL);
+    static final BlockPos FAR_CELL = new BlockPos(3, 2, 4);
+    static final List<BlockPos> CELLS = List.of(ANCHOR, RIGHT_OF_ANCHOR, ABOVE_ANCHOR, FAR_CELL);
     /** A 2×2 design, a pink tube along its bottom row, so its lower cells are lit and its upper ones not. */
-    private static final Design TWO_BY_TWO = Design.blank(2, 2)
+    static final Design TWO_BY_TWO = Design.blank(2, 2)
         .withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8), Point.sharp(28, 8))));
 
     /** Every test, by name. */
@@ -105,7 +105,7 @@ final class SignGameTests {
     }
 
     /** Builds the wall across the site. */
-    private static void wall(GameTestHelper helper) {
+    static void wall(GameTestHelper helper) {
         for (int x = 0; x < 8; x++) {
             for (int y = 0; y < 5; y++) {
                 helper.setBlock(new BlockPos(x, y, WALL_Z), Blocks.STONE.defaultBlockState());
@@ -114,7 +114,7 @@ final class SignGameTests {
     }
 
     /** A player using a sign carrying a design on a face of a block of the site; what is left in their hand. */
-    private static ItemStack hang(GameTestHelper helper, ServerPlayer player, Design design, BlockPos clicked,
+    static ItemStack hang(GameTestHelper helper, ServerPlayer player, Design design, BlockPos clicked,
         Direction face) {
         ItemStack stack = Signs.stackOf(design);
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);
@@ -135,12 +135,12 @@ final class SignGameTests {
         return helper.getLevel().getBlockState(helper.absolutePos(pos));
     }
 
-    private static boolean isCell(GameTestHelper helper, BlockPos pos) {
+    static boolean isCell(GameTestHelper helper, BlockPos pos) {
         return at(helper, pos).getBlock() instanceof SignBlock;
     }
 
     /** Fails unless each block given is a cell, facing the way given, the anchor first, holding the 2×2 design. */
-    private static void checkHangs(GameTestHelper helper, List<BlockPos> cells, Direction facing) {
+    static void checkHangs(GameTestHelper helper, List<BlockPos> cells, Direction facing) {
         List<Cell> places = List.of(new Cell(0, 0), new Cell(1, 0), new Cell(0, 1), new Cell(1, 1));
         for (int i = 0; i < cells.size(); i++) {
             BlockState state = at(helper, cells.get(i));
