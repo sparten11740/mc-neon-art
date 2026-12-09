@@ -7,8 +7,9 @@ import java.util.List;
  * How the designer's chrome is drawn, as fills of the screen's units, the same on every version: a night scene lit by
  * the mod's own light, in the identity's colors for hue 340. The screen is a plum panel; controls stand in trays of the
  * night's ground, each with a 1 unit ink border whose corner units are left out, as the icons' outlines are rounded;
- * pictures (the canvas, swatches, cells) keep square corners. The light pink marks state only: what is selected glows
- * behind, in at most two flat bands, with a light rim and a lit bar along its foot, like a tube.
+ * pictures (the canvas, swatches, cells) keep square corners. The light pink marks state only: the one picked of
+ * several glows behind, in at most two flat bands, with a light rim and a lit bar along its foot, like a tube; a toggle
+ * that is on keeps its raised face, lit only along its foot.
  */
 public final class Chrome {
     /** The screen's panel, over the world, nearly opaque, so what lies behind never changes what reads on it. */
@@ -87,6 +88,14 @@ public final class Chrome {
      * disabled one sunk, flat; and a spark ring outside it while the keyboard's focus is on it.
      */
     public static List<Fill> button(int x, int y, int width, int height, State state, boolean focused) {
+        return button(x, y, width, height, state, false, focused);
+    }
+
+    /**
+     * A button as {@link #button(int, int, int, int, State, boolean)} draws it, a toggle that is on lit along its foot
+     * by a bar of two, its face idle or hovered still, with no glow or rim: on, rather than picked of several.
+     */
+    public static List<Fill> button(int x, int y, int width, int height, State state, boolean on, boolean focused) {
         List<Fill> fills = new ArrayList<>();
         int x1 = x + width;
         int y1 = y + height;
@@ -105,6 +114,8 @@ public final class Chrome {
         }
         if (state == State.SELECTED) {
             fills.addAll(lit(x + 1, y + 1, x1 - 1, y1 - 1));
+        } else if (on && state != State.DISABLED) {
+            fills.add(new Fill(x + 1, y1 - 3, x1 - 1, y1 - 1, LIGHT));
         }
         if (focused) {
             fills.addAll(ring(x - 1, y - 1, x1 + 1, y1 + 1, SPARK, true));

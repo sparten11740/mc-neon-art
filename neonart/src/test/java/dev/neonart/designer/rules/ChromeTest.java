@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test;
 /**
  * The chrome's fills: a control in ink without its corners round its face, lit along its top edge while idle or under
  * the mouse; a selected one in the pool, glowing round it in two bands, its light rim and its lit foot inside the ink;
- * a disabled one flat; the keyboard's focus a spark ring outside; a field sunk in ink; a chosen picture's square rings;
- * refusals dashed two on, two off.
+ * a toggle that is on lit only along its foot; a disabled one flat; the keyboard's focus a spark ring outside; a
+ * field sunk in ink; a chosen picture's square rings; refusals dashed two on, two off.
  */
 class ChromeTest {
     // The color the last fill over a unit gives it, or none where nothing fills it.
@@ -62,6 +62,20 @@ class ChromeTest {
         assertEquals(OptionalInt.of(Chrome.INK), at(button, 30, 39), "inside the ink");
         assertEquals(OptionalInt.of(Chrome.POOL), at(button, 30, 30), "the face in the pool");
         assertEquals(Chrome.SPARK, Chrome.label(State.SELECTED));
+    }
+
+    @Test
+    void aToggleThatIsOnKeepsItsFaceLitOnlyAlongItsFoot() {
+        List<Fill> on = Chrome.button(10, 20, 40, 20, State.IDLE, true, false);
+        assertEquals(OptionalInt.of(Chrome.RAISED), at(on, 30, 30), "the raised face kept");
+        assertEquals(OptionalInt.of(Chrome.RULE), at(on, 30, 21), "and its lit top edge");
+        assertEquals(OptionalInt.of(Chrome.LIGHT), at(on, 30, 37), "the foot's bar");
+        assertEquals(OptionalInt.of(Chrome.LIGHT), at(on, 30, 38));
+        assertEquals(OptionalInt.of(Chrome.RAISED), at(on, 11, 30), "no rim");
+        assertEquals(OptionalInt.empty(), at(on, 30, 19), "no glow");
+        assertEquals(OptionalInt.of(Chrome.HOVER), at(Chrome.button(10, 20, 40, 20, State.HOVER, true, false), 30, 30));
+        assertFalse(Chrome.button(10, 20, 40, 20, State.DISABLED, true, false).stream()
+            .anyMatch(fill -> fill.argb() == Chrome.LIGHT), "a disabled toggle unlit");
     }
 
     @Test
