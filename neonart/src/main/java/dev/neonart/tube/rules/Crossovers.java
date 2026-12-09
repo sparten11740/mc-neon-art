@@ -1,17 +1,18 @@
 package dev.neonart.tube.rules;
 
 import dev.neonart.design.rules.Design;
-import dev.neonart.design.rules.Tube;
 import dev.neonart.tube.rules.Crossings.Crossing;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
  * How each tube bends where it crosses another ({@link Crossings}), as a bender bends it: the tube behind dips back
  * toward the wall far enough that its glass clears the front one's, flat under it and easing in and out over
- * {@link #RAMP}, and where the wall or board leaves too little room behind, the tube in front rises by the rest. A bend
- * lies where the crossing does, and along the tube as near as the tube's path as drawn comes to how far along it was
- * found, so a tube crossing itself bends each of its passes.
+ * {@link #RAMP}, and where the wall or board leaves too little room behind, the tube in front rises by the rest. Where
+ * more than two pass through one place, as the strokes of an asterisk do, they stack: the earliest deepest, each clear
+ * of the one in front of it. A bend lies where the crossing does, and along the tube as near as the tube's path as
+ * drawn comes to how far along it was found, so a tube crossing itself bends each of its passes.
  */
 final class Crossovers {
     /** How far a bend eases in and out each side of its flat stretch, along its tube, in pixels. */
@@ -26,6 +27,10 @@ final class Crossovers {
     private static final float ON_PATH = 0.75F;
     // How far apart along a path two samples must lie, in pixels, so no line has no length.
     private static final float APART = 0.02F;
+    // How near each other crossings lie, in pixels, to be one place, its tubes stacked; and how near along a tube two
+    // of them were found to be one pass of it through there.
+    private static final float SAME_PLACE = 1;
+    private static final float SAME_PASS = 2;
 
     private Crossovers() {
     }
@@ -35,6 +40,10 @@ final class Crossovers {
      * flat stretch reaches each side, and how far it moves the tube's axis, back toward the wall where negative.
      */
     record Bend(float x, float y, float along, float half, float depth) {
+    }
+
+    /** A tube passing through a place where tubes cross: the tube, and how far along it the crossing was found. */
+    private record Pass(int tube, float along) {
     }
 
     /**
@@ -47,21 +56,75 @@ final class Crossovers {
         for (int i = 0; i < design.tubes().size(); i++) {
             bends.add(new ArrayList<>());
         }
-        for (Crossing crossing : crossings) {
-            Tube under = design.tubes().get(crossing.under());
-            Tube over = design.tubes().get(crossing.over());
-            float underRadius = under.thickness().pixels() / 2;
-            float clear = underRadius + CLEAR;
-            float dip = Math.min(clear, room);
-            float half = (float) ((underRadius + over.thickness().pixels() / 2)
-                / Math.sin(Math.max(crossing.angle(), SHALLOWEST)));
-            bends.get(crossing.under()).add(new Bend(crossing.x(), crossing.y(), crossing.underAlong(), half, -dip));
-            if (clear > dip) {
-                bends.get(crossing.over()).add(new Bend(crossing.x(), crossing.y(), crossing.overAlong(), half,
-                    clear - dip));
+        boolean[] placed = new boolean[crossings.size()];
+        for (int i = 0; i < crossings.size(); i++) {
+            if (!placed[i]) {
+                stacked(design, together(crossings, i, placed), room, bends);
             }
         }
         return bends;
+    }
+
+    // The crossings not yet placed lying within SAME_PLACE of one, that one first, each marked placed.
+    private static List<Crossing> together(List<Crossing> crossings, int first, boolean[] placed) {
+        Crossing at = crossings.get(first);
+        List<Crossing> here = new ArrayList<>();
+        for (int i = first; i < crossings.size(); i++) {
+            Crossing other = crossings.get(i);
+            if (!placed[i] && Math.hypot(other.x() - at.x(), other.y() - at.y()) <= SAME_PLACE) {
+                placed[i] = true;
+                here.add(other);
+            }
+        }
+        return here;
+    }
+
+    // The tubes passing through one place where tubes cross, stacked: in the design's order, a tube crossing itself
+    // its earlier pass first, the first deepest, each back from the next by its own radius and a little, so its glass
+    // clears that one's, and the last where it was; where the wall or board leaves too little room behind the first,
+    // the whole stack rises by the rest. A stack deeper than the room behind and in front of the last together, as of
+    // three bold tubes on a board, is squeezed evenly to fit, its glass pressing a little rather than standing out of
+    // the sign. Each tube moved gets a bend there, flat as far as the widest crossing needs.
+    private static void stacked(Design design, List<Crossing> here, float room, List<List<Bend>> bends) {
+        List<Pass> passes = new ArrayList<>();
+        float half = 0;
+        for (Crossing crossing : here) {
+            passing(passes, new Pass(crossing.under(), crossing.underAlong()));
+            passing(passes, new Pass(crossing.over(), crossing.overAlong()));
+            float radii = radius(design, crossing.under()) + radius(design, crossing.over());
+            half = Math.max(half, (float) (radii / Math.sin(Math.max(crossing.angle(), SHALLOWEST))));
+        }
+        passes.sort(Comparator.comparingInt(Pass::tube).thenComparingDouble(Pass::along));
+        float[] levels = new float[passes.size()];
+        for (int k = passes.size() - 2; k >= 0; k--) {
+            levels[k] = levels[k + 1] - radius(design, passes.get(k).tube()) - CLEAR;
+        }
+        float span = -levels[0];
+        float front = TubeMesh.DEPTH - TubeMesh.AXIS - radius(design, passes.get(passes.size() - 1).tube());
+        float squeeze = span > room + front ? (room + front) / span : 1;
+        float rise = Math.max(0, span * squeeze - room);
+        Crossing at = here.get(0);
+        for (int k = 0; k < passes.size(); k++) {
+            Pass pass = passes.get(k);
+            float depth = levels[k] * squeeze + rise;
+            if (depth != 0) {
+                bends.get(pass.tube()).add(new Bend(at.x(), at.y(), pass.along(), half, depth));
+            }
+        }
+    }
+
+    // A pass put among the passes through a place, unless the same tube already passes there as near along it.
+    private static void passing(List<Pass> passes, Pass pass) {
+        boolean known = passes.stream()
+            .anyMatch(other -> other.tube() == pass.tube() && Math.abs(other.along() - pass.along()) <= SAME_PASS);
+        if (!known) {
+            passes.add(pass);
+        }
+    }
+
+    // A tube's glass radius, in pixels.
+    private static float radius(Design design, int tube) {
+        return design.tubes().get(tube).thickness().pixels() / 2;
     }
 
     /**

@@ -80,6 +80,26 @@ class TubeMeshTest {
             "the later risen by the rest");
     }
 
+    /**
+     * Where three tubes cross at one place, as an asterisk's strokes do, they stack: the first behind the second, the
+     * second behind the third, each one's glass clear of the next one's, not the first two side by side at one depth.
+     */
+    @Test
+    void threeTubesCrossingAtOnePlaceStackEachBehindTheNext() {
+        Tube across = Tube.open(PINK, List.of(Point.sharp(2, 8), Point.sharp(30, 8)));
+        Tube up = Tube.open(PINK, List.of(Point.sharp(16, 1), Point.sharp(16, 15)));
+        Tube slant = Tube.open(PINK, List.of(Point.sharp(9, 1), Point.sharp(23, 15)));
+        Quads glass = TubeMesh.of(Design.blank(2, 1).withTubes(List.of(across, up, slant))).layer(Layer.GLASS);
+        float[] onAcross = {15.9F, 16.1F, 0, 16};
+        float[] onUp = {0, 32, 7.9F, 8.1F};
+        float[] onSlant = {15.9F, 16.1F, 7.9F, 8.1F};
+        assertTrue(highest(glass, 0, onAcross) <= lowest(glass, 1, onUp) + 1e-4,
+            "the first's glass behind the second's: " + highest(glass, 0, onAcross) + ", " + lowest(glass, 1, onUp));
+        assertTrue(highest(glass, 1, onUp) <= lowest(glass, 2, onSlant) + 1e-4,
+            "the second's behind the third's: " + highest(glass, 1, onUp) + ", " + lowest(glass, 2, onSlant));
+        assertTrue(lowest(glass, 0, onAcross) < lowest(glass, 1, onUp) - 1e-4, "the first deepest");
+    }
+
     // The lowest a tube's corners within a box stand off the wall, the box from x to x and y to y in pixels; in blocks.
     private static float lowest(Quads quads, int tube, float[] box) {
         return standing(quads, tube, box, true);
