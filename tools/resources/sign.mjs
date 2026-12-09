@@ -69,6 +69,10 @@ function texture() {
   });
 }
 
+/** The game's sixteen dyes, by name, as its stained glass is named after them. */
+const DYES = ["white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan",
+  "purple", "blue", "brown", "green", "red", "black"];
+
 /** Writes the sign's resources for one format. */
 export function signResources(out) {
   const id = `${out.modId}:${NAME}`;
@@ -93,6 +97,12 @@ export function signResources(out) {
     }],
     random_sequence: `${out.modId}:blocks/${NAME}`,
   });
+  // The glass a sign placed on takes the place of (docs/backlog/15-mounts.md): the game's own, and the loaders' common
+  // tag where a mod adds its glass to it.
+  out.json("main", `data/${out.modId}/tags/block/sign_glass.json`, {
+    values: ["minecraft:glass", "minecraft:tinted_glass", ...DYES.map((dye) => `minecraft:${dye}_stained_glass`),
+      { id: "#c:glass_blocks", required: false }],
+  });
   inLanguages(out, {
     [`block.${out.modId}.${NAME}`]: ["Neon Sign", "Neonschild"],
     [`item.${out.modId}.${NAME}`]: ["Neon Sign", "Neonschild"],
@@ -116,6 +126,8 @@ export function signResources(out) {
       "Ein hängendes Schild braucht einen Block über jeder oberen Ecke"],
     [`${out.modId}.sign.refused.no_footing`]: ["A standing sign needs something solid under its middle",
       "Ein stehendes Schild braucht unter seiner Mitte etwas Festes"],
+    [`${out.modId}.sign.refused.no_glass`]: ["A sign placed in glass needs glass at every block it takes",
+      "Ein Schild im Glas braucht Glas an jedem Block, den es einnimmt"],
     [`${out.modId}.sign.refused.chunk_full`]: ["This chunk holds too many neon signs already",
       "In diesem Chunk sind schon zu viele Neonschilder"],
     [`${out.modId}.sign.copied`]: ["Design copied into your sign", "Design in dein Schild kopiert"],

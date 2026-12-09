@@ -165,6 +165,7 @@
   "neonart.sign.refused.no_ceiling_over": "A sign under a ceiling needs a solid ceiling over every block of it",
   "neonart.sign.refused.no_floor": "A sign lying on a floor needs solid ground under every block of it",
   "neonart.sign.refused.no_footing": "A standing sign needs something solid under its middle",
+  "neonart.sign.refused.no_glass": "A sign placed in glass needs glass at every block it takes",
   "neonart.sign.refused.no_room": "There's no room for the sign here",
   "neonart.sign.refused.no_wall": "Every block of the sign needs a solid wall behind it",
   "neonart.sign.refused.not_allowed": "You can't build here",

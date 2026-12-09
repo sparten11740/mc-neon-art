@@ -24,6 +24,7 @@ import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.gamerules.GameRule;
 import net.minecraft.world.level.gamerules.GameRuleCategory;
@@ -57,6 +58,11 @@ public final class Mc {
     /** An item by its full name, as minecraft:glass_pane; air for a name the game doesn't know. */
     public static Item item(String name) {
         return BuiltInRegistries.ITEM.getValue(Identifier.parse(name));
+    }
+
+    /** A block by its full name, as minecraft:glass; air for a name the game doesn't know. */
+    public static Block block(String name) {
+        return BuiltInRegistries.BLOCK.getValue(Identifier.parse(name));
     }
 
     /** A block's properties as its version needs them to register it by name: carrying its own id, since 1.21.2. */

@@ -12,8 +12,9 @@ class MountPartsTest {
     private static final float PIXEL = 1 / 16F;
 
     @Test
-    void aSignOnAWallHasNone() {
+    void aSignOnAWallOrInsideGlassHasNone() {
         assertEquals(List.of(), MountParts.of(Mount.WALL, 3, 2));
+        assertEquals(List.of(), MountParts.of(Mount.GLASS, 3, 2), "the glass holds it");
     }
 
     @Test

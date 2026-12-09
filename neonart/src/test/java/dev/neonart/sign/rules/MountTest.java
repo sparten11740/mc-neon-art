@@ -62,8 +62,9 @@ class MountTest {
         assertEquals(new Cell(1, 2), Mount.HANGING.clicked(4, 3), "the top row's");
         assertEquals(new Cell(1, 0), Mount.POST.clicked(4, 3), "the bottom row's");
         assertEquals(new Cell(1, 0), Mount.BASE.clicked(4, 3));
+        assertEquals(new Cell(1, 1), Mount.GLASS.clicked(4, 3), "in glass: the middle, in the glass clicked");
         for (Mount mount : Mount.values()) {
-            if (mount != Mount.HANGING) {
+            if (mount != Mount.HANGING && mount != Mount.GLASS) {
                 assertTrue(mount.hold(mount.clicked(4, 3), 4, 3) != null, mount + " holds the cell clicked");
             }
         }
@@ -92,5 +93,12 @@ class MountTest {
         for (Mount mount : Mount.values()) {
             assertEquals(mount != Mount.WALL, mount.twoSided(), mount.id());
         }
+    }
+
+    /** A sign inside glass is held by none of its cells: each stands where the glass stood. */
+    @Test
+    void glassHoldsNoCellFromAnywhere() {
+        assertEquals(Map.of(), held(Mount.GLASS, 4, 3));
+        assertTrue(Mount.GLASS.twoSided(), "seen from both sides");
     }
 }

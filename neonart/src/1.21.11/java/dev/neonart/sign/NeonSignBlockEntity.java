@@ -21,6 +21,7 @@ public final class NeonSignBlockEntity extends SignBlockEntity {
         super.loadAdditional(input);
         loaded(input.read(DESIGN, DesignCodecs.CODEC).orElse(null));
         loadedMount(input.read(MOUNT, Codec.STRING).orElse(null));
+        loadedGlass(input.read(GLASS, Codec.STRING).orElse(null));
     }
 
     @Override
@@ -28,15 +29,17 @@ public final class NeonSignBlockEntity extends SignBlockEntity {
         super.saveAdditional(output);
         output.storeNullable(DESIGN, DesignCodecs.CODEC, design());
         output.storeNullable(MOUNT, Codec.STRING, savedMount());
+        output.storeNullable(GLASS, Codec.STRING, savedGlass());
     }
 
     /**
-     * The design goes onto an item as its component alone, not again in the block entity data copied with it; nor does
-     * the mount, chosen afresh where the sign is placed again.
+     * The design goes onto an item as its component alone, not again in the block entity data copied with it; nor do
+     * the mount and the glass, found afresh where the sign is placed again.
      */
     @Override
     public void removeComponentsFromTag(ValueOutput output) {
         output.discard(DESIGN);
         output.discard(MOUNT);
+        output.discard(GLASS);
     }
 }

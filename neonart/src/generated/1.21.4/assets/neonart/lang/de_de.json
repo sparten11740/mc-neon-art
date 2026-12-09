@@ -165,6 +165,7 @@
   "neonart.sign.refused.no_ceiling_over": "Ein Schild unter der Decke braucht über jedem seiner Blöcke eine feste Decke",
   "neonart.sign.refused.no_floor": "Ein liegendes Schild braucht unter jedem seiner Blöcke festen Boden",
   "neonart.sign.refused.no_footing": "Ein stehendes Schild braucht unter seiner Mitte etwas Festes",
+  "neonart.sign.refused.no_glass": "Ein Schild im Glas braucht Glas an jedem Block, den es einnimmt",
   "neonart.sign.refused.no_room": "Hier ist kein Platz für das Schild",
   "neonart.sign.refused.no_wall": "Jeder Block des Schilds braucht eine feste Wand dahinter",
   "neonart.sign.refused.not_allowed": "Hier darfst du nicht bauen",

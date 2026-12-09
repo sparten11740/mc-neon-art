@@ -12,6 +12,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 /**
@@ -30,6 +31,11 @@ public final class Mc {
     /** An item by its full name, as minecraft:glass_pane; air for a name the game doesn't know. */
     public static Item item(String name) {
         return BuiltInRegistries.ITEM.get(ResourceLocation.parse(name));
+    }
+
+    /** A block by its full name, as minecraft:glass; air for a name the game doesn't know. */
+    public static Block block(String name) {
+        return BuiltInRegistries.BLOCK.get(ResourceLocation.parse(name));
     }
 
     /** A block's properties as its version needs them to register it by name: as they are, before 1.21.2. */

@@ -4,6 +4,7 @@ import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
 import dev.neonart.light.SignLights;
 import dev.neonart.sign.rules.Mount;
+import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -27,12 +28,15 @@ public abstract class SignBlockEntity extends BlockEntity {
     protected static final String DESIGN = "design";
     /** The key the mount is saved under, left out for the wall, as signs were saved before mounts. */
     protected static final String MOUNT = "mount";
+    /** The key the glass a sign inside glass took the place of is saved under, left out for every other mount. */
+    protected static final String GLASS = "glass";
 
     @Nullable
     private Design design;
     /** How many bytes the design takes in its chunk's data, for the chunk's budget. */
     private int bytes;
     private Mount mount = Mount.WALL;
+    private List<String> glass = List.of();
 
     protected SignBlockEntity(BlockPos pos, BlockState state) {
         super(Signs.blockEntityType(), pos, state);
@@ -63,9 +67,26 @@ public abstract class SignBlockEntity extends BlockEntity {
         return mount;
     }
 
+    /**
+     * The glass each cell of a sign inside glass took the place of ({@link SignGlass}), by name, in the order of its
+     * cells, the anchor first; none for any other mount.
+     */
+    public List<String> glass() {
+        return glass;
+    }
+
     /** Sets the design and how the sign is held, both saved with the world and sent to the clients that see it. */
     public void setDesign(Design newDesign, Mount held) {
+        setDesign(newDesign, held, List.of());
+    }
+
+    /**
+     * Sets the design, how the sign is held and, inside glass, the glass each cell took the place of, all saved with
+     * the world and sent to the clients that see it.
+     */
+    public void setDesign(Design newDesign, Mount held, List<String> newGlass) {
         mount = held;
+        glass = List.copyOf(newGlass);
         setDesign(newDesign);
     }
 
@@ -89,6 +110,17 @@ public abstract class SignBlockEntity extends BlockEntity {
         return mount == Mount.WALL ? null : mount.id();
     }
 
+    /** Takes the glass loaded from a save or from the server, its names joined by commas, or none. */
+    protected void loadedGlass(@Nullable String names) {
+        glass = names == null || names.isEmpty() ? List.of() : List.of(names.split(","));
+    }
+
+    /** The names of the glass each cell took the place of, joined by commas, or none where it took none. */
+    @Nullable
+    protected String savedGlass() {
+        return glass.isEmpty() ? null : String.join(",", glass);
+    }
+
     /** Takes a design loaded from a save or from the server, or none. */
     protected void loaded(@Nullable Design loaded) {
         design = loaded;
@@ -109,7 +141,7 @@ public abstract class SignBlockEntity extends BlockEntity {
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
-    /** What a client is sent of it: its design and mount, as saved. */
+    /** What a client is sent of it: its design, mount and glass, as saved. */
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         return saveCustomOnly(registries);

@@ -328,11 +328,14 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
      * About to be broken by a player: in creative mode, a cell other than the anchor takes the anchor first, set to air
      * (or its water) so it drops nothing, as a door's top takes its bottom; the rest then go as cells do, broken with
      * their drops, which are none, as only the anchor's loot table drops anything. The anchor itself broken in
-     * creative drops nothing of its own.
+     * creative drops nothing of its own. A sign inside glass gives its other cells their glass back first ({@link
+     * SignGlass#giveBack}).
      */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide() && player.isCreative() && !isAnchor(state)) {
+        if (!level.isClientSide() && mountAt(level, state, pos) == Mount.GLASS) {
+            SignGlass.giveBack(level, pos, state, player);
+        } else if (!level.isClientSide() && player.isCreative() && !isAnchor(state)) {
             BlockPos anchor = anchorOf(state, pos);
             BlockState there = level.getBlockState(anchor);
             if (there.getBlock() instanceof SignBlock && isAnchor(there)) {
@@ -390,11 +393,15 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
 
     /**
      * A thin slab against its wall, floor or ceiling, or through the block's middle for a free sign ({@link
-     * Mount#twoSided}).
+     * Mount#twoSided}); the whole block for one inside glass, as the glass was.
      */
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return (mountAt(level, state, pos).twoSided() ? FREE_SHAPES : SHAPES).get(lieOf(state).out());
+        Mount mount = mountAt(level, state, pos);
+        if (mount == Mount.GLASS) {
+            return Shapes.block();
+        }
+        return (mount.twoSided() ? FREE_SHAPES : SHAPES).get(lieOf(state).out());
     }
 
     /** How a cell's sign is held, as its anchor says; on its wall where the anchor is not there or not loaded. */
@@ -406,11 +413,11 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
         return level.getBlockEntity(anchor) instanceof SignBlockEntity sign ? sign.mount() : Mount.WALL;
     }
 
-    /** Players and mobs pass through it, as through a wall sign. */
+    /** Players and mobs pass through it, as through a wall sign; not one inside glass, as solid as the glass. */
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
         CollisionContext context) {
-        return Shapes.empty();
+        return mountAt(level, state, pos) == Mount.GLASS ? Shapes.block() : Shapes.empty();
     }
 
     /** The water it holds, or none. */

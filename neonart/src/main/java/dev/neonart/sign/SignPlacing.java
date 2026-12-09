@@ -26,9 +26,9 @@ import net.minecraft.world.level.material.Fluids;
 /**
  * Hanging a sign: where its cells go for a design placed on a block's face, held as {@link Mounting} picks, whether it
  * may hang there, and hanging it. Every cell it would cover is checked: within the world's height and border, a block
- * the player may build at, free (air, a replaceable block or water), and held where its mount holds it ({@link
- * Mount#hold}); and the anchor's chunk keeps within its budget of designs, so no chunk's data grows past what a client
- * takes. A sign hangs whole or not at all.
+ * the player may build at, free (air, a replaceable block or water), or glass for a sign inside glass, and held where
+ * its mount holds it ({@link Mount#hold}); and the anchor's chunk keeps within its budget of designs, so no chunk's
+ * data grows past what a client takes. A sign hangs whole or not at all.
  */
 public final class SignPlacing {
     /** The most bytes of designs a chunk holds: an eighth of the most a client takes in one packet, compressed. */
@@ -50,11 +50,12 @@ public final class SignPlacing {
      * A design placed on a block's face, held as given, in the block before that face: on a wall, its cell for the
      * block clicked ({@link SignCells#clicked}) there; on a bracket, its column against the wall there, its middle row
      * level with it; standing, its bottom row's middle cell there, over the post or base; hanging, its top row's
-     * ({@link Mount#clicked}).
+     * ({@link Mount#clicked}); inside glass, its middle cell in the glass block clicked itself.
      */
     public static SignPlacing at(BlockPos clicked, Direction face, Design design, Mounting mounting) {
         Cell inFront = mounting.mount().clicked(design.width(), design.height());
-        BlockPos anchor = SignSpace.anchorOf(clicked.relative(face), mounting.lie(), inFront);
+        BlockPos in = mounting.mount() == Mount.GLASS ? clicked : clicked.relative(face);
+        BlockPos anchor = SignSpace.anchorOf(in, mounting.lie(), inFront);
         return new SignPlacing(mounting, design, anchor);
     }
 
@@ -143,9 +144,13 @@ public final class SignPlacing {
         };
     }
 
-    // Why a cell would not fit where it goes, the world's edge aside: a block in its way, or nothing to hold it.
+    // Why a cell would not fit where it goes, the world's edge aside: a block in its way, or nothing to hold it; for a
+    // sign inside glass, no glass there to take the place of.
     private Optional<Component> fit(Level level, BlockPos cell, Cell placed) {
         BlockState there = level.getBlockState(cell);
+        if (mount == Mount.GLASS) {
+            return there.is(Mounting.GLASS) ? Optional.empty() : refused("no_glass");
+        }
         FluidState fluid = there.getFluidState();
         if (!there.canBeReplaced() || !fluid.isEmpty() && !fluid.is(FluidTags.WATER)) {
             return refused("no_room");
@@ -167,11 +172,13 @@ public final class SignPlacing {
     }
 
     /**
-     * Hangs the sign, every cell at once, the anchor first with its design and mount. Each cell placed is the neighbor
-     * its neighbors placed before it expect, so none goes. Its cells holding water hold it on; those its tubes run
-     * through are lit; each is on or off as the design answers the redstone signal at the cells it hangs in.
+     * Hangs the sign, every cell at once, the anchor first with its design and mount, and, inside glass, the glass each
+     * cell takes the place of. Each cell placed is the neighbor its neighbors placed before it expect, so none goes.
+     * Its cells holding water hold it on; those its tubes run through are lit; each is on or off as the design answers
+     * the redstone signal at the cells it hangs in.
      */
     public void place(Level level) {
+        List<String> glass = mount == Mount.GLASS ? SignGlass.at(level, cells()) : List.of();
         Set<Cell> lit = SignCells.lit(design);
         boolean on = SignBlock.switchedOn(level, anchor, lie, design);
         for (Cell cell : SignCells.cells(design.width(), design.height())) {
@@ -180,7 +187,7 @@ public final class SignPlacing {
             level.setBlock(at, Signs.block().cell(lie, cell, design.width(), design.height(), lit.contains(cell), on,
                 water), Block.UPDATE_ALL);
             if (cell.col() == 0 && cell.row() == 0 && level.getBlockEntity(at) instanceof SignBlockEntity sign) {
-                sign.setDesign(design, mount);
+                sign.setDesign(design, mount, glass);
             }
         }
     }

@@ -21,7 +21,9 @@ public enum Mount {
     /** On a post under its middle. */
     POST("post"),
     /** On a small base, standing on the block under its middle. */
-    BASE("base");
+    BASE("base"),
+    /** Inside glass: its cells in place of the glass blocks it was placed in, held by none. */
+    GLASS("glass");
 
     private final String id;
 
@@ -47,12 +49,12 @@ public enum Mount {
     /**
      * The cell of a sign of a size that takes the place in front of the face it is placed on: its middle on a wall, the
      * end of its middle row against a bracket's wall, the middle of its bottom row on a post or base, and of its top
-     * row under chains.
+     * row under chains; in glass, its middle takes the place of the glass block clicked itself.
      */
     public Cell clicked(int width, int height) {
         Cell middle = SignCells.clicked(width, height);
         return switch (this) {
-            case WALL -> middle;
+            case WALL, GLASS -> middle;
             case BRACKET_LEFT -> new Cell(0, middle.row());
             case BRACKET_RIGHT -> new Cell(width - 1, middle.row());
             case POST, BASE -> new Cell(middle.col(), 0);
@@ -71,6 +73,7 @@ public enum Mount {
             case BRACKET_RIGHT -> cell.col() == width - 1 ? Hold.RIGHT : null;
             case HANGING -> top && (cell.col() == 0 || cell.col() == width - 1) ? Hold.ABOVE : null;
             case POST, BASE -> cell.row() == 0 && cell.col() == middle.col() ? Hold.BELOW : null;
+            case GLASS -> null;
         };
     }
 

@@ -1,9 +1,13 @@
 package dev.neonart.sign;
 
+import dev.neonart.mc.Mc;
 import dev.neonart.sign.rules.Mount;
 import javax.annotation.Nullable;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -14,7 +18,8 @@ import net.minecraft.world.phys.Vec3;
  * straight, stands out from it on a bracket, facing along the wall back toward the player; on top of a fence or wall it
  * stands on a post, on top of another block on a small base, or, looked down at {@link #STEEP} or more, lies flat on
  * it; under a block it hangs on chains, or, looked up at as steeply, lies flat under it; each facing back along the
- * player's look, snapped to the four ways.
+ * player's look, snapped to the four ways. Placed on any face of a glass block ({@link #GLASS}), it takes that glass's
+ * place, facing the face clicked.
  */
 public record Mounting(Mount mount, Direction facing, Plane plane) {
     /** How far off straight at a wall a player looks at the least for a sign placed on it to stand out on a bracket. */
@@ -24,6 +29,11 @@ public record Mounting(Mount mount, Direction facing, Plane plane) {
      * placed there to lie flat on it.
      */
     public static final double STEEP = Math.toRadians(60);
+    /**
+     * The blocks a sign placed on takes the place of, standing inside them: the glass blocks, every color and tinted,
+     * as the loaders' common tag and the game's own name them.
+     */
+    public static final TagKey<Block> GLASS = TagKey.create(Registries.BLOCK, Mc.id("sign_glass"));
 
     /** A sign held by a mount, standing upright, facing a way. */
     public Mounting(Mount mount, Direction facing) {
@@ -53,6 +63,14 @@ public record Mounting(Mount mount, Direction facing, Plane plane) {
         return new Mounting(Lie.upright(facing).right() == face ? Mount.BRACKET_LEFT : Mount.BRACKET_RIGHT, facing);
     }
 
+    /**
+     * How a sign placed on a face of a glass block is held: inside it, upright, facing the face clicked, or for its top
+     * or underside back along the player's look.
+     */
+    public static Mounting inGlass(Direction face, Vec3 look) {
+        return new Mounting(Mount.GLASS, face.getAxis().isHorizontal() ? face : backAlong(look));
+    }
+
     /** How the sign lies: facing its way, on its plane. */
     public Lie lie() {
         return new Lie(facing, plane);
@@ -66,12 +84,14 @@ public record Mounting(Mount mount, Direction facing, Plane plane) {
     /**
      * How a sign used on a block is held, by where the player looks, from their eyes to the point clicked ({@link
      * #look}), or for one of none, as a machine using it, as by one looking straight at the face; on a post where the
-     * block clicked is a fence or a wall. Placing a sign and showing where it would go both ask it.
+     * block clicked is a fence or a wall, inside it where it is glass. Placing a sign and showing where it would go
+     * both ask it.
      */
     public static Mounting clicked(BlockState clicked, Direction face, Vec3 point, @Nullable Player player) {
         Vec3 look = player != null ? look(player.getEyePosition(), point, player.getLookAngle())
             : new Vec3(-face.getStepX(), -face.getStepY(), -face.getStepZ());
-        return of(face, look, clicked.is(BlockTags.FENCES) || clicked.is(BlockTags.WALLS));
+        return clicked.is(GLASS) ? inGlass(face, look)
+            : of(face, look, clicked.is(BlockTags.FENCES) || clicked.is(BlockTags.WALLS));
     }
 
     /**

@@ -69,6 +69,17 @@ class MountingTest {
     }
 
     // A look south, so a sign faces back north, the degrees given below level; above it for less than none.
+    /** Placed on glass, a sign stands inside it facing the face clicked, or for a top or underside the player. */
+    @Test
+    void onGlassItStandsInsideFacingTheFaceClickedOrForATopThePlayer() {
+        assertEquals(new Mounting(Mount.GLASS, Direction.SOUTH), Mounting.inGlass(Direction.SOUTH, offStraight(70)),
+            "glancing along it as well");
+        assertEquals(new Mounting(Mount.GLASS, Direction.EAST), Mounting.inGlass(Direction.EAST, new Vec3(-1, 0, 0)));
+        assertEquals(new Mounting(Mount.GLASS, Direction.NORTH), Mounting.inGlass(Direction.UP, below(80)),
+            "its top looked down at from the north, upright");
+        assertEquals(new Mounting(Mount.GLASS, Direction.WEST), Mounting.inGlass(Direction.DOWN, new Vec3(1, 0.9, 0)));
+    }
+
     private static Vec3 below(double degrees) {
         double angle = Math.toRadians(degrees);
         return new Vec3(0, -Math.sin(angle), Math.cos(angle));

@@ -35,7 +35,7 @@ public final class MountParts {
         float middle = (SignCells.clicked(width, height).col() + 0.5F) * PIXELS;
         List<Box> boxes = new ArrayList<>();
         switch (mount) {
-            case WALL -> { }
+            case WALL, GLASS -> { }
             case BRACKET_LEFT -> bracket(boxes, 0, 1, top);
             case BRACKET_RIGHT -> bracket(boxes, right, -1, top);
             case HANGING -> {
