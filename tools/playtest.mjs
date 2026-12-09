@@ -272,8 +272,9 @@ const PINK_BOTTOM = {
  * a list of ints, as the `[I;` of an int array would end a Blockpilot command at its `;`.
  */
 function signOf({ width, height, backing, switching, tubes }) {
-  const tube = ({ points, closed, color, effect }) =>
-    `{points:[${points.map(packed).join(",")}],closed:${closed},color:${color}${effect ? `,effect:"${effect}"` : ""}}`;
+  const tube = ({ points, closed, color, effect, thickness }) => `{points:[${points.map(packed).join(",")}],`
+    + `closed:${closed},color:${color}${effect ? `,effect:"${effect}"` : ""}`
+    + `${thickness ? `,thickness:"${thickness}"` : ""}}`;
   return `${SIGN}[${MOD_ID}:design={width:${width},height:${height},backing:"${backing}",`
     + `${switching ? `switching:"${switching}",` : ""}tubes:[${tubes.map(tube).join(",")}]}]`;
 }
@@ -523,6 +524,42 @@ function checkFlat(node) {
     + "with what it lies on", `preview: ${preview.shown ? `${preview.mount} ${preview.plane} facing ${preview.facing}`
     : "none"}; floor: ${floor.plane} facing ${floor.facing}, ${floor.standing} of 2 cells, ${left.floor} left; `
     + `ceiling: ${ceiling.plane} facing ${ceiling.facing}, ${ceiling.standing} of 2 cells, ${left.ceiling} left`);
+}
+
+/** A bold blue bar crossed by a bold pink one, in an X on a board a block square: the blue drawn first. */
+const CROSSED_BARS = {
+  width: 1, height: 1, backing: "board",
+  tubes: [
+    { points: [[2, 2], [14, 14]], closed: false, color: BLUE, thickness: "bold" },
+    { points: [[2, 14], [14, 2]], closed: false, color: PINK, thickness: "bold" },
+  ],
+};
+
+// Tubes crossing (a crossover), at midnight: a block-square sign of a bold blue bar crossed by a bold pink one, laid
+// flat on the ground, the blue, drawn first, bending back under the pink where they cross and the pink rising over it,
+// as a board leaves a bold tube too little room behind. Screenshotted low from the side, from a pit beside it, where
+// the bend shows, and from above, where the gap round the pink does; the sign lies whole.
+function checkCrossover(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 208;
+  const at = x + 14;
+  send(node, "?server time set midnight");
+  send(node, "?server clear @p");
+  must(node, `server gamemode creative @p; server weather clear; `
+    + `server fill ${at - 2} ${y - 2} ${row - 2} ${at + 3} ${y - 1} ${row + 3} minecraft:stone; `
+    + `server setblock ${at + 2} ${y - 1} ${row + 1} minecraft:air; `
+    + `server give @p ${signOf(CROSSED_BARS)} 1; wait 5t; select 0`);
+  must(node, `server tp @p ${at + 0.5} ${y} ${row + 0.9}; wait 5t; face ${at},${y - 1},${row + 1} at 0.5,1,0.5; `
+    + "wait 10t");
+  must(node, `use ${at},${y - 1},${row + 1} at 0.5,1,0.5; wait 5t`);
+  const laid = must(node, `block ${at},${y},${row + 1}`);
+  must(node, `server clear @p; option hud off; server tp @p ${at + 2.5} ${y - 1} ${row + 1.5} 90 18; wait 10t`);
+  screenshot(node, "crossover-side");
+  must(node, `server tp @p ${at + 0.5} ${y} ${row - 0.3} 0 62; wait 10t`);
+  screenshot(node, "crossover-above");
+  takeDown(node, [[[at - 2, y - 2, row - 2], [at + 3, y, row + 3]]]);
+  expect(laid.props?.plane === "floor", "a sign of two tubes crossing lies whole, the earlier bent back under the "
+    + "later", `the sign ${laid.props?.plane ? `lies on the ${laid.props.plane}` : "is not there"}`);
 }
 
 // The preview of where a held sign would go (F15), in place of the block's outline, at midnight, the arrow on a board
@@ -2641,6 +2678,7 @@ const CHECKS = {
   mounts: { run: checkMounts, about: "a sign on a bracket, chains, a post and a base by the look, held by each" },
   preview: { run: checkPreview, about: "a held sign's outline shows where it would go, its mount and its misfits" },
   flat: { run: checkFlat, about: "a sign lies flat on a floor and under a ceiling as looked at steeply" },
+  crossover: { run: checkCrossover, about: "two tubes crossing, the earlier bent back under the later" },
   claims: { run: checkClaims, needs: "flan",
     about: "with Flan, a sign reaching into a claim from outside is refused; one beside it hangs" },
   "sign-drawn": { run: checkSignDrawn, without: "luminel",
