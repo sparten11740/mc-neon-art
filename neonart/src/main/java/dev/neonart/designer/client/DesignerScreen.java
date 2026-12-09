@@ -1165,7 +1165,7 @@ public final class DesignerScreen extends Screen {
         Component letters = Component.translatable(KEY + "letters", editor.line().height());
         int middle = (smaller.getX() + smaller.getWidth() + larger.getX()) / 2;
         Paint.text(graphics, font, letters.getString(), middle - font.width(letters) / 2,
-            smaller.getY() + (smaller.getHeight() - font.lineHeight) / 2 + 1, Chrome.TEXT);
+            smaller.getY() + (smaller.getHeight() - font.lineHeight) / 2, Chrome.TEXT);
     }
 
     // The shapes panel over the grid: each shape's picture in the next tube's look, painted again where the look

@@ -18,7 +18,8 @@ import net.minecraft.network.chat.Component;
  * the tool in hand is, on, as a toggle, under the mouse or disabled; the keyboard's focus rings it only while the
  * keyboard was used last, so a click leaves no ring. It shows its label, or an icon ({@link ChromeIcons}) with the
  * label kept for narration and the play tests, or an icon and words of its own beside it, as the effect's name alone.
- * Only the method it draws in differs by version.
+ * Its words stand a unit above its middle, as a field's text does, clear of the foot bar a chosen or on button shows,
+ * so they sit at one height whatever its state. Only the method it draws in differs by version.
  */
 final class NeonButton extends Button implements Glowing {
     // How far a label keeps from the button's sides, at least, and from an icon beside it.
@@ -94,7 +95,7 @@ final class NeonButton extends Button implements Glowing {
         // The message's plain words: from 1.21.11 an inactive button's message carries the game's gray over any color.
         String label = Paint.fitted(font, words == null ? getMessage().getString() : words.get(), right - left);
         int x = icon == null ? (left + right - font.width(label)) / 2 : left;
-        Paint.text(graphics, font, label, x, getY() + (getHeight() - font.lineHeight) / 2 + 1, Chrome.label(state));
+        Paint.text(graphics, font, label, x, getY() + (getHeight() - font.lineHeight) / 2, Chrome.label(state));
     }
 
     // The icon at a place, tinted for the state.
