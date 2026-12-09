@@ -163,5 +163,6 @@
   "neonart.sign.refused.not_allowed": "You can't build here",
   "neonart.sign.refused.not_on_a_wall": "A neon sign hangs on a wall",
   "neonart.sign.refused.outside_world": "The sign would reach past the edge of the world",
-  "subtitles.neonart.sign.buzz": "Neon sign buzzes"
+  "subtitles.neonart.sign.buzz": "Neon sign buzzes",
+  "subtitles.neonart.sign.out": "Neon sign goes out"
 }
