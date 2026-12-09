@@ -1,1 +1,5 @@
-{"parent": "minecraft:item/generated", "textures": {"layer0": "neonart:item/neon_sign"}}
+{
+  "parent": "minecraft:item/generated",
+  "textures": {"layer0": "neonart:item/neon_sign_blank"},
+  "overrides": [{"predicate": {"neonart:designed": 1}, "model": "neonart:item/neon_sign_designed"}]
+}

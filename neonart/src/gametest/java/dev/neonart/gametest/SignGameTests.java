@@ -102,6 +102,7 @@ final class SignGameTests {
         tests.put("the item's design keeps to the limits", SignGameTests::theItemsDesign);
         tests.put("an advancement unlocks the recipe", SignGameTests::recipeUnlocked);
         tests.put("a sign's tooltip says its size, or that it is blank", SignGameTests::tooltip);
+        tests.put("a sign is named blank until it carries a design", SignGameTests::named);
         return tests;
     }
 
@@ -386,9 +387,24 @@ final class SignGameTests {
         return said.getKey() + java.util.Arrays.toString(said.getArgs());
     }
 
+    /** A sign without a design is named Blank Neon Sign, and one with a design, empty or not, Neon Sign. */
+    private static void named(GameTestHelper helper) {
+        String blank = keyOf(Signs.blankStack().getHoverName());
+        String designed = keyOf(Signs.stackOf(TWO_BY_TWO).getHoverName());
+        String empty = keyOf(Signs.stackOf(Design.blank(3, 2)).getHoverName());
+        check(blank.equals("item.neonart.neon_sign.empty"), "a blank sign is named " + blank);
+        check(designed.equals("item.neonart.neon_sign"), "a 2×2 sign is named " + designed);
+        check(empty.equals("item.neonart.neon_sign"), "an empty 3×2 sign is named " + empty);
+    }
+
+    // The key a name is translated by.
+    private static String keyOf(Component name) {
+        return ((TranslatableContents) name.getContents()).getKey();
+    }
+
     /**
-     * A sign without a design says it is blank, and one with a design its size, though no tube is drawn on it yet, as
-     * it hangs at that size, where a blank sign does nothing.
+     * A sign without a design says using it opens the designer, and one with a design its size, though no tube is
+     * drawn on it yet, as it hangs at that size.
      */
     private static void tooltip(GameTestHelper helper) {
         String blank = tooltipOf(Signs.blankStack());

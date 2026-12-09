@@ -2,15 +2,19 @@ package dev.neonart.platform.neoforge.client;
 
 import dev.neonart.client.BlockOutline;
 import dev.neonart.client.ClientPlatform;
+import dev.neonart.mc.Mc;
 import dev.neonart.platform.neoforge.NeoForgePlatform;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
@@ -42,13 +46,21 @@ import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 //?}
 //? if >=1.21.9
 /*import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;*/
+//? if <1.21.4 {
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+//?}
 
 /** Neon Art's client half on NeoForge: renderers handed over as the mod bus gathers them. */
 public final class NeoForgeClientPlatform implements ClientPlatform {
     private final List<Consumer<EntityRenderersEvent.RegisterRenderers>> renderers = new ArrayList<>();
+    // The item models' switches to give once the client sets up (before 1.21.4).
+    private final List<Runnable> switches = new ArrayList<>();
 
     public NeoForgeClientPlatform(IEventBus modBus) {
         modBus.addListener(this::registerRenderers);
+        //? if <1.21.4
+        modBus.addListener(this::setUp);
     }
 
     @Override
@@ -78,6 +90,19 @@ public final class NeoForgeClientPlatform implements ClientPlatform {
     private void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         renderers.forEach(renderer -> renderer.accept(event));
     }
+
+    //? if <1.21.4 {
+    @Override
+    public void itemSwitch(Supplier<? extends Item> item, String name, Predicate<ItemStack> on) {
+        switches.add(() -> ItemProperties.register(item.get(), Mc.id(name),
+            (stack, level, entity, seed) -> on.test(stack) ? 1 : 0));
+    }
+
+    // Gives the item models their switches once the client sets up, the items registered by then, on its main thread.
+    private void setUp(FMLClientSetupEvent event) {
+        event.enqueueWork(() -> switches.forEach(Runnable::run));
+    }
+    //?}
 
     /**
      * On NeoForge's game bus: as the outline is taken from the world from 1.21.11, by a renderer of the frame's own in

@@ -3,9 +3,12 @@ package dev.neonart.client;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 //? if >=1.21.9
@@ -13,8 +16,9 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 
 /**
  * What Neon Art's client half asks of the loader it runs on, as {@link dev.neonart.Platform} is for the rest: which
- * mods are loaded beside it, where the game's settings are kept, giving the game how its block entities are drawn,
- * running something every client tick, and sending and receiving Neon Art's own packets. Each loader's client half (in
+ * mods are loaded beside it, where the game's settings are kept, giving the game how its block entities are drawn and
+ * what its item models switch on, running something every client tick, and sending and receiving Neon Art's own
+ * packets. Each loader's client half (in
  * {@code dev.neonart.platform}) is one and hands itself to {@link NeonArtClient#init} on a client only.
  */
 public interface ClientPlatform {
@@ -35,6 +39,13 @@ public interface ClientPlatform {
     <T extends BlockEntity> void blockEntityRenderer(Supplier<BlockEntityType<T>> type,
         BlockEntityRendererProvider<T> provider);
     //?}
+
+    /**
+     * Gives an item's models a property to switch on, by name in Neon Art's space: 1 for the stacks a test holds, 0 for
+     * the rest. Before 1.21.4 only, as from then an item's model reads its components itself.
+     */
+    //? if <1.21.4
+    void itemSwitch(Supplier<? extends Item> item, String name, Predicate<ItemStack> on);
 
     /**
      * Draws the outline a source gives in place of the game's outline of the block the player aims at, each frame it

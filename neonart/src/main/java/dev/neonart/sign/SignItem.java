@@ -62,9 +62,19 @@ public abstract class SignItem extends Item {
     }
 
     /**
+     * Its name: Blank Neon Sign while it carries no design and Neon Sign once it does, as an empty map turns into a
+     * map. The designer is what a blank one opens, not what it is.
+     */
+    @Override
+    public Component getName(ItemStack stack) {
+        return stack.has(Signs.designComponent()) ? super.getName(stack)
+            : Component.translatable("item." + NeonArt.MOD_ID + ".neon_sign.empty");
+    }
+
+    /**
      * What a sign's tooltip says under its name: the size of its design's grid, the wall it needs, though no tube is
-     * drawn on it yet (it hangs at that size, as a board where it has one), or that it carries no design and so does
-     * nothing. Signs in the creative tab told apart only by this.
+     * drawn on it yet (it hangs at that size, as a board where it has one), or, blank, that using it opens the
+     * designer.
      */
     public static List<Component> described(ItemStack stack) {
         Design design = stack.get(Signs.designComponent());

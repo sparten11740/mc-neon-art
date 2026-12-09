@@ -1,77 +1,45 @@
 // The sign's resources (docs/backlog/03-sign-block-and-item.md): the block's model, which draws nothing (the tubes are
-// the renderer's) but the bits its breaking throws; the item, drawn as a pink neon wave on a dark board; its recipe;
+// the renderer's) but the bits its breaking throws; the item, blank or lit as it carries a design; its recipe;
 // the anchor-only loot table copying the design onto the item; and the names and the reasons a sign may not hang.
+import { readFileSync } from "node:fs";
 import { png } from "./encoding.mjs";
 import { inLanguages } from "./lang.mjs";
 
 const NAME = "neon_sign";
-// The item's size in pixels, and how many points across each pixel is worked out from, so its edges blend.
-const SIZE = 16;
-const POINTS = 4;
-// The board: its corners, in pixels from the top left, its color and its rim's.
-const BOARD = [1, 3, 15, 13];
-const BOARD_COLOR = [0x1b, 0x1d, 0x24];
-const RIM_COLOR = [0x3a, 0x3e, 0x48];
-// The tube: a wave across the board, so far either side of its middle, so many waves across; its core, its glass and
-// its glow, each so far out from its middle line in pixels, and their colors.
-const WAVE_MIDDLE = 8;
-const WAVE_HEIGHT = 2;
-const WAVE_FROM = 3.5;
-const WAVE_TO = 12.5;
-const WAVES = 1.25;
-const CORE = 0.45;
-const GLASS = 1.05;
-const GLOW = 2.6;
-const CORE_COLOR = [0xff, 0xd6, 0xec];
-const PINK = [0xff, 0x2d, 0x95];
+// The item's icons, drawn by Identity in the designer's colors: a wave tube on the dark board with dark iron
+// electrodes at its ends, unlit pale glass while blank and lit, glowing on the board, once it carries a design, as an
+// empty map turns into a map.
+const ICON = new URL("./textures/neon_sign.png", import.meta.url);
+const BLANK_ICON = new URL("./textures/neon_sign_blank.png", import.meta.url);
+const BLANK = `${NAME}_blank`;
 
-/** How far a point is from the tube's middle line, in pixels. */
-function fromTube(x, y) {
-  let nearest = Infinity;
-  for (let step = 0; step <= 200; step++) {
-    const tx = WAVE_FROM + ((WAVE_TO - WAVE_FROM) * step) / 200;
-    const ty = WAVE_MIDDLE + WAVE_HEIGHT * Math.sin(((tx - WAVE_FROM) / (WAVE_TO - WAVE_FROM)) * WAVES * 2 * Math.PI);
-    nearest = Math.min(nearest, Math.hypot(x - tx, y - ty));
-  }
-  return nearest;
-}
-
-/** The color at a point of the item, as [red, green, blue, alpha]. */
-function colorAt(x, y) {
-  const [left, top, right, bottom] = BOARD;
-  if (x < left || x >= right || y < top || y >= bottom) {
-    return [0, 0, 0, 0];
-  }
-  const rim = x < left + 1 || x >= right - 1 || y < top + 1 || y >= bottom - 1;
-  const board = rim ? RIM_COLOR : BOARD_COLOR;
-  const off = fromTube(x, y);
-  if (off <= CORE) {
-    return [...CORE_COLOR, 255];
-  }
-  if (off <= GLASS) {
-    return [...PINK, 255];
-  }
-  const glow = off <= GLOW ? (1 - (off - GLASS) / (GLOW - GLASS)) * 0.7 : 0;
-  return [...board.map((value, at) => Math.round(value * (1 - glow) + PINK[at] * glow)), 255];
-}
-
-/** The item's texture, each pixel the average of its points. */
-function texture() {
-  return png(SIZE, SIZE, (px, py) => {
-    const sum = [0, 0, 0, 0];
-    for (let sx = 0; sx < POINTS; sx++) {
-      for (let sy = 0; sy < POINTS; sy++) {
-        const color = colorAt(px + (sx + 0.5) / POINTS, py + (sy + 0.5) / POINTS);
-        color.forEach((value, at) => { sum[at] += value; });
-      }
-    }
-    return sum.map((value) => Math.round(value / (POINTS * POINTS)));
-  });
-}
-
-/** The game's sixteen dyes, by name, as its stained glass is named after them. */
 const DYES = ["white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan",
   "purple", "blue", "brown", "green", "red", "black"];
+
+/**
+ * The sign's item, its blank icon while its stack carries no design and its lit one once it does: from 1.21.4 its item
+ * definition asks for the design component; before, its model switches on {@code neonart:designed}, which the client
+ * gives it (NeonArtClient.DESIGNED).
+ */
+function signItem(out) {
+  const model = (icon) => ({ parent: "minecraft:item/generated", textures: { layer0: `${out.modId}:item/${icon}` } });
+  const at = (path) => `assets/${out.modId}/${path}`;
+  out.write("main", at(`textures/item/${NAME}.png`), readFileSync(ICON));
+  out.write("main", at(`textures/item/${BLANK}.png`), readFileSync(BLANK_ICON));
+  out.json("main", at(`models/item/${BLANK}.json`), model(BLANK));
+  if (out.format.itemDefinitions) {
+    out.json("main", at(`models/item/${NAME}.json`), model(NAME));
+    out.json("main", at(`items/${NAME}.json`), { model: {
+      type: "minecraft:condition", property: "minecraft:has_component", component: `${out.modId}:design`,
+      on_true: { type: "minecraft:model", model: `${out.modId}:item/${NAME}` },
+      on_false: { type: "minecraft:model", model: `${out.modId}:item/${BLANK}` },
+    } });
+    return;
+  }
+  out.json("main", at(`models/item/${NAME}_designed.json`), model(NAME));
+  out.json("main", at(`models/item/${NAME}.json`), { ...model(BLANK),
+    overrides: [{ predicate: { [`${out.modId}:designed`]: 1 }, model: `${out.modId}:item/${NAME}_designed` }] });
+}
 
 /** Writes the sign's resources for one format. */
 export function signResources(out) {
@@ -80,7 +48,7 @@ export function signResources(out) {
     { variants: { "": { model: `${out.modId}:block/${NAME}` } } });
   out.json("main", `assets/${out.modId}/models/block/${NAME}.json`,
     { textures: { particle: "minecraft:block/black_stained_glass" } });
-  out.item(NAME, texture());
+  signItem(out);
   // The plain white texture a sign's tubes are drawn over at run time, every quad tinted by its corners' colors.
   out.write("main", `assets/${out.modId}/textures/misc/white.png`, png(16, 16, () => [255, 255, 255, 255]));
   out.shaped(NAME, ["PPP", "CRG"], {
@@ -106,7 +74,9 @@ export function signResources(out) {
   inLanguages(out, {
     [`block.${out.modId}.${NAME}`]: ["Neon Sign", "Neonschild"],
     [`item.${out.modId}.${NAME}`]: ["Neon Sign", "Neonschild"],
-    [`item.${out.modId}.${NAME}.blank`]: ["Blank", "Leer"],
+    [`item.${out.modId}.${NAME}.empty`]: ["Blank Neon Sign", "Leeres Neonschild"],
+    [`item.${out.modId}.${NAME}.blank`]: ["Use to open the Neon Sign Designer",
+      "Benutzen öffnet den Neonschild-Designer"],
     [`item.${out.modId}.${NAME}.size`]: ["%s × %s blocks", "%s × %s Blöcke"],
     [`${out.modId}.sign.refused.not_on_a_wall`]: ["A neon sign hangs on a wall", "Neonschilder hängen an Wänden"],
     [`${out.modId}.sign.refused.outside_world`]: ["The sign would reach past the edge of the world",

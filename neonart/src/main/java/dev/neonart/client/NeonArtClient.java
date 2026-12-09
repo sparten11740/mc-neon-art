@@ -24,12 +24,20 @@ import net.minecraft.client.Minecraft;
  * level is the client's own, the only one whose signs cast light, and the integrations of the mods loaded beside it.
  */
 public final class NeonArtClient {
+    /**
+     * The switch a sign's item model turns on, before 1.21.4, where it carries a design: its blank icon off, its lit
+     * one on (tools/resources/sign.mjs writes both).
+     */
+    public static final String DESIGNED = "designed";
+
     private NeonArtClient() {
     }
 
     /** Hands the loader the client's drawing. */
     public static void init(ClientPlatform platform) {
         platform.blockEntityRenderer(Signs::blockEntityType, NeonSignRenderer::new);
+        //? if <1.21.4
+        platform.itemSwitch(Signs::item, DESIGNED, stack -> stack.has(Signs.designComponent()));
         platform.replaceBlockOutline(SignPreview::outline);
         SignLights.inLevel(() -> Minecraft.getInstance().level);
         SignLights.seenThrough(new SignView());

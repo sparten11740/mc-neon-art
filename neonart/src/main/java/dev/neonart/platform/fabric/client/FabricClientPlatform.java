@@ -2,10 +2,12 @@ package dev.neonart.platform.fabric.client;
 
 import dev.neonart.client.BlockOutline;
 import dev.neonart.client.ClientPlatform;
+import dev.neonart.mc.Mc;
 import dev.neonart.platform.fabric.FabricPlatform;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -13,6 +15,8 @@ import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.phys.Vec3;
@@ -38,6 +42,8 @@ import net.minecraft.client.renderer.RenderType;
 //?}
 //? if >=1.21.9
 /*import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;*/
+//? if <1.21.4
+import net.fabricmc.fabric.api.object.builder.v1.client.model.FabricModelPredicateProviderRegistry;
 
 /** Neon Art's client half on Fabric: renderers through Fabric API's registry. */
 public final class FabricClientPlatform implements ClientPlatform {
@@ -62,6 +68,14 @@ public final class FabricClientPlatform implements ClientPlatform {
     public <T extends BlockEntity> void blockEntityRenderer(Supplier<BlockEntityType<T>> type,
         BlockEntityRendererProvider<T> provider) {
         BlockEntityRendererRegistry.register(type.get(), provider);
+    }
+    //?}
+
+    //? if <1.21.4 {
+    @Override
+    public void itemSwitch(Supplier<? extends Item> item, String name, Predicate<ItemStack> on) {
+        FabricModelPredicateProviderRegistry.register(item.get(), Mc.id(name),
+            (stack, level, entity, seed) -> on.test(stack) ? 1 : 0);
     }
     //?}
 
