@@ -2,8 +2,9 @@
 // Writes Neon Art's generated resources for each data format the nodes read: each node's build adds
 // neonart/src/generated/<its data_format>/ to its resources, and neonart/src/gametest/generated/<format>/ to its
 // GameTests', which never reach the jar. Each feature writes its own (tools/resources/<feature>.mjs) through the
-// format's output, and the lang of all of them is written last. Change these scripts, never what they write. Files
-// under those folders no longer written are deleted, so rerunning the generator leaves `git status` clean.
+// format's output, and the lang of all of them is written last, a file for each language. Change these scripts,
+// never what they write. Files under those folders no longer written are deleted, so rerunning the generator leaves
+// `git status` clean.
 //
 //   node tools/generate_resources.mjs
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -193,7 +194,10 @@ function writeItem(formatName, name, texture) {
   write("main", formatName, `assets/${MOD_ID}/textures/item/${name}.png`, texture);
 }
 
-/** What a feature writes through for one format: files, JSON, recipes, flat items and lang entries, under its id. */
+/**
+ * What a feature writes through for one format: files, JSON, recipes, flat items and lang entries, under its id, each
+ * entry in a language (en_us unless named).
+ */
 function outputFor(formatName) {
   const lang = {};
   const format = FORMATS[formatName];
@@ -209,7 +213,7 @@ function outputFor(formatName) {
         `${pretty(recipeUnlock(`${MOD_ID}:${name}`, unlockedBy))}\n`);
     },
     item: (name, texture) => writeItem(formatName, name, texture),
-    lang: (entries) => Object.assign(lang, entries),
+    lang: (entries, locale = "en_us") => Object.assign(lang[locale] ??= {}, entries),
     lines: lang,
   };
 }
@@ -217,9 +221,9 @@ function outputFor(formatName) {
 for (const formatName of Object.keys(FORMATS)) {
   const out = outputFor(formatName);
   FEATURES.forEach((feature) => feature(out));
-  const sorted = Object.fromEntries(Object.entries(out.lines).sort(([one], [other]) => one.localeCompare(other)));
-  if (Object.keys(sorted).length > 0) {
-    out.json("main", `assets/${MOD_ID}/lang/en_us.json`, sorted);
+  for (const [locale, lines] of Object.entries(out.lines)) {
+    const sorted = Object.fromEntries(Object.entries(lines).sort(([one], [other]) => one.localeCompare(other)));
+    out.json("main", `assets/${MOD_ID}/lang/${locale}.json`, sorted);
   }
 }
 for (const folder of Object.values(OUTPUTS)) {
