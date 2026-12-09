@@ -9,6 +9,7 @@ import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.designer.rules.Palette;
 import dev.neonart.examples.rules.ExampleDesigns;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -17,9 +18,16 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The designs that come with the mod load, which the designer's library is the first to ask of in the game, and are
- * designs like any other: saved, sent and within the bytes a design takes.
+ * designs like any other: saved, sent and within the bytes a design takes, and drawn in the palette's colors alone.
  */
 class ExampleDesignsTest {
+    @Test
+    void eachIsDrawnInThePalettesColorsAlone() {
+        for (Design example : ExampleDesigns.ALL) {
+            example.tubes().forEach(tube -> assertTrue(Palette.has(tube.color()), () -> Palette.hex(tube.color())));
+        }
+    }
+
     @Test
     void eachIsDrawnOnAndTravelsAsAnyDesign() {
         for (Design example : ExampleDesigns.ALL) {
@@ -53,12 +61,12 @@ class ExampleDesignsTest {
         Tube frame = tubes.get(0);
         assertTrue(tubes.size() >= 5, () -> tubes.size() + " tubes");
         for (Tube letter : tubes.subList(1, tubes.size())) {
-            assertEquals(0xFF2A2A, letter.color());
+            assertEquals(0xFF3A1A, letter.color(), "in neon red");
             for (Point point : letter.points()) {
                 assertTrue(point.x() > 2 && point.x() < 62 && point.y() > 2 && point.y() < 30, point::toString);
             }
         }
-        assertEquals(0x40E0FF, frame.color());
+        assertEquals(0x1FE6FF, frame.color(), "a cyan frame");
         int left = tubes.subList(1, tubes.size()).stream().flatMap(tube -> tube.points().stream()).mapToInt(Point::x)
             .min().orElseThrow();
         int right = tubes.subList(1, tubes.size()).stream().flatMap(tube -> tube.points().stream()).mapToInt(Point::x)
@@ -76,7 +84,7 @@ class ExampleDesignsTest {
     void theCocktailGlassIsTheShapesWithAStraw() {
         List<Tube> tubes = ExampleDesigns.COCKTAIL_GLASS.tubes();
         assertEquals(4, tubes.size());
-        assertEquals(0xFF2D95, tubes.get(3).color());
+        assertEquals(0xFF2D6E, tubes.get(3).color(), "a rose straw");
         for (Tube tube : tubes) {
             for (Point point : tube.points()) {
                 assertTrue(point.x() >= 0 && point.x() <= 32 && point.y() >= 0 && point.y() <= 32, point::toString);
