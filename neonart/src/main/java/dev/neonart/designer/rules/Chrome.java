@@ -85,6 +85,15 @@ public final class Chrome {
     }
 
     /**
+     * Where a line of the game's text goes in a box so many units high, its top: its capitals and the shadow a unit
+     * under them in the box's middle, as the game sets a button's message. The font's line counts the room under its
+     * letters' tails too, so halving what it leaves of the box would set the capitals a unit high.
+     */
+    public static int textTop(int top, int height, int lineHeight) {
+        return top + (height - lineHeight) / 2 + 1;
+    }
+
+    /**
      * A button of a size at a place: an ink border without its corners round its face, a lit top edge on an idle or
      * hovered one; a selected one a light rim inside the ink and a lit bar of two along its foot, its {@link #glow}
      * drawn apart; a disabled one sunk, flat; and a spark ring outside it while the keyboard's focus is on it.

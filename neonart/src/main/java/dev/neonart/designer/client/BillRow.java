@@ -101,7 +101,7 @@ final class BillRow {
         }
         if (fit < shown.size()) {
             String more = "+" + (shown.size() - fit);
-            graphics.drawString(font, more, left + fit * STEP, top + (ICON - font.lineHeight) / 2 + 1, Chrome.TEXT);
+            graphics.drawString(font, more, left + fit * STEP, Chrome.textTop(top, ICON, font.lineHeight), Chrome.TEXT);
         }
     }
 

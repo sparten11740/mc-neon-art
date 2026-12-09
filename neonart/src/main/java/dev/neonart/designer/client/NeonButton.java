@@ -95,7 +95,7 @@ final class NeonButton extends Button implements Glowing {
         // The message's plain words: from 1.21.11 an inactive button's message carries the game's gray over any color.
         String label = Paint.fitted(font, words == null ? getMessage().getString() : words.get(), right - left);
         int x = icon == null ? (left + right - font.width(label)) / 2 : left;
-        Paint.text(graphics, font, label, x, getY() + (getHeight() - font.lineHeight) / 2, Chrome.label(state));
+        Paint.text(graphics, font, label, x, Chrome.textTop(getY(), getHeight(), font.lineHeight), Chrome.label(state));
     }
 
     // The icon at a place, tinted for the state.

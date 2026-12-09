@@ -191,4 +191,14 @@ class ChromeTest {
         assertEquals(OptionalInt.of(Chrome.REFUSED), at(dashed, 4, 0), "two on, two off from the corner");
         assertEquals(OptionalInt.of(Chrome.REFUSED), at(dashed, 7, 0), "what is left over in the middle");
     }
+
+    @Test
+    void aLabelsCapitalsAndTheirShadowSitInTheMiddleOfItsBox() {
+        int capitalsAndShadow = 8;
+        for (int height = 10; height <= 30; height++) {
+            int top = Chrome.textTop(100, height, 9) - 100;
+            int bottom = height - top - capitalsAndShadow;
+            assertTrue(top == bottom || top == bottom + 1, height + " high: " + top + " above, " + bottom + " below");
+        }
+    }
 }
