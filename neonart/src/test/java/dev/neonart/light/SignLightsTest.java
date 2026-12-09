@@ -17,6 +17,7 @@ import dev.neonart.light.rules.LightFit.Segment;
 import dev.neonart.light.rules.SignDetail;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.sign.Signs;
+import dev.neonart.sign.rules.Mount;
 import dev.neonart.tube.rules.TubeMesh;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -52,6 +53,27 @@ class SignLightsTest {
         assertEquals(Effect.STEADY, light.effect());
         assertEquals(PINK, light.color());
         assertEquals(Signs.LIGHT, light.light(), "standing in for the sign's game light");
+    }
+
+    /** A free sign's bar lights from its blocks' middle, between its two faces' tubes, facing no way: both sides. */
+    @Test
+    void aFreeSignLightsFromItsMiddleBothWays() {
+        for (Mount mount : List.of(Mount.BRACKET_LEFT, Mount.HANGING, Mount.POST, Mount.BASE)) {
+            Placed light = SignLights.placed(ANCHOR, Direction.SOUTH, mount, LightFit.fit(BAR).get(0));
+            assertEquals(-20 + 0.5, light.z1(), 1e-6, mount + ": in the middle of the anchor's block");
+            assertEquals(-20 + 0.5, light.z2(), 1e-6, mount + ": in the middle of the anchor's block");
+            assertEquals(64.5, light.y1(), 1e-6, mount + ": along the bar");
+        }
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            Placed light = SignLights.placed(ANCHOR, facing, Mount.HANGING, LightFit.fit(BAR).get(0));
+            Vec3 left = SignSpace.inWorld(ANCHOR, facing, 4 / 16.0, 0.5, 0.5);
+            assertEquals(0, Math.min(left.distanceTo(new Vec3(light.x1(), light.y1(), light.z1())),
+                left.distanceTo(new Vec3(light.x2(), light.y2(), light.z2()))), 1e-6, facing + ": in the middle");
+            assertEquals(0, light.facingX(), facing + ": facing no way");
+            assertEquals(0, light.facingZ(), facing + ": facing no way");
+        }
+        assertEquals(SignLights.placed(ANCHOR, Direction.SOUTH, LightFit.fit(BAR).get(0)),
+            SignLights.placed(ANCHOR, Direction.SOUTH, Mount.WALL, LightFit.fit(BAR).get(0)), "on a wall as before");
     }
 
     /** A blinking bar's light carries its effect, placed lit whole, and snaps from tick to tick; a steady eases. */
@@ -116,7 +138,7 @@ class SignLightsTest {
             tubes.add(Tube.open(colors[tube], List.of(Point.sharp(4 + 18 * tube, 8), Point.sharp(14 + 18 * tube, 8))));
         }
         DetailLevels levels = DetailLevels.of(Design.blank(6, 1).withTubes(tubes));
-        SignLights.Cast cast = SignLights.cast(null, ANCHOR, Direction.SOUTH, levels);
+        SignLights.Cast cast = SignLights.cast(null, ANCHOR, Direction.SOUTH, Mount.WALL, levels);
         assertEquals(5, cast(cast, SignDetail.MOST).size(), "three of eight stretches empty");
         for (int stretches = SignDetail.MOST; stretches >= 1; stretches /= 2) {
             List<Segment> fitted = cast.fittedAt(stretches);
@@ -138,7 +160,7 @@ class SignLightsTest {
             rows.add(Tube.open(PINK, List.of(Point.sharp(4, 4 + 8 * row), Point.sharp(92, 4 + 8 * row))));
         }
         DetailLevels levels = DetailLevels.of(Design.blank(6, 4).withTubes(rows));
-        SignLights.Cast cast = SignLights.cast(null, ANCHOR, Direction.SOUTH, levels);
+        SignLights.Cast cast = SignLights.cast(null, ANCHOR, Direction.SOUTH, Mount.WALL, levels);
         BoundingBox cells = new BoundingBox(100, 64, -20, 105, 67, -20);
         assertTrue(levels.boxed(1));
         assertEquals(List.of(cells), cast(cast, 1).stream().map(Placed::box).toList(), "the sign's cells");

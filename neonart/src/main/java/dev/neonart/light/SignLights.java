@@ -13,6 +13,7 @@ import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.sign.Signs;
+import dev.neonart.sign.rules.Mount;
 import dev.neonart.sign.rules.SignCells.Cell;
 import dev.neonart.tube.rules.TubeMesh;
 import java.lang.ref.WeakReference;
@@ -102,7 +103,8 @@ public final class SignLights {
 
     /**
      * A sign's light in the world, in blocks: its stretch's key among the sign's lights, its tubes' effect, from one
-     * end to the other along its tubes' axis, facing out of the wall (level, its length one), its color as RGB, the
+     * end to the other along its tubes' axis, facing out of the wall (level, its length one), or none (0, 0) for a
+     * free sign, which lights both ways from its middle between its two faces' tubes, its color as RGB, the
      * game light it stands in for and its share of that light among the sign's lights crossing the same cells
      * ({@link dev.neonart.light.rules.StandInShares}), how bright it is now, from 0 to 1, whether it is eased between
      * ticks, the blocks it stands in for besides those it lies in, its sign's cells ({@link #cellsOf}), its share
@@ -165,11 +167,11 @@ public final class SignLights {
 
     /**
      * A sign's lights as last fitted: its design's levels in hand, and the levels cast until they land, from its
-     * anchor, facing its way; each level's lights, most first, placed in the world lit whole stretch by stretch (none
-     * for an empty stretch), and as fitted in its own space, the empty stretches left out; whether every light is of
-     * steady tubes, so it is cast lit whole each tick.
+     * anchor, facing its way, held by its mount; each level's lights, most first, placed in the world lit whole stretch
+     * by stretch (none for an empty stretch), and as fitted in its own space, the empty stretches left out; whether
+     * every light is of steady tubes, so it is cast lit whole each tick.
      */
-    record Cast(@Nullable Building<DetailLevels> fitting, BlockPos anchor, Direction facing,
+    record Cast(@Nullable Building<DetailLevels> fitting, BlockPos anchor, Direction facing, Mount mount,
         @Nullable DetailLevels levels, List<List<Placed>> placed, List<List<Segment>> fitted, boolean steady) {
         // The light of a stretch of so many, as bright as its stretch is for the tick the frames draw; none for an
         // empty stretch.
@@ -192,7 +194,7 @@ public final class SignLights {
 
         // The same lights with another fit in hand.
         Cast fitting(Building<DetailLevels> other) {
-            return new Cast(other, anchor, facing, levels, placed, fitted, steady);
+            return new Cast(other, anchor, facing, mount, levels, placed, fitted, steady);
         }
     }
 
@@ -310,14 +312,16 @@ public final class SignLights {
             return;
         }
         Direction facing = sign.getBlockState().getValue(SignBlock.FACING);
+        Mount mount = sign.mount();
         BlockPos anchor = sign.getBlockPos();
         Cast was = CAST.get(sign);
         Building<DetailLevels> fitting = Building.of(was == null ? null : was.fitting(), design, DetailLevels::of,
             Util.backgroundExecutor(), "fit a neon sign's lights");
         DetailLevels levels = fitting.latest();
         Cast cast = was;
-        if (was == null || was.levels() != levels || !was.anchor().equals(anchor) || was.facing() != facing) {
-            cast = cast(fitting, anchor, facing, levels);
+        if (was == null || was.levels() != levels || !was.anchor().equals(anchor) || was.facing() != facing
+            || was.mount() != mount) {
+            cast = cast(fitting, anchor, facing, mount, levels);
             CAST.put(sign, cast);
         } else if (was.fitting() != fitting) {
             cast = was.fitting(fitting);
@@ -403,16 +407,30 @@ public final class SignLights {
         return renderer.shown(sign, light.key());
     }
 
-    /** A light as fitted, as a sign anchored at a place, facing a way, casts it in the world, lit whole. */
+    /** How far out from where a wall would be a free sign's lights lie, in blocks: its blocks' middle. */
+    private static final double FREE_DEPTH = 0.5;
+
+    /** A light as fitted, as a sign on a wall anchored at a place, facing a way, casts it in the world, lit whole. */
     public static Placed placed(BlockPos anchor, Direction facing, Segment segment) {
-        double axis = TubeMesh.AXIS / Limits.PIXELS;
+        return placed(anchor, facing, Mount.WALL, segment);
+    }
+
+    /**
+     * A light as fitted, as a sign anchored at a place, facing a way, held by a mount, casts it in the world, lit
+     * whole: along its tubes' axis, facing out of the wall, or for a free sign in the blocks' middle between its two
+     * faces' tubes, facing no way, so it lights both sides.
+     */
+    public static Placed placed(BlockPos anchor, Direction facing, Mount mount, Segment segment) {
+        boolean free = mount.twoSided();
+        double depth = free ? FREE_DEPTH : TubeMesh.AXIS / Limits.PIXELS;
         Vec3 one = SignSpace.inWorld(anchor, facing, segment.x1() / Limits.PIXELS, segment.y1() / Limits.PIXELS,
-            axis);
+            depth);
         Vec3 other = SignSpace.inWorld(anchor, facing, segment.x2() / Limits.PIXELS, segment.y2() / Limits.PIXELS,
-            axis);
+            depth);
         Effect effect = segment.stretch().effect();
-        return new Placed(0, effect, one.x, one.y, one.z, other.x, other.y, other.z, facing.getStepX(),
-            facing.getStepZ(), segment.color(), Signs.LIGHT, segment.share(), 1, !Effects.snaps(effect), null, 1);
+        return new Placed(0, effect, one.x, one.y, one.z, other.x, other.y, other.z, free ? 0 : facing.getStepX(),
+            free ? 0 : facing.getStepZ(), segment.color(), Signs.LIGHT, segment.share(), 1, !Effects.snaps(effect),
+            null, 1);
     }
 
     /** The blocks a sign of a design anchored at a place, facing a way, takes: its cells, corner to corner. */
@@ -421,31 +439,35 @@ public final class SignLights {
             SignSpace.cellPos(anchor, facing, new Cell(design.width() - 1, design.height() - 1)));
     }
 
-    /** A sign's lights at every detail of its levels, placed from its anchor facing its way; none before they land. */
-    static Cast cast(@Nullable Building<DetailLevels> fitting, BlockPos anchor, Direction facing,
+    /**
+     * A sign's lights at every detail of its levels, placed from its anchor facing its way, held by its mount; none
+     * before they land.
+     */
+    static Cast cast(@Nullable Building<DetailLevels> fitting, BlockPos anchor, Direction facing, Mount mount,
         @Nullable DetailLevels levels) {
         List<List<Placed>> placed = new ArrayList<>();
         List<List<Segment>> fitted = new ArrayList<>();
         for (int stretches = SignDetail.MOST; stretches >= 1; stretches /= 2) {
             List<Segment> level = new ArrayList<>();
-            placed.add(placedLevel(anchor, facing, levels, stretches, level));
+            placed.add(placedLevel(anchor, facing, mount, levels, stretches, level));
             fitted.add(List.copyOf(level));
         }
         boolean steady = fitted.stream().flatMap(List::stream).allMatch(light -> light.stretch().effect()
             == Effect.STEADY);
-        return new Cast(fitting, anchor, facing, levels, List.copyOf(placed), List.copyOf(fitted), steady);
+        return new Cast(fitting, anchor, facing, mount, levels, List.copyOf(placed), List.copyOf(fitted), steady);
     }
 
     // A level's lights placed stretch by stretch, none for an empty one, each counting as the lights it stands for,
     // each fitted one added to those given.
-    private static List<Placed> placedLevel(BlockPos anchor, Direction facing, @Nullable DetailLevels levels,
-        int stretches, List<Segment> fitted) {
+    private static List<Placed> placedLevel(BlockPos anchor, Direction facing, Mount mount,
+        @Nullable DetailLevels levels, int stretches, List<Segment> fitted) {
         List<Placed> placed = new ArrayList<>(stretches);
         BoundingBox box = levels != null && levels.boxed(stretches) ? cellsOf(anchor, facing, levels.design()) : null;
         float counts = levels == null ? 1 : levels.countsAs(stretches);
         for (int stretch = 0; stretch < stretches; stretch++) {
             Segment segment = levels == null ? null : levels.fitted(stretches, stretch);
-            placed.add(segment == null ? null : placed(anchor, facing, segment).withBox(box).withCountsAs(counts));
+            placed.add(segment == null ? null
+                : placed(anchor, facing, mount, segment).withBox(box).withCountsAs(counts));
             if (segment != null) {
                 fitted.add(segment);
             }

@@ -102,6 +102,14 @@ class LuminelLightsTest {
         assertEquals(List.of(group), luminel.groups(owner), "one group for the sign");
     }
 
+    /** A free sign's light, facing no way, is cast facing every way, as Luminel's start: it lights both sides. */
+    @Test
+    void aFreeSignsLightFacesEveryWay() {
+        Placed free = new Placed(2, 100.5, 64.5, -20.5, 101.5, 64.5, -20.5, 0, 0, PINK, 10, 1);
+        assertEquals(SegmentLight.between(100.5, 64.5, -20.5, 101.5, 64.5, -20.5).color(PINK).standingInFor(10)
+            .standInShare(1).reach(Light.reachOfLevel(10)), LuminelLights.light(free), "no facing given");
+    }
+
     /**
      * A light given its sign's cells as a box stands in for them too, as Luminel's box; a light given none stands in
      * for its own blocks alone.
