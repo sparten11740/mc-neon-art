@@ -6,6 +6,8 @@ import dev.neonart.effects.SignBuzz;
 import dev.neonart.light.SignLights;
 import dev.neonart.mc.Mc;
 import dev.neonart.net.DesignPackets;
+import dev.neonart.sign.rules.Mount;
+import dev.neonart.sign.rules.Mount.Hold;
 import dev.neonart.sign.rules.SignCells;
 import dev.neonart.sign.rules.SignCells.Cell;
 import dev.neonart.sign.rules.SignCells.Side;
@@ -53,10 +55,14 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * block beside it changed, a cell has its sign worked out afresh ({@link #repower}), at once, so the sign follows the
  * signal within the tick.
  *
- * <p>A sign goes the one way: whenever a block beside a cell changes, the cell checks that its wall stands and that a
- * neighbor its state puts in the sign is still that cell ({@link #stays}); failing either, it goes, and its neighbors
- * in turn. A cell knows its neighbors from its own state, never from the anchor, so a sign built in any order (a
- * structure places its anchor last, and loads its design after) or straddling an unloaded chunk stands. Only the anchor
+ * <p>A sign goes the one way: whenever a block beside a cell changes, the cell checks that what holds it stands and
+ * that a neighbor its state puts in the sign is still that cell ({@link #stays}); failing either, it goes, and its
+ * neighbors in turn. What holds a cell is its sign's mount's ({@link Mount#hold}): the wall behind every cell of a sign
+ * on a wall, or for a free sign the wall beside its bracket's column, the blocks over its chains or the block under its
+ * post or base, its other cells held by their neighbors. A cell knows its neighbors from its own state, never from the
+ * anchor, and asks the anchor only how the sign is held, keeping where the anchor is not there or not loaded to say, so
+ * a sign built in any order (a structure places its anchor last, and loads its design after) or straddling an unloaded
+ * chunk stands. Only the anchor
  * drops anything, by its loot table, the item carrying its design. Each version's {@code NeonSignBlock} adds the
  * overrides whose signatures are that version's own, handing the work here.
  */
@@ -158,24 +164,49 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
         SignBuzz.tick(sign);
     }
 
-    /** Hung where a solid face of the block behind it, its wall, looks out the way it faces. */
+    /** Held where its sign's mount holds it, or by its neighbors alone ({@link #holdOf}). */
     @Override
     protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
-        Direction facing = state.getValue(FACING);
-        BlockPos wall = pos.relative(facing.getOpposite());
-        return level.getBlockState(wall).isFaceSturdy(level, wall, facing);
+        Hold hold = holdOf(level, state, pos);
+        return hold == null || holds(level, pos, SignSpace.toward(state.getValue(FACING), hold), hold);
     }
 
     /**
-     * Whether a cell stays, told the block beside it the way given changed: its wall still stands, where it is the wall
-     * that changed; else, where its state puts a neighbor of the sign that way, that neighbor is still that cell, the
-     * same way, at the place next to its own (its light, whether it is on and its water being no matter). A change in
-     * front of it, or beside it where the sign ends, is no matter.
+     * Where a cell is held from by its sign's mount, seen from the sign's front ({@link Mount#hold}); none where its
+     * neighbors hold it, or where its anchor is not there, not loaded or holds no design yet to say how the sign is
+     * held, as while a structure places it.
+     */
+    @Nullable
+    private static Hold holdOf(LevelReader level, BlockState state, BlockPos pos) {
+        BlockPos anchor = anchorOf(state, pos);
+        if (!level.hasChunkAt(anchor) || !(level.getBlockEntity(anchor) instanceof SignBlockEntity sign)
+            || sign.design() == null) {
+            return null;
+        }
+        return sign.mount().hold(cellOf(state), sign.design().width(), sign.design().height());
+    }
+
+    /**
+     * Whether the block the way given from a cell holds it as a hold asks: by a solid face toward the cell for a wall,
+     * by the middle of one for the block over or under it, as a hanging sign or a torch is held.
+     */
+    static boolean holds(LevelReader level, BlockPos cell, Direction toward, Hold hold) {
+        BlockPos support = cell.relative(toward);
+        return hold.middle() ? Block.canSupportCenter(level, support, toward.getOpposite())
+            : level.getBlockState(support).isFaceSturdy(level, support, toward.getOpposite());
+    }
+
+    /**
+     * Whether a cell stays, told the block beside it the way given changed: what holds it still does, where that is
+     * what changed; else, where its state puts a neighbor of the sign that way, that neighbor is still that cell, the
+     * same way, at the place next to its own (its light, whether it is on and its water being no matter). Any other
+     * change beside it, before or behind it is no matter.
      */
     protected boolean stays(BlockState state, LevelReader level, BlockPos pos, Direction toward, BlockState there) {
         Direction facing = state.getValue(FACING);
-        if (toward == facing.getOpposite()) {
-            return canSurvive(state, level, pos);
+        Hold hold = holdOf(level, state, pos);
+        if (hold != null && toward == SignSpace.toward(facing, hold)) {
+            return holds(level, pos, toward, hold);
         }
         Side side = sideOf(facing, toward);
         if (side == null || !goesOn(state, side)) {

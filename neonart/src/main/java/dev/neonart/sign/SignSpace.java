@@ -1,5 +1,6 @@
 package dev.neonart.sign;
 
+import dev.neonart.sign.rules.Mount.Hold;
 import dev.neonart.sign.rules.SignCells.Cell;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -19,6 +20,17 @@ public final class SignSpace {
     /** To the viewer's right, seen from the front of a sign facing one way: its space's x in the world. */
     public static Direction right(Direction facing) {
         return facing.getCounterClockWise();
+    }
+
+    /** The way from a cell of a sign facing one way to what holds it, held as seen from the sign's front. */
+    public static Direction toward(Direction facing, Hold hold) {
+        return switch (hold) {
+            case BEHIND -> facing.getOpposite();
+            case LEFT -> right(facing).getOpposite();
+            case RIGHT -> right(facing);
+            case ABOVE -> Direction.UP;
+            case BELOW -> Direction.DOWN;
+        };
     }
 
     /** Where a sign's cell is, from its anchor: its column to the sign's right, its row up. */

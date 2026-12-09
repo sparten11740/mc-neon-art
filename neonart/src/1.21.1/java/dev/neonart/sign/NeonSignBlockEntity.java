@@ -23,6 +23,7 @@ public final class NeonSignBlockEntity extends SignBlockEntity {
         loaded(tag.contains(DESIGN) ? DesignCodecs.CODEC.parse(NbtOps.INSTANCE, tag.get(DESIGN))
             .resultOrPartial(why -> NeonArt.LOG.warn("A sign at {} lost its design: {}", worldPosition, why))
             .orElse(null) : null);
+        loadedMount(tag.contains(MOUNT) ? tag.getString(MOUNT) : null);
     }
 
     @Override
@@ -31,16 +32,21 @@ public final class NeonSignBlockEntity extends SignBlockEntity {
         if (design() != null) {
             tag.put(DESIGN, DesignCodecs.CODEC.encodeStart(NbtOps.INSTANCE, design()).getOrThrow());
         }
+        if (savedMount() != null) {
+            tag.putString(MOUNT, savedMount());
+        }
     }
 
     /**
-     * The design goes onto an item as its component alone, not again in the block entity data copied with it; nor does
-     * the anchor's place, which a creative player's ctrl-pick copies with it on 1.21.1 (and the item would not stack
-     * with signs of its design for it). Only what writes onto an item calls this, so nothing else loses the place.
+     * The design goes onto an item as its component alone, not again in the block entity data copied with it; nor do
+     * the mount, chosen afresh where the sign is placed again, and the anchor's place, which a creative player's
+     * ctrl-pick copies with it on 1.21.1 (and the item would not stack with signs of its design for it). Only what
+     * writes onto an item calls this, so nothing else loses the place.
      */
     @Override
     public void removeComponentsFromTag(CompoundTag tag) {
         tag.remove(DESIGN);
+        tag.remove(MOUNT);
         tag.remove("x");
         tag.remove("y");
         tag.remove("z");

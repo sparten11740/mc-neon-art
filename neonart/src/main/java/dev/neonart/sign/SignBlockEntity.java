@@ -3,6 +3,7 @@ package dev.neonart.sign;
 import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
 import dev.neonart.light.SignLights;
+import dev.neonart.sign.rules.Mount;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -24,11 +25,14 @@ import net.minecraft.world.level.block.state.BlockState;
 public abstract class SignBlockEntity extends BlockEntity {
     /** The key the design is saved under. */
     protected static final String DESIGN = "design";
+    /** The key the mount is saved under, left out for the wall, as signs were saved before mounts. */
+    protected static final String MOUNT = "mount";
 
     @Nullable
     private Design design;
     /** How many bytes the design takes in its chunk's data, for the chunk's budget. */
     private int bytes;
+    private Mount mount = Mount.WALL;
 
     protected SignBlockEntity(BlockPos pos, BlockState state) {
         super(Signs.blockEntityType(), pos, state);
@@ -54,6 +58,17 @@ public abstract class SignBlockEntity extends BlockEntity {
         return bytes;
     }
 
+    /** How the sign is held ({@link Mount}): on its wall where it was placed so, or saved before mounts. */
+    public Mount mount() {
+        return mount;
+    }
+
+    /** Sets the design and how the sign is held, both saved with the world and sent to the clients that see it. */
+    public void setDesign(Design newDesign, Mount held) {
+        mount = held;
+        setDesign(newDesign);
+    }
+
     /** Sets the design, saved with the world and sent to the clients that see the sign. */
     public void setDesign(Design newDesign) {
         loaded(newDesign);
@@ -61,6 +76,17 @@ public abstract class SignBlockEntity extends BlockEntity {
         if (level != null && !level.isClientSide()) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
+    }
+
+    /** Takes a mount loaded from a save or from the server, by its name: the wall for none ({@link Mount#byId}). */
+    protected void loadedMount(@Nullable String id) {
+        mount = Mount.byId(id);
+    }
+
+    /** The name the mount is saved by, or none for the wall, which signs saved before mounts are on. */
+    @Nullable
+    protected String savedMount() {
+        return mount == Mount.WALL ? null : mount.id();
     }
 
     /** Takes a design loaded from a save or from the server, or none. */
@@ -83,7 +109,7 @@ public abstract class SignBlockEntity extends BlockEntity {
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
-    /** What a client is sent of it: its design, as saved. */
+    /** What a client is sent of it: its design and mount, as saved. */
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         return saveCustomOnly(registries);
