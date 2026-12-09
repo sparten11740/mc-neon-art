@@ -40,6 +40,11 @@ A free sign on a board shows two faces back to back, each reading as the front d
 alone, in the middle of its blocks: from behind they read the other way round, as glass does, and they have no glow,
 as nothing stands behind them. Its light shines both ways from the middle.
 
+A sign inside glass takes the place of the glass blocks it covers, each of which must be glass (the
+`neonart:sign_glass` tag), facing the face clicked or, for a top or underside, the player. It is drawn in that glass
+and is as solid as it. The anchor keeps each block's glass: a player breaking the sign smashes the block broken and
+gives the rest their glass back. Panes come later.
+
 ## Preview
 
 Ruled by Identity on 2026-12-09. While a sign is held and aimed at a face in reach, an unlit outline shows where it
@@ -51,5 +56,6 @@ rest of the outline is dashed too.
 ## Acceptance criteria
 
 - [x] Bracket, post and hanging mounts, each chosen by where the sign is placed, with a preview.
-- [ ] Flat on a floor or under a ceiling, free-standing on a base, and inside a glass block or pane.
+- [x] Flat on a floor or under a ceiling, free-standing on a base, and inside a glass block.
+- [ ] Inside a glass pane.
 - [x] Two-sided signs: the design drawn on the back, the light cast both ways.
