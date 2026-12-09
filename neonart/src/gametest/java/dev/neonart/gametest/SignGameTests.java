@@ -79,7 +79,7 @@ final class SignGameTests {
         tests.put("a sign hangs whole", SignGameTests::hangsWhole);
         tests.put("refused without room", SignGameTests::refusedWithoutRoom);
         tests.put("refused without a wall", SignGameTests::refusedWithoutAWall);
-        tests.put("refused on a floor", SignGameTests::refusedOnAFloor);
+        tests.put("refused hanging from one corner", SignGameTests::refusedFromOneCorner);
         tests.put("refused past the chunk's budget", SignGameTests::refusedPastTheChunksBudget);
         tests.put("lit cells give light", SignGameTests::litCellsGiveLight);
         tests.put("breaking the anchor drops one", helper -> brokenBy(helper, ANCHOR, GameType.SURVIVAL, 1));
@@ -207,9 +207,10 @@ final class SignGameTests {
         checkRefused(helper, CLICK, Direction.NORTH);
     }
 
-    private static void refusedOnAFloor(GameTestHelper helper) {
-        helper.setBlock(new BlockPos(4, 0, 2), Blocks.STONE.defaultBlockState());
-        checkRefused(helper, new BlockPos(4, 0, 2), Direction.UP);
+    /** A sign used under a lone block, which holds only one of its top corners, is refused. */
+    private static void refusedFromOneCorner(GameTestHelper helper) {
+        helper.setBlock(new BlockPos(4, 3, 2), Blocks.STONE.defaultBlockState());
+        checkRefused(helper, new BlockPos(4, 3, 2), Direction.DOWN);
     }
 
     /**
