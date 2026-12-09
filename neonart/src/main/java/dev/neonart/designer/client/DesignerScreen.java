@@ -24,6 +24,7 @@ import dev.neonart.designer.rules.Gestures;
 import dev.neonart.designer.rules.Gestures.Key;
 import dev.neonart.designer.rules.Grid;
 import dev.neonart.designer.rules.LibraryPicker;
+import dev.neonart.designer.rules.Menu;
 import dev.neonart.designer.rules.Palette;
 import dev.neonart.designer.rules.Palette.Swatch;
 import dev.neonart.designer.rules.Raster;
@@ -46,9 +47,11 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
@@ -96,6 +99,8 @@ public final class DesignerScreen extends Screen {
     private static final int LINE_LENGTH = 32;
     // How far the canvas keeps within the stage, its bezel between, in the screen's units.
     private static final int STAGE = 4;
+    // How far a menu option's words keep from its sides, at least.
+    private static final int MENU_INSET = 6;
 
     // The designer open now, for the play tests' report; null while none is.
     private static DesignerScreen showing;
@@ -160,6 +165,15 @@ public final class DesignerScreen extends Screen {
     // The design the picture shows, uploaded; null until the first frame uploads it.
     private Design shown;
     private SizePicker picker;
+    // The menu of a setting open from its button, its options among the widgets while it is, what they offer, and
+    // whether one was picked, to shut it before the next frame, the click that picked it still being handled.
+    @Nullable
+    private Menu menu;
+    @Nullable
+    private Button menuButton;
+    private List<NeonButton> menuOptions = List.of();
+    private List<Option> menuOffers = List.of();
+    private boolean menuPicked;
     private Button sizeButton;
     private Button undoButton;
     private Button redoButton;
@@ -206,6 +220,10 @@ public final class DesignerScreen extends Screen {
     private record Look(int color, Thickness thickness) {
     }
 
+    /** A setting a menu offers: its label, the words its button shows, what picking it does, and whether it holds. */
+    private record Option(Component label, String words, Runnable pick, BooleanSupplier holds) {
+    }
+
     /**
      * What a play test reads of the designer open now, the screen's units GUI-scaled: the screen's size, the grid's top
      * left corner and the units a pixel takes, the design's size in pixels, the first swatch's top left and the step to
@@ -226,7 +244,8 @@ public final class DesignerScreen extends Screen {
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
         int selected, String selectedPoints, String color, String hex, String thickness, String backing,
         String switching, String picker, String hint, String title, String room, boolean sizeFixed, String holding,
-        String shapes, String said, String hidden, String crowded, String line, int letters, String lettering,
+        String shapes, String said, String hidden, String crowded, String menu, String line, int letters,
+        String lettering,
         String effect, String effects, String library, String libraryPanel, String bill, String billAt,
         long painted) {
     }
@@ -264,7 +283,8 @@ public final class DesignerScreen extends Screen {
             showing.titleReport(), showing.roomReport(), showing.sizeFixed,
             editor.shape().name().toLowerCase(Locale.ROOT),
             showing.shapesShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.cell()).orElse(""),
-            showing.hintSaid, showing.hiddenReport(), showing.crowdedReport(), editor.line().text(),
+            showing.hintSaid, showing.hiddenReport(), showing.crowdedReport(), showing.menuReport(),
+            editor.line().text(),
             editor.line().height(),
             showing.letteringSaid, editor.effect().name().toLowerCase(Locale.ROOT), editor.design().tubes().stream()
                 .map(tube -> tube.effect().name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(" ")),
@@ -333,6 +353,11 @@ public final class DesignerScreen extends Screen {
     protected void init() {
         showing = this;
         covered.clear();
+        menu = null;
+        menuButton = null;
+        menuOptions = List.of();
+        menuOffers = List.of();
+        menuPicked = false;
         if (!iconsUploaded) {
             chromeIcons.upload(ChromeIcons.of());
             iconsUploaded = true;
@@ -344,7 +369,7 @@ public final class DesignerScreen extends Screen {
         sizeButton.active = !sizeFixed;
         boardButton = addRenderableWidget(button(boardLabel(), this::toggleBoard, at.board())
             .icon(Icon.BOARD, chromeIcons).onWhile(() -> gestures.editor().design().backing() == Backing.BOARD));
-        switchingButton = addRenderableWidget(button(switchingLabel(), this::nextSwitching, at.redstone())
+        switchingButton = addRenderableWidget(button(switchingLabel(), this::switchingMenu, at.redstone())
             .icon(Icon.REDSTONE, chromeIcons)
             .onWhile(() -> gestures.editor().design().switching() != Switching.ALWAYS_ON));
         undoButton = addRenderableWidget(button(label("undo"), () -> keyGesture(Key.UNDO), at.undo())
@@ -373,8 +398,8 @@ public final class DesignerScreen extends Screen {
                 at.strokes().get(thickness.ordinal())).icon(strokes.get(thickness.ordinal()), chromeIcons)
                 .chosenWhile(() -> gestures.editor().thickness() == thickness));
         }
-        effectButton = addRenderableWidget(button(effectLabel(), this::nextEffect, at.effect())
-            .icon(Icon.EFFECT, chromeIcons).showing(() -> effectLabel().getString().substring(effectPrefix.length())));
+        effectButton = addRenderableWidget(button(effectLabel(), this::effectMenu, at.effect())
+            .icon(Icon.EFFECT, chromeIcons).showing(() -> effectWords(gestures.editor().effect())));
         lineBox = addRenderableWidget(field(at.line(), label("text"))
             .litWhile(() -> gestures.editor().tool() == Tool.TEXT));
         lineBox.setMaxLength(LINE_LENGTH);
@@ -528,7 +553,7 @@ public final class DesignerScreen extends Screen {
         return lines.size() + "," + widest + "," + hintTop(lines.size());
     }
 
-    // The labels of the widgets the size picker hides now, for the play tests.
+    // The labels of the widgets the size picker or a menu hides now, for the play tests.
     private String hiddenReport() {
         return children().stream().filter(covered::contains)
             .map(child -> ((AbstractWidget) child).getMessage().getString()).collect(Collectors.joining(","));
@@ -658,21 +683,24 @@ public final class DesignerScreen extends Screen {
         shapesOpen = !shapesOpen;
         library.close();
         picker = null;
+        shutMenu();
     }
 
-    // The library panel opened, read afresh, or shut; the shapes panel and the size picker shut, and what was said of
-    // the library let go, for the hint to name the design under the mouse.
+    // The library panel opened, read afresh, or shut; the shapes panel, the size picker and the menu shut, and what was
+    // said of the library let go, for the hint to name the design under the mouse.
     private void toggleLibrary() {
         shapesOpen = false;
         picker = null;
+        shutMenu();
         notice = null;
         library.toggle();
     }
 
-    // The shapes panel and the library panel both shut.
+    // The shapes panel, the library panel and the menu shut.
     private void panelsShut() {
         shapesOpen = false;
         library.close();
+        shutMenu();
     }
 
     // The design saved in the library under the name typed, what came of it said in the hint.
@@ -711,16 +739,89 @@ public final class DesignerScreen extends Screen {
                 PICKER_CELL);
     }
 
-    // The next effect in turn, after the last the first again.
-    private void nextEffect() {
-        Effect[] effects = Effect.values();
-        edit(gestures.editor().animated(effects[(gestures.editor().effect().ordinal() + 1) % effects.length]));
+    // The effects in a menu to the effect button's left, the next tube's selected: a pick sets the next tube's, and the
+    // selected tube's while editing.
+    private void effectMenu() {
+        toggleMenu(effectButton, Arrays.stream(Effect.values()).map(effect -> new Option(
+            label("effect." + effect.name()), effectWords(effect), () -> picked(gestures.editor().animated(effect)),
+            () -> gestures.editor().effect() == effect)).toList(), false);
     }
 
-    // The next way of answering redstone in turn, after the last the first again.
-    private void nextSwitching() {
-        Switching[] all = Switching.values();
-        edit(gestures.editor().switched(all[(gestures.editor().design().switching().ordinal() + 1) % all.length]));
+    // The ways of answering redstone in a menu under the redstone button, the design's selected: a pick sets it.
+    private void switchingMenu() {
+        toggleMenu(switchingButton, Arrays.stream(Switching.values()).map(switching -> new Option(
+            label("switching." + switching.name()), label("switching." + switching.name()).getString(),
+            () -> picked(gestures.editor().switched(switching)),
+            () -> gestures.editor().design().switching() == switching)).toList(), true);
+    }
+
+    // An effect's name alone, its label's words after what every effect's label begins with.
+    private String effectWords(Effect effect) {
+        return label("effect." + effect.name()).getString().substring(effectPrefix.length());
+    }
+
+    // A menu opened from its button, or shut where it is the one open: its options as wide as the widest's words need,
+    // under the button or to its left, within the stage, the size picker and the panels shut; the keyboard's focus on
+    // the option holding now while the keyboard was used last.
+    private void toggleMenu(Button button, List<Option> offers, boolean below) {
+        boolean again = menuButton == button;
+        picker = null;
+        panelsShut();
+        if (again) {
+            return;
+        }
+        int across = Math.max(button.getWidth(), offers.stream().mapToInt(offer -> font.width(offer.words())).max()
+            .orElse(0) + 2 * MENU_INSET);
+        Box at = new Box(button.getX(), button.getY(), button.getWidth(), button.getHeight());
+        menu = below ? Menu.below(at, across, offers.size(), layout.room())
+            : Menu.beside(at, across, offers.size(), layout.room());
+        menuButton = button;
+        menuOffers = offers;
+        List<NeonButton> options = new ArrayList<>();
+        for (int i = 0; i < offers.size(); i++) {
+            Option offer = offers.get(i);
+            options.add(addRenderableWidget(button(offer.label(), offer.pick(), menu.options().get(i))
+                .chosenWhile(offer.holds()).showing(offer::words)));
+        }
+        menuOptions = List.copyOf(options);
+        if (keyboardLast()) {
+            IntStream.range(0, offers.size()).filter(i -> offers.get(i).holds().getAsBoolean()).findFirst()
+                .ifPresent(i -> setFocused(menuOptions.get(i)));
+        }
+    }
+
+    // A setting picked from the menu: the design changed, and the menu shut before the next frame is drawn, as the
+    // click that picked it is still being handled among the widgets.
+    private void picked(Editor changed) {
+        edit(changed);
+        menuPicked = true;
+    }
+
+    // The menu shut, its options taken off the screen, the keyboard's focus back on its button where it was on one.
+    private void shutMenu() {
+        // List.of's lists refuse to look for null, which the focus is while nothing has it.
+        boolean focused = getFocused() != null && menuOptions.contains(getFocused());
+        menuOptions.forEach(this::removeWidget);
+        if (focused) {
+            setFocused(keyboardLast() ? menuButton : null);
+        }
+        menu = null;
+        menuButton = null;
+        menuOptions = List.of();
+        menuOffers = List.of();
+        menuPicked = false;
+    }
+
+    // Whether a click at a place goes to the widgets: not while the size picker is open, and only on the menu while
+    // one is, a click off it shutting it.
+    private boolean widgetsTake(double x, double y) {
+        return picker == null && (menu == null || menu.contains(x, y));
+    }
+
+    // The open menu's options by their words, the one holding marked *, split by |, for the play tests.
+    private String menuReport() {
+        return menuOffers.stream().map(offer -> offer.words() + (offer.holds().getAsBoolean() ? "*" : ""))
+            .collect(Collectors.joining("|"));
     }
 
     private void toggleBoard() {
@@ -846,6 +947,9 @@ public final class DesignerScreen extends Screen {
     // The designer drawn with the background, under the buttons: drawn any earlier, the background's blur would smear
     // it.
     private void drawDesigner(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (menuPicked) {
+            shutMenu();
+        }
         Grid grid = grid();
         double[] mouse = exact(mouseX, mouseY);
         Point letteringAt = letteringAt(grid, mouse[0], mouse[1]);
@@ -903,6 +1007,11 @@ public final class DesignerScreen extends Screen {
         if (shelf.isPresent()) {
             Paint.fill(graphics, Chrome.popup(room()[0], room()[1], room()[2], room()[3]));
             library.draw(graphics, font, shelf.get(), mouseX, mouseY);
+        }
+        if (menu != null) {
+            Box frame = menu.frame();
+            Paint.fill(graphics, Chrome.popup(frame.x(), frame.y(), frame.right(), frame.bottom()));
+            menuOptions.forEach(option -> Paint.fill(graphics, option.glow()));
         }
     }
 
@@ -1149,13 +1258,13 @@ public final class DesignerScreen extends Screen {
             picker.top() + picker.height() + 14};
     }
 
-    // The widgets the size picker lies over hidden while it is open, as a menu hides what it is over: the screen draws
-    // its widgets after the picker, which would otherwise show through it. Clicks reach none of them meanwhile. Only
-    // those it hid are shown again: a widget hidden for any other reason stays hidden.
+    // The widgets the size picker or a menu lies over hidden while it is open, as a menu hides what it is over: the
+    // screen draws its widgets after the popup, which would otherwise show through it. Clicks reach none of them
+    // meanwhile. Only those it hid are shown again: a widget hidden for any other reason stays hidden.
     private void hideCovered() {
-        int[] frame = picker == null ? null : pickerFrame();
+        int[] frame = picker != null ? pickerFrame() : menu != null ? corners(menu.frame()) : null;
         for (GuiEventListener child : children()) {
-            if (child instanceof AbstractWidget widget) {
+            if (child instanceof AbstractWidget widget && !menuOptions.contains(widget)) {
                 cover(widget, frame != null && overlaps(widget, frame));
             }
         }
@@ -1222,6 +1331,10 @@ public final class DesignerScreen extends Screen {
     private boolean pressed(double x, double y, int button, boolean shift) {
         notice = null;
         library.dropAsk();
+        if (menu != null) {
+            shutMenu();
+            return true;
+        }
         if (picker != null) {
             picker.sizeAt(x, y).ifPresent(size -> edit(gestures.editor().resized(size.width(), size.height())));
             picker = null;
@@ -1304,7 +1417,7 @@ public final class DesignerScreen extends Screen {
         if (hex.isFocused() || lineBox.isFocused() || nameBox.isFocused()) {
             return escape && leftField();
         }
-        if (escape && (picker != null || shapesOpen || library.isOpen())) {
+        if (escape && (picker != null || shapesOpen || library.isOpen() || menu != null)) {
             picker = null;
             panelsShut();
             return true;
@@ -1399,7 +1512,7 @@ public final class DesignerScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (picker == null && super.mouseClicked(event, doubleClick)) {
+        if (widgetsTake(event.x(), event.y()) && super.mouseClicked(event, doubleClick)) {
             return widgetClicked();
         }
         return pressed(event.x(), event.y(), event.button(), event.hasShiftDown());
@@ -1438,7 +1551,7 @@ public final class DesignerScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (picker == null && super.mouseClicked(mouseX, mouseY, button)) {
+        if (widgetsTake(mouseX, mouseY) && super.mouseClicked(mouseX, mouseY, button)) {
             return widgetClicked();
         }
         return pressed(mouseX, mouseY, button, hasShiftDown());

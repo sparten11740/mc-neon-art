@@ -728,6 +728,19 @@ function clickButtons(node, ...labels) {
   }
 }
 
+/**
+ * Clicks an option of the designer's open menu by its label: the last button of the label, as a menu's options come
+ * after the button it opened from, which may show the same.
+ */
+function clickOption(node, label) {
+  const rows = must(node, "screen").rows ?? [];
+  const option = rows.filter((row) => row.kind === "button" && row.label === label).at(-1);
+  if (!option) {
+    throw new Error(`no ${label} option on the screen, which shows ${rows.map((row) => row.label).join(", ")}`);
+  }
+  must(node, `click ${option.key}; wait 3t`);
+}
+
 /** Presses Tab until the designer's hint names a control, 40 times at most: how many it took, or 0 if it never did. */
 function tabTo(node, name) {
   for (let tabs = 1; tabs <= 40; tabs++) {
@@ -2024,7 +2037,17 @@ function checkEffects(node) {
     expect(false, "the designer opens to set an effect", `not open ${opened.err ?? ""}`);
     return;
   }
-  clickButtons(node, "Effect: Steady", "Effect: Flicker");
+  clickButtons(node, "Effect: Steady");
+  const listed = designer(node);
+  screenshot(node, "effects-menu");
+  clickOption(node, "Effect: Blink");
+  const picked = designer(node);
+  clickButtons(node, "Effect: Blink");
+  must(node, "key press escape; wait 3t");
+  const escaped = designer(node);
+  clickButtons(node, "Effect: Blink");
+  clickPixels(node, [[4, 8]]);
+  const clickedOff = designer(node);
   clickPixels(node, [[4, 8], [28, 8]]);
   must(node, "key press enter; wait 3t");
   const blinking = designer(node);
@@ -2036,9 +2059,16 @@ function checkEffects(node) {
   must(node, "wait 15t");
   const still = designer(node);
   clickButtons(node, "Cancel");
+  expect(listed.menu === "Steady*|Flicker|Blink|Pulse|Chase|Write-on" && picked.menu === "" && picked.open
+    && escaped.menu === "" && escaped.open && clickedOff.menu === "" && clickedOff.drawing === 0,
+  "the effect button opens a menu of the effects, the next tube's selected, shut by a pick, by Escape and by a click "
+    + "off it, which lays no point",
+  `listed ${listed.menu || "nothing"}; after a pick ${picked.menu || "shut"}, after Escape `
+    + `${escaped.menu || "shut"}, after a click off it ${clickedOff.menu || "shut"} with ${clickedOff.drawing} `
+    + "points laid");
   expect(blinking.effect === "blink" && blinking.effects === "blink" && later.painted > blinking.painted
     && undone.tubes === 0 && still.painted === undone.painted,
-  "the effect button sets the next tube blinking, its picture painted again tick by tick, and not once undone",
+  "the effect picked sets the next tube blinking, its picture painted again tick by tick, and not once undone",
   `next ${blinking.effect}, tubes ${blinking.effects || "none"}, painted at ${blinking.painted} then `
     + `${later.painted}; undone ${undone.tubes} tubes, painted at ${undone.painted} then ${still.painted}`);
 }
@@ -2081,7 +2111,7 @@ const DAY_BAR = {
   width: 2, height: 1, backing: "none", tubes: [{ points: [[4, 8], [28, 8]], closed: false, color: PINK }],
 };
 const NIGHT_BAR = { ...DAY_BAR, switching: "off_while_powered" };
-// The designer's switching button's labels, in turn.
+// The ways of answering redstone, as the designer's menu lists them.
 const SWITCHING_LABELS = ["Always on", "On while powered", "Off while powered"];
 
 // A night sign (off while powered) hung on a white wall beside a daylight sensor, an always-on bar beside it out of the
@@ -2091,8 +2121,9 @@ const SWITCHING_LABELS = ["Always on", "On while powered", "Off while powered"];
 // least 0.8 as bright, as Luminel on 1.21.1 draws one of two like bars brighter than the other, whichever switched),
 // and casts its lights again. The lights are told only with a light renderer, which casts them. Each time read 60 ticks
 // after it is set, as a daylight sensor looks at the sky once a second; screenshotted at both. In the designer, the
-// switching button steps from always on through on while powered to off while powered, which Done saves into the sign
-// in hand; screenshotted. The build is taken down after, as it stands in the billboard's sight of its rows street.
+// redstone menu lists the three ways, always on selected, and on while powered and then off while powered are picked
+// from it, which Done saves into the sign in hand; screenshotted. The build is taken down after, as it stands in the
+// billboard's sight of its rows street.
 function checkRedstone(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 192;
@@ -2123,27 +2154,35 @@ function checkRedstone(node) {
     && (!casts || midnight.night.lights !== ""),
     `at midnight it is switched on, lit as an always-on sign is${casts ? ", casting its lights again" : ""}`,
     told(midnight));
-  expect(set.labels === "Always on > On while powered > Off while powered" && set.designer === "off_while_powered"
-    && set.saved === "off_while_powered", "the designer's switching button steps through its settings, saved by Done",
-  `${set.labels || "not open"}; the designer holds ${set.designer}, the sign in hand ${set.saved}`);
+  expect(set.menu === "Always on*|On while powered|Off while powered"
+    && set.labels === "Always on > On while powered > Off while powered" && set.designer === "off_while_powered"
+    && set.saved === "off_while_powered",
+  "the designer's redstone button opens a menu of the ways of answering redstone, each picked in turn, saved by Done",
+  `listed ${set.menu || "nothing"}; ${set.labels || "not open"}; the designer holds ${set.designer}, the sign in `
+    + `hand ${set.saved}`);
 }
 
 /**
- * A blank sign's designer opened from x y row: its switching button pressed twice, a bar drawn and the design saved
- * with Done; the labels the button showed, and the switching the designer and then the sign in hand held.
+ * A blank sign's designer opened from x y row: on while powered and then off while powered picked from its redstone
+ * menu, a bar drawn and the design saved with Done; what the menu listed first, the labels the button showed, and the
+ * switching the designer and then the sign in hand held.
  */
 function switchingSet(node, x, y, row) {
   send(node, "?server clear @p");
   must(node, `server give @p ${SIGN} 1; wait 5t; select 0`);
   if (openDesigner(node, x, y, row).open !== true) {
-    return { labels: "", designer: "", saved: "" };
+    return { menu: "", labels: "", designer: "", saved: "" };
   }
   const label = () => (must(node, "screen").rows ?? []).filter((each) => each.kind === "button")
     .map((each) => each.label).find((text) => SWITCHING_LABELS.includes(text)) ?? "none";
   const labels = [label()];
   clickButtons(node, labels[0]);
+  const { menu } = designer(node);
+  screenshot(node, "redstone-menu");
+  clickOption(node, SWITCHING_LABELS[1]);
   labels.push(label());
   clickButtons(node, labels[1]);
+  clickOption(node, SWITCHING_LABELS[2]);
   labels.push(label());
   clickPixels(node, [[4, 8], [28, 8]]);
   must(node, "key press enter; wait 3t");
@@ -2151,7 +2190,7 @@ function switchingSet(node, x, y, row) {
   screenshot(node, "redstone-designer");
   clickButtons(node, "Done");
   must(node, "wait 10t");
-  return { labels: labels.join(" > "), designer: report.switching, saved: held(node).switching };
+  return { menu, labels: labels.join(" > "), designer: report.switching, saved: held(node).switching };
 }
 
 /**
