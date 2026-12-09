@@ -8,8 +8,8 @@ import dev.neonart.design.rules.Design;
 import org.junit.jupiter.api.Test;
 
 /**
- * The designer's grid on the screen: the largest scale that fits, held to its most and least, centered; the design's
- * pixels counted up from its bottom and the screen's down from its top, each found from the other.
+ * The designer's grid on the screen: the largest whole scale that fits, however large, one at the least, centered;
+ * the design's pixels counted up from its bottom and the screen's down from its top, each found from the other.
  */
 class GridTest {
     @Test
@@ -23,8 +23,11 @@ class GridTest {
     }
 
     @Test
-    void theScaleIsHeldToItsMostAndLeast() {
-        assertEquals(Grid.MOST_SCALE, Grid.fit(Design.blank(1, 1), 0, 0, 1000, 1000).scale());
+    void theScaleFillsAWideRoomAndIsOneAtTheLeast() {
+        Grid wide = Grid.fit(Design.blank(2, 1), 71, 35, 682, 410);
+        assertEquals(21, wide.scale(), "682 / 32 across, the stage at GUI scale 2, not held to 12");
+        assertEquals(672, wide.width(), "the stage's width filled but for its odd units");
+        assertEquals(62, Grid.fit(Design.blank(1, 1), 0, 0, 1000, 1000).scale(), "a block in a large room");
         assertEquals(1, Grid.fit(Design.blank(8, 3), 0, 0, 40, 20).scale());
     }
 

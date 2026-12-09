@@ -4,19 +4,17 @@ import dev.neonart.design.rules.Design;
 
 /**
  * Where the designer shows a design's grid on the screen, in the screen's units: its top left corner, and how many
- * units each of the design's pixels takes, the most that fits the room given, from one up to {@link #MOST_SCALE},
- * centered in that room. The design's pixels count from its bottom left corner, up and to the right, as the sign
+ * units each of the design's pixels takes, a whole number so its pixels stay crisp: the most that fits the room given,
+ * however large, so the design fills its stage on a wide screen as on a small one, and one at the least; centered in
+ * that room. The design's pixels count from its bottom left corner, up and to the right, as the sign
  * shows them; the screen's from its top left, down.
  */
 public record Grid(int left, int top, int scale, int pixelsAcross, int pixelsUp) {
-    /** The most screen units a pixel takes, so a sign of one block is not drawn larger than it helps. */
-    public static final int MOST_SCALE = 12;
-
     /** A design's grid at the largest scale that fits a room, in the screen's units, centered in it. */
     public static Grid fit(Design design, int x, int y, int width, int height) {
         int across = design.pixelsAcross();
         int up = design.pixelsUp();
-        int scale = Math.max(1, Math.min(MOST_SCALE, Math.min(width / across, height / up)));
+        int scale = Math.max(1, Math.min(width / across, height / up));
         return new Grid(x + (width - across * scale) / 2, y + (height - up * scale) / 2, scale, across, up);
     }
 
