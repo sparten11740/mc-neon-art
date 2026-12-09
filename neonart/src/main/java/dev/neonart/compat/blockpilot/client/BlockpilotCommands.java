@@ -142,6 +142,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("shown", "whether a sign's outline shows, held and aimed at a block's face in reach")
             .field("anchor", "the block its anchor would take, x,y,z")
             .field("facing", "the way it would face")
+            .field("plane", "the plane it would lie in: upright, floor or ceiling")
             .field("mount", "how it would be held: wall, bracket_left, bracket_right, hanging, post or base")
             .field("refusing", "its cells that would not fit, dashed, each col,row, split by spaces")
             .field("drawn", "the frames that have drawn a preview since the client started"));
@@ -270,11 +271,18 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     private static Result preview() {
         Optional<SignPreview.Shown> shown = SignPreview.now(Minecraft.getInstance());
         Fields fields = new Fields().put("shown", shown.isPresent()).put("drawn", SignPreview.framesDrawn());
-        shown.ifPresent(preview -> fields.put("anchor", preview.anchor().getX() + "," + preview.anchor().getY() + ","
-            + preview.anchor().getZ()).put("facing", preview.lie().facing().getName())
-            .put("mount", preview.mount().id()).put("refusing", preview.refusing().stream()
-            .map(cell -> cell.col() + "," + cell.row()).collect(Collectors.joining(" "))));
+        shown.ifPresent(preview -> previewed(fields, preview));
         return Result.ok(fields);
+    }
+
+    // Where a preview shows the sign going: its anchor, how it would lie and be held, and the cells refusing.
+    private static void previewed(Fields fields, SignPreview.Shown preview) {
+        BlockPos anchor = preview.anchor();
+        String refusing = preview.refusing().stream().map(cell -> cell.col() + "," + cell.row())
+            .collect(Collectors.joining(" "));
+        fields.put("anchor", anchor.getX() + "," + anchor.getY() + "," + anchor.getZ())
+            .put("facing", preview.lie().facing().getName()).put("plane", preview.lie().plane().getSerializedName())
+            .put("mount", preview.mount().id()).put("refusing", refusing);
     }
 
     private static Result held() {

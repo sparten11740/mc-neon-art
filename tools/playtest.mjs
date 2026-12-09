@@ -477,6 +477,54 @@ function checkMounts(node) {
     + "facing the player, and falls with its support", told);
 }
 
+// Signs lying flat (F15), at midnight, the arrow on a board: used on the top of the ground a step before the player,
+// looked at steeply down, it lies on the floor; used on the underside of a ceiling over them, looked at steeply up, it
+// lies under it. Each faces back north toward them, its cells running west, the anchor lying on its plane and saving
+// no mount. Screenshotted from where a reader stands south of it, looking down and up: the arrow reads pointing right
+// in both, the way it does on a wall, as a mirrored sign would point left. The preview, aimed at the ground as
+// steeply, shows a floor sign. Then the ground under one cell and the ceiling over one take each down.
+function checkFlat(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 208;
+  send(node, "?server time set midnight");
+  send(node, "?server clear @p");
+  must(node, `server gamemode creative @p; server weather clear; `
+    + `server fill ${x - 3} ${y - 1} ${row - 2} ${x + 8} ${y - 1} ${row + 3} minecraft:stone; `
+    + `server fill ${x + 4} ${y + 3} ${row} ${x + 6} ${y + 3} ${row + 2} minecraft:stone; `
+    + `server give @p ${signOf(PINK_ARROW_BOARD)} 4; wait 5t; select 0`);
+  const lying = (cells) => {
+    const anchor = must(node, `block ${cells[0]}`);
+    return { facing: anchor.props?.facing, plane: anchor.props?.plane, standing: standing(node,
+      cells.map((at) => ({ at }))) };
+  };
+  must(node, `server tp @p ${x + 0.5} ${y} ${row + 0.9}; wait 5t; face ${x},${y - 1},${row + 1} at 0.5,1,0.5; `
+    + "wait 10t");
+  const preview = must(node, "neonart:preview");
+  const floorCells = [`${x},${y},${row + 1}`, `${x - 1},${y},${row + 1}`];
+  must(node, `use ${x},${y - 1},${row + 1} at 0.5,1,0.5; wait 5t`);
+  const floor = lying(floorCells);
+  const ceilingCells = [`${x + 5},${y + 2},${row + 1}`, `${x + 4},${y + 2},${row + 1}`];
+  must(node, `server tp @p ${x + 5.5} ${y} ${row + 0.9}; wait 5t; use ${x + 5},${y + 3},${row + 1} at 0.5,0,0.5; `
+    + "wait 5t");
+  const ceiling = lying(ceilingCells);
+  must(node, `server clear @p; option hud off; server tp @p ${x + 0.5} ${y} ${row - 1.5} 0 50; wait 10t`);
+  screenshot(node, "flat-floor");
+  must(node, `server tp @p ${x + 5.5} ${y} ${row - 1.5} 0 -45; wait 10t`);
+  screenshot(node, "flat-ceiling");
+  must(node, `server setblock ${x - 1} ${y - 1} ${row + 1} minecraft:air; `
+    + `server setblock ${x + 4} ${y + 3} ${row + 1} minecraft:air; wait 5t`);
+  const left = { floor: lying(floorCells).standing, ceiling: lying(ceilingCells).standing };
+  takeDown(node, [[[x - 3, y - 1, row - 2], [x + 8, y + 3, row + 3]]]);
+  const right = preview.shown && preview.mount === "wall" && preview.plane === "floor" && preview.facing === "north"
+    && floor.facing === "north" && floor.plane === "floor" && floor.standing === 2
+    && ceiling.facing === "north" && ceiling.plane === "ceiling" && ceiling.standing === 2
+    && left.floor === 0 && left.ceiling === 0;
+  expect(right, "a sign lies flat on a floor and under a ceiling as looked at steeply, facing the player, and falls "
+    + "with what it lies on", `preview: ${preview.shown ? `${preview.mount} ${preview.plane} facing ${preview.facing}`
+    : "none"}; floor: ${floor.plane} facing ${floor.facing}, ${floor.standing} of 2 cells, ${left.floor} left; `
+    + `ceiling: ${ceiling.plane} facing ${ceiling.facing}, ${ceiling.standing} of 2 cells, ${left.ceiling} left`);
+}
+
 // The preview of where a held sign would go (F15), in place of the block's outline, at midnight, the arrow on a board
 // in hand: aimed at a wall's face straight on, a wall sign that fits, facing the player; along the wall, a bracket;
 // under a lone block, chains, the cell under nothing refusing; on a fence's top, a post. Every frame aimed draws it
@@ -2582,6 +2630,7 @@ const CHECKS = {
   "sign-taken-down": { run: checkSignTakenDown, about: "breaking a sign's block takes it down, dropping one" },
   mounts: { run: checkMounts, about: "a sign on a bracket, chains, a post and a base by the look, held by each" },
   preview: { run: checkPreview, about: "a held sign's outline shows where it would go, its mount and its misfits" },
+  flat: { run: checkFlat, about: "a sign lies flat on a floor and under a ceiling as looked at steeply" },
   claims: { run: checkClaims, needs: "flan",
     about: "with Flan, a sign reaching into a claim from outside is refused; one beside it hangs" },
   "sign-drawn": { run: checkSignDrawn, without: "luminel",
