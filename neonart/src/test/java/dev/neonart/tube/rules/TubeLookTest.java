@@ -1,10 +1,14 @@
 package dev.neonart.tube.rules;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** A tube's glass reads as round: deeper and denser toward its rims, and shining where it faces the light. */
+/**
+ * A tube's glass reads as round. Unlit it is deeper and denser toward its rims and shines where it faces the light; lit
+ * it glows from inside, nearly opaque, white down its middle and in its color at its rims; between, it mixes.
+ */
 class TubeLookTest {
     private static final int PINK = 0xFF2D95;
 
@@ -28,5 +32,48 @@ class TubeLookTest {
         int downRight = TubeLook.glass(PINK, 0.2244F, -0.3927F, 0.8919F);
         assertTrue((upLeft >> 8 & 0xFF) > 200 && (upLeft & 0xFF) > 200, "nearly white where it shines");
         assertTrue(luma(upLeft) > luma(downRight) + 80, "the light's side brighter than the other");
+    }
+
+    /**
+     * Lit, the glass is as opaque from its front to its rims (240 of 255), its front 45% of the way to white (a little
+     * more for the faint shine on it), and its rims its own color darkened by no more than 15%, never toward black.
+     */
+    @Test
+    void litGlassGlowsFromInsideWhiteDownItsMiddleAndItsColorAtItsRims() {
+        int front = TubeLook.lit(PINK, 0, 0, 1);
+        int rim = TubeLook.lit(PINK, 0, -1, 0);
+        assertEquals(0xF0, front >>> 24, "the front as opaque as lit glass is");
+        assertEquals(0xF0, rim >>> 24, "the rim as opaque as the front");
+        for (int shift = 0; shift <= 16; shift += 8) {
+            int own = PINK >> shift & 0xFF;
+            int toward = Math.round(own + (255 - own) * 0.45F);
+            assertEquals(toward, front >> shift & 0xFF, 4, "the front's channel " + shift + " 45% toward white");
+            int shown = rim >> shift & 0xFF;
+            assertTrue(shown <= own && shown >= Math.round(own * 0.85F), "the rim's channel " + shift + ": " + shown
+                + " of " + own);
+        }
+        assertTrue(luma(front) > luma(TubeLook.glass(PINK, 0, 0, 1)) + 40, "lit whiter in front than unlit");
+    }
+
+    /** Lit, its shine is faint: well under the unlit shine, where both face the light. */
+    @Test
+    void litGlassShinesFaintly() {
+        float[] light = {-0.2244F, 0.3927F, 0.8919F};
+        int lit = TubeLook.lit(PINK, light[0], light[1], light[2]);
+        int unlit = TubeLook.glass(PINK, light[0], light[1], light[2]);
+        int front = TubeLook.lit(PINK, 0, 0, 1);
+        assertTrue(luma(lit) - luma(front) < 0.3 * (255 - luma(front)), "a faint shine on lit glass");
+        assertTrue(luma(unlit) > luma(lit), "unlit glass shines brighter");
+    }
+
+    /** Between unlit and lit, glass mixes them as bright as it is, each channel and its alpha. */
+    @Test
+    void glassMixesFromUnlitToLitAsItBrightens() {
+        int unlit = TubeLook.glass(PINK, 0, 0.5F, 0.866F);
+        int lit = TubeLook.lit(PINK, 0, 0.5F, 0.866F);
+        assertEquals(unlit, TubeLook.glass(PINK, 0, 0.5F, 0.866F, 0), "unlit at none");
+        assertEquals(lit, TubeLook.glass(PINK, 0, 0.5F, 0.866F, 1), "lit at full");
+        assertEquals(0x80406080, TubeLook.mixed(0x00204000, 0xFF6080FF, 0.5F), "halfway, alpha too");
+        assertEquals(0xFF6080FF, TubeLook.mixed(0x00204000, 0xFF6080FF, 2), "held at lit past full");
     }
 }

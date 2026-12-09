@@ -274,13 +274,13 @@ class SignDrawingTest {
         Quads glass = mesh.layer(Layer.GLASS);
         assertEquals(4 * glass.count(), seeThrough.size(), "the glass alone, no glow");
         for (int corner = 0; corner < seeThrough.size(); corner++) {
-            assertEquals(TubeLook.dimmed(glass.colors()[corner], 0), seeThrough.get(corner).argb(), "glass " + corner);
+            assertEquals(TubeLook.dimmed(glass.unlit()[corner], 0), seeThrough.get(corner).argb(), "glass " + corner);
         }
     }
 
     /**
-     * A blinking tube drawn as built while it is on, and while it is off, its core and glass dulled to unlit glass and
-     * its glow gone, its halo too; its steady neighbor as built throughout.
+     * A blinking tube drawn as built while it is on, and while it is off, its core dulled and its glass turned to its
+     * unlit look and dulled, its glow gone, its halo too; its steady neighbor as built throughout.
      */
     @Test
     void aTubeIsDrawnAsBrightAsItsEffectHasIt() {
@@ -304,7 +304,7 @@ class SignDrawingTest {
                 boolean blinking = quads.tubes()[corner / 4] == 0;
                 built.add(argb);
                 dimmed.add(!blinking ? argb : layer == Layer.GLOW ? TubeLook.faded(argb, 0)
-                    : TubeLook.dimmed(argb, 0));
+                    : TubeLook.dimmed(quads.unlit()[corner], 0));
             }
         }
         assertEquals(built, lit.stream().map(Corner::argb).toList(), "on: as built");

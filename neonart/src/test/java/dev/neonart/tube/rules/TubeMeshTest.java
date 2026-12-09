@@ -1,6 +1,7 @@
 package dev.neonart.tube.rules;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Backing;
@@ -34,15 +35,25 @@ class TubeMeshTest {
         assertEquals(21, mesh.quads());
     }
 
-    /** A tube's glass is shaded round: its corners at the rims denser than those over its front. */
+    /**
+     * A tube's glass is shaded round, unlit and lit: unlit, its corners at the rims denser than those over its front;
+     * lit, those over its front whiter than the rims, as dense but for a faint shine. Its core and glow look alike
+     * either way, one array.
+     */
     @Test
-    void aTubesGlassIsDenserAtItsRimsThanOverItsFront() {
+    void aTubesGlassIsShadedRoundUnlitAndLit() {
         TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),
             Point.sharp(28, 8)))));
         // The glass's first face runs from the tube's left rim, its first corner, a third of the way round its front.
-        int[] colors = mesh.layer(Layer.GLASS).colors();
-        assertTrue(colors[0] >>> 24 > colors[1] >>> 24,
-            "the rim denser: " + (colors[0] >>> 24) + ", " + (colors[1] >>> 24));
+        Quads glass = mesh.layer(Layer.GLASS);
+        int[] unlit = glass.unlit();
+        assertTrue(unlit[0] >>> 24 > unlit[1] >>> 24, "unlit, the rim denser: " + (unlit[0] >>> 24) + ", "
+            + (unlit[1] >>> 24));
+        int[] lit = glass.colors();
+        assertEquals(lit[0] >>> 24, lit[1] >>> 24, 4, "lit, as dense at the rim as over the front, but for its shine");
+        assertTrue((lit[1] & 0xFF00) > (lit[0] & 0xFF00), "lit, whiter over the front than at the rim");
+        assertSame(mesh.layer(Layer.SOLID).colors(), mesh.layer(Layer.SOLID).unlit(), "the core alike either way");
+        assertSame(mesh.layer(Layer.GLOW).colors(), mesh.layer(Layer.GLOW).unlit(), "the glow alike either way");
     }
 
     /**
@@ -312,7 +323,7 @@ class TubeMeshTest {
     void aMeshsBytesAreItsQuadsAsHeld() {
         TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),
             Point.sharp(28, 8)))));
-        assertEquals(21 * 84 + 4, mesh.bytes());
+        assertEquals(21 * 84 + 7 * 4 * Integer.BYTES + 4, mesh.bytes(), "its glass's unlit colors too");
     }
 
     /** A design's budget is 1,024 quads a block, 16,384 at most: a 1×1 a sixteenth of a 6×4. */

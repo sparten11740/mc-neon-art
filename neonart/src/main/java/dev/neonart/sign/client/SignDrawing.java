@@ -393,18 +393,20 @@ public final class SignDrawing {
 
     /**
      * Writes one of a layer's quads into corners, each corner placed by a pose, wound the other way where it mirrors,
-     * and shaded as bright as it is.
+     * its color mixed between its lit and unlit looks ({@link TubeLook#mixed}) and shaded as bright as it is.
      */
     private static void draw(TubeMesh.Quads quads, int quad, Matrix4f pose, boolean mirrored, Corners to,
         Brightness lit, Shade shade) {
         float[] corners = quads.corners();
         int[] colors = quads.colors();
+        int[] unlit = quads.unlit();
         Vector3f at = new Vector3f();
         for (int turn = 0; turn < 4; turn++) {
             int i = corner(quad, turn, mirrored);
             pose.transformPosition(corners[3 * i], corners[3 * i + 1], corners[3 * i + 2], at);
             float brightness = brightness(quads, quad, i, lit);
-            to.corner(at.x, at.y, at.z, brightness >= 1 ? colors[i] : shade.shaded(colors[i], brightness));
+            int looks = unlit == colors ? colors[i] : TubeLook.mixed(unlit[i], colors[i], brightness);
+            to.corner(at.x, at.y, at.z, brightness >= 1 ? colors[i] : shade.shaded(looks, brightness));
         }
     }
 

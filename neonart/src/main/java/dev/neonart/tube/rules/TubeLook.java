@@ -1,10 +1,12 @@
 package dev.neonart.tube.rules;
 
 /**
- * How a lit tube looks, alike wherever it is shown, built into a mesh in the world ({@link TubeMesh}) or painted in the
- * designer: a bright core, a little whiter than the tube's color, inside see-through glass of that color, round as a
- * tube is ({@link #glass}), and a glow of it fading out round the glass; the dark board behind. A tube dimmed by its
- * effect dulls its glass and core toward {@link #UNLIT} and fades its glow out.
+ * How a tube looks, alike wherever it is shown, built into a mesh in the world ({@link TubeMesh}) or painted in the
+ * designer: a bright core, a little whiter than the tube's color, inside glass of that color, round as a tube is, and a
+ * glow of it fading out round the glass; the dark board behind. Lit, the glass is lit from inside ({@link #lit}): the
+ * gas fills it, nearly white down its middle, its color deepest at its rims. Unlit it is coated glass lit from outside
+ * ({@link #glass}), see-through, denser at its rims and shining. A tube dimmed by its effect turns from the one to the
+ * other ({@link #mixed}), dulls its glass and core toward {@link #UNLIT} and fades its glow out.
  */
 public final class TubeLook {
     /** How far the glow reaches beyond the glass, in pixels. */
@@ -34,6 +36,19 @@ public final class TubeLook {
     private static final int SHINE = 24;
     // How far toward white the glass is where it shines most.
     private static final float SHINE_WHITE = 0.85F;
+    // How opaque a lit tube's glass is, of 255: the gas fills it, so what stands behind does not show through.
+    private static final int LIT_ALPHA = 0xF0;
+    // How far toward white a lit tube's glass is down its middle, where the gas glows whitest.
+    private static final float LIT_WHITE = 0.45F;
+    // How far from a lit tube's middle, as a share of its radius seen from the front, its white band starts to fade,
+    // and where it is gone: the band is about the middle 40% of its width, the mesh's middle face (half its width,
+    // its corners at half its radius) a little less white, the rest falling to its color at the rims.
+    private static final float LIT_BAND = 0.4F;
+    private static final float LIT_BAND_GONE = 0.75F;
+    // How far a lit tube's glass deepens toward black at its rims, at most: its color, never dark.
+    private static final float LIT_RIM_DEEP = 0.15F;
+    // How far toward white a lit tube's glass is where it shines most: faint, as its light outshines what it reflects.
+    private static final float LIT_SHINE_WHITE = 0.22F;
 
     private TubeLook() {
     }
@@ -44,19 +59,54 @@ public final class TubeLook {
     }
 
     /**
-     * A tube's glass, as ARGB, where its surface faces a way, x right, y up and z out of the sign, as a unit:
+     * An unlit tube's glass, as ARGB, where its surface faces a way, x right, y up and z out of the sign, as a unit:
      * see-through in its color as {@link #GLASS_ALPHA} where it faces out, deeper and denser toward its rims, where the
      * eye looks through more of it, and shining white where it faces halfway between the eye and a light up and to the
      * left, so a tube reads as round glass rather than a flat line.
      */
     public static int glass(int rgb, float x, float y, float z) {
-        float rim = 1 - Math.max(0, Math.min(1, z));
-        float edge = rim * rim;
-        float facing = Math.max(0, x * HALF_X + y * HALF_Y + z * HALF_Z);
-        float shine = (float) Math.pow(Math.min(1, facing), SHINE) * SHINE_WHITE;
+        float edge = edge(z);
+        float shine = shine(x, y, z) * SHINE_WHITE;
         float alpha = GLASS_ALPHA + (RIM_ALPHA - GLASS_ALPHA) * edge;
         alpha += (0xFF - alpha) * shine;
         return Math.round(alpha) << 24 | towardWhite(towardBlack(rgb & 0xFFFFFF, RIM_DEEP * edge), shine);
+    }
+
+    /**
+     * A lit tube's glass, as ARGB, where its surface faces a way, x right, y up and z out of the sign, as a unit: lit
+     * from inside, so nearly opaque ({@link #LIT_ALPHA}), its middle band toward white, its rims in its color, a
+     * little deeper, and a faint shine up and to the left, as the light it gives outshines the light it reflects.
+     */
+    public static int lit(int rgb, float x, float y, float z) {
+        float out = Math.max(0, Math.min(1, z));
+        float across = (float) Math.sqrt(1 - out * out);
+        float band = 1 - smoothstep(LIT_BAND, LIT_BAND_GONE, across);
+        float shine = shine(x, y, z) * LIT_SHINE_WHITE;
+        float alpha = LIT_ALPHA + (0xFF - LIT_ALPHA) * shine;
+        int color = towardWhite(towardBlack(rgb & 0xFFFFFF, LIT_RIM_DEEP * edge(z)), LIT_WHITE * band);
+        return Math.round(alpha) << 24 | towardWhite(color, shine);
+    }
+
+    /**
+     * A tube's glass, as ARGB, where its surface faces a way, as bright as it is from 0 to 1: unlit glass at none, lit
+     * at full, between them mixed ({@link #mixed}).
+     */
+    public static int glass(int rgb, float x, float y, float z, float brightness) {
+        return mixed(glass(rgb, x, y, z), lit(rgb, x, y, z), brightness);
+    }
+
+    /**
+     * A color, as ARGB, as far from its unlit look toward its lit look as a brightness from 0 to 1 has it, its alpha
+     * too, so a tube blinking or flickering turns from coated glass to glowing gas and back rather than snapping.
+     */
+    public static int mixed(int unlit, int lit, float brightness) {
+        float share = Math.max(0, Math.min(1, brightness));
+        int argb = 0;
+        for (int shift = 0; shift < Integer.SIZE; shift += Byte.SIZE) {
+            int from = unlit >>> shift & 0xFF;
+            argb |= Math.round(from + ((lit >>> shift & 0xFF) - from) * share) << shift;
+        }
+        return argb;
     }
 
     /**
@@ -74,6 +124,24 @@ public final class TubeLook {
     /** A color, as ARGB, its alpha scaled by a strength from 0 to 1: a glow at a brightness, or a halo at its share. */
     public static int faded(int argb, float strength) {
         return Math.round((argb >>> 24) * Math.max(0, Math.min(1, strength))) << 24 | argb & 0xFFFFFF;
+    }
+
+    // How far toward its rim glass facing a way out of the sign lies, eased: none where it faces straight out.
+    private static float edge(float z) {
+        float rim = 1 - Math.max(0, Math.min(1, z));
+        return rim * rim;
+    }
+
+    // How much glass facing a way shines, from 0 to 1: most where it faces halfway between the eye and the light.
+    private static float shine(float x, float y, float z) {
+        float facing = Math.max(0, x * HALF_X + y * HALF_Y + z * HALF_Z);
+        return (float) Math.pow(Math.min(1, facing), SHINE);
+    }
+
+    // Where a value lies between two edges, eased in and out: 0 at the first and before it, 1 at the second and after.
+    private static float smoothstep(float from, float to, float value) {
+        float t = Math.max(0, Math.min(1, (value - from) / (to - from)));
+        return t * t * (3 - 2 * t);
     }
 
     // A color moved a share of the way toward black.
