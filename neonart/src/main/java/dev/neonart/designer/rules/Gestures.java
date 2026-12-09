@@ -12,17 +12,15 @@ import java.util.Optional;
 import javax.annotation.Nullable;
 
 /**
- * What the designer's mouse and keys do to its editor, given in the design's pixels, so every version's screen does
- * the same. Drawing, a click lays a point, snapped (finely with Shift), a right click finishes the tube. Editing, a
- * click on a point selects its tube and starts dragging it, a second click on it soon after switches it between smooth
- * and sharp, and a press elsewhere selects the tube nearest, or none, and a drag from it carries the tube whole. With
- * the shape tool, a drag from a corner,
- * snapped, fills the box it makes with the shape in hand, Shift snapping both corners to every pixel and keeping the
- * shape's proportions. With the text tool, a click sets the line in hand with its top left there, snapped, finely with
- * Shift. Enter finishes a tube,
- * Escape drops one, Delete takes the selected tube away while editing (drawing, the selection is not shown), and undo
- * and redo step through the history. Double clicks are told here, by the time between presses, as not every version's
- * screen tells them.
+ * What the designer's mouse and keys do to its editor, given in the design's pixels, so every version's screen does the
+ * same. Drawing, a click lays a point, snapped (finely with Shift), a right click finishes the tube. Editing, a click
+ * on a point selects its tube and starts dragging it, a second click on it soon after switches it between smooth and
+ * sharp, and a press elsewhere selects the tube nearest, or none, and a drag from it carries the tube whole. With the
+ * shape tool, a drag from a corner, snapped, fills the box it makes with the shape in hand, Shift snapping both corners
+ * to every pixel and keeping the shape's proportions. With the text tool, a click sets the line in hand with its top
+ * left there, snapped, finely with Shift. Enter finishes a tube, Escape drops one, Delete takes the selected tube away
+ * while editing (drawing, the selection is not shown), the arrows move it, and undo and redo step through the history.
+ * Double clicks are told here, by the time between presses, as not every version's screen tells them.
  */
 public final class Gestures {
     /** The longest time between two clicks on a point that make a double click, in milliseconds. */
@@ -47,7 +45,15 @@ public final class Gestures {
         /** Ctrl+Z, Cmd+Z on a Mac. */
         UNDO,
         /** Ctrl+Y or Ctrl+Shift+Z, Cmd on a Mac. */
-        REDO
+        REDO,
+        /** The left arrow: editing, moves the selected tube a snap left, a pixel with Shift. */
+        LEFT,
+        /** The right arrow, as the left. */
+        RIGHT,
+        /** The up arrow, as the left. */
+        UP,
+        /** The down arrow, as the left. */
+        DOWN
     }
 
     /**
@@ -61,6 +67,10 @@ public final class Gestures {
             case "enter" -> Key.FINISH;
             case "escape" -> Key.ESCAPE;
             case "delete", "backspace" -> Key.DELETE;
+            case "left" -> Key.LEFT;
+            case "right" -> Key.RIGHT;
+            case "up" -> Key.UP;
+            case "down" -> Key.DOWN;
             default -> null;
         };
         if (named != null || !shortcut) {
@@ -251,19 +261,41 @@ public final class Gestures {
 
     /**
      * A key pressed; whether the designer took it, Escape not where no tube is being drawn and nothing dragged, so the
-     * screen closes. Escape takes a drag under way back to where it began, and a shape's press places nothing.
+     * screen closes, and an arrow not unless a tube is selected in Edit, so it moves the focus as the game's arrows do.
+     * Escape takes a drag under way back to where it began, and a shape's press places nothing.
      */
     public boolean key(Key key) {
+        return key(key, false);
+    }
+
+    /**
+     * A key pressed, Shift held or not, as {@link #key(Key)} tells: an arrow moves the selected tube a snap that way,
+     * or with Shift a pixel, as a carry of its own, so each is undone alone, and not into a tube or off the grid.
+     */
+    public boolean key(Key key, boolean fine) {
         Editor was = editor;
         boolean wasDragging = isDragging();
+        boolean nudging = was.tool() == Tool.EDIT && was.selected() != Editor.NONE;
         editor = switch (key) {
             case FINISH -> editor.finished();
             case ESCAPE -> wasDragging ? dragFrom : editor.dropped();
             case DELETE -> editor.tool() == Tool.EDIT ? editor.deleted() : editor;
             case UNDO -> editor.undone();
             case REDO -> editor.redone();
+            case LEFT, RIGHT, UP, DOWN -> nudging ? nudged(key, fine ? 1 : Editor.SNAP) : editor;
         };
         ended();
-        return key != Key.ESCAPE || was.isDrawing() || wasDragging;
+        return switch (key) {
+            case ESCAPE -> was.isDrawing() || wasDragging;
+            case LEFT, RIGHT, UP, DOWN -> nudging;
+            default -> true;
+        };
+    }
+
+    // The selected tube carried a step the way an arrow points, up as the design's pixels count.
+    private Editor nudged(Key arrow, int step) {
+        int across = arrow == Key.RIGHT ? step : arrow == Key.LEFT ? -step : 0;
+        int up = arrow == Key.UP ? step : arrow == Key.DOWN ? -step : 0;
+        return editor.carried(editor.selected(), across, up, editor);
     }
 }

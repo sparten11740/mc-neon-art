@@ -1612,7 +1612,7 @@ public final class DesignerScreen extends Screen {
             return false;
         }
         Optional<Key> gesture = Gestures.keyOf(named(key), typed, shortcut, shift);
-        return gesture.isPresent() && keyGesture(gesture.get());
+        return gesture.isPresent() && keyGesture(gesture.get(), shift);
     }
 
     // Whether a shown, active button has the keyboard's focus while the keyboard was used last, as after Tab: Enter
@@ -1630,10 +1630,15 @@ public final class DesignerScreen extends Screen {
     // A key's gesture, by a key or a button: whether the designer took it. Undo and Redo move the design off the one
     // last saved or opened, so a Save under its name asks again.
     private boolean keyGesture(Key gesture) {
+        return keyGesture(gesture, false);
+    }
+
+    // As above, with Shift held or not, which makes an arrow's step a pixel.
+    private boolean keyGesture(Key gesture, boolean shift) {
         if (gesture == Key.UNDO || gesture == Key.REDO) {
             library.disowned();
         }
-        return gestures.key(gesture);
+        return gestures.key(gesture, shift);
     }
 
     // A key let go: Enter, once let go, saves again from the name field.
@@ -1668,6 +1673,10 @@ public final class DesignerScreen extends Screen {
             case InputConstants.KEY_BACKSPACE -> "backspace";
             case InputConstants.KEY_Z -> "z";
             case InputConstants.KEY_Y -> "y";
+            case InputConstants.KEY_LEFT -> "left";
+            case InputConstants.KEY_RIGHT -> "right";
+            case InputConstants.KEY_UP -> "up";
+            case InputConstants.KEY_DOWN -> "down";
             default -> "";
         };
     }

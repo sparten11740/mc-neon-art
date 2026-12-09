@@ -225,6 +225,31 @@ class GesturesTest {
         assertEquals(16, gestures.editor().undone().design().tubes().get(0).points().get(0).y(), "undone at once");
     }
 
+    /**
+     * The arrows move the tube selected in Edit a snap, or a pixel with Shift, up as the design counts, each undone
+     * alone, and stop at the grid's edge; with none selected they are not taken, so they move the focus.
+     */
+    @Test
+    void theArrowsNudgeTheSelectedTube() {
+        assertEquals(Optional.of(Key.LEFT), Gestures.keyOf("left", null, false, false));
+        assertEquals(Optional.of(Key.DOWN), Gestures.keyOf("down", null, false, true));
+        Gestures gestures = new Gestures(Editor.of(Design.blank(2, 2).withTubes(List.of(
+            Tube.open(0xFF2D95, List.of(Point.sharp(4, 16), Point.sharp(28, 16)))))).using(Tool.EDIT));
+        assertFalse(gestures.key(Key.UP), "nothing selected: the arrow moves the focus");
+        gestures.press(16, 16, Button.LEFT, false, REACH, 0);
+        gestures.release();
+        assertTrue(gestures.key(Key.UP));
+        assertEquals(List.of(Point.sharp(4, 20), Point.sharp(28, 20)), points(gestures), "a snap up");
+        assertTrue(gestures.key(Key.RIGHT, true));
+        assertEquals(List.of(Point.sharp(5, 20), Point.sharp(29, 20)), points(gestures), "a pixel right");
+        gestures.key(Key.UNDO);
+        assertEquals(List.of(Point.sharp(4, 20), Point.sharp(28, 20)), points(gestures), "each nudge undone alone");
+        for (int i = 0; i < 3; i++) {
+            gestures.key(Key.RIGHT);
+        }
+        assertEquals(List.of(Point.sharp(8, 20), Point.sharp(32, 20)), points(gestures), "held at the grid's edge");
+    }
+
     @Test
     void aShapesBoxIsDraggedFromASnappedCornerAndUndoneAtOnce() {
         Gestures gestures = new Gestures(Editor.of(Design.blank(2, 1)).holding(Shape.RECTANGLE));
