@@ -381,13 +381,13 @@ public final class DesignerScreen extends Screen {
         addRenderableWidget(button(label("open"), this::toggleLibrary, at.library()).icon(Icon.LIBRARY, chromeIcons)
             .onWhile(library::isOpen));
         addRenderableWidget(railButton(label(Tool.DRAW.name()), () -> take(Tool.DRAW), at.tools().get(0), Icon.DRAW)
-            .chosenWhile(() -> gestures.editor().tool() == Tool.DRAW));
+            .chosenWhile(() -> !shapesOpen && gestures.editor().tool() == Tool.DRAW));
         addRenderableWidget(railButton(label(Tool.EDIT.name()), () -> take(Tool.EDIT), at.tools().get(1), Icon.EDIT)
-            .chosenWhile(() -> gestures.editor().tool() == Tool.EDIT));
+            .chosenWhile(() -> !shapesOpen && gestures.editor().tool() == Tool.EDIT));
         addRenderableWidget(railButton(label("shapes"), this::toggleShapes, at.tools().get(2), Icon.SHAPES)
             .chosenWhile(() -> shapesOpen || gestures.editor().tool() == Tool.SHAPE));
         addRenderableWidget(railButton(label("text"), this::takeText, at.tools().get(3), Icon.TEXT)
-            .chosenWhile(() -> gestures.editor().tool() == Tool.TEXT));
+            .chosenWhile(() -> !shapesOpen && gestures.editor().tool() == Tool.TEXT));
         addRenderableWidget(railButton(label("clear"), () -> edit(gestures.editor().cleared()), at.clear(),
             Icon.CLEAR));
         hex = addRenderableWidget(field(at.hex(), label("hex")));
