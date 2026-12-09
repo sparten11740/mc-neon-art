@@ -102,9 +102,9 @@ class SignCellsTest {
     }
 
     @Test
-    void aBlankDesignLightsNothingAndTheFramedStarLightsEveryCell() {
+    void aBlankDesignLightsNothingAndTheShopFrameLightsEveryCell() {
         assertTrue(SignCells.lit(Design.blank(2, 2)).isEmpty());
-        assertEquals(Set.copyOf(SignCells.cells(3, 2)), SignCells.lit(Templates.FRAMED_STAR));
-        assertEquals(Set.of(new Cell(0, 0)), SignCells.lit(Templates.HEART));
+        assertEquals(Set.copyOf(SignCells.cells(4, 2)), SignCells.lit(Templates.SHOP_FRAME));
+        assertEquals(Set.copyOf(SignCells.cells(2, 2)), SignCells.lit(Templates.HEART));
     }
 }

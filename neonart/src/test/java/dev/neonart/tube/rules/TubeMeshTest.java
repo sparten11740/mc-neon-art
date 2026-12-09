@@ -11,6 +11,8 @@ import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.shapes.rules.Shape;
+import dev.neonart.shapes.rules.Shapes;
 import dev.neonart.sign.rules.SignCells;
 import dev.neonart.templates.rules.Templates;
 import dev.neonart.tube.rules.TubeMesh.Layer;
@@ -278,7 +280,7 @@ class TubeMeshTest {
      */
     @Test
     void aSharpTipsGlowDoesNotSpike() {
-        Tube star = Templates.FRAMED_STAR.tubes().get(1);
+        Tube star = Shapes.filled(Shape.STAR, Shapes.centered(Shape.STAR, 48, 28), 0xFFE81A, Thickness.REGULAR).get(0);
         Quads glow = TubeMesh.of(Design.blank(3, 2).withTube(star)).layer(Layer.GLOW);
         float reach = (star.thickness().pixels() / 2 + TubeLook.GLOW) * 1.25F + 1e-3F;
         for (int quad = 0; quad < glow.count(); quad++) {

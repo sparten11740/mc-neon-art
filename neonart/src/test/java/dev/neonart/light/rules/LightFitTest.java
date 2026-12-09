@@ -173,7 +173,7 @@ class LightFitTest {
         double quarter = Effects.WRITING / 4.0;
         assertTrue(down.brightness(quarter, 0) > 0.4 && across.brightness(quarter, 0) == 0, "written down to here");
         assertEquals(1, across.brightness(Effects.WRITING, 0), 1e-6, "held lit once written");
-        assertEquals(Stretch.STEADY.effect(), LightFit.fit(Templates.ALL.get(0)).get(0).stretch().effect());
+        assertEquals(Stretch.STEADY.effect(), LightFit.fit(Templates.SHOP_FRAME).get(0).stretch().effect());
         Design two = Design.blank(2, 1).withTubes(List.of(
             Tube.open(PINK, List.of(Point.sharp(4, 6), Point.sharp(28, 6))).withEffect(Effect.FLICKER),
             Tube.open(PINK, List.of(Point.sharp(4, 9), Point.sharp(28, 9))).withEffect(Effect.FLICKER)));
