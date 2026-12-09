@@ -1197,16 +1197,17 @@ public final class DesignerScreen extends Screen {
         return hovered ? Chrome.ring(x, y, x + cell, y + cell, Chrome.MUTED, false) : List.of();
     }
 
-    // The blocks' edges, and every snapping line, over the picture.
+    // The blocks' edges, and every snapping line, over the picture: each a unit wide on the grid, the right and foot
+    // edges' a unit in, as the left and top edges' are, so the bezel frames them alike on every side.
     private void drawLines(GuiGraphics graphics, Grid grid) {
         int bottom = grid.top() + grid.height();
         int right = grid.left() + grid.width();
         for (int x = 0; x <= grid.pixelsAcross(); x += Editor.SNAP) {
-            int at = grid.screenX(x);
+            int at = Math.min(grid.screenX(x), right - 1);
             graphics.fill(at, grid.top(), at + 1, bottom, line(x));
         }
         for (int y = 0; y <= grid.pixelsUp(); y += Editor.SNAP) {
-            int at = grid.screenY(y);
+            int at = Math.min(grid.screenY(y), bottom - 1);
             graphics.fill(grid.left(), at, right, at + 1, line(y));
         }
     }
