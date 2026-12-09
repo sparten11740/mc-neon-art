@@ -1368,44 +1368,55 @@ public final class DesignerScreen extends Screen {
             && widget.getY() + widget.getHeight() > box[1];
     }
 
-    // The size picker over the grid, a popup: each cell a size, those up to the one under the mouse lit in the pool
-    // on ink, one light rim round them all, the rest a raised face lit along its top, those too large sunk in the
-    // ground.
+    // The size picker over the grid, a popup: the design's current size lit, its cells in the pool on ink and one
+    // light rim round them; the size under the mouse, which a click would pick, in the hovered button's tones with a
+    // muted outline, as a hovered card, a mark of what a click does taking no light; the current size over it where
+    // both cover a cell; the rest a raised face lit along its top, those too large sunk in the ground. Under the cells,
+    // the size under the mouse, or else the current one.
     private void drawPicker(GuiGraphics graphics, int mouseX, int mouseY) {
-        SizePicker.Size hovered = picker.sizeAt(mouseX, mouseY).orElse(null);
+        Optional<SizePicker.Size> hovered = picker.sizeAt(mouseX, mouseY);
+        Design design = gestures.editor().design();
+        SizePicker.Size current = new SizePicker.Size(design.width(), design.height());
         int[] frame = pickerFrame();
         Paint.fill(graphics, Chrome.popup(frame[0], frame[1], frame[2], frame[3]));
-        if (hovered != null) {
-            int right = picker.left() + hovered.width() * PICKER_CELL;
-            int bottom = picker.top() + hovered.height() * PICKER_CELL;
-            graphics.fill(picker.left(), picker.top(), right, bottom, Chrome.INK);
-            Paint.fill(graphics, Chrome.ring(picker.left(), picker.top(), right, bottom, Chrome.LIGHT, false));
-        }
+        hovered.ifPresent(size -> Paint.fill(graphics, Chrome.ring(picker.left(), picker.top(), pickerRight(size),
+            pickerBottom(size), Chrome.MUTED, false)));
+        graphics.fill(picker.left(), picker.top(), pickerRight(current), pickerBottom(current), Chrome.INK);
+        Paint.fill(graphics, Chrome.ring(picker.left(), picker.top(), pickerRight(current), pickerBottom(current),
+            Chrome.LIGHT, false));
         for (int row = 0; row < Limits.MAX_HEIGHT; row++) {
             for (int col = 0; col < Limits.MAX_WIDTH; col++) {
-                boolean lit = hovered != null && col < hovered.width() && row < hovered.height();
                 int x = picker.left() + col * PICKER_CELL;
                 int y = picker.top() + row * PICKER_CELL;
-                Paint.fill(graphics, sizeCell(x + 1, y + 1, x + PICKER_CELL - 1, y + PICKER_CELL - 1, lit,
-                    Limits.sizeFits(col + 1, row + 1)));
+                Paint.fill(graphics, sizeCell(x + 1, y + 1, x + PICKER_CELL - 1, y + PICKER_CELL - 1,
+                    SizePicker.look(col, row, current, hovered)));
             }
         }
-        if (hovered != null) {
-            Paint.text(graphics, font, Component.translatable(KEY + "size", hovered.width(), hovered.height())
-                .getString(), picker.left() + 1, picker.top() + picker.height() + 3, Chrome.TEXT);
-        }
+        SizePicker.Size named = hovered.orElse(current);
+        Paint.text(graphics, font, Component.translatable(KEY + "size", named.width(), named.height()).getString(),
+            picker.left() + 1, picker.top() + picker.height() + 3, Chrome.TEXT);
     }
 
-    // A size picker's cell, from its top left up to its bottom right: lit, pickable or too large.
-    private static List<Chrome.Fill> sizeCell(int x0, int y0, int x1, int y1, boolean lit, boolean fits) {
-        if (lit) {
-            return List.of(new Chrome.Fill(x0, y0, x1, y1, Chrome.POOL));
-        }
-        if (!fits) {
-            return List.of(new Chrome.Fill(x0, y0, x1, y1, Chrome.GROUND));
-        }
-        return List.of(new Chrome.Fill(x0, y0, x1, y1, Chrome.RAISED),
-            new Chrome.Fill(x0, y0, x1, y0 + 1, Chrome.RULE));
+    // The right and bottom edges of the size picker's cells up to a size, on the screen.
+    private int pickerRight(SizePicker.Size size) {
+        return picker.left() + size.width() * PICKER_CELL;
+    }
+
+    private int pickerBottom(SizePicker.Size size) {
+        return picker.top() + size.height() * PICKER_CELL;
+    }
+
+    // A size picker's cell, from its top left up to its bottom right, as it looks: the current size's in the pool, the
+    // hovered size's in the hovered button's tones, an open one raised, one too large sunk.
+    private static List<Chrome.Fill> sizeCell(int x0, int y0, int x1, int y1, SizePicker.Look look) {
+        return switch (look) {
+            case CURRENT -> List.of(new Chrome.Fill(x0, y0, x1, y1, Chrome.POOL));
+            case HOVERED -> List.of(new Chrome.Fill(x0, y0, x1, y1, Chrome.HOVER),
+                new Chrome.Fill(x0, y0, x1, y0 + 1, Chrome.RULE_LIT));
+            case OPEN -> List.of(new Chrome.Fill(x0, y0, x1, y1, Chrome.RAISED),
+                new Chrome.Fill(x0, y0, x1, y0 + 1, Chrome.RULE));
+            case TOO_LARGE -> List.of(new Chrome.Fill(x0, y0, x1, y1, Chrome.GROUND));
+        };
     }
 
     // A mouse button let go: the left one ends a drag or places a shape clicked; the others, which start none, leave

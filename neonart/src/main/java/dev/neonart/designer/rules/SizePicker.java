@@ -11,6 +11,29 @@ import java.util.Optional;
 public record SizePicker(int left, int top, int cell) {
     /** A design's size, in blocks. */
     public record Size(int width, int height) {
+        /** Whether the cell so many across and down from the corner, counted from 0, lies within the size. */
+        public boolean covers(int across, int down) {
+            return across < width && down < height;
+        }
+    }
+
+    /**
+     * How a cell shows: within the design's current size, lit; else within the size under the mouse, which a click
+     * would pick, hovered; else open to pick, or too large for a sign. The current size wins where both cover it.
+     */
+    public enum Look {
+        CURRENT, HOVERED, OPEN, TOO_LARGE
+    }
+
+    /** How the cell so many across and down from the corner, counted from 0, shows: as {@link Look} has it. */
+    public static Look look(int across, int down, Size current, Optional<Size> hovered) {
+        if (current.covers(across, down)) {
+            return Look.CURRENT;
+        }
+        if (hovered.filter(size -> size.covers(across, down)).isPresent()) {
+            return Look.HOVERED;
+        }
+        return Limits.sizeFits(across + 1, down + 1) ? Look.OPEN : Look.TOO_LARGE;
     }
 
     /** How wide it is on the screen. */
