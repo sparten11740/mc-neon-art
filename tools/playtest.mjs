@@ -1648,7 +1648,7 @@ function checkShapes(node) {
   "while a point of the heart is dragged only its handle shows, and every handle once Escape takes it back",
   `dragging ${pulling.marked || "none"} over tube ${pulling.hoveredTube}, let go ${letGo.marked || "none"}, the points `
       + `${letGo.shape === handled.shape ? "as before" : "moved"}`);
-  expect((handled.said ?? "").startsWith("Drag its points"),
+  expect((handled.said ?? "").startsWith("Drag it or its points"),
     "with a tube selected, Edit's hint says what can be done to it, not how to select one",
     `the hint says "${handled.said}"`);
   expect(hovering.hoveredTube === 11 && hovering.selected === 0,
