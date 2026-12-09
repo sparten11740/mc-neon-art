@@ -14,12 +14,10 @@ import net.minecraft.ChatFormatting;
 /*import net.minecraft.advancements.triggers.CriteriaTriggers;
 *///?} else
 import net.minecraft.advancements.CriteriaTriggers;
-import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -30,7 +28,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.world.phys.Vec3;
 
 /**
  * The Neon Sign item: blank, or carrying a design as its {@code neonart:design} component, which used on a block hangs
@@ -109,7 +106,7 @@ public abstract class SignItem extends Item {
             return InteractionResult.PASS;
         }
         SignPlacing placing = SignPlacing.at(context.getClickedPos(), context.getClickedFace(), design,
-            mounting(context, clicked));
+            Mounting.clicked(clicked, context.getClickedFace(), context.getClickLocation(), player));
         Optional<Component> refusal = placing.refusal(level, player, stack);
         if (refusal.isPresent()) {
             if (!level.isClientSide() && player != null) {
@@ -130,19 +127,6 @@ public abstract class SignItem extends Item {
                 sound.getPitch());
         }
         return Mc.success(level);
-    }
-
-    /**
-     * How a sign used on a block is held ({@link Mounting}): by where the player looks, from their eyes to the point
-     * clicked ({@link Mounting#look}), or for one of none, as a machine using it, as by one looking straight at the
-     * face; on a post where the block clicked is a fence or a wall.
-     */
-    private static Mounting mounting(UseOnContext context, BlockState clicked) {
-        Direction face = context.getClickedFace();
-        Player player = context.getPlayer();
-        Vec3 look = player != null ? Mounting.look(player.getEyePosition(), context.getClickLocation(),
-            player.getLookAngle()) : new Vec3(-face.getStepX(), -face.getStepY(), -face.getStepZ());
-        return Mounting.of(face, look, clicked.is(BlockTags.FENCES) || clicked.is(BlockTags.WALLS));
     }
 
     /**

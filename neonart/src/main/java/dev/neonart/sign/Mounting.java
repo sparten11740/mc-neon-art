@@ -1,7 +1,11 @@
 package dev.neonart.sign;
 
 import dev.neonart.sign.rules.Mount;
+import javax.annotation.Nullable;
 import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -32,6 +36,17 @@ public record Mounting(Mount mount, Direction facing) {
         boolean lookingAlong = look.x * along.getStepX() + look.z * along.getStepZ() > 0;
         Direction facing = lookingAlong ? along.getOpposite() : along;
         return new Mounting(SignSpace.right(facing) == face ? Mount.BRACKET_LEFT : Mount.BRACKET_RIGHT, facing);
+    }
+
+    /**
+     * How a sign used on a block is held, by where the player looks, from their eyes to the point clicked ({@link
+     * #look}), or for one of none, as a machine using it, as by one looking straight at the face; on a post where the
+     * block clicked is a fence or a wall. Placing a sign and showing where it would go both ask it.
+     */
+    public static Mounting clicked(BlockState clicked, Direction face, Vec3 point, @Nullable Player player) {
+        Vec3 look = player != null ? look(player.getEyePosition(), point, player.getLookAngle())
+            : new Vec3(-face.getStepX(), -face.getStepY(), -face.getStepZ());
+        return of(face, look, clicked.is(BlockTags.FENCES) || clicked.is(BlockTags.WALLS));
     }
 
     /**
