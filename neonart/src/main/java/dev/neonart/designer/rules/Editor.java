@@ -573,14 +573,20 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     /**
      * The editor holding another design of its history, the tube selected kept: by its place where the design has as
      * many tubes, as a tube moved or recolored; otherwise, as a tube put back or taken away shifts those after it, the
-     * same tube found again, or none.
+     * same tube found again, or none. Editing, the tube kept selected gives its look again, as selecting it does, so a
+     * recolor undone shows the color the tube is back in.
      */
     private Editor afterHistory(History moved) {
         List<Tube> tubes = moved.now().tubes();
         boolean same = tubes.size() == design().tubes().size();
         int kept = selected == NONE || same ? selected : tubes.indexOf(selectedTube());
-        return new Editor(moved, tool, shape, line, List.of(), kept, same ? also : List.of(), color, thickness,
-            effect);
+        List<Integer> others = same ? also : List.of();
+        if (tool != Tool.EDIT || kept == NONE) {
+            return new Editor(moved, tool, shape, line, List.of(), kept, others, color, thickness, effect);
+        }
+        Tube look = tubes.get(kept);
+        return new Editor(moved, tool, shape, line, List.of(), kept, others, look.color(), look.thickness(),
+            look.effect());
     }
 
     private Tube selectedTube() {

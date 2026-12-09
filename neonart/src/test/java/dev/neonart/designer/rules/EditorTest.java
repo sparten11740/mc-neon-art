@@ -210,8 +210,10 @@ class EditorTest {
         Tube selected = last.design().tubes().get(1);
         Editor undone = last.undone();
         assertEquals(selected, undone.design().tubes().get(undone.selected()), "the third tube, now at 2");
-        Editor recolored = three.selecting(1).colored(RED).undone();
+        Editor recolored = three.using(Tool.EDIT).selecting(1).colored(RED).undone();
         assertEquals(1, recolored.selected());
+        assertEquals(Palette.FIRST, recolored.color(), "editing, the look of the tube as it is back again");
+        assertEquals(RED, recolored.redone().color(), "and as it is redone");
     }
 
     /**
@@ -230,6 +232,7 @@ class EditorTest {
         assertEquals(Palette.FIRST, held.holding(Shape.CIRCLE).color(), "and placing a shape");
         assertEquals(Palette.FIRST, older.colored(0xFF2D95).color(), "nor taken with none selected");
         assertEquals(RED, held.colored(RED).design().tubes().get(0).color(), "a swatch picked recolors it");
+        assertEquals(0xFF2D95, held.colored(RED).undone().color(), "and undone, it is held in its own again");
     }
 
     /** A design opened whole, as from the library, takes the place of the one in the designer, undone as one change. */
