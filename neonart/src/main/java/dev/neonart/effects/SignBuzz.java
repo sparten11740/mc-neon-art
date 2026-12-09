@@ -68,7 +68,7 @@ public final class SignBuzz {
 
     // Plays a sound from a sign's middle where the client's own player is near enough to hear it; whether it did.
     private static boolean heard(SignBlockEntity sign, Level level, Design design, SoundEvent sound, float volume) {
-        Vec3 middle = SignSpace.inWorld(sign.getBlockPos(), sign.getBlockState().getValue(SignBlock.FACING),
+        Vec3 middle = SignSpace.inWorld(sign.getBlockPos(), SignBlock.lieOf(sign.getBlockState()),
             design.width() / 2.0, design.height() / 2.0, 0.1);
         Entity player = listener.get();
         if (player == null || player.level() != level || player.distanceToSqr(middle) >= HEARD * HEARD) {

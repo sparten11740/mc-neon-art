@@ -35,6 +35,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.material.FluidState;
@@ -46,10 +47,10 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * A cell of a neon sign: one block of its grid, the same on every Minecraft version. Its state holds the way the sign
- * faces, out from the wall it hangs on, its place in the sign ({@link #COL} across, {@link #ROW} up, from the lower
- * left as seen from the front), whether the sign goes on to its right and above it, whether tubes run through it, which
- * lights it while the sign is switched on, whether it is, and whether it holds water. The cell at 0, 0, the anchor,
- * holds the sign's {@link SignBlockEntity}, its design; every other cell finds it by its place.
+ * faces and the plane it lies in ({@link Lie}), its place in the sign ({@link #COL} across, {@link #ROW} up, from the
+ * lower left as seen from the front), whether the sign goes on to its right and above it, whether tubes run through it,
+ * which lights it while the sign is switched on, whether it is, and whether it holds water. The cell at 0, 0, the
+ * anchor, holds the sign's {@link SignBlockEntity}, its design; every other cell finds it by its place.
  *
  * <p>A redstone signal at any cell counts for the whole sign, as its design answers it ({@link Switching}): told a
  * block beside it changed, a cell has its sign worked out afresh ({@link #repower}), at once, so the sign follows the
@@ -62,13 +63,14 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * post or base, its other cells held by their neighbors. A cell knows its neighbors from its own state, never from the
  * anchor, and asks the anchor only how the sign is held, keeping where the anchor is not there or not loaded to say, so
  * a sign built in any order (a structure places its anchor last, and loads its design after) or straddling an unloaded
- * chunk stands. Only the anchor
- * drops anything, by its loot table, the item carrying its design. Each version's {@code NeonSignBlock} adds the
- * overrides whose signatures are that version's own, handing the work here.
+ * chunk stands. Only the anchor drops anything, by its loot table, the item carrying its design. Each version's {@code
+ * NeonSignBlock} adds the overrides whose signatures are that version's own, handing the work here.
  */
 public abstract class SignBlock extends Block implements EntityBlock, SimpleWaterloggedBlock {
-    /** The way the sign faces, out from its wall. */
+    /** The way the sign faces, toward the player who placed it. */
     public static final Property<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+    /** The plane the sign lies in: upright, or flat on a floor or under a ceiling. */
+    public static final EnumProperty<Plane> PLANE = EnumProperty.create("plane", Plane.class);
     /** The cell's place across the sign, from its left as seen from the front. */
     public static final IntegerProperty COL = IntegerProperty.create("col", 0, 7);
     /** The cell's place up the sign, from its bottom. */
@@ -100,19 +102,19 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
 
     protected SignBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(COL, 0).setValue(ROW, 0)
-            .setValue(RIGHT, false).setValue(UP, false).setValue(LIT, false).setValue(ON, true)
-            .setValue(WATERLOGGED, false));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PLANE, Plane.UPRIGHT)
+            .setValue(COL, 0).setValue(ROW, 0).setValue(RIGHT, false).setValue(UP, false).setValue(LIT, false)
+            .setValue(ON, true).setValue(WATERLOGGED, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, COL, ROW, RIGHT, UP, LIT, ON, WATERLOGGED);
+        builder.add(FACING, PLANE, COL, ROW, RIGHT, UP, LIT, ON, WATERLOGGED);
     }
 
-    /** To the viewer's right, seen from the front of a sign facing one way ({@link SignSpace#right}). */
-    public static Direction right(Direction facing) {
-        return SignSpace.right(facing);
+    /** How a cell's sign lies: the way it faces and its plane. */
+    public static Lie lieOf(BlockState state) {
+        return new Lie(state.getValue(FACING), state.getValue(PLANE));
     }
 
     /** A cell's place in its sign. */
@@ -126,13 +128,13 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
     }
 
     /** Where a sign's cell is, from its anchor ({@link SignSpace#cellPos}). */
-    public static BlockPos cellPos(BlockPos anchor, Direction facing, Cell cell) {
-        return SignSpace.cellPos(anchor, facing, cell);
+    public static BlockPos cellPos(BlockPos anchor, Lie lie, Cell cell) {
+        return SignSpace.cellPos(anchor, lie, cell);
     }
 
-    /** Where a cell's anchor is. */
+    /** Where a cell's anchor is ({@link SignSpace#anchorOf}). */
     public static BlockPos anchorOf(BlockState state, BlockPos pos) {
-        return pos.relative(right(state.getValue(FACING)), -state.getValue(COL)).below(state.getValue(ROW));
+        return SignSpace.anchorOf(pos, lieOf(state), cellOf(state));
     }
 
     /** The design a cell's anchor holds, or nothing where its anchor is gone or holds none. */
@@ -174,7 +176,7 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
     @Override
     protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
         Hold hold = holdOf(level, state, pos);
-        return hold == null || holds(level, pos, SignSpace.toward(state.getValue(FACING), hold), hold);
+        return hold == null || holds(level, pos, SignSpace.toward(lieOf(state), hold), hold);
     }
 
     /**
@@ -209,16 +211,16 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
      * change beside it, before or behind it is no matter.
      */
     protected boolean stays(BlockState state, LevelReader level, BlockPos pos, Direction toward, BlockState there) {
-        Direction facing = state.getValue(FACING);
+        Lie lie = lieOf(state);
         Hold hold = holdOf(level, state, pos);
-        if (hold != null && toward == SignSpace.toward(facing, hold)) {
+        if (hold != null && toward == SignSpace.toward(lie, hold)) {
             return holds(level, pos, toward, hold);
         }
-        Side side = sideOf(facing, toward);
+        Side side = sideOf(lie, toward);
         if (side == null || !goesOn(state, side)) {
             return true;
         }
-        return there.getBlock() instanceof SignBlock && there.getValue(FACING) == facing
+        return there.getBlock() instanceof SignBlock && lieOf(there).equals(lie)
             && cellOf(there).equals(cellOf(state).beside(side));
     }
 
@@ -232,29 +234,29 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
         };
     }
 
-    /** A cell of a sign of a size, facing one way, its light, whether it is on and its water as given. */
-    public BlockState cell(Direction facing, Cell cell, int width, int height, boolean lit, boolean on,
-        boolean water) {
-        return defaultBlockState().setValue(FACING, facing).setValue(COL, cell.col()).setValue(ROW, cell.row())
+    /** A cell of a sign of a size, lying one way, its light, whether it is on and its water as given. */
+    public BlockState cell(Lie lie, Cell cell, int width, int height, boolean lit, boolean on, boolean water) {
+        return defaultBlockState().setValue(FACING, lie.facing()).setValue(PLANE, lie.plane())
+            .setValue(COL, cell.col()).setValue(ROW, cell.row())
             .setValue(RIGHT, SignCells.inSign(cell, Side.RIGHT, width, height))
             .setValue(UP, SignCells.inSign(cell, Side.UP, width, height)).setValue(LIT, lit).setValue(ON, on)
             .setValue(WATERLOGGED, water);
     }
 
     /**
-     * Whether a sign of a design hung from an anchor, facing one way, is switched on now: as its design answers a
+     * Whether a sign of a design hung from an anchor, lying one way, is switched on now: as its design answers a
      * redstone signal at any of its cells, the signal not looked for where the design always lights. A cell in a
      * chunk not loaded counts as unpowered, so working it out loads no chunk.
      */
-    public static boolean switchedOn(Level level, BlockPos anchor, Direction facing, Design design) {
+    public static boolean switchedOn(Level level, BlockPos anchor, Lie lie, Design design) {
         Switching switching = design.switching();
-        return switching.on(switching != Switching.ALWAYS_ON && powered(level, anchor, facing, design));
+        return switching.on(switching != Switching.ALWAYS_ON && powered(level, anchor, lie, design));
     }
 
     // Whether a redstone signal reaches any loaded cell of a sign of a design hung from an anchor.
-    private static boolean powered(Level level, BlockPos anchor, Direction facing, Design design) {
+    private static boolean powered(Level level, BlockPos anchor, Lie lie, Design design) {
         for (Cell cell : SignCells.cells(design.width(), design.height())) {
-            BlockPos at = cellPos(anchor, facing, cell);
+            BlockPos at = cellPos(anchor, lie, cell);
             if (level.isLoaded(at) && level.hasNeighborSignal(at)) {
                 return true;
             }
@@ -278,10 +280,10 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
             return;
         }
         Design design = sign.design();
-        Direction facing = there.getValue(FACING);
-        boolean on = switchedOn(level, anchor, facing, design);
+        Lie lie = lieOf(there);
+        boolean on = switchedOn(level, anchor, lie, design);
         for (Cell cell : SignCells.cells(design.width(), design.height())) {
-            BlockPos at = cellPos(anchor, facing, cell);
+            BlockPos at = cellPos(anchor, lie, cell);
             BlockState state = level.isLoaded(at) ? level.getBlockState(at) : null;
             if (state != null && state.getBlock() instanceof SignBlock && cellOf(state).equals(cell)
                 && state.getValue(ON) != on) {
@@ -300,19 +302,19 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
         }
     }
 
-    /** The side of a cell a direction leads to, as seen from the front of a sign facing one way; none for its front. */
+    /** The side of a cell a direction leads to, as seen from the front of a sign lying one way; none for its front. */
     @Nullable
-    private static Side sideOf(Direction facing, Direction toward) {
-        if (toward == Direction.UP) {
+    private static Side sideOf(Lie lie, Direction toward) {
+        if (toward == lie.up()) {
             return Side.UP;
         }
-        if (toward == Direction.DOWN) {
+        if (toward == lie.up().getOpposite()) {
             return Side.DOWN;
         }
-        if (toward == right(facing)) {
+        if (toward == lie.right()) {
             return Side.RIGHT;
         }
-        return toward == right(facing).getOpposite() ? Side.LEFT : null;
+        return toward == lie.right().getOpposite() ? Side.LEFT : null;
     }
 
     /**
@@ -357,10 +359,10 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
      * design answers the redstone signal at its cells.
      */
     public static void redesign(Level level, BlockPos anchor, Design design) {
-        Direction facing = level.getBlockState(anchor).getValue(FACING);
+        Lie lie = lieOf(level.getBlockState(anchor));
         Set<Cell> lit = SignCells.lit(design);
         for (Cell cell : SignCells.cells(design.width(), design.height())) {
-            BlockPos at = cellPos(anchor, facing, cell);
+            BlockPos at = cellPos(anchor, lie, cell);
             BlockState there = level.getBlockState(at);
             boolean litNow = lit.contains(cell);
             if (there.getBlock() instanceof SignBlock && cellOf(there).equals(cell) && there.getValue(LIT) != litNow) {

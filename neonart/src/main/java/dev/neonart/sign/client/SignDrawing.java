@@ -7,12 +7,14 @@ import dev.neonart.effects.rules.Brightness;
 import dev.neonart.light.client.OverLight;
 import dev.neonart.light.client.SignHalos;
 import dev.neonart.mc.Mc;
+import dev.neonart.sign.Lie;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.sign.rules.Mount;
 import dev.neonart.sign.rules.MountParts;
 import dev.neonart.sign.rules.MountParts.Box;
+import dev.neonart.sign.rules.SignCells.Cell;
 import dev.neonart.tube.rules.TubeLook;
 import dev.neonart.tube.rules.TubeMesh;
 import dev.neonart.tube.rules.TubeMesh.Layer;
@@ -103,16 +105,16 @@ public final class SignDrawing {
     }
 
     /**
-     * How a sign is held, as drawing it asks each frame: the way it faces, its mount, its size and whether it has a
-     * board; on its wall, a block big, for one carrying no design.
+     * How a sign is held, as drawing it asks each frame: how it lies, its mount, its size and whether it has a board;
+     * on its wall, a block big, for one carrying no design.
      */
-    public record Held(Direction facing, Mount mount, int width, int height, boolean board) {
+    public record Held(Lie lie, Mount mount, int width, int height, boolean board) {
         /** How a sign's anchor says it is held. */
         public static Held of(SignBlockEntity sign) {
-            Direction facing = sign.getBlockState().getValue(SignBlock.FACING);
+            Lie lie = SignBlock.lieOf(sign.getBlockState());
             Design design = sign.design();
-            return design == null ? new Held(facing, Mount.WALL, 1, 1, false)
-                : new Held(facing, sign.mount(), design.width(), design.height(), design.backing() == Backing.BOARD);
+            return design == null ? new Held(lie, Mount.WALL, 1, 1, false)
+                : new Held(lie, sign.mount(), design.width(), design.height(), design.backing() == Backing.BOARD);
         }
 
         /**
@@ -137,11 +139,12 @@ public final class SignDrawing {
         if (design == null || level == null || design.backing() != Backing.BOARD) {
             return CellLights.all(1, 1, LightTexture.FULL_BRIGHT);
         }
-        Direction right = SignBlock.right(sign.getBlockState().getValue(SignBlock.FACING));
+        Lie lie = SignBlock.lieOf(sign.getBlockState());
         int[] packed = new int[design.width() * design.height()];
         for (int row = 0; row < design.height(); row++) {
             for (int col = 0; col < design.width(); col++) {
-                packed[row * design.width() + col] = lightAt(level, sign.getBlockPos().relative(right, col).above(row));
+                packed[row * design.width() + col] = lightAt(level, SignBlock.cellPos(sign.getBlockPos(), lie,
+                    new Cell(col, row)));
             }
         }
         return new CellLights(design.width(), design.height(), packed);
@@ -174,10 +177,17 @@ public final class SignDrawing {
             sign.getBlockPos().asLong());
     }
 
-    /** The pose of a sign's own space, from the pose of its anchor's block, turned as {@link SignSpace} turns it. */
-    public static Matrix4f frame(Matrix4f anchor, Direction facing) {
-        return new Matrix4f(anchor).translate(0.5F, 0, 0.5F).rotateY(SignSpace.turn(facing))
-            .translate(-0.5F, 0, -0.5F);
+    /**
+     * The pose of a sign's own space, from the pose of its anchor's block, turned about the block's middle as {@link
+     * SignSpace} turns it: its x, y and z along the way the sign lies to its right, up and out.
+     */
+    public static Matrix4f frame(Matrix4f anchor, Lie lie) {
+        Direction right = lie.right();
+        Direction up = lie.up();
+        Direction out = lie.out();
+        Matrix4f turned = new Matrix4f(right.getStepX(), right.getStepY(), right.getStepZ(), 0, up.getStepX(),
+            up.getStepY(), up.getStepZ(), 0, out.getStepX(), out.getStepY(), out.getStepZ(), 0, 0, 0, 0, 1);
+        return new Matrix4f(anchor).translate(0.5F, 0.5F, 0.5F).mul(turned).translate(-0.5F, -0.5F, -0.5F);
     }
 
     /**
@@ -189,7 +199,7 @@ public final class SignDrawing {
      * the other way round; the mirrored one's quads are drawn wound the other way ({@link #mirrors}).
      */
     public static List<Matrix4f> frames(Matrix4f anchor, Held held) {
-        Matrix4f own = frame(anchor, held.facing());
+        Matrix4f own = frame(anchor, held.lie());
         if (!held.mount().twoSided()) {
             return List.of(own);
         }
@@ -213,7 +223,7 @@ public final class SignDrawing {
         for (int side = 0; side < frames.size(); side++) {
             drawSolid(to, frames.get(side), mesh, side == 0 ? lights : lights.mirrored(), lit);
         }
-        drawMount(to, frame(anchor, held.facing()), MountParts.of(held.mount(), held.width(), held.height()), lights);
+        drawMount(to, frame(anchor, held.lie()), MountParts.of(held.mount(), held.width(), held.height()), lights);
     }
 
     /**
@@ -418,8 +428,8 @@ public final class SignDrawing {
         if (design == null) {
             return new AABB(anchor);
         }
-        Direction facing = sign.getBlockState().getValue(SignBlock.FACING);
-        BlockPos far = anchor.relative(SignBlock.right(facing), design.width() - 1).above(design.height() - 1);
+        BlockPos far = SignBlock.cellPos(anchor, SignBlock.lieOf(sign.getBlockState()),
+            new Cell(design.width() - 1, design.height() - 1));
         return new AABB(anchor).minmax(new AABB(far));
     }
 }

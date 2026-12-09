@@ -13,6 +13,8 @@ import dev.neonart.design.rules.Tube;
 import dev.neonart.effects.rules.Brightness;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.light.client.OverLight;
+import dev.neonart.sign.Lie;
+import dev.neonart.sign.Plane;
 import dev.neonart.sign.client.SignDrawing.CellLights;
 import dev.neonart.sign.client.SignDrawing.Held;
 import dev.neonart.sign.rules.Mount;
@@ -45,40 +47,54 @@ class SignDrawingTest {
     private static final int FULL_BRIGHT = 0xF000F0;
 
     @Test
-    void aSignsSpaceTurnsToTheWayItFaces() {
-        for (Direction facing : Direction.Plane.HORIZONTAL) {
-            Matrix4f frame = SignDrawing.frame(new Matrix4f(), facing);
-            Direction right = facing.getCounterClockWise();
-            assertAlong(frame, new Vector3f(1, 0, 0), right.getStepX(), 0, right.getStepZ(), facing + "'s right");
-            assertAlong(frame, new Vector3f(0, 1, 0), 0, 1, 0, facing + "'s up");
-            assertAlong(frame, new Vector3f(0, 0, 1), facing.getStepX(), 0, facing.getStepZ(), facing + "'s out");
-            assertEquals(1, frame.determinant(), 1e-5, facing + " mirrors");
+    void aSignsSpaceTurnsToTheWayItLies() {
+        for (Lie lie : lies()) {
+            Matrix4f frame = SignDrawing.frame(new Matrix4f(), lie);
+            Direction right = lie.right();
+            Direction up = lie.up();
+            Direction out = lie.out();
+            assertAlong(frame, new Vector3f(1, 0, 0), right.getStepX(), right.getStepY(), right.getStepZ(),
+                lie + "'s right");
+            assertAlong(frame, new Vector3f(0, 1, 0), up.getStepX(), up.getStepY(), up.getStepZ(), lie + "'s up");
+            assertAlong(frame, new Vector3f(0, 0, 1), out.getStepX(), out.getStepY(), out.getStepZ(), lie + "'s out");
+            assertEquals(1, frame.determinant(), 1e-5, lie + " mirrors");
         }
     }
 
     @Test
     void aSignsCornerStaysInItsAnchorsBlock() {
-        for (Direction facing : Direction.Plane.HORIZONTAL) {
-            Vector3f middle = SignDrawing.frame(new Matrix4f(), facing).transformPosition(new Vector3f(0.5F, 0.5F,
-                0.5F));
-            assertEquals(0.5F, middle.x, 1e-5, facing + " moves the block's middle");
-            assertEquals(0.5F, middle.z, 1e-5, facing + " moves the block's middle");
+        for (Lie lie : lies()) {
+            Vector3f middle = SignDrawing.frame(new Matrix4f(), lie).transformPosition(new Vector3f(0.5F, 0.5F, 0.5F));
+            assertEquals(0.5F, middle.x, 1e-5, lie + " moves the block's middle");
+            assertEquals(0.5F, middle.y, 1e-5, lie + " moves the block's middle");
+            assertEquals(0.5F, middle.z, 1e-5, lie + " moves the block's middle");
         }
+    }
+
+    // Every way a sign lies: each of the four facings on each plane.
+    private static List<Lie> lies() {
+        List<Lie> lies = new ArrayList<>();
+        for (Plane plane : Plane.values()) {
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                lies.add(new Lie(facing, plane));
+            }
+        }
+        return lies;
     }
 
     /** The renderer places a sign's corners where SignSpace says they are in the world, its anchor anywhere. */
     @Test
     void aSignIsDrawnWhereItsSpaceLiesInTheWorld() {
         BlockPos anchor = new BlockPos(-37, 64, 1021);
-        for (Direction facing : Direction.Plane.HORIZONTAL) {
+        for (Lie lie : lies()) {
             Matrix4f frame = SignDrawing.frame(new Matrix4f().translation(anchor.getX(), anchor.getY(),
-                anchor.getZ()), facing);
+                anchor.getZ()), lie);
             for (float[] point : new float[][] {{0, 0, 0}, {3, 2, 0.1F}, {1.25F, 0.5F, 0.09375F}}) {
                 Vector3f drawn = frame.transformPosition(new Vector3f(point[0], point[1], point[2]));
-                Vec3 lit = SignSpace.inWorld(anchor, facing, point[0], point[1], point[2]);
-                assertEquals(lit.x, drawn.x, 1e-3, facing + " x");
-                assertEquals(lit.y, drawn.y, 1e-3, facing + " y");
-                assertEquals(lit.z, drawn.z, 1e-3, facing + " z");
+                Vec3 lit = SignSpace.inWorld(anchor, lie, point[0], point[1], point[2]);
+                assertEquals(lit.x, drawn.x, 1e-3, lie + " x");
+                assertEquals(lit.y, drawn.y, 1e-3, lie + " y");
+                assertEquals(lit.z, drawn.z, 1e-3, lie + " z");
             }
         }
     }
@@ -90,9 +106,10 @@ class SignDrawingTest {
     @Test
     void aFreeSignIsDrawnBackToBackInItsBlocksMiddle() {
         for (Direction facing : Direction.Plane.HORIZONTAL) {
-            Matrix4f own = SignDrawing.frame(new Matrix4f(), facing);
-            assertEquals(List.of(own), SignDrawing.frames(new Matrix4f(), new Held(facing, Mount.WALL, 3, 2, true)));
-            List<Matrix4f> frames = SignDrawing.frames(new Matrix4f(), new Held(facing, Mount.HANGING, 3, 2, true));
+            Lie lie = Lie.upright(facing);
+            Matrix4f own = SignDrawing.frame(new Matrix4f(), lie);
+            assertEquals(List.of(own), SignDrawing.frames(new Matrix4f(), new Held(lie, Mount.WALL, 3, 2, true)));
+            List<Matrix4f> frames = SignDrawing.frames(new Matrix4f(), new Held(lie, Mount.HANGING, 3, 2, true));
             assertEquals(2, frames.size());
             Vector3f front = frames.get(0).transformPosition(new Vector3f(0, 1, 0.1F));
             Vector3f back = frames.get(1).transformPosition(new Vector3f(0, 1, 0.1F));
@@ -110,8 +127,8 @@ class SignDrawingTest {
      */
     @Test
     void aFreeSignWithNoBoardIsItsTubesWholeInTheOpen() {
-        Held held = new Held(Direction.SOUTH, Mount.HANGING, 2, 1, false);
-        Matrix4f own = SignDrawing.frame(new Matrix4f(), Direction.SOUTH);
+        Held held = new Held(Lie.upright(Direction.SOUTH), Mount.HANGING, 2, 1, false);
+        Matrix4f own = SignDrawing.frame(new Matrix4f(), Lie.upright(Direction.SOUTH));
         List<Matrix4f> frames = SignDrawing.frames(new Matrix4f(), held);
         float axis = TubeMesh.AXIS / 16;
         assertWhere(own, frames.get(0).transformPosition(new Vector3f(1, 0.5F, axis + 0.05F)), 1, 0.5F, 0.55F, "front");
@@ -132,8 +149,8 @@ class SignDrawingTest {
         }
         assertTrue(sides[0] > 0 && sides[0] == sides[1], "halves of the cores: " + Arrays.toString(sides));
         assertFalse(held.glows(), "glowing on nothing");
-        assertTrue(new Held(Direction.SOUTH, Mount.HANGING, 2, 1, true).glows(), "on a board");
-        assertTrue(new Held(Direction.SOUTH, Mount.WALL, 2, 1, false).glows(), "on its wall");
+        assertTrue(new Held(Lie.upright(Direction.SOUTH), Mount.HANGING, 2, 1, true).glows(), "on a board");
+        assertTrue(new Held(Lie.upright(Direction.SOUTH), Mount.WALL, 2, 1, false).glows(), "on its wall");
     }
 
     // A quad's four corners drawn, in a sign's own space, its frame given.

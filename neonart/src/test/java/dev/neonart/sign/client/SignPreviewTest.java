@@ -3,6 +3,7 @@ package dev.neonart.sign.client;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.neonart.sign.Lie;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.sign.client.SignPreview.Shown;
 import dev.neonart.sign.rules.Mount;
@@ -33,7 +34,8 @@ class SignPreviewTest {
 
     // The lines a two by two sign on a wall, facing a way, writes from the camera, each end back in the world.
     private static List<End> ends(Direction facing) {
-        Shown shown = new Shown(ANCHOR, facing, Mount.WALL, List.of(), SignOutline.of(2, 2, Mount.WALL, List.of()));
+        Shown shown = new Shown(ANCHOR, Lie.upright(facing), Mount.WALL, List.of(),
+            SignOutline.of(2, 2, Mount.WALL, List.of()));
         List<End> ends = new ArrayList<>();
         SignPreview.LineWriter writer = (from, to, way, argb) -> {
             ends.add(new End(from));
@@ -47,7 +49,7 @@ class SignPreviewTest {
     private static AABB cells(Direction facing) {
         AABB box = null;
         for (SignCells.Cell cell : SignCells.cells(2, 2)) {
-            AABB block = new AABB(SignSpace.cellPos(ANCHOR, facing, cell));
+            AABB block = new AABB(SignSpace.cellPos(ANCHOR, Lie.upright(facing), cell));
             box = box == null ? block : box.minmax(block);
         }
         return box;
@@ -85,7 +87,7 @@ class SignPreviewTest {
 
     @Test
     void eachLineRunsItsWayAtLengthOne() {
-        Shown shown = new Shown(ANCHOR, Direction.EAST, Mount.HANGING, List.of(),
+        Shown shown = new Shown(ANCHOR, Lie.upright(Direction.EAST), Mount.HANGING, List.of(),
             SignOutline.of(2, 1, Mount.HANGING, List.of()));
         long before = SignPreview.framesDrawn();
         List<Float> off = new ArrayList<>();

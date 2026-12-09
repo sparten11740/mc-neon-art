@@ -44,6 +44,22 @@ public enum Mount {
         return this != WALL;
     }
 
+    /**
+     * The cell of a sign of a size that takes the place in front of the face it is placed on: its middle on a wall, the
+     * end of its middle row against a bracket's wall, the middle of its bottom row on a post or base, and of its top
+     * row under chains.
+     */
+    public Cell clicked(int width, int height) {
+        Cell middle = SignCells.clicked(width, height);
+        return switch (this) {
+            case WALL -> middle;
+            case BRACKET_LEFT -> new Cell(0, middle.row());
+            case BRACKET_RIGHT -> new Cell(width - 1, middle.row());
+            case POST, BASE -> new Cell(middle.col(), 0);
+            case HANGING -> new Cell(middle.col(), height - 1);
+        };
+    }
+
     /** Where a cell of a sign of a size is held from, or none where its neighbors hold it. */
     @Nullable
     public Hold hold(Cell cell, int width, int height) {

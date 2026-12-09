@@ -35,7 +35,12 @@ public record Mounting(Mount mount, Direction facing) {
         Direction along = face.getClockWise();
         boolean lookingAlong = look.x * along.getStepX() + look.z * along.getStepZ() > 0;
         Direction facing = lookingAlong ? along.getOpposite() : along;
-        return new Mounting(SignSpace.right(facing) == face ? Mount.BRACKET_LEFT : Mount.BRACKET_RIGHT, facing);
+        return new Mounting(Lie.upright(facing).right() == face ? Mount.BRACKET_LEFT : Mount.BRACKET_RIGHT, facing);
+    }
+
+    /** How the sign lies: upright, facing its way. */
+    public Lie lie() {
+        return Lie.upright(facing);
     }
 
     /**

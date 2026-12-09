@@ -9,6 +9,7 @@ import dev.neonart.light.SignLights.Placed;
 import dev.neonart.light.rules.LightFit.Segment;
 import dev.neonart.light.rules.SignDetail;
 import dev.neonart.light.rules.StandInShares;
+import dev.neonart.sign.Lie;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
 import java.util.ArrayList;
@@ -19,7 +20,6 @@ import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
-import net.minecraft.core.Direction;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
@@ -210,11 +210,11 @@ final class LightTrials implements SignLights.Renderer {
             across.add(new Segment((left + right) / 2F, low, (left + right) / 2F, high, color, 0, 1));
         }
         List<Segment> shared = layout.boxed ? StandInShares.boxed(across) : StandInShares.shared(design, across);
-        Direction facing = sign.getBlockState().getValue(SignBlock.FACING);
-        BoundingBox box = layout.boxed ? SignLights.cellsOf(sign.getBlockPos(), facing, design) : null;
+        Lie lie = SignBlock.lieOf(sign.getBlockState());
+        BoundingBox box = layout.boxed ? SignLights.cellsOf(sign.getBlockPos(), lie, design) : null;
         List<Placed> placed = new ArrayList<>();
         for (Segment light : shared) {
-            placed.add(SignLights.placed(sign.getBlockPos(), facing, light).withKey(placed.size())
+            placed.add(SignLights.placed(sign.getBlockPos(), lie, light).withKey(placed.size())
                 .withIntensity(layout.intensity).withBox(box));
         }
         return placed;

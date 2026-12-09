@@ -53,6 +53,22 @@ class MountTest {
         assertEquals(Map.of(new Cell(0, 0), Hold.BELOW), held(Mount.BASE, 2, 1), "lower left of an even middle");
     }
 
+    /** The cell placed in front of the face clicked is one its mount holds, so the support clicked holds it. */
+    @Test
+    void theCellInFrontOfTheFaceClickedIsHeldByWhatWasClicked() {
+        assertEquals(new Cell(1, 1), Mount.WALL.clicked(4, 3), "a wall's: the middle");
+        assertEquals(new Cell(0, 1), Mount.BRACKET_LEFT.clicked(4, 3));
+        assertEquals(new Cell(3, 1), Mount.BRACKET_RIGHT.clicked(4, 3));
+        assertEquals(new Cell(1, 2), Mount.HANGING.clicked(4, 3), "the top row's");
+        assertEquals(new Cell(1, 0), Mount.POST.clicked(4, 3), "the bottom row's");
+        assertEquals(new Cell(1, 0), Mount.BASE.clicked(4, 3));
+        for (Mount mount : Mount.values()) {
+            if (mount != Mount.HANGING) {
+                assertTrue(mount.hold(mount.clicked(4, 3), 4, 3) != null, mount + " holds the cell clicked");
+            }
+        }
+    }
+
     @Test
     void wallsHoldByAWholeFaceTheBlocksOverAndUnderByTheirMiddle() {
         assertFalse(Hold.BEHIND.middle());

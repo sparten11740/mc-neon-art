@@ -6,6 +6,7 @@ import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
 import dev.neonart.mc.Mc;
 import dev.neonart.net.rules.Edits;
+import dev.neonart.sign.Lie;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignPlacing;
 import dev.neonart.sign.Signs;
@@ -18,7 +19,6 @@ import java.util.Optional;
 import java.util.WeakHashMap;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -267,9 +267,9 @@ public final class DesignPackets {
         if (onWall == null) {
             return new Edits.AtSign(session.opened(), null, false, false, false);
         }
-        Direction facing = state.getValue(SignBlock.FACING);
+        Lie lie = SignBlock.lieOf(state);
         boolean inReach = player.level() == level && SignCells.cells(onWall.width(), onWall.height()).stream()
-            .anyMatch(cell -> Mc.inReach(player, SignBlock.cellPos(anchor, facing, cell)));
+            .anyMatch(cell -> Mc.inReach(player, SignBlock.cellPos(anchor, lie, cell)));
         int bytes = SignPlacing.bytesInChunk(level, anchor) - DesignCodecs.bytes(onWall) + DesignCodecs.bytes(sent);
         return new Edits.AtSign(session.opened(), onWall, inReach, allowed(player, level, anchor, state),
             bytes <= SignPlacing.CHUNK_BUDGET);

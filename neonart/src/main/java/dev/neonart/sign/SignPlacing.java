@@ -34,13 +34,13 @@ public final class SignPlacing {
     /** The most bytes of designs a chunk holds: an eighth of the most a client takes in one packet, compressed. */
     public static final int CHUNK_BUDGET = 256 * 1024;
 
-    private final Direction facing;
+    private final Lie lie;
     private final Mount mount;
     private final Design design;
     private final BlockPos anchor;
 
     private SignPlacing(Mounting mounting, Design design, BlockPos anchor) {
-        this.facing = mounting.facing();
+        this.lie = mounting.lie();
         this.mount = mounting.mount();
         this.design = design;
         this.anchor = anchor;
@@ -49,19 +49,12 @@ public final class SignPlacing {
     /**
      * A design placed on a block's face, held as given, in the block before that face: on a wall, its cell for the
      * block clicked ({@link SignCells#clicked}) there; on a bracket, its column against the wall there, its middle row
-     * level with it; standing, its bottom row's middle cell there, over the post or base; hanging, its top row's.
+     * level with it; standing, its bottom row's middle cell there, over the post or base; hanging, its top row's
+     * ({@link Mount#clicked}).
      */
     public static SignPlacing at(BlockPos clicked, Direction face, Design design, Mounting mounting) {
-        Cell middle = SignCells.clicked(design.width(), design.height());
-        BlockPos inFront = clicked.relative(face);
-        Direction right = SignBlock.right(mounting.facing());
-        BlockPos anchor = switch (mounting.mount()) {
-            case WALL -> inFront.relative(right, -middle.col()).below(middle.row());
-            case BRACKET_LEFT -> inFront.below(middle.row());
-            case BRACKET_RIGHT -> inFront.relative(right, 1 - design.width()).below(middle.row());
-            case POST, BASE -> inFront.relative(right, -middle.col());
-            case HANGING -> inFront.relative(right, -middle.col()).below(design.height() - 1);
-        };
+        Cell inFront = mounting.mount().clicked(design.width(), design.height());
+        BlockPos anchor = SignSpace.anchorOf(clicked.relative(face), mounting.lie(), inFront);
         return new SignPlacing(mounting, design, anchor);
     }
 
@@ -80,9 +73,9 @@ public final class SignPlacing {
         return anchor;
     }
 
-    /** The way the sign faces. */
-    public Direction facing() {
-        return facing;
+    /** How the sign lies: the way it faces and its plane. */
+    public Lie lie() {
+        return lie;
     }
 
     /**
@@ -94,14 +87,14 @@ public final class SignPlacing {
     }
 
     private boolean misfits(Level level, Cell cell) {
-        BlockPos at = SignBlock.cellPos(anchor, facing, cell);
+        BlockPos at = SignBlock.cellPos(anchor, lie, cell);
         return outside(level, at) || fit(level, at, cell).isPresent();
     }
 
     /** Where every cell goes, the anchor first. */
     public List<BlockPos> cells() {
         return SignCells.cells(design.width(), design.height()).stream()
-            .map(cell -> SignBlock.cellPos(anchor, facing, cell)).toList();
+            .map(cell -> SignBlock.cellPos(anchor, lie, cell)).toList();
     }
 
     /**
@@ -126,11 +119,11 @@ public final class SignPlacing {
     }
 
     private Optional<Component> refusal(Level level, @Nullable Player player, ItemStack stack, Cell placed) {
-        BlockPos cell = SignBlock.cellPos(anchor, facing, placed);
+        BlockPos cell = SignBlock.cellPos(anchor, lie, placed);
         if (outside(level, cell)) {
             return refused("outside_world");
         }
-        if (player != null && (!level.mayInteract(player, cell) || !player.mayUseItemAt(cell, facing, stack)
+        if (player != null && (!level.mayInteract(player, cell) || !player.mayUseItemAt(cell, lie.out(), stack)
             || !Claims.mayPlace(level, cell, player))) {
             return refused("not_allowed");
         }
@@ -149,7 +142,7 @@ public final class SignPlacing {
             return refused("no_room");
         }
         Hold hold = mount.hold(placed, design.width(), design.height());
-        if (hold == null || SignBlock.holds(level, cell, SignSpace.toward(facing, hold), hold)) {
+        if (hold == null || SignBlock.holds(level, cell, SignSpace.toward(lie, hold), hold)) {
             return Optional.empty();
         }
         return switch (hold) {
@@ -171,11 +164,11 @@ public final class SignPlacing {
      */
     public void place(Level level) {
         Set<Cell> lit = SignCells.lit(design);
-        boolean on = SignBlock.switchedOn(level, anchor, facing, design);
+        boolean on = SignBlock.switchedOn(level, anchor, lie, design);
         for (Cell cell : SignCells.cells(design.width(), design.height())) {
-            BlockPos at = SignBlock.cellPos(anchor, facing, cell);
+            BlockPos at = SignBlock.cellPos(anchor, lie, cell);
             boolean water = level.getFluidState(at).getType() == Fluids.WATER;
-            level.setBlock(at, Signs.block().cell(facing, cell, design.width(), design.height(), lit.contains(cell), on,
+            level.setBlock(at, Signs.block().cell(lie, cell, design.width(), design.height(), lit.contains(cell), on,
                 water), Block.UPDATE_ALL);
             if (cell.col() == 0 && cell.row() == 0 && level.getBlockEntity(at) instanceof SignBlockEntity sign) {
                 sign.setDesign(design, mount);

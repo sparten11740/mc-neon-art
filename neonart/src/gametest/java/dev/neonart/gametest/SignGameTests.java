@@ -10,6 +10,7 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.mc.Mc;
+import dev.neonart.sign.Lie;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
 import dev.neonart.sign.SignItem;
@@ -325,7 +326,7 @@ final class SignGameTests {
     private static void anOrphanCell(GameTestHelper helper) {
         wall(helper);
         helper.getLevel().setBlock(helper.absolutePos(RIGHT_OF_ANCHOR),
-            Signs.block().cell(Direction.NORTH, new Cell(1, 0), 2, 1, true, true, false),
+            Signs.block().cell(Lie.upright(Direction.NORTH), new Cell(1, 0), 2, 1, true, true, false),
             Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         helper.setBlock(ANCHOR, Blocks.GLASS.defaultBlockState());
         check(!isCell(helper, RIGHT_OF_ANCHOR), "an orphan cell stayed");
@@ -354,7 +355,7 @@ final class SignGameTests {
         check(cells.size() == 4, cells.size() + " cells placed from the structure, not 4");
         BlockPos anchor = cells.stream().filter(pos -> SignBlock.isAnchor(at(helper, pos))).findFirst().orElseThrow();
         List<BlockPos> expected = List.of(new Cell(0, 0), new Cell(1, 0), new Cell(0, 1), new Cell(1, 1)).stream()
-            .map(cell -> SignBlock.cellPos(anchor, Direction.EAST, cell)).toList();
+            .map(cell -> SignBlock.cellPos(anchor, Lie.upright(Direction.EAST), cell)).toList();
         checkHangs(helper, expected, Direction.EAST);
     }
 

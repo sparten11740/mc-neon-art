@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.neonart.client.BlockOutline;
 import dev.neonart.design.rules.Design;
+import dev.neonart.sign.Lie;
 import dev.neonart.sign.Mounting;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignItem;
@@ -20,7 +21,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
@@ -50,10 +50,10 @@ public final class SignPreview {
     }
 
     /**
-     * A preview: where the sign's anchor would go, the way it would face, how it would be held, the cells that would
-     * not fit, and its outline in its own space.
+     * A preview: where the sign's anchor would go, how it would lie and be held, the cells that would not fit, and its
+     * outline in its own space.
      */
-    public record Shown(BlockPos anchor, Direction facing, Mount mount, List<Cell> refusing, List<Line> lines) {
+    public record Shown(BlockPos anchor, Lie lie, Mount mount, List<Cell> refusing, List<Line> lines) {
     }
 
     /**
@@ -80,7 +80,7 @@ public final class SignPreview {
         Mounting mounting = Mounting.clicked(clicked, hit.getDirection(), hit.getLocation(), player);
         SignPlacing placing = SignPlacing.at(hit.getBlockPos(), hit.getDirection(), design, mounting);
         List<Cell> refusing = placing.misfits(level);
-        return Optional.of(new Shown(placing.anchor(), placing.facing(), placing.mount(), refusing,
+        return Optional.of(new Shown(placing.anchor(), placing.lie(), placing.mount(), refusing,
             SignOutline.of(design.width(), design.height(), placing.mount(), refusing)));
     }
 
@@ -131,8 +131,8 @@ public final class SignPreview {
         BlockPos anchor = shown.anchor();
         Matrix4f block = new Matrix4f(atCamera).translate((float) (anchor.getX() - camera.x),
             (float) (anchor.getY() - camera.y), (float) (anchor.getZ() - camera.z));
-        Matrix4f frame = SignDrawing.frame(block, shown.facing());
-        Matrix4f turn = SignDrawing.frame(new Matrix4f(), shown.facing());
+        Matrix4f frame = SignDrawing.frame(block, shown.lie());
+        Matrix4f turn = SignDrawing.frame(new Matrix4f(), shown.lie());
         for (Line line : shown.lines()) {
             Vector3f from = frame.transformPosition(new Vector3f(line.x1(), line.y1(), line.z1()));
             Vector3f to = frame.transformPosition(new Vector3f(line.x2(), line.y2(), line.z2()));

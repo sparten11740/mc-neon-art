@@ -10,6 +10,7 @@ import dev.neonart.net.DesignPackets;
 import dev.neonart.net.DesignPackets.EditHeldSign;
 import dev.neonart.net.DesignPackets.EditPlacedSign;
 import dev.neonart.net.rules.Edits.Outcome;
+import dev.neonart.sign.Lie;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignPlacing;
 import dev.neonart.sign.Signs;
@@ -130,8 +131,8 @@ final class PlacedEditGameTests {
 
     /** Whether a cell of the sign anchored there gives light. */
     private static boolean lit(GameTestHelper helper, BlockPos anchor, int col) {
-        return helper.getLevel().getBlockState(SignBlock.cellPos(anchor, Direction.NORTH, new Cell(col, 0)))
-            .getValue(SignBlock.LIT);
+        BlockPos cell = SignBlock.cellPos(anchor, Lie.upright(Direction.NORTH), new Cell(col, 0));
+        return helper.getLevel().getBlockState(cell).getValue(SignBlock.LIT);
     }
 
     private static void saved(GameTestHelper helper) {
@@ -220,8 +221,8 @@ final class PlacedEditGameTests {
     /** Every cell of the 2×1 sign hung at an anchor taken away. */
     private static void takenDown(GameTestHelper helper, BlockPos anchor) {
         for (int col = 0; col < 2; col++) {
-            helper.getLevel().setBlockAndUpdate(SignBlock.cellPos(anchor, Direction.NORTH, new Cell(col, 0)),
-                Blocks.AIR.defaultBlockState());
+            BlockPos cell = SignBlock.cellPos(anchor, Lie.upright(Direction.NORTH), new Cell(col, 0));
+            helper.getLevel().setBlockAndUpdate(cell, Blocks.AIR.defaultBlockState());
         }
     }
 

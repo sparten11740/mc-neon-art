@@ -271,9 +271,9 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         Optional<SignPreview.Shown> shown = SignPreview.now(Minecraft.getInstance());
         Fields fields = new Fields().put("shown", shown.isPresent()).put("drawn", SignPreview.framesDrawn());
         shown.ifPresent(preview -> fields.put("anchor", preview.anchor().getX() + "," + preview.anchor().getY() + ","
-            + preview.anchor().getZ()).put("facing", preview.facing().getName()).put("mount", preview.mount().id())
-            .put("refusing", preview.refusing().stream().map(cell -> cell.col() + "," + cell.row())
-            .collect(Collectors.joining(" "))));
+            + preview.anchor().getZ()).put("facing", preview.lie().facing().getName())
+            .put("mount", preview.mount().id()).put("refusing", preview.refusing().stream()
+            .map(cell -> cell.col() + "," + cell.row()).collect(Collectors.joining(" "))));
         return Result.ok(fields);
     }
 
