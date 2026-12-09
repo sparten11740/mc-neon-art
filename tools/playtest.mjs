@@ -209,7 +209,7 @@ function keepShot(node, name, file) {
 /** A point of a tube as the design's codec packs it: x, then y and whether the point is sharp above it. */
 const packed = ([x, y, sharp = true]) => x | (y << 8) | ((sharp ? 1 : 0) << 16);
 
-/** A five-pointed star's corners round a middle, as ExampleDesigns draws its star. */
+/** A five-pointed star's corners round a middle, as Templates draws its star. */
 function star(x, y, outer, inner) {
   return Array.from({ length: 10 }, (_, corner) => {
     const angle = Math.PI / 2 + corner * Math.PI / 5;

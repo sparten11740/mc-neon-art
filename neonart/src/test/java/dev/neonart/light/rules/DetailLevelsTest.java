@@ -9,8 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
-import dev.neonart.examples.rules.ExampleDesigns;
 import dev.neonart.light.rules.LightFit.Segment;
+import dev.neonart.templates.rules.Templates;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -30,7 +30,7 @@ class DetailLevelsTest {
      */
     @Test
     void eachLevelMergesThePairsOfTheOneBefore() {
-        List<Design> designs = new ArrayList<>(ExampleDesigns.ALL);
+        List<Design> designs = new ArrayList<>(Templates.ALL);
         designs.add(stripes(12));
         for (Design design : designs) {
             DetailLevels levels = DetailLevels.of(design);
@@ -121,7 +121,7 @@ class DetailLevelsTest {
             Tube.open(BLUE, List.of(Point.sharp(2, 12), Point.sharp(40, 12))),
             Tube.open(GREEN, List.of(Point.sharp(80, 6), Point.sharp(84, 6))),
             Tube.open(WHITE, List.of(Point.sharp(80, 8), Point.sharp(84, 8)))));
-        List<Design> designs = new ArrayList<>(ExampleDesigns.ALL);
+        List<Design> designs = new ArrayList<>(Templates.ALL);
         designs.add(stripes(12));
         designs.add(design);
         for (Design each : designs) {
@@ -158,11 +158,11 @@ class DetailLevelsTest {
 
     /**
      * Every light at every level lies INSIDE the sign's border, as the fit's do: two slashes side by side on a 2 x 1
-     * sign, whose middle reaches past the top and bottom unless held, the stripes, and every example.
+     * sign, whose middle reaches past the top and bottom unless held, the stripes, and every template.
      */
     @Test
     void everyLightAtEveryLevelLiesInsideTheBorder() {
-        List<Design> designs = new ArrayList<>(ExampleDesigns.ALL);
+        List<Design> designs = new ArrayList<>(Templates.ALL);
         designs.add(stripes(12));
         designs.add(Design.blank(2, 1).withTubes(List.of(
             Tube.open(PINK, List.of(Point.sharp(1, 1), Point.sharp(15, 15))),
@@ -281,7 +281,7 @@ class DetailLevelsTest {
 
     // Whether a light merged from two, or the one there is, reaches along its line to each end of them (within a
     // hundredth of a pixel) and is no longer than their farthest ends lie apart: so for merges the border never cuts,
-    // as on the examples and the stripes, whose lights run along the sign or lie inside it.
+    // as on the templates and the stripes, whose lights run along the sign or lie inside it.
     private static boolean covers(Segment merged, Segment first, Segment second) {
         List<float[]> ends = new ArrayList<>();
         for (Segment part : Stream.of(first, second).filter(Objects::nonNull).toList()) {

@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
-import dev.neonart.examples.rules.ExampleDesigns;
+import dev.neonart.templates.rules.Templates;
 import dev.neonart.tube.rules.Crossings.Crossing;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -91,9 +91,9 @@ class CrossingsTest {
     }
 
     @Test
-    void theExampleDesignsHaveNoClashes() {
-        for (ExampleDesigns.Example example : ExampleDesigns.NAMED) {
-            assertEquals(List.of(), Crossings.of(example.design()).clashes(), example.id());
+    void theTemplatesHaveNoClashes() {
+        for (Templates.Template template : Templates.NAMED) {
+            assertEquals(List.of(), Crossings.of(template.design()).clashes(), template.id());
         }
     }
 }

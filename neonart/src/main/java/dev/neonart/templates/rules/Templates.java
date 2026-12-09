@@ -1,4 +1,4 @@
-package dev.neonart.examples.rules;
+package dev.neonart.templates.rules;
 
 import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
@@ -19,8 +19,8 @@ import java.util.List;
  * id, which the library's words name it by. OPEN's letters are set by {@link Lettering} and the glass is the shapes
  * panel's ({@link Shapes}), as the designer would set and place them.
  */
-public final class ExampleDesigns {
-    // The palette's colors the examples are drawn in.
+public final class Templates {
+    // The palette's colors the templates are drawn in.
     private static final int ROSE = 0xFF2D6E;
     private static final int CYAN = 0x1FE6FF;
     private static final int LEMON = 0xFFE81A;
@@ -30,8 +30,8 @@ public final class ExampleDesigns {
     private static final int INSET = 2;
     private static final int CORNER = 3;
 
-    /** An example design and the id its name goes by. */
-    public record Example(String id, Design design) {
+    /** A template and the id its name goes by. */
+    public record Template(String id, Design design) {
     }
 
     /** OPEN in red bold letters in a blue rounded frame, four blocks across and two up. */
@@ -59,14 +59,14 @@ public final class ExampleDesigns {
         Tube.loop(WARM_WHITE, List.of(Point.sharp(2, 2), Point.sharp(46, 2), Point.sharp(46, 30), Point.sharp(2, 30))),
         Tube.loop(LEMON, star(24, 16, 12, 5))));
 
-    /** Every example with its id, in the order the library lists them. */
-    public static final List<Example> NAMED = List.of(new Example("open", OPEN), new Example("heart", HEART),
-        new Example("cocktail_glass", COCKTAIL_GLASS), new Example("arrow", ARROW),
-        new Example("shop_frame", SHOP_FRAME), new Example("framed_star", FRAMED_STAR));
-    /** Every example, in the order the library lists them. */
-    public static final List<Design> ALL = NAMED.stream().map(Example::design).toList();
+    /** Every template with its id, in the order the library lists them. */
+    public static final List<Template> NAMED = List.of(new Template("open", OPEN), new Template("heart", HEART),
+        new Template("cocktail_glass", COCKTAIL_GLASS), new Template("arrow", ARROW),
+        new Template("shop_frame", SHOP_FRAME), new Template("framed_star", FRAMED_STAR));
+    /** Every template, in the order the library lists them. */
+    public static final List<Design> ALL = NAMED.stream().map(Template::design).toList();
 
-    private ExampleDesigns() {
+    private Templates() {
     }
 
     /** A five-pointed star's corners round a middle, its points so far out and the corners between them so far. */

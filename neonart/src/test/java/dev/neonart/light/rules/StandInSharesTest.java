@@ -6,10 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
-import dev.neonart.examples.rules.ExampleDesigns;
 import dev.neonart.light.rules.LightFit.Segment;
 import dev.neonart.sign.rules.SignCells;
 import dev.neonart.sign.rules.SignCells.Cell;
+import dev.neonart.templates.rules.Templates;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -88,7 +88,7 @@ class StandInSharesTest {
 
     @Test
     void noCellsLightsAddUpToMoreThanItsLight() {
-        for (Design design : ExampleDesigns.ALL) {
+        for (Design design : Templates.ALL) {
             List<Segment> lights = LightFit.fit(design);
             for (Cell cell : SignCells.lit(design)) {
                 double sum = lights.stream().filter(light -> StandInShares.crosses(light, cell))

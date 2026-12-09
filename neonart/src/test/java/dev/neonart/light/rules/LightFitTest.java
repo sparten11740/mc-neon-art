@@ -9,9 +9,9 @@ import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.effects.rules.Effects;
-import dev.neonart.examples.rules.ExampleDesigns;
 import dev.neonart.light.rules.LightFit.Segment;
 import dev.neonart.light.rules.LightFit.Stretch;
+import dev.neonart.templates.rules.Templates;
 import dev.neonart.tube.rules.TubePath;
 import java.util.ArrayList;
 import java.util.List;
@@ -173,7 +173,7 @@ class LightFitTest {
         double quarter = Effects.WRITING / 4.0;
         assertTrue(down.brightness(quarter, 0) > 0.4 && across.brightness(quarter, 0) == 0, "written down to here");
         assertEquals(1, across.brightness(Effects.WRITING, 0), 1e-6, "held lit once written");
-        assertEquals(Stretch.STEADY.effect(), LightFit.fit(ExampleDesigns.ALL.get(0)).get(0).stretch().effect());
+        assertEquals(Stretch.STEADY.effect(), LightFit.fit(Templates.ALL.get(0)).get(0).stretch().effect());
         Design two = Design.blank(2, 1).withTubes(List.of(
             Tube.open(PINK, List.of(Point.sharp(4, 6), Point.sharp(28, 6))).withEffect(Effect.FLICKER),
             Tube.open(PINK, List.of(Point.sharp(4, 9), Point.sharp(28, 9))).withEffect(Effect.FLICKER)));
@@ -187,7 +187,7 @@ class LightFitTest {
     /** Each light knows its rank among its own color's of its effect, longest first, whatever the others cast. */
     @Test
     void eachLightIsRankedAmongItsColor() {
-        for (Design design : ExampleDesigns.ALL) {
+        for (Design design : Templates.ALL) {
             List<Segment> lights = LightFit.fit(design);
             assertTrue(!lights.isEmpty() && lights.size() <= LightFit.mostFor(design), design + " casts " + lights);
             for (Segment light : lights) {

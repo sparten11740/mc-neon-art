@@ -8,9 +8,9 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
-import dev.neonart.examples.rules.ExampleDesigns;
 import dev.neonart.sign.rules.SignCells.Cell;
 import dev.neonart.sign.rules.SignCells.Side;
+import dev.neonart.templates.rules.Templates;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -104,7 +104,7 @@ class SignCellsTest {
     @Test
     void aBlankDesignLightsNothingAndTheFramedStarLightsEveryCell() {
         assertTrue(SignCells.lit(Design.blank(2, 2)).isEmpty());
-        assertEquals(Set.copyOf(SignCells.cells(3, 2)), SignCells.lit(ExampleDesigns.FRAMED_STAR));
-        assertEquals(Set.of(new Cell(0, 0)), SignCells.lit(ExampleDesigns.HEART));
+        assertEquals(Set.copyOf(SignCells.cells(3, 2)), SignCells.lit(Templates.FRAMED_STAR));
+        assertEquals(Set.of(new Cell(0, 0)), SignCells.lit(Templates.HEART));
     }
 }

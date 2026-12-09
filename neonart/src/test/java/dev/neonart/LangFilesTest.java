@@ -11,10 +11,10 @@ import dev.neonart.design.rules.Thickness;
 import dev.neonart.designer.rules.Editor.Tool;
 import dev.neonart.designer.rules.Palette;
 import dev.neonart.designer.rules.Palette.Swatch;
-import dev.neonart.examples.rules.ExampleDesigns;
-import dev.neonart.examples.rules.ExampleDesigns.Example;
 import dev.neonart.lettering.rules.Lettering.Fit;
 import dev.neonart.shapes.rules.Shape;
+import dev.neonart.templates.rules.Templates;
+import dev.neonart.templates.rules.Templates.Template;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -64,7 +64,7 @@ class LangFilesTest {
      * the code has it before any helper lowercases it.
      */
     private static final Map<String, Supplier<List<String>>> RANGES = Map.ofEntries(
-        Map.entry("DesignerScreen.java: example.id()", () -> ExampleDesigns.NAMED.stream().map(Example::id).toList()),
+        Map.entry("DesignerScreen.java: template.id()", () -> Templates.NAMED.stream().map(Template::id).toList()),
         Map.entry("DesignerScreen.java: thickness.name()", () -> names(Thickness.values())),
         Map.entry("DesignerScreen.java: effect.name()", () -> names(Effect.values())),
         Map.entry("DesignerScreen.java: gestures.editor().effect().name()", () -> names(Effect.values())),
@@ -82,9 +82,9 @@ class LangFilesTest {
             () -> List.of("size.drops.one", "size.drops.many", "size.dropped.one", "size.dropped.many")),
         // libraryHints: everything said of the library, for the room it takes.
         Map.entry("DesignerScreen.java: said", () -> List.of("saved", "replace", "replaced", "not_saved", "no_name",
-            "no_library", "deleted", "not_deleted", "example_kept", "empty", "hint.example", "hint.saved",
+            "no_library", "deleted", "not_deleted", "template_kept", "empty", "hint.template", "hint.saved",
             "hint.asking", "opened", "wrong_size")),
-        Map.entry("LibraryPanel.java: about", () -> List.of("example", "asking", "saved")),
+        Map.entry("LibraryPanel.java: about", () -> List.of("template", "asking", "saved")),
         Map.entry("BillRow.java: reason(item.item())",
             () -> List.of("copper", "glass", "concrete", "redstone", "dye")),
         Map.entry("DesignPackets.java: key", () -> List.of("edit_refused.gone", "edit_refused.changed",

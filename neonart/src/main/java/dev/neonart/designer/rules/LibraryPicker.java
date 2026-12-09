@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
- * The designer's library panel: every design kept, the examples first, a card each, its picture in a border as the
+ * The designer's library panel: every design kept, the templates first, a card each, its picture in a border as the
  * canvas's over its name of up to {@link #LINES} lines, in as many columns as cards at least {@link #CARD} wide fit
  * across the room, from its left, the cards sharing out the room; scrolled by rows where they are more than the room
  * shows. A picture keeps its design's proportions within a square as large as its card leaves room for, and two rows

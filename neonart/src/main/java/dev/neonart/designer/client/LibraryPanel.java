@@ -22,11 +22,11 @@ import net.minecraft.network.chat.Component;
 /**
  * The designer's library (docs/backlog/12-saved-designs.md): the designs kept in the player's library, shown over the
  * grid as a panel of their pictures ({@link LibraryPicker}, painted by {@link LibraryIcons}), each named under its
- * picture, the examples that come with the mod first. A click opens one in the designer; a right click on a saved one
+ * picture, the templates that come with the mod first. A click opens one in the designer; a right click on a saved one
  * asks, over the hint, and a second on the same one deletes it. Saving keeps the design open under a typed name; under
  * another saved design's name, the first Save asks and a second while the ask shows replaces it, and the design last
  * saved or opened is replaced unasked. The library is read afresh as the panel opens and after each save or delete.
- * Without a library, as before the client has set one, it lists only the examples and saves nothing.
+ * Without a library, as before the client has set one, it lists only the templates and saves nothing.
  */
 final class LibraryPanel {
     /** How long something said of the library shows in the hint, and a Save's ask to replace stays, in milliseconds. */
@@ -39,12 +39,12 @@ final class LibraryPanel {
     private static final int NAME_ROOM = 80;
 
     /** A design the panel lists: its name, the design, and whether it came with the mod, which can't be deleted. */
-    record Entry(String name, Design design, boolean example) {
+    record Entry(String name, Design design, boolean template) {
     }
 
     @Nullable
     private final DesignLibrary library;
-    private final List<Entry> examples;
+    private final List<Entry> templates;
     private final DesignerTexture icons = new DesignerTexture("library");
     private List<Entry> entries = List.of();
     // Whether the pictures uploaded show the entries as listed now.
@@ -64,9 +64,9 @@ final class LibraryPanel {
     @Nullable
     private String own;
 
-    LibraryPanel(@Nullable DesignLibrary library, List<Entry> examples) {
+    LibraryPanel(@Nullable DesignLibrary library, List<Entry> templates) {
         this.library = library;
-        this.examples = List.copyOf(examples);
+        this.templates = List.copyOf(templates);
     }
 
     boolean isOpen() {
@@ -101,7 +101,7 @@ final class LibraryPanel {
 
     /** An entry opened in the designer: a saved one is then the designer's own, which a Save replaces unasked. */
     void opened(Entry entry) {
-        own = entry.example() ? null : entry.name();
+        own = entry.template() ? null : entry.name();
     }
 
     /** The entries, in the panel's order. */
@@ -137,12 +137,12 @@ final class LibraryPanel {
 
     /**
      * A right click on an entry: on a saved design asked about already, deleting it; on another, asking. What to say
-     * of it, if anything: an example can't be deleted.
+     * of it, if anything: a template can't be deleted.
      */
     Optional<Component> rightClicked(Entry entry) {
-        if (entry.example() || library == null) {
+        if (entry.template() || library == null) {
             asking = null;
-            return Optional.of(said("example_kept", entry.name()));
+            return Optional.of(said("template_kept", entry.name()));
         }
         if (!entry.name().equals(asking)) {
             asking = entry.name();
@@ -194,17 +194,17 @@ final class LibraryPanel {
     Optional<Component> hint(LibraryPicker panel, double x, double y) {
         Optional<Entry> hovered = entryAt(panel, x, y);
         if (hovered.isEmpty()) {
-            return entries.size() > examples.size() || !panel.contains(x, y) ? Optional.empty()
+            return entries.size() > templates.size() || !panel.contains(x, y) ? Optional.empty()
                 : Optional.of(Component.translatable(KEY + "empty"));
         }
         Entry entry = hovered.get();
-        String about = entry.example() ? "example" : entry.name().equals(asking) ? "asking" : "saved";
+        String about = entry.template() ? "template" : entry.name().equals(asking) ? "asking" : "saved";
         return Optional.of(said("hint." + about, entry.name()));
     }
 
     /**
      * The panel drawn over the stage's popup: each entry's card, its picture in a border as the canvas's over its name,
-     * content in the text's color, an example's as a saved one's; the one under the mouse ringed muted, the one a right
+     * content in the text's color, a template's as a saved one's; the one under the mouse ringed muted, the one a right
      * click asks about dashed, as what is refused; while it scrolls, its track in the rule's color and its thumb muted,
      * the text's color under the mouse: neither pink, which tells a state.
      */
@@ -259,7 +259,7 @@ final class LibraryPanel {
         int right = Math.max(picture.right() + LibraryPicker.BORDER, middle - widest / 2 + widest + 1) + 2;
         int top = picture.y() - LibraryPicker.BORDER - 2;
         int bottom = panel.nameTop(index) + (Math.max(1, lines.size()) - 1) * LibraryPicker.NAME + font.lineHeight + 2;
-        boolean asked = entry.name().equals(asking) && !entry.example();
+        boolean asked = entry.name().equals(asking) && !entry.template();
         if (asked || hovered) {
             Paint.fill(graphics, asked ? Chrome.dashed(left, top, right, bottom, Chrome.REFUSED)
                 : Chrome.ring(left, top, right, bottom, Chrome.MUTED, false));
@@ -288,9 +288,9 @@ final class LibraryPanel {
         painted = false;
     }
 
-    // The entries read afresh: the examples, then the library's designs; the pictures painted again on the next frame.
+    // The entries read afresh: the templates, then the library's designs; the pictures painted again on the next frame.
     private void read() {
-        List<Entry> read = new ArrayList<>(examples);
+        List<Entry> read = new ArrayList<>(templates);
         if (library != null) {
             library.designs().forEach(saved -> read.add(new Entry(saved.name(), saved.design(), false)));
         }

@@ -32,13 +32,13 @@ import dev.neonart.designer.rules.Raster;
 import dev.neonart.designer.rules.ShapeIcons;
 import dev.neonart.designer.rules.ShapePicker;
 import dev.neonart.designer.rules.SizePicker;
-import dev.neonart.examples.rules.ExampleDesigns;
 import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.lettering.rules.Lettering.Fit;
 import dev.neonart.lettering.rules.TubeFont;
 import dev.neonart.net.DesignPackets.EditHeldSign;
 import dev.neonart.net.DesignPackets.EditPlacedSign;
 import dev.neonart.shapes.rules.Shape;
+import dev.neonart.templates.rules.Templates;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -143,9 +143,9 @@ public final class DesignerScreen extends Screen {
     // The bill, in survival, where the title is drawn otherwise.
     private final BillRow bill;
     // The library panel, over the grid while it is open.
-    private final LibraryPanel library = new LibraryPanel(kept, ExampleDesigns.NAMED.stream()
-        .map(example -> new LibraryPanel.Entry(label("example." + example.id()).getString(), example.design(), true))
-        .toList());
+    private final LibraryPanel library = new LibraryPanel(kept, Templates.NAMED.stream()
+        .map(template -> new LibraryPanel.Entry(label("template." + template.id()).getString(), template.design(),
+            true)).toList());
     // The name to save the design under, typed.
     private NeonField nameBox;
     // What was last said of the library, and until when it shows in the hint; null while nothing is.
@@ -257,7 +257,7 @@ public final class DesignerScreen extends Screen {
      * top left and cell (x,y,cell) while it is open, the hint's words as last drawn, the widgets hidden, as the size
      * picker hides those it lies over, by their labels, the line typed for the text tool and its letters' height, where
      * a click would set it and whether it fits there (x,y,fit) while the mouse is over the grid with the tool, the next
-     * tube's effect, each tube's effect in order, the library panel's designs by name (an example's marked *) and its
+     * tube's effect, each tube's effect in order, the library panel's designs by name (a template's marked *) and its
      * top left, a card's width, rows scrolled and shown, cards to a row and the steps from card to card across and
      * down (x,y,card,scroll,rows,across,stepX,stepY) while it is open, the bill in survival
      * ({@link BillRow#report}) and where its icons lie, the tick of the game's clock the picture was painted at, and
@@ -314,7 +314,7 @@ public final class DesignerScreen extends Screen {
             editor.line().height(),
             showing.letteringSaid, editor.effect().name().toLowerCase(Locale.ROOT), editor.design().tubes().stream()
                 .map(tube -> tube.effect().name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(" ")),
-            showing.library.entries().stream().map(entry -> entry.name() + (entry.example() ? "*" : ""))
+            showing.library.entries().stream().map(entry -> entry.name() + (entry.template() ? "*" : ""))
                 .collect(Collectors.joining("|")),
             showing.libraryShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.card() + ","
                 + panel.scroll() + "," + panel.rowsShown() + "," + panel.across() + "," + (panel.card()
@@ -539,7 +539,7 @@ public final class DesignerScreen extends Screen {
     private static Stream<Component> libraryHints() {
         String name = "W".repeat(DesignLibrary.LONGEST_NAME);
         return Stream.of("saved", "replace", "replaced", "not_saved", "no_name", "no_library", "deleted", "not_deleted",
-            "example_kept", "empty", "hint.example", "hint.saved", "hint.asking", "opened", "wrong_size")
+            "template_kept", "empty", "hint.template", "hint.saved", "hint.asking", "opened", "wrong_size")
             .map(said -> LibraryPanel.said(said, name, 8, 6, 8, 6));
     }
 

@@ -117,7 +117,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
                 + "off_grid or past_limits; nothing unless the mouse is over the grid with the text tool")
             .field("effect", "steady, flicker, blink, pulse, chase or write_on, of the next tube")
             .field("effects", "each tube's effect, in order")
-            .field("library", "the designs the library panel lists, by name, in order, an example's marked *, "
+            .field("library", "the designs the library panel lists, by name, in order, a template's marked *, "
                 + "split by |; read as the panel opens")
             .field("libraryPanel", "the library panel's top left, a card's width, rows scrolled and rows shown, cards "
                 + "to a row, and from one card to the next across and down, x,y,card,scroll,rows,across,stepX,stepY, "

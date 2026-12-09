@@ -10,7 +10,7 @@ import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
-import dev.neonart.examples.rules.ExampleDesigns;
+import dev.neonart.templates.rules.Templates;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -55,18 +55,18 @@ class BillTest {
     }
 
     /**
-     * The examples' tubes measured and their glass, pinned: a curved tube's length comes from the path the renderer
+     * The templates' tubes measured and their glass, pinned: a curved tube's length comes from the path the renderer
      * draws, so retuning that would measure hung signs anew, and an edit would give back more or less glass than they
-     * were paid. Measured to a hundredth of a pixel, as a retune shifting no example past a whole pane still shifts
+     * were paid. Measured to a hundredth of a pixel, as a retune shifting no template past a whole pane still shifts
      * some sign's.
      */
     @Test
-    void theExamplesMeasureAsReleased() {
+    void theTemplatesMeasureAsReleased() {
         Map<String, Integer> panes = new LinkedHashMap<>();
         Map<String, Long> hundredths = new LinkedHashMap<>();
-        for (ExampleDesigns.Example example : ExampleDesigns.NAMED) {
-            panes.put(example.id(), glass(example.design()));
-            hundredths.put(example.id(), Math.round(Bill.pixels(example.design().tubes()) * 100));
+        for (Templates.Template template : Templates.NAMED) {
+            panes.put(template.id(), glass(template.design()));
+            hundredths.put(template.id(), Math.round(Bill.pixels(template.design().tubes()) * 100));
         }
         assertEquals(Map.of("open", 22, "heart", 3, "cocktail_glass", 7, "arrow", 3, "shop_frame", 20,
             "framed_star", 15), panes);
@@ -137,11 +137,11 @@ class BillTest {
         assertEquals(Bill.NONE, new Bill(Map.of(Bill.GLASS, 0)));
     }
 
-    /** Random runs of edits, the examples among them, net the last design's bill less the first's. */
+    /** Random runs of edits, the templates among them, net the last design's bill less the first's. */
     @Test
     void anyRunOfEditsNetsTheLastBillLessTheFirst() {
         Random random = new Random(19);
-        List<Design> pool = new ArrayList<>(ExampleDesigns.ALL);
+        List<Design> pool = new ArrayList<>(Templates.ALL);
         for (int i = 0; i < 20; i++) {
             pool.add(randomDesign(random));
         }
