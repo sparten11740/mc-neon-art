@@ -20,9 +20,11 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
 /**
- * The designer's library (docs/backlog/12-saved-designs.md): the designs kept in the player's library, shown over the
- * grid as a panel of their pictures ({@link LibraryPicker}, painted by {@link LibraryIcons}), each named under its
- * picture, the templates that come with the mod first. A click opens one in the designer; a right click on a saved one
+ * The designer's library (docs/backlog/12-saved-designs.md): the templates that come with the mod and the designs kept
+ * in the player's library, each under a tab of its own, shown over the grid as a panel of their pictures
+ * ({@link LibraryPicker}, painted by {@link LibraryIcons}), each named under its picture. It opens on the tab last
+ * picked while the game runs; before one is picked, on Saved where something is saved, and on Templates where nothing
+ * is. A click opens a copy of one in the designer; a right click on a saved one
  * asks, over the hint, and a second on the same one deletes it. Saving keeps the design open under a typed name; under
  * another saved design's name, the first Save asks and a second while the ask shows replaces it, and the design last
  * saved or opened is replaced unasked. The library is read afresh as the panel opens and after each save or delete.
@@ -42,11 +44,22 @@ final class LibraryPanel {
     record Entry(String name, Design design, boolean template) {
     }
 
+    /** The panel's tabs: the templates that come with the mod, and the designs the player saved. */
+    enum Tab {
+        TEMPLATES,
+        SAVED
+    }
+
+    // The tab last picked while the game runs, which the panel opens on; null until one is picked.
+    @Nullable
+    private static Tab picked;
+
     @Nullable
     private final DesignLibrary library;
     private final List<Entry> templates;
     private final DesignerTexture icons = new DesignerTexture("library");
-    private List<Entry> entries = List.of();
+    private List<Entry> saved = List.of();
+    private Tab tab = Tab.TEMPLATES;
     // Whether the pictures uploaded show the entries as listed now.
     private boolean painted;
     private boolean open;
@@ -73,13 +86,32 @@ final class LibraryPanel {
         return open;
     }
 
-    /** Opened, read afresh, or shut. */
+    /** Opened, read afresh, on the tab last picked, or as its contents choose before one is; or shut. */
     void toggle() {
         open = !open;
         asking = null;
         replacing = null;
         if (open) {
             read();
+            tab = picked != null ? picked : saved.isEmpty() ? Tab.TEMPLATES : Tab.SAVED;
+            scroll = 0;
+        }
+    }
+
+    /** The tab shown. */
+    Tab tab() {
+        return tab;
+    }
+
+    /** A tab picked: shown from its top, and opened on again while the game runs. */
+    void show(Tab picking) {
+        picked = picking;
+        if (tab != picking) {
+            tab = picking;
+            scroll = 0;
+            turning = 0;
+            asking = null;
+            painted = false;
         }
     }
 
@@ -104,14 +136,14 @@ final class LibraryPanel {
         own = entry.template() ? null : entry.name();
     }
 
-    /** The entries, in the panel's order. */
+    /** The entries the tab shown lists, in the panel's order. */
     List<Entry> entries() {
-        return entries;
+        return tab == Tab.TEMPLATES ? templates : saved;
     }
 
     /** The panel while it is open, in a room on the screen as left, top, right and bottom. */
     Optional<LibraryPicker> shown(int[] room) {
-        return open ? Optional.of(LibraryPicker.fit(room[0], room[1], room[2], room[3], PICTURE, entries.size(),
+        return open ? Optional.of(LibraryPicker.fit(room[0], room[1], room[2], room[3], PICTURE, entries().size(),
             scroll)) : Optional.empty();
     }
 
@@ -132,7 +164,7 @@ final class LibraryPanel {
     /** The entry whose picture or name is at a place on the screen; none off them. */
     Optional<Entry> entryAt(LibraryPicker panel, double x, double y) {
         OptionalInt index = panel.entryAt(x, y);
-        return index.isPresent() ? Optional.of(entries.get(index.getAsInt())) : Optional.empty();
+        return index.isPresent() ? Optional.of(entries().get(index.getAsInt())) : Optional.empty();
     }
 
     /**
@@ -190,11 +222,14 @@ final class LibraryPanel {
         }
     }
 
-    /** What the hint says over the panel: of the entry under the mouse, or of an empty library; none elsewhere. */
+    /**
+     * What the hint says over the panel: of the entry under the mouse, or over Saved with nothing saved, of how to
+     * save; none elsewhere.
+     */
     Optional<Component> hint(LibraryPicker panel, double x, double y) {
         Optional<Entry> hovered = entryAt(panel, x, y);
         if (hovered.isEmpty()) {
-            return entries.size() > templates.size() || !panel.contains(x, y) ? Optional.empty()
+            return tab == Tab.TEMPLATES || !saved.isEmpty() || !panel.contains(x, y) ? Optional.empty()
                 : Optional.of(Component.translatable(KEY + "empty"));
         }
         Entry entry = hovered.get();
@@ -209,6 +244,7 @@ final class LibraryPanel {
      * the text's color under the mouse: neither pink, which tells a state.
      */
     void draw(GuiGraphics graphics, Font font, LibraryPicker panel, int mouseX, int mouseY) {
+        List<Entry> entries = entries();
         if (!painted) {
             icons.upload(LibraryIcons.of(entries.stream().map(Entry::design).toList()));
             painted = true;
@@ -237,7 +273,7 @@ final class LibraryPanel {
     // An entry's card: its picture in a border as the canvas's, its name under it on up to two lines, centered; ringed
     // round both with a unit between where it is under the mouse, dashed there where it is asked about.
     private void drawEntry(GuiGraphics graphics, Font font, LibraryPicker panel, int index, boolean hovered) {
-        Entry entry = entries.get(index);
+        Entry entry = entries().get(index);
         Design design = entry.design();
         DesignerLayout.Box picture = panel.picture(index, design.width(), design.height());
         DesignerLayout.Box texels = LibraryIcons.painted(index, design.width(), design.height());
@@ -288,13 +324,13 @@ final class LibraryPanel {
         painted = false;
     }
 
-    // The entries read afresh: the templates, then the library's designs; the pictures painted again on the next frame.
+    // The library's designs read afresh; the pictures painted again on the next frame.
     private void read() {
-        List<Entry> read = new ArrayList<>(templates);
+        List<Entry> read = new ArrayList<>();
         if (library != null) {
-            library.designs().forEach(saved -> read.add(new Entry(saved.name(), saved.design(), false)));
+            library.designs().forEach(design -> read.add(new Entry(design.name(), design.design(), false)));
         }
-        entries = List.copyOf(read);
+        saved = List.copyOf(read);
         painted = false;
     }
 }

@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Test;
  */
 class DesignerLayoutTest {
     // The widths of the labels, and the longest hint, in each language, as the game's font measures them.
-    private static final Widths ENGLISH = new Widths(30, 24, 34, 22, 52);
-    private static final Widths GERMAN = new Widths(30, 32, 51, 50, 64);
+    private static final Widths ENGLISH = new Widths(30, 24, 34, 22, 52, 49);
+    private static final Widths GERMAN = new Widths(30, 32, 51, 50, 64, 60);
     private static final int ENGLISH_HINT = 430;
     private static final int GERMAN_HINT = 560;
     private static final List<int[]> SCREENS = List.of(new int[] {320, 240}, new int[] {427, 240},
@@ -117,14 +117,33 @@ class DesignerLayoutTest {
     }
 
     @Test
-    void theLibrarysNameAndSaveLieAlongTheStagesTopItsShelfUnderThem() {
-        DesignerLayout layout = DesignerLayout.fit(427, 240, ENGLISH, wrapping(ENGLISH_HINT));
-        Box room = layout.room();
-        for (Box box : List.of(layout.name(), layout.save(), layout.shelf())) {
-            assertTrue(box.x() >= room.x() && box.right() <= room.right() && box.y() >= room.y()
-                && box.bottom() <= room.bottom(), box + " on the stage " + room);
+    void theLibrarysTabsLieAlongTheStagesTopItsNameAndSaveUnderThemAndEachShelfUnderThose() {
+        for (int[] screen : SCREENS) {
+            tabbed(screen[0], screen[1], ENGLISH);
+            tabbed(screen[0], screen[1], GERMAN);
         }
-        assertFalse(layout.name().overlaps(layout.save()));
-        assertTrue(layout.shelf().y() >= layout.save().bottom(), "the shelf under them");
+    }
+
+    // The library's tabs, name, Save and shelves on a screen for labels so wide.
+    private static void tabbed(int width, int height, Widths widths) {
+        DesignerLayout layout = DesignerLayout.fit(width, height, widths, wrapping(GERMAN_HINT));
+        String at = width + "x" + height + " " + widths.tab() + " ";
+        Box room = layout.room();
+        for (Box box : List.of(layout.templates(), layout.saved(), layout.templateShelf(), layout.name(), layout.save(),
+            layout.shelf())) {
+            assertTrue(box.x() >= room.x() && box.right() <= room.right() && box.y() >= room.y()
+                && box.bottom() <= room.bottom(), at + box + " on the stage " + room);
+        }
+        assertEquals(layout.templates().y(), layout.saved().y(), at + "the tabs side by side");
+        assertTrue(layout.templates().right() < layout.saved().x(), at + "Templates first");
+        assertTrue(layout.templates().width() >= widths.tab() + 8, at + "each tab's label fits");
+        assertEquals(layout.templates().width(), layout.saved().width(), at + "the tabs alike");
+        assertTrue(layout.templateShelf().y() >= layout.saved().bottom(), at + "the templates under the tabs");
+        assertTrue(layout.save().y() >= layout.saved().bottom(), at + "Save under the tabs");
+        assertFalse(layout.name().overlaps(layout.save()), at + "the name beside Save");
+        assertTrue(layout.name().width() >= 100, at + "room to type a name: " + layout.name());
+        assertTrue(layout.shelf().y() >= layout.save().bottom(), at + "the saved designs under them");
+        assertEquals(room.bottom(), layout.shelf().bottom(), at + "both shelves down to the stage's foot");
+        assertEquals(room.bottom(), layout.templateShelf().bottom(), at);
     }
 }

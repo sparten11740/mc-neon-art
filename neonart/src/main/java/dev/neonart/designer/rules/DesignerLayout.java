@@ -11,12 +11,14 @@ import java.util.function.IntUnaryOperator;
  * the thicknesses, the effect) and the text tool's line and letters; along the bottom the status line, then Done and
  * Cancel; the stage for the canvas between. Each group stands in a tray, with a gap of the panel between trays. The
  * palette's fifteen swatches, {@link #SWATCHES_ACROSS} to a row, are as large as the screen's height leaves room for,
- * down to {@link #SMALLEST_SWATCH}, centered in the inspector. The library panel opens on the stage, its name and Save
- * along its top.
+ * down to {@link #SMALLEST_SWATCH}, centered in the inspector. The library panel opens on the stage: its Templates and
+ * Saved tabs along its top, the templates' shelf under them; and on Saved, the name and Save under the tabs, the saved
+ * designs' shelf under those.
  */
 public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box redo, Box library, List<Box> tools,
     Box clear, int swatch, Box palette, List<Box> strokes, Box effect, Box line, Box smaller,
-    Box larger, Box room, Box name, Box save, Box shelf, Box status, int statusRows, Box done, Box cancel,
+    Box larger, Box room, Box templates, Box saved, Box templateShelf, Box name, Box save, Box shelf, Box status,
+    int statusRows, Box done, Box cancel,
     int titleFrom, int titleTo, List<Box> trays) {
     /** The screen's edge kept clear. */
     public static final int PAD = 6;
@@ -82,10 +84,10 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
 
     /**
      * The widths a layout leaves room for, in the screen's units, in the player's language: the size button's widest
-     * label, Done's and Cancel's, Save's, and the rail's with a tool's icon and its name, which it takes on a screen at
-     * least {@link #NAMED_RAIL} wide, and elsewhere a button's side, the icon alone.
+     * label, Done's and Cancel's, Save's, the rail's with a tool's icon and its name, which it takes on a screen at
+     * least {@link #NAMED_RAIL} wide, and elsewhere a button's side, the icon alone; and the library's wider tab's.
      */
-    public record Widths(int size, int done, int cancel, int save, int rail) {
+    public record Widths(int size, int done, int cancel, int save, int rail, int tab) {
     }
 
     /**
@@ -134,8 +136,13 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         int roomLeft = PAD + rail + TRAY + 2;
         Box room = new Box(roomLeft, middleTop - TRAY, inspectorLeft - TRAY - 2 - roomLeft,
             middleBottom - middleTop + 2 * TRAY);
+        int tabWidth = Math.max(SIZE_BUTTON, widths.tab() + LABEL_ROOM);
+        Box templates = new Box(room.x() + TRAY, room.y() + TRAY, tabWidth, BUTTON);
+        Box saved = new Box(templates.right() + GAP, templates.y(), tabWidth, BUTTON);
+        Box templateShelf = new Box(room.x(), templates.bottom() + SECTION, room.width(),
+            room.bottom() - templates.bottom() - SECTION);
         int saveWidth = Math.max(SIZE_BUTTON, widths.save() + LABEL_ROOM);
-        Box save = new Box(room.right() - TRAY - saveWidth, room.y() + TRAY, saveWidth, BUTTON);
+        Box save = new Box(room.right() - TRAY - saveWidth, templateShelf.y(), saveWidth, BUTTON);
         Box name = new Box(room.x() + TRAY, save.y() + (BUTTON - FIELD) / 2, save.x() - GAP - room.x() - TRAY, FIELD);
         Box shelf = new Box(room.x(), save.bottom() + SECTION, room.width(), room.bottom() - save.bottom() - SECTION);
         Box signs = span(size, redstone);
@@ -144,8 +151,8 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         List<Box> trays = List.of(signs.grown(TRAY), history.grown(TRAY), library.grown(TRAY),
             span(tools.get(0), clear).grown(TRAY), inspector.grown(TRAY), span(done, cancel).grown(TRAY));
         return new DesignerLayout(size, board, redstone, undo, redo, library, List.copyOf(tools), clear, swatch,
-            palette, strokes, effect, line, smaller, larger, room, name, save, shelf, status, rows, done,
-            cancel, signs.right() + TRAY + PAD, history.x() - TRAY - PAD, trays);
+            palette, strokes, effect, line, smaller, larger, room, templates, saved, templateShelf, name, save, shelf,
+            status, rows, done, cancel, signs.right() + TRAY + PAD, history.x() - TRAY - PAD, trays);
     }
 
     /**

@@ -122,6 +122,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("libraryPanel", "the library panel's top left, a card's width, rows scrolled and rows shown, cards "
                 + "to a row, and from one card to the next across and down, x,y,card,scroll,rows,across,stepX,stepY, "
                 + "while it is open")
+            .field("libraryTab", "templates or saved, the library panel's tab shown while it is open")
             .field("bill", "in survival, what Done would take, each item as name=count, /lacking where the player is "
                 + "short, and =+count for what it gives back, split by spaces; nothing in creative")
             .field("billAt", "the bill's first icon's top left, the step to the next and how many "
@@ -247,7 +248,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("crowded", report.crowded()).put("menu", report.menu())
             .put("line", report.line()).put("letters", report.letters()).put("lettering", report.lettering())
             .put("effect", report.effect()).put("effects", report.effects()).put("library", report.library())
-            .put("libraryPanel", report.libraryPanel()).put("bill", report.bill())
+            .put("libraryPanel", report.libraryPanel()).put("libraryTab", report.libraryTab())
+            .put("bill", report.bill())
             .put("billAt", report.billAt()).put("painted", report.painted()).put("shownPoints", report.shownPoints())
             .put("hoveredTube", report.hoveredTube()).put("marked", report.marked()).put("chosen", report.chosen()));
     }

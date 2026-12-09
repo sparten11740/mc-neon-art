@@ -176,6 +176,9 @@ public final class DesignerScreen extends Screen {
     private String effectPrefix = "";
     // The library's Save, shown with the name field while the library panel is open.
     private Button saveButton;
+    // The library's tabs, along the top of its panel while it is open.
+    private Button templatesTab;
+    private Button savedTab;
     // The widgets the size picker hid, to show again once it is off them, and only them.
     private final Set<AbstractWidget> covered = new HashSet<>();
     // The design the picture shows, uploaded; null until the first frame uploads it.
@@ -259,7 +262,7 @@ public final class DesignerScreen extends Screen {
      * a click would set it and whether it fits there (x,y,fit) while the mouse is over the grid with the tool, the next
      * tube's effect, each tube's effect in order, the library panel's designs by name (a template's marked *) and its
      * top left, a card's width, rows scrolled and shown, cards to a row and the steps from card to card across and
-     * down (x,y,card,scroll,rows,across,stepX,stepY) while it is open, the bill in survival
+     * down (x,y,card,scroll,rows,across,stepX,stepY) and its tab while it is open, the bill in survival
      * ({@link BillRow#report}) and where its icons lie, the tick of the game's clock the picture was painted at, and
      * how many points the picture shows, the tube being drawn reaching where a click would lay its next, and the tube
      * a click would select with Edit in hand under the mouse, -1 for none, how the tube selected shows: by the
@@ -272,7 +275,8 @@ public final class DesignerScreen extends Screen {
         String switching, String picker, String hint, String title, String room, boolean sizeFixed, String holding,
         String shapes, String said, String hidden, String crowded, String menu, String line, int letters,
         String lettering,
-        String effect, String effects, String library, String libraryPanel, String bill, String billAt,
+        String effect, String effects, String library, String libraryPanel, String libraryTab, String bill,
+        String billAt,
         long painted, int shownPoints, int hoveredTube, String marked, String chosen) {
     }
 
@@ -319,6 +323,7 @@ public final class DesignerScreen extends Screen {
             showing.libraryShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.card() + ","
                 + panel.scroll() + "," + panel.rowsShown() + "," + panel.across() + "," + (panel.card()
                 + LibraryPicker.GAP) + "," + (panel.cardHeight() + LibraryPicker.GAP)).orElse(""),
+            showing.library.isOpen() ? showing.library.tab().name().toLowerCase(Locale.ROOT) : "",
             BillRow.report(showing.billed()),
             BillRow.at(showing.billed(), showing.billSpan()[0], showing.billSpan()[1], BILL_TOP),
             (long) showing.raster.moment(), showing.shown == null ? 0 : showing.shown.pointCount(),
@@ -432,7 +437,11 @@ public final class DesignerScreen extends Screen {
         lineBox.setResponder(this::typedLine);
         smaller = addRenderableWidget(button(label("letters.smaller"), () -> stepLetters(-1), at.smaller()));
         larger = addRenderableWidget(button(label("letters.larger"), () -> stepLetters(1), at.larger()));
-        // The library's name and Save, along the top of its panel, shown while it is open.
+        // The library's tabs along the top of its panel, and on Saved its name and Save, shown while it is open.
+        templatesTab = addRenderableWidget(tabButton(label("library.tab.templates"),
+            LibraryPanel.Tab.TEMPLATES, at.templates()));
+        savedTab = addRenderableWidget(tabButton(label("library.tab.saved"), LibraryPanel.Tab.SAVED,
+            at.saved()));
         nameBox = addRenderableWidget(field(at.name(), label("name")));
         nameBox.setMaxLength(DesignLibrary.LONGEST_NAME);
         nameBox.hinted(label("name.hint"));
@@ -444,6 +453,11 @@ public final class DesignerScreen extends Screen {
 
     private static NeonButton button(Component label, Runnable pressed, Box box) {
         return new NeonButton(label, pressed, box.x(), box.y(), box.width(), box.height());
+    }
+
+    // A tab of the library: picking it, chosen while the panel shows it.
+    private NeonButton tabButton(Component label, LibraryPanel.Tab tab, Box box) {
+        return button(label, () -> showTab(tab), box).chosenWhile(() -> library.tab() == tab);
     }
 
     // A button of the rail: its icon, and its name beside it where the layout gave the rail room for names.
@@ -462,16 +476,21 @@ public final class DesignerScreen extends Screen {
         int sizeWidth = font.width(Component.translatable(KEY + "size", Limits.MAX_WIDTH, Limits.MAX_HEIGHT));
         int named = Stream.of(label(Tool.DRAW.name()), label(Tool.EDIT.name()), label("shapes"), label("text"),
             label("clear")).mapToInt(font::width).max().orElse(0) + RAIL_ROOM;
+        int tab = Math.max(font.width(label("library.tab.templates")), font.width(label("library.tab.saved")));
         DesignerLayout.Widths widths = new DesignerLayout.Widths(sizeWidth, font.width(label("done")),
-            font.width(label("cancel")), font.width(label("save")), named);
+            font.width(label("cancel")), font.width(label("save")), named, tab);
         List<Component> hints = hints();
         return DesignerLayout.fit(width, height, widths,
             across -> hints.stream().mapToInt(hint -> font.split(hint, across).size()).max().orElse(1));
     }
 
-    // The library's name field and Save shown while its panel is open, and the keyboard taken from them as it shuts.
+    // The library's tabs shown while its panel is open, its name field and Save while it shows Saved, and the keyboard
+    // taken from those as they hide.
     private void shelved() {
         boolean open = library.isOpen();
+        templatesTab.visible = open;
+        savedTab.visible = open;
+        open = open && library.tab() == LibraryPanel.Tab.SAVED;
         nameBox.visible = open;
         saveButton.visible = open;
         if (!open && (getFocused() == nameBox || getFocused() == saveButton)) {
@@ -749,6 +768,14 @@ public final class DesignerScreen extends Screen {
         shutMenu();
     }
 
+    // A tab of the library picked, and what was said of the library let go, for the hint to name the design under the
+    // mouse.
+    private void showTab(LibraryPanel.Tab tab) {
+        notice = null;
+        library.show(tab);
+        shelved();
+    }
+
     // The design saved in the library under the name typed, what came of it said in the hint.
     private void saveDesign() {
         tell(library.save(nameBox.getValue(), gestures.editor().finished().design(), now()));
@@ -792,9 +819,9 @@ public final class DesignerScreen extends Screen {
         return notice != null && now() < noticeUntil ? Optional.of(notice) : Optional.empty();
     }
 
-    // The library panel while it is open, on the stage under its name and Save.
+    // The library panel while it is open, on the stage under its tabs, and on Saved under its name and Save.
     private Optional<LibraryPicker> libraryShown() {
-        int[] shelf = corners(layout.shelf());
+        int[] shelf = corners(library.tab() == LibraryPanel.Tab.SAVED ? layout.shelf() : layout.templateShelf());
         return library.shown(new int[] {shelf[0] + DesignerLayout.TRAY, shelf[1], shelf[2] - DesignerLayout.TRAY,
             shelf[3] - DesignerLayout.TRAY});
     }
