@@ -123,9 +123,11 @@ class GesturesTest {
             Tube.open(0x2D6BFF, List.of(Point.sharp(4, 12), Point.sharp(28, 12)))))).using(Tool.EDIT));
         gestures.press(16, 11, Button.LEFT, false, REACH, 0);
         assertEquals(1, gestures.editor().selected());
-        assertFalse(gestures.isDragging(), "a tube, not a point");
+        assertTrue(gestures.draggedPoint().isEmpty(), "a tube, not a point");
+        gestures.release();
         gestures.press(16, 8, Button.LEFT, false, REACH, 0);
         assertEquals(Editor.NONE, gestures.editor().selected());
+        assertFalse(gestures.isDragging(), "nothing to carry");
     }
 
     @Test
@@ -195,6 +197,32 @@ class GesturesTest {
         assertEquals(Point.sharp(28, 20), points(gestures, 1).get(1), "where it last pressed into none");
         gestures.release();
         assertFalse(gestures.pressing(), "nothing said once the drag ends");
+    }
+
+    /**
+     * A press on a tube's glass, away from its points, selects it, and a drag carries it whole, snapped, bracketed only
+     * once it has moved; Escape takes the carry back, and a carry let go is undone at once.
+     */
+    @Test
+    void aTubePressedOnItsGlassIsCarriedWhole() {
+        Gestures gestures = new Gestures(Editor.of(Design.blank(2, 2).withTubes(List.of(
+            Tube.open(0xFF2D95, List.of(Point.sharp(4, 16), Point.sharp(28, 16)))))).using(Tool.EDIT));
+        gestures.press(16.4, 15.8, Button.LEFT, false, REACH, 0);
+        assertEquals(0, gestures.editor().selected());
+        assertTrue(gestures.isDragging());
+        assertFalse(gestures.isCarrying(), "a press alone moves nothing");
+        gestures.drag(20.6, 8.2, false);
+        assertTrue(gestures.isCarrying());
+        assertEquals(List.of(Point.sharp(8, 8), Point.sharp(32, 8)), points(gestures));
+        assertTrue(gestures.key(Key.ESCAPE), "Escape taken by the carry");
+        assertEquals(List.of(Point.sharp(4, 16), Point.sharp(28, 16)), points(gestures), "back where it began");
+        gestures.press(16, 16, Button.LEFT, false, REACH, 1_000);
+        gestures.drag(16, 12, false);
+        gestures.drag(16, 4, false);
+        gestures.release();
+        assertFalse(gestures.isDragging());
+        assertEquals(4, points(gestures).get(0).y());
+        assertEquals(16, gestures.editor().undone().design().tubes().get(0).points().get(0).y(), "undone at once");
     }
 
     @Test

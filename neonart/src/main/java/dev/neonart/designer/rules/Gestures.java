@@ -15,7 +15,8 @@ import javax.annotation.Nullable;
  * What the designer's mouse and keys do to its editor, given in the design's pixels, so every version's screen does
  * the same. Drawing, a click lays a point, snapped (finely with Shift), a right click finishes the tube. Editing, a
  * click on a point selects its tube and starts dragging it, a second click on it soon after switches it between smooth
- * and sharp, and a click elsewhere selects the tube nearest, or none. With the shape tool, a drag from a corner,
+ * and sharp, and a press elsewhere selects the tube nearest, or none, and a drag from it carries the tube whole. With
+ * the shape tool, a drag from a corner,
  * snapped, fills the box it makes with the shape in hand, Shift snapping both corners to every pixel and keeping the
  * shape's proportions. With the text tool, a click sets the line in hand with its top left there, snapped, finely with
  * Shift. Enter finishes a tube,
@@ -84,6 +85,9 @@ public final class Gestures {
     // while neither is.
     private PointHit dragging;
     private Point boxFrom;
+    // The tube being carried whole, NONE while none is, and where it was pressed, snapped.
+    private int carrying = Editor.NONE;
+    private Point carriedFrom;
     // Where the shape's corner was pressed, unsnapped, and whether the mouse has gone on from it since, half a snap or
     // more or to another corner, so its release is no plain click.
     private double pressedX;
@@ -112,9 +116,14 @@ public final class Gestures {
         ended();
     }
 
-    /** Whether a point, or a shape's box, is being dragged. */
+    /** Whether a point, a whole tube, or a shape's box, is being dragged. */
     public boolean isDragging() {
-        return dragging != null || boxFrom != null;
+        return dragging != null || boxFrom != null || carrying != Editor.NONE;
+    }
+
+    /** Whether a whole tube is being carried, and has gone anywhere since it was pressed. */
+    public boolean isCarrying() {
+        return carrying != Editor.NONE && editor != dragFrom;
     }
 
     /** The point being dragged, by its tube and its place there; none while none is, as while a shape's box is. */
@@ -149,8 +158,12 @@ public final class Gestures {
         }
         Optional<PointHit> point = Hits.point(editor.design(), x, y, reach);
         if (point.isEmpty()) {
-            editor = editor.selecting(Hits.tube(editor.design(), x, y, reach));
+            int tube = Hits.tube(editor.design(), x, y, reach);
+            editor = editor.selecting(tube);
             lastClicked = null;
+            carrying = tube;
+            carriedFrom = Editor.snapped(editor.design(), x, y, fine);
+            dragFrom = editor;
             return;
         }
         PointHit hit = point.get();
@@ -164,8 +177,9 @@ public final class Gestures {
 
     /**
      * The mouse moved with its button held, to a place in the design's pixels: the point dragged there, snapped, finely
-     * with Shift. Where it merges with its neighbor, the drag ends, its tube now holding fewer points. A shape's box
-     * reaches there instead, snapped, or with Shift at the shape's proportions.
+     * with Shift. Where it merges with its neighbor, the drag ends, its tube now holding fewer points. A tube carried
+     * whole moves as far as the mouse has from where it was pressed, both snapped. A shape's box reaches there
+     * instead, snapped, or with Shift at the shape's proportions.
      */
     public void drag(double x, double y, boolean fine) {
         Editor was = editor;
@@ -175,6 +189,14 @@ public final class Gestures {
                 || Math.max(Math.abs(x - pressedX), Math.abs(y - pressedY)) >= Editor.SNAP / 2.0;
             editor = editor.shaped(box, dragFrom);
             pressing = editor == was && was.refusesShaping(box, dragFrom);
+            return;
+        }
+        if (carrying != Editor.NONE) {
+            Point to = Editor.snapped(editor.design(), x, y, fine);
+            int across = to.x() - carriedFrom.x();
+            int up = to.y() - carriedFrom.y();
+            editor = editor.carried(carrying, across, up, dragFrom);
+            pressing = editor == was && was.refusesCarrying(carrying, across, up, dragFrom);
             return;
         }
         if (dragging == null) {
@@ -223,6 +245,7 @@ public final class Gestures {
     private void ended() {
         dragging = null;
         boxFrom = null;
+        carrying = Editor.NONE;
         pressing = false;
     }
 

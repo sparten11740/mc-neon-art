@@ -16,6 +16,7 @@ import dev.neonart.shapes.rules.Shapes;
 import dev.neonart.shapes.rules.Shapes.Box;
 import dev.neonart.tube.rules.Crossings;
 import java.util.ArrayList;
+import java.util.IntSummaryStatistics;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -337,6 +338,46 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         boolean dragChanged = history != dragFrom.history();
         History next = !dragChanged ? history.then(changed)
             : changed.equals(dragFrom.design()) ? dragFrom.history() : history.amended(changed);
+        return new Editor(next, tool, shape, line, List.of(), tube, color, thickness, effect);
+    }
+
+    /**
+     * A whole tube carried by a drag, given the editor as the drag began: every point moved as far across and up as
+     * the mouse has gone since, held within the grid so the tube stops at its edge, the tube selected. As for a point
+     * moved, the drag's first change is a change of its own and each after it amends that one, a carry back to where
+     * it began leaving nothing to undo. A carry that would press the tube's glass into more tubes than it did as the
+     * drag began is not made, so the tube stays where it last fitted.
+     */
+    public Editor carried(int tube, int across, int up, Editor dragFrom) {
+        return carried(tube, across, up, dragFrom, true);
+    }
+
+    /**
+     * Whether a tube carried is refused only for its glass pressing into more tubes than it did ({@link #carried}), so
+     * the designer can say why the tube stopped.
+     */
+    public boolean refusesCarrying(int tube, int across, int up, Editor dragFrom) {
+        return carried(tube, across, up, dragFrom, true) == this && carried(tube, across, up, dragFrom, false) != this;
+    }
+
+    // The tube carried, as carried tells, minding where its glass would press, or not.
+    private Editor carried(int tube, int across, int up, Editor dragFrom, boolean minding) {
+        Design from = dragFrom.design();
+        Tube was = from.tubes().get(tube);
+        IntSummaryStatistics xs = was.points().stream().mapToInt(Point::x).summaryStatistics();
+        IntSummaryStatistics ys = was.points().stream().mapToInt(Point::y).summaryStatistics();
+        int dx = Math.max(-xs.getMin(), Math.min(from.pixelsAcross() - xs.getMax(), across));
+        int dy = Math.max(-ys.getMin(), Math.min(from.pixelsUp() - ys.getMax(), up));
+        List<Tube> tubes = new ArrayList<>(from.tubes());
+        tubes.set(tube, was.withPoints(was.points().stream().map(p -> p.movedTo(p.x() + dx, p.y() + dy)).toList()));
+        Design changed = from.withTubes(tubes);
+        int pressed = Crossings.clashing(from, tube, other -> true);
+        if (changed.equals(design()) || minding && Crossings.clashing(changed, tube, other -> true) > pressed) {
+            return this;
+        }
+        boolean dragChanged = history != dragFrom.history();
+        History next = !dragChanged ? history.then(changed)
+            : changed.equals(from) ? dragFrom.history() : history.amended(changed);
         return new Editor(next, tool, shape, line, List.of(), tube, color, thickness, effect);
     }
 

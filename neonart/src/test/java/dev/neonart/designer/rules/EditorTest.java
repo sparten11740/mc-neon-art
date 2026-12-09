@@ -397,6 +397,39 @@ class EditorTest {
         assertFalse(first.refusesMoving(1, 1, Point.sharp(4, 17), editing), "onto its neighbor: too few points");
     }
 
+    /**
+     * A tube carried whole moves every point as far as the drag went, held within the grid, and is undone at once; a
+     * carry back to where it began leaves nothing of it to undo.
+     */
+    @Test
+    void aTubeCarriedMovesWholeWithinTheGridAndIsUndoneAtOnce() {
+        Editor one = drawn(Editor.of(BLANK), 4, 4, 12, 4, 8, 10).finished().using(Tool.EDIT);
+        Editor first = one.carried(0, 4, 2, one);
+        assertEquals(List.of(Point.sharp(8, 6), Point.sharp(16, 6), Point.sharp(12, 12)),
+            first.design().tubes().get(0).points());
+        assertEquals(0, first.selected());
+        Editor far = first.carried(0, 40, -9, one);
+        assertEquals(List.of(Point.sharp(24, 0), Point.sharp(32, 0), Point.sharp(28, 6)),
+            far.design().tubes().get(0).points(), "stopped at the grid's right and bottom edges, its shape kept");
+        assertEquals(one.design(), far.undone().design(), "the whole carry undone at once");
+        Editor back = far.carried(0, 0, 0, one);
+        assertEquals(one.design(), back.design());
+        assertEquals(one.undone().design(), back.undone().design(), "nothing of the carry left to undo");
+        assertSame(first, first.carried(0, 4, 2, one), "a step that goes nowhere is no change");
+    }
+
+    /** A tube carried until it would run along another stops where it last fitted, refused for pressing. */
+    @Test
+    void aTubeCarriedAlongAnotherStopsWhereItLastFitted() {
+        Editor two = drawn(drawn(Editor.of(BLANK), 4, 16, 28, 16).finished(), 4, 24, 28, 24).finished()
+            .using(Tool.EDIT);
+        Editor near = two.carried(1, 0, -4, two);
+        assertEquals(20, near.design().tubes().get(1).points().get(0).y(), "still clear of the other");
+        assertSame(near, near.carried(1, 0, -7, two), "a pixel from the other: not made");
+        assertTrue(near.refusesCarrying(1, 0, -7, two), "refused for pressing");
+        assertFalse(near.refusesCarrying(1, 0, -2, two), "a carry clear of it not refused");
+    }
+
     /** A shape's box whose glass would press into a tube already there is refused for that, one clear of it not. */
     @Test
     void aShapePressingIntoATubeIsRefusedForPressing() {

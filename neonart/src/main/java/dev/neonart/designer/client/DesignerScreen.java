@@ -1311,9 +1311,10 @@ public final class DesignerScreen extends Screen {
     }
 
     // The tube selected in Edit marked: while a point of it is dragged, by that point's handle alone, the rest of the
-    // tube showing as it is shaped; by its handles while the mouse is on the stage with nothing over it, so they are
-    // there to grab; elsewhere, as at the inspector, by brackets that leave the whole tube showing. How it is marked:
-    // dragged, handles, brackets, or empty for none.
+    // tube showing as it is shaped; while it is carried whole, by brackets that move with it; by its handles while the
+    // mouse is on the stage with nothing over it, so they are there to grab; elsewhere, as at the inspector, by
+    // brackets that leave the whole tube showing. How it is marked: dragged, carried, handles, brackets, or empty for
+    // none.
     private String drawSelection(GuiGraphics graphics, Grid grid, Editor editor, double mouseX, double mouseY) {
         if (editor.tool() != Tool.EDIT || editor.selected() == Editor.NONE) {
             return "";
@@ -1325,6 +1326,10 @@ public final class DesignerScreen extends Screen {
             return "dragged";
         }
         Tube tube = editor.design().tubes().get(editor.selected());
+        if (gestures.isCarrying()) {
+            Paint.fill(graphics, brackets(grid, tube));
+            return "carried";
+        }
         if (nothingOverStage() && inside(room(), mouseX, mouseY)) {
             drawPoints(graphics, grid, tube.points(), Chrome.SPARK);
             return "handles";
