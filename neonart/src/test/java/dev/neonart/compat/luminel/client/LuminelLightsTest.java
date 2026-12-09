@@ -63,13 +63,26 @@ class LuminelLightsTest {
     @Test
     void aLightIsCastAsBrightAsItIsAndSnapsWhereItsEffectDoes() {
         Placed blinking = new Placed(0, Effect.BLINK, 100.1, 64.25, -20.5, 100.1, 65.5, -18.75, 1, 0,
-            PINK, 10, 0.75F, 0.25F, false, null);
+            PINK, 10, 0.75F, 0.25F, false, null, 1);
         lights.cast(sign, level, List.of(blinking, BLUE_LIGHT));
         Map<Object, Light> cast = luminel.keyedLights(owner.existingKeyedGroup(sign));
         assertEquals(0.25, cast.get(blinking.key()).intensity(), 1e-6, "as bright as it is");
         assertFalse(cast.get(blinking.key()).smooth(), "snapping");
         assertEquals(1, cast.get(BLUE_LIGHT.key()).intensity(), 1e-6, "a steady light lit whole");
         assertTrue(cast.get(BLUE_LIGHT.key()).smooth(), "and eased");
+    }
+
+    /** A light standing for several counts as so many, within what Luminel takes; one for itself alone or none. */
+    @Test
+    void aLightCountsAsTheLightsItStandsForWithinLuminelsMost() {
+        lights.cast(sign, level, List.of(PINK_LIGHT.withCountsAs(2.5F), BLUE_LIGHT.withCountsAs(1000)));
+        Map<Object, Light> cast = luminel.keyedLights(owner.existingKeyedGroup(sign));
+        assertEquals(2.5, cast.get(PINK_LIGHT.key()).countsAs(), 1e-6, "as many as it stands for");
+        assertEquals(Light.MAX_COUNT, cast.get(BLUE_LIGHT.key()).countsAs(), 1e-6, "at most Luminel's most");
+        lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT.withCountsAs(Float.NaN)));
+        Map<Object, Light> again = luminel.keyedLights(owner.existingKeyedGroup(sign));
+        assertEquals(1, again.get(PINK_LIGHT.key()).countsAs(), 1e-6, "one for itself alone");
+        assertEquals(1, again.get(BLUE_LIGHT.key()).countsAs(), 1e-6, "and one for a count of none");
     }
 
     @Test

@@ -58,12 +58,12 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
 
     /**
      * The integration, refused here where Luminel is older than the API it was built against: a light's share of its
-     * blocks' light (1.0.0-alpha.1) and the box of blocks it stands in for (1.0.0-alpha.3) are asked for once, so a
-     * Luminel without them fails as {@link dev.neonart.compat.Compat} enters this, which says so and leaves Luminel
-     * be, rather than on the first sign's tick.
+     * blocks' light (1.0.0-alpha.1), the box of blocks it stands in for (1.0.0-alpha.3) and how many lights it counts
+     * as (1.0.0-alpha.5) are asked for once, so a Luminel without them fails as {@link dev.neonart.compat.Compat}
+     * enters this, which says so and leaves Luminel be, rather than on the first sign's tick.
      */
     public LuminelLights() {
-        SegmentLight.between(0, 0, 0, 1, 0, 0).standInShare(1).standInBox(BlockBox.of(0, 0, 0, 0, 0, 0));
+        SegmentLight.between(0, 0, 0, 1, 0, 0).standInShare(1).standInBox(BlockBox.of(0, 0, 0, 0, 0, 0)).countsAs(1);
     }
 
     /** Casts every sign's light through Luminel from now on, and draws the signs' halos over it. */
@@ -164,15 +164,22 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
     /**
      * A sign's light as Luminel's: along its tubes' axis end to end, in its color, facing out of the wall, standing in
      * for its share of its sign's game light, in its box too where it has one, and reaching as far as that light does,
-     * as bright as it is now, and eased between ticks or not.
+     * as bright as it is now, eased between ticks or not, and counting as as many lights as it stands for, within
+     * what Luminel takes ({@link Light#MAX_COUNT}).
      */
     static SegmentLight light(Placed light) {
         SegmentLight lying = SegmentLight.between(light.x1(), light.y1(), light.z1(), light.x2(), light.y2(),
             light.z2()).color(light.color()).facing(light.facingX(), 0, light.facingZ()).standingInFor(light.light())
             .standInShare(light.share()).reach(Light.reachOfLevel(light.light())).intensity(light.intensity())
-            .smooth(light.smooth());
+            .smooth(light.smooth()).countsAs(counted(light.countsAs()));
         BoundingBox box = light.box();
         return box == null ? lying
             : lying.standInBox(BlockBox.of(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()));
+    }
+
+    // How many lights a light counts as, as Luminel takes it: within its most, and one for a count of none (NaN),
+    // which it would refuse.
+    private static float counted(float count) {
+        return Float.isNaN(count) ? 1 : Math.clamp(count, 1, Light.MAX_COUNT);
     }
 }
