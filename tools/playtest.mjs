@@ -1679,25 +1679,34 @@ function creativeTab(node, label) {
   return null;
 }
 
-// The creative inventory has a Neon Art tab listing four signs, the blank one and the three examples, each told apart
-// by the line under its name. Screenshotted with the second one's tooltip showing.
+// The creative inventory lists one sign, the blank one that opens the designer, in the Redstone tab right after the
+// redstone lamp, among the game's lights; the wheel scrolls the tab down until it shows. Screenshotted with its
+// tooltip showing.
 function checkSignTab(node) {
   must(node, "option hud on; key press key.inventory; wait 10t");
-  const tab = creativeTab(node, "Neon Art");
-  let signs = [];
+  const tab = creativeTab(node, "Redstone Blocks");
+  let items = [];
   if (tab) {
     const [left, top, width, height] = tab.bounds;
     must(node, `click ${left + width / 2},${top + height / 2}; wait 10t`);
-    signs = (must(node, "screen").rows ?? []).filter((row) => row.item === SIGN);
+    for (let scrolled = 0; scrolled < 12 && !items.some((row) => row.item === SIGN); scrolled++) {
+      items = (must(node, "screen").rows ?? []).filter((row) => row.item);
+      if (!items.some((row) => row.item === SIGN)) {
+        must(node, "scroll -1; wait 3t");
+      }
+    }
   }
-  if (signs.length > 1) {
-    must(node, `cursor ${signs[1].at.join(",")}; wait 10t`);
+  const signs = items.filter((row) => row.item === SIGN);
+  const at = items.findIndex((row) => row.item === SIGN);
+  const before = at > 0 ? items[at - 1].item : "nothing";
+  if (signs.length > 0) {
+    must(node, `cursor ${signs[0].at.join(",")}; wait 10t`);
     screenshot(node, "sign-tab");
   }
   must(node, "key press escape; wait 5t; option hud off");
-  expect(tab !== null && signs.length === 1 + EXAMPLES.length,
-    "the creative inventory's Neon Art tab lists the blank sign and the examples",
-    tab ? `${signs.length} signs listed` : "no Neon Art tab on any page");
+  expect(signs.length === 1 && before === "minecraft:redstone_lamp",
+    "the creative inventory's Redstone tab lists the one blank sign, right after the redstone lamp",
+    tab ? `${signs.length} signs listed, after ${before}` : "no Redstone Blocks tab on any page");
 }
 
 // A survival player who has picked up copper, redstone and glowstone finds the Neon Sign in the recipe book, which
@@ -2667,7 +2676,7 @@ const CHECKS = {
   "sign-shared": { run: checkSignShared, needs: "luminel",
     about: "with Luminel, a sign of many lights lights as one light to each cell" },
   "sign-picked": { run: checkSignPicked, about: "picking a sign in creative gives its design" },
-  "sign-tab": { run: checkSignTab, about: "the creative tab lists the blank sign and the examples" },
+  "sign-tab": { run: checkSignTab, about: "the Redstone tab lists the blank sign after the redstone lamp" },
   "sign-crafted": { run: checkSignCrafted, about: "a survival player crafts a sign from the recipe book" },
 };
 

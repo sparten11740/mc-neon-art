@@ -7,7 +7,6 @@
   "item.neonart.neon_sign": "Neon Sign",
   "item.neonart.neon_sign.blank": "Blank",
   "item.neonart.neon_sign.size": "%s × %s blocks",
-  "itemGroup.neonart": "Neon Art",
   "neonart.designer.bill.back": "%s × %s given back",
   "neonart.designer.bill.concrete": "%s × %s: one for each block of board",
   "neonart.designer.bill.copper": "%s × %s: one for each block past the first",

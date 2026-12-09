@@ -98,7 +98,6 @@ export function signResources(out) {
     [`item.${out.modId}.${NAME}`]: ["Neon Sign", "Neonschild"],
     [`item.${out.modId}.${NAME}.blank`]: ["Blank", "Leer"],
     [`item.${out.modId}.${NAME}.size`]: ["%s × %s blocks", "%s × %s Blöcke"],
-    [`itemGroup.${out.modId}`]: ["Neon Art", "Neon Art"],
     [`${out.modId}.sign.refused.not_on_a_wall`]: ["A neon sign hangs on a wall", "Neonschilder hängen an Wänden"],
     [`${out.modId}.sign.refused.outside_world`]: ["The sign would reach past the edge of the world",
       "Das Schild würde über den Rand der Welt hinausragen"],

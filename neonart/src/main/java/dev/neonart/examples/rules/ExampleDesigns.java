@@ -13,11 +13,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Designs that come with the mod (docs/backlog/12-saved-designs.md), listed in its creative tab beside the blank sign
- * and first in the designer's library, so a sign can be hung, or begun, without drawing one: OPEN in a blue frame, a
- * pink heart, a cocktail glass, a blue arrow, a shop frame to letter a name in, and a yellow star in a white frame.
- * Each is named by an id, which the library's words name it by. OPEN's letters are set by {@link Lettering} and the
- * glass is the shapes panel's ({@link Shapes}), as the designer would set and place them.
+ * Designs that come with the mod (docs/backlog/12-saved-designs.md), listed first in the designer's library, so a sign
+ * can be hung, or begun, without drawing one: OPEN in a blue frame, a pink heart, a cocktail glass, a blue arrow, a
+ * shop frame to letter a name in, and a yellow star in a white frame. Each is named by an id, which the library's words
+ * name it by. OPEN's letters are set by {@link Lettering} and the glass is the shapes panel's ({@link Shapes}), as the
+ * designer would set and place them.
  */
 public final class ExampleDesigns {
     private static final int HOT_PINK = 0xFF2D95;
@@ -58,11 +58,11 @@ public final class ExampleDesigns {
         Tube.loop(WARM_WHITE, List.of(Point.sharp(2, 2), Point.sharp(46, 2), Point.sharp(46, 30), Point.sharp(2, 30))),
         Tube.loop(YELLOW, star(24, 16, 12, 5))));
 
-    /** Every example with its id, in the order the creative tab and the library list them. */
+    /** Every example with its id, in the order the library lists them. */
     public static final List<Example> NAMED = List.of(new Example("open", OPEN), new Example("heart", HEART),
         new Example("cocktail_glass", COCKTAIL_GLASS), new Example("arrow", ARROW),
         new Example("shop_frame", SHOP_FRAME), new Example("framed_star", FRAMED_STAR));
-    /** Every example, in the order the creative tab lists them. */
+    /** Every example, in the order the library lists them. */
     public static final List<Design> ALL = NAMED.stream().map(Example::design).toList();
 
     private ExampleDesigns() {

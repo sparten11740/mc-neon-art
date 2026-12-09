@@ -7,7 +7,6 @@
   "item.neonart.neon_sign": "Neonschild",
   "item.neonart.neon_sign.blank": "Leer",
   "item.neonart.neon_sign.size": "%s × %s Blöcke",
-  "itemGroup.neonart": "Neon Art",
   "neonart.designer.bill.back": "%s × %s zurückgegeben",
   "neonart.designer.bill.concrete": "%s × %s: einer pro Block Platte",
   "neonart.designer.bill.copper": "%s × %s: einer pro Block nach dem ersten",

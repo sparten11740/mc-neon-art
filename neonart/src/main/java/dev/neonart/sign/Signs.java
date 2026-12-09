@@ -3,7 +3,6 @@ package dev.neonart.sign;
 import dev.neonart.Platform;
 import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
-import dev.neonart.examples.rules.ExampleDesigns;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
@@ -21,8 +20,8 @@ import net.minecraft.world.level.material.PushReaction;
 
 /**
  * The sign feature's parts: the {@code neonart:design} data component an item carries its design in, the sign's block
- * and its block entity, and the Neon Sign item, registered through the loader's platform, the item listed in Neon Art's
- * creative tab blank and with each example design.
+ * and its block entity, and the Neon Sign item, registered through the loader's platform, the item listed blank in
+ * the creative menu's Redstone tab, where it opens the designer.
  */
 public final class Signs {
     /** The light a cell its tubes run through gives. */
@@ -54,7 +53,6 @@ public final class Signs {
         blockEntityType = platform.blockEntity(NAME, NeonSignBlockEntity::new, List.of(block));
         item = platform.item(NAME, NeonSignItem::new);
         platform.list(Signs::blankStack);
-        ExampleDesigns.ALL.forEach(design -> platform.list(() -> stackOf(design)));
         platform.beforeBreaking((level, player, pos, state) -> mayBreakAnchor(platform, level, player, pos, state));
     }
 

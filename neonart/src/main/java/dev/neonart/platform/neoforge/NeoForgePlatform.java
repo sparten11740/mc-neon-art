@@ -1,7 +1,6 @@
 package dev.neonart.platform.neoforge;
 
 import dev.neonart.NeonArt;
-import dev.neonart.NeonArtTab;
 import dev.neonart.Platform;
 import dev.neonart.mc.Mc;
 import java.util.ArrayList;
@@ -30,8 +29,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 //? if <1.21.11
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
@@ -45,6 +46,7 @@ import net.neoforged.bus.api.ICancellableEvent;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -56,17 +58,13 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
  * Neon Art's platform on NeoForge, which registers through deferred registers the mod's event bus fills when the game
- * is ready, Neon Art's own creative menu tab among them.
+ * is ready, and lists items in the game's creative menu tabs as the mod's event bus fills each.
  */
 public final class NeoForgePlatform implements Platform {
     private final DeferredRegister<Block> blocks = DeferredRegister.create(Registries.BLOCK, NeonArt.MOD_ID);
     private final DeferredRegister<Item> items = DeferredRegister.create(Registries.ITEM, NeonArt.MOD_ID);
     private final DeferredRegister<BlockEntityType<?>> blockEntities =
         DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, NeonArt.MOD_ID);
-    private final DeferredRegister<CreativeModeTab> tabs = DeferredRegister.create(Registries.CREATIVE_MODE_TAB,
-        NeonArt.MOD_ID);
-    /** Neon Art's own creative menu tab, and the stacks listed in it. */
-    private final NeonArtTab tab = new NeonArtTab();
     /** The mod's event bus, and the deferred registers for the game's other registries, made as each is first asked. */
     private final IEventBus modBus;
     private final Map<ResourceKey<?>, DeferredRegister<?>> others = new HashMap<>();
@@ -86,8 +84,6 @@ public final class NeoForgePlatform implements Platform {
         blocks.register(modBus);
         items.register(modBus);
         blockEntities.register(modBus);
-        tabs.register(NeonArtTab.NAME, () -> tab.build(CreativeModeTab.builder()));
-        tabs.register(modBus);
         modBus.addListener(RegisterPayloadHandlersEvent.class, this::registerPayloads);
     }
 
@@ -210,9 +206,18 @@ public final class NeoForgePlatform implements Platform {
         return register;
     }
 
+    /** Into the Redstone tab after the redstone lamp, as the mod's event bus fills the tab. */
     @Override
     public void list(Supplier<ItemStack> stack) {
-        tab.list(stack);
+        modBus.addListener(BuildCreativeModeTabContentsEvent.class, event -> listed(event, stack));
+    }
+
+    // Lists a stack in the tab being filled, where it is the Redstone tab.
+    private static void listed(BuildCreativeModeTabContentsEvent event, Supplier<ItemStack> stack) {
+        if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) {
+            event.insertAfter(new ItemStack(Items.REDSTONE_LAMP), stack.get(),
+                CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
+        }
     }
 
     /** Posts NeoForge's break event for the block, as it does before a player breaks one, and says if it went ahead. */

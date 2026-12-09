@@ -16,8 +16,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * The designs that come with the mod load, which the creative tab is the first to ask of in the game, and are designs
- * like any other: saved, sent and within the bytes a design takes.
+ * The designs that come with the mod load, which the designer's library is the first to ask of in the game, and are
+ * designs like any other: saved, sent and within the bytes a design takes.
  */
 class ExampleDesignsTest {
     @Test

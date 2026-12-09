@@ -1,7 +1,6 @@
 package dev.neonart.platform.fabric;
 
 import dev.neonart.NeonArt;
-import dev.neonart.NeonArtTab;
 import dev.neonart.Platform;
 import dev.neonart.mc.Mc;
 import java.util.List;
@@ -22,9 +21,9 @@ import net.fabricmc.fabric.api.gamerule.v1.GameRuleRegistry;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 //? if >=26.1 {
-/*import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
+/*import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 *///?} else
-import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
@@ -38,9 +37,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 //? if <1.21.11
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
@@ -51,23 +51,15 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Neon Art's platform on Fabric, which registers at once, as the mod starts, and lists items in a creative menu tab
- * made with Fabric API's builder (its item group API up to 1.21.11, its creative tab API, named as the game names
- * tabs, from 26.1).
+ * Neon Art's platform on Fabric, which registers at once, as the mod starts, and lists items in the game's creative
+ * menu tabs through Fabric API's event for a tab's items (its item group API up to 1.21.11, its creative tab API, named
+ * as the game names tabs, from 26.1).
  */
 public final class FabricPlatform implements Platform {
     /** The phase Neon Art hears Fabric's events in when it should hear them after every other listener. */
     private static final ResourceLocation AFTER_OTHERS = Mc.id("after_others");
-    /** Neon Art's own creative menu tab, and the stacks listed in it. */
-    private final NeonArtTab tab = new NeonArtTab();
-
-    /** The platform on Fabric, registering Neon Art's own creative menu tab at once, as Fabric registers. */
+    /** The platform on Fabric. */
     FabricPlatform() {
-        //? if >=26.1 {
-        /*CreativeModeTab.Builder builder = FabricCreativeModeTab.builder();
-        *///?} else
-        CreativeModeTab.Builder builder = FabricItemGroup.builder();
-        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, Mc.id(NeonArtTab.NAME), tab.build(builder));
     }
 
     @Override
@@ -120,9 +112,16 @@ public final class FabricPlatform implements Platform {
         return () -> made;
     }
 
+    /** Into the Redstone tab after the redstone lamp, as Fabric API fills the tab. */
     @Override
     public void list(Supplier<ItemStack> stack) {
-        tab.list(stack);
+        //? if >=26.1 {
+        /*CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.REDSTONE_BLOCKS)
+            .register(output -> output.insertAfter(Items.REDSTONE_LAMP, stack.get()));
+        *///?} else {
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.REDSTONE_BLOCKS)
+            .register(entries -> entries.addAfter(Items.REDSTONE_LAMP, stack.get()));
+        //?}
     }
 
     @Override

@@ -130,7 +130,8 @@ class LangFilesTest {
         }
         assertEquals(List.of(), unread, "keys named in a way this test can't read: say in RANGES what they may be");
         // Each way of naming a key, seen read: whole, through a helper, by an enum's constant or a range, with an end.
-        assertTrue(named.containsAll(List.of("itemGroup.neonart", "neonart.sign.copied", "neonart.designer.undo",
+        assertTrue(named.containsAll(List.of("item.neonart.neon_sign.blank", "neonart.sign.copied",
+            "neonart.designer.undo",
             "neonart.sign.refused.no_wall", "neonart.designer.draw", "neonart.designer.board.off",
             "neonart.designer.effect.write_on.about", "neonart.designer.library.hint.asking",
             "neonart.designer.bill.dye", "neonart.designer.color.uv")), "keys read from the code: " + named);

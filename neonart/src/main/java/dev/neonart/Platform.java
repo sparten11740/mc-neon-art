@@ -28,7 +28,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * What Neon Art asks of the loader it runs on: registering its blocks, block entities, items and what else it adds to
- * the game's registries under its id, and listing items in its own creative menu tab. Each loader's half of the mod (in
+ * the game's registries under its id, and listing items in the creative menu. Each loader's half of the mod (in
  * {@code dev.neonart.platform}) is one and hands itself to {@link NeonArt#init} as the loader starts the mod, so
  * nothing else in the mod names a loader. Registration may come later than asked, as NeoForge registers when the game
  * is ready, so each answer is a supplier of what is registered.
@@ -58,8 +58,8 @@ public interface Platform {
     <T, V extends T> Supplier<V> register(Registry<T> registry, String name, Supplier<V> factory);
 
     /**
-     * Lists an item stack in Neon Art's own creative menu tab, after those listed before it; the first listed is the
-     * tab's icon. Made as the tab is shown, once everything is registered.
+     * Lists an item stack in the creative menu's Redstone tab, after the redstone lamp, among the game's lights. Made
+     * as the tab is shown, once everything is registered.
      */
     void list(Supplier<ItemStack> stack);
 
