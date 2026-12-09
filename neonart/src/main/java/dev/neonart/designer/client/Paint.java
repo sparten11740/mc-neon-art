@@ -1,6 +1,7 @@
 package dev.neonart.designer.client;
 
 import dev.neonart.designer.rules.Chrome;
+import dev.neonart.designer.rules.Words;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -36,9 +37,6 @@ final class Paint {
 
     /** Text as wide as a room at most, cut short with an ellipsis where it is wider. */
     static String fitted(Font font, String text, int room) {
-        if (font.width(text) <= room) {
-            return text;
-        }
-        return font.plainSubstrByWidth(text, Math.max(0, room - font.width("…"))) + "…";
+        return Words.fitted(text, room, font::width);
     }
 }
