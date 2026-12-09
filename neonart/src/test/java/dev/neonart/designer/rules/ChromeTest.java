@@ -126,16 +126,19 @@ class ChromeTest {
     }
 
     @Test
-    void aCornersHandleIsSolidAndASmoothPointsAWindowOntoTheTube() {
+    void aCornersHandleIsASolidSquareAndASmoothPointsARoundedWindowOntoTheTube() {
         List<Fill> corner = Chrome.handle(20, 20, Chrome.SPARK, true);
         List<Fill> smooth = Chrome.handle(20, 20, Chrome.SPARK, false);
         assertEquals(OptionalInt.of(Chrome.SPARK), at(corner, 20, 20), "a corner's solid");
+        assertEquals(OptionalInt.of(Chrome.INK), at(corner, 17, 17), "its ink edge square");
         assertEquals(OptionalInt.empty(), at(smooth, 19, 19), "a smooth point's core left showing the tube");
         assertEquals(OptionalInt.empty(), at(smooth, 20, 20));
         assertEquals(OptionalInt.of(Chrome.SPARK), at(smooth, 18, 20), "its ring");
+        assertEquals(OptionalInt.empty(), at(smooth, 17, 17), "its ink edge's corners cut");
+        assertEquals(OptionalInt.empty(), at(smooth, 22, 22));
         for (List<Fill> handle : List.of(corner, smooth)) {
-            assertEquals(OptionalInt.of(Chrome.INK), at(handle, 17, 17), "the ink edge");
-            assertEquals(OptionalInt.of(Chrome.INK), at(handle, 22, 22));
+            assertEquals(OptionalInt.of(Chrome.INK), at(handle, 17, 20), "the ink edge");
+            assertEquals(OptionalInt.of(Chrome.INK), at(handle, 20, 22));
             assertEquals(OptionalInt.empty(), at(handle, 23, 20), "one size on every point");
         }
     }

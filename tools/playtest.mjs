@@ -1186,7 +1186,7 @@ function placeShapes(node, sized) {
 // so it points left; the arrow undone in one step and redone. A plain click places the star a block across, centered
 // where clicked. In Edit, the rectangle and the heart selected and recolored blue. Done saves every tube into the sign,
 // which then hangs on the wall. Screenshotted with the panel open, in the first look and in blue and bold, with the
-// shapes placed, and hung.
+// shapes placed, the heart selected in blue and in warm white, and hung.
 function checkShapes(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 88;
@@ -1253,6 +1253,10 @@ function checkShapes(node) {
   const heart = designer(node);
   clickSwatch(node, sized, 10);
   screenshot(node, "shapes-placed");
+  // The heart in warm white, near its handles' spark, so only their outlines tell its smooth points; then blue again.
+  clickSwatch(node, sized, 0);
+  screenshot(node, "shapes-placed-warm");
+  clickSwatch(node, sized, 10);
   clickButtons(node, "Done");
   must(node, "wait 10t");
   const saved = held(node);

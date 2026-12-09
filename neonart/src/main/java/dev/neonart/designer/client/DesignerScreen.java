@@ -1279,7 +1279,7 @@ public final class DesignerScreen extends Screen {
             : Editor.NONE;
     }
 
-    // Points as handles of a color, a corner's solid, a smooth point's a window onto the tube.
+    // Points as handles of a color, a corner's a solid square, a smooth point's a rounded window onto the tube.
     private static void drawPoints(GuiGraphics graphics, Grid grid, List<Point> points, int argb) {
         for (Point point : points) {
             Paint.fill(graphics, Chrome.handle(grid.screenX(point.x()), grid.screenY(point.y()), argb, point.sharp()));

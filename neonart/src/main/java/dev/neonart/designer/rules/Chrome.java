@@ -191,12 +191,14 @@ public final class Chrome {
 
     /**
      * A point's handle, centered on it, one size on every shape and drawn over the tube: a corner's a solid square of
-     * the color in ink, a smooth point's a ring of the color in ink round a window onto the tube, so the lobes of a
-     * small curve still show through their handles.
+     * the color in a square ink edge, a smooth point's a ring of the color round a window onto the tube, in an ink edge
+     * with its corners cut, as round a control: its kind shows in its outline whatever the tube's color.
      */
     public static List<Fill> handle(int x, int y, int argb, boolean sharp) {
         if (!sharp) {
-            return rings(x - 2, y - 2, x + 2, y + 2, argb, INK);
+            List<Fill> fills = new ArrayList<>(ring(x - 2, y - 2, x + 2, y + 2, argb, false));
+            fills.addAll(ring(x - 3, y - 3, x + 3, y + 3, INK, true));
+            return fills;
         }
         return List.of(new Fill(x - 3, y - 3, x + 3, y + 3, INK), new Fill(x - 2, y - 2, x + 2, y + 2, argb));
     }
