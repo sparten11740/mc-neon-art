@@ -1288,7 +1288,7 @@ public final class DesignerScreen extends Screen {
 
     // The selected tube marked while editing, and muted, the points of the tube a click would select under the mouse;
     // the drawn tube's while drawing and, there, where a click would lay one: where it would lay none, as the tube
-    // would press into one, a dashed line reaching there in place of the tube.
+    // would press into one, a dashed line reaching there in place of the tube, under the points laid.
     private void drawPoints(GuiGraphics graphics, Grid grid, Editor editor, double mouseX, double mouseY) {
         hoveredTube = editTubeAt(grid, editor, mouseX, mouseY);
         if (hoveredTube != Editor.NONE && hoveredTube != editor.selected()) {
@@ -1298,12 +1298,13 @@ public final class DesignerScreen extends Screen {
         if (editor.tool() != Tool.DRAW) {
             return;
         }
+        boolean over = grid.contains(mouseX, mouseY, REACH);
+        Point next = Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), hasShift());
+        Point last = editor.drawing().isEmpty() ? next : editor.drawing().get(editor.drawing().size() - 1);
+        Paint.fill(graphics, !over || !drawRefused ? List.of() : Chrome.dashedLine(grid.screenX(last.x()),
+            grid.screenY(last.y()), grid.screenX(next.x()), grid.screenY(next.y()), Chrome.REFUSED));
         drawPoints(graphics, grid, editor.drawing(), Chrome.LIGHT);
-        if (grid.contains(mouseX, mouseY, REACH)) {
-            Point next = Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), hasShift());
-            Point last = editor.drawing().isEmpty() ? next : editor.drawing().get(editor.drawing().size() - 1);
-            Paint.fill(graphics, !drawRefused ? List.of() : Chrome.dashedLine(grid.screenX(last.x()),
-                grid.screenY(last.y()), grid.screenX(next.x()), grid.screenY(next.y()), Chrome.REFUSED));
+        if (over) {
             marker(graphics, grid.screenX(next.x()), grid.screenY(next.y()), !drawRefused);
         }
     }
