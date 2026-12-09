@@ -310,6 +310,11 @@ function faceWallWithFramedStar(node, x, y, row, mode, dimension = "minecraft:ov
  */
 function useFramedStar(node, x, y, row) {
   must(node, `use ${x},${y + 1},${row}; wait 5t`);
+  return framedStarCells(x, y, row);
+}
+
+/** The cells of a framed star used on the wall block at x y+1 row, as useFramedStar hangs it, anchor first. */
+function framedStarCells(x, y, row) {
   return [0, 1].flatMap((up) => [0, 1, 2].map((across) => ({ at: `${x - 1 + across},${y + 1 + up},${row + 1}`,
     col: String(across), row: String(up) })));
 }
@@ -384,6 +389,37 @@ function checkSignRefused(node) {
   expect(floor > 0 && room > 0 && placed === 0 && inHand === 1,
     "a sign used on the floor or with a block in its way is refused, saying why, and stays in hand",
     `"hangs on a wall" said ${floor} times, "no room" ${room}, ${placed} blocks placed, ${inHand} in hand`);
+}
+
+// With Flan, a Fabric claim mod implementing the Common Protection API, a survival player's framed star hung from
+// outside another player's claim that its two right cells reach into is refused with "You can't build here" over the
+// hotbar and stays in hand, nothing of it placed, though the block clicked and the one in front of it lie outside, the
+// only ones Flan itself hears of; used three blocks west, wholly outside the claim, it hangs. Screenshotted with the
+// refusal showing. The claim, made for a player named Alex, is deleted after.
+function checkClaims(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 32;
+  faceWallWithFramedStar(node, x, y, row, "survival");
+  const claim = must(node, `server flan add ${x + 1} ${y - 2} ${row + 1} ${x + 10} ${y + 6} ${row + 10} `
+    + "minecraft:overworld Alex");
+  const before = now(node);
+  send(node, `use ${x},${y + 1},${row}; option hud on`);
+  screenshot(node, "claims-refused");
+  must(node, "option hud off");
+  const refused = said(node, before, "*build*").length;
+  const reaching = standing(node, framedStarCells(x, y, row));
+  const kept = itemsIn(node, "entity @p", "weapon.mainhand", signOf(FRAMED_STAR));
+  must(node, `server tp @p ${x - 2.5} ${y} ${row + 3.5} 180 0; wait ${USE_DELAY}; `
+    + `use ${x - 3},${y + 1},${row}; wait 5t`);
+  const outside = standing(node, framedStarCells(x - 3, y, row));
+  send(node, `?server tp @p ${x + 3.5} ${y} ${row + 3.5}; wait 5t; ?server as=player flan adminDelete; `
+    + "server gamemode creative @p");
+  takeDown(node, [[[x - 4, y, row], [x + 4, y + 3, row + 1]]]);
+  const made = (claim.rows ?? []).map((line) => line.line).join(" ");
+  expect(refused > 0 && reaching === 0 && kept === 1 && outside === 6,
+    "a sign reaching into a claim from outside is refused, saying why, and kept; one wholly outside hangs",
+    `the claim made: "${made}"; "can't build here" said ${refused} times, ${reaching} blocks placed, ${kept} in `
+    + `hand; ${outside} of 6 blocks hung outside`);
 }
 
 // A survival player breaking the top right block of a framed star takes the whole sign down, and it drops one Neon
@@ -2144,6 +2180,8 @@ const CHECKS = {
   "sign-heard": { run: checkSignHeard, about: "a sculk sensor hears a sign hung" },
   "sign-refused": { run: checkSignRefused, about: "a sign without a wall or room is refused, saying why" },
   "sign-taken-down": { run: checkSignTakenDown, about: "breaking a sign's block takes it down, dropping one" },
+  claims: { run: checkClaims, needs: "flan",
+    about: "with Flan, a sign reaching into a claim from outside is refused; one beside it hangs" },
   "sign-drawn": { run: checkSignDrawn, without: "luminel",
     about: "a sign's tubes are drawn, bright at midnight and at noon" },
   "sign-lit": { run: checkSignLit, needs: "luminel",
