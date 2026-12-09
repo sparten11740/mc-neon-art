@@ -9,19 +9,25 @@ import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.lettering.rules.Lettering;
+import dev.neonart.lettering.rules.Lettering.Fit;
 import dev.neonart.lettering.rules.Lettering.Line;
 import dev.neonart.shapes.rules.Shape;
 import dev.neonart.shapes.rules.Shapes;
 import dev.neonart.shapes.rules.Shapes.Box;
+import dev.neonart.tube.rules.Crossings;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 
 /**
  * What the designer holds: the design and its history, the tool in hand, the shape the shape tool places and the line
  * the text tool sets, the tube being drawn (its points so far, none while none is), the tube selected, and the look
  * the next tube is drawn with, which a tube selected shows and, editing, takes when it changes. Each action gives the
- * next state, leaving this one as it was; one the design or the limits do not allow gives this one back. Every change
- * to the design can be undone, and only a whole tube is: the points of one being drawn are not kept until it is done.
+ * next state, leaving this one as it was; one the design or the limits do not allow gives this one back. So does one
+ * that would press a tube's glass into another's, or its own, further than a crossing would ({@link Crossings}): a
+ * point laid, a loop closed, a point dragged or switched, a shape placed or a line set; but a design that already
+ * presses so can still be edited, so long as an edit presses no more. Every change to the design can be undone, and
+ * only a whole tube is: the points of one being drawn are not kept until it is done.
  */
 public record Editor(History history, Tool tool, Shape shape, Line line, List<Point> drawing, int selected, int color,
     Thickness thickness, Effect effect) {
@@ -96,6 +102,9 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         List<Tube> tubes = new ArrayList<>(before.tubes());
         tubes.addAll(placed);
         Design changed = before.withTubes(tubes);
+        if (pressesInto(changed, before.tubes().size())) {
+            return this;
+        }
         History next = history != dragFrom.history() ? history.amended(changed) : history.then(changed);
         return new Editor(next, tool, shape, line, List.of(), tubes.size() - 1, color, thickness, effect);
     }
@@ -143,8 +152,21 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         }
         List<Tube> tubes = new ArrayList<>(before.tubes());
         tubes.addAll(set);
-        return new Editor(history.then(before.withTubes(tubes)), tool, shape, line, List.of(), tubes.size() - 1, color,
-            thickness, effect);
+        Design changed = before.withTubes(tubes);
+        if (pressesInto(changed, before.tubes().size())) {
+            return this;
+        }
+        return new Editor(history.then(changed), tool, shape, line, List.of(), tubes.size() - 1, color, thickness,
+            effect);
+    }
+
+    /**
+     * Whether the line in hand sets with its top left at a point, as {@link #lettered} sets it there, or why not: as
+     * {@link Lettering#fit} tells, or because its glass would press into a tube already there.
+     */
+    public Fit letteringFit(Point at) {
+        Fit fit = Lettering.fit(design(), line.text(), line.height(), at.x(), at.y());
+        return fit == Fit.SET && lettered(at) == this ? Fit.CLASHES : fit;
     }
 
     /** The design held now. */
@@ -176,11 +198,25 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      * design holds, it is not laid; the most a tube holds laid finishes it.
      */
     public Editor laid(Point point) {
+        return laid(point, true);
+    }
+
+    /**
+     * Whether a click at a point would lay nothing for the tube being drawn only because the tube, reaching it, would
+     * press its glass into another tube's, or its own, further than a crossing would.
+     */
+    public boolean refusesReaching(Point next) {
+        return isDrawing() && laid(next, true) == this && laid(next, false) != this;
+    }
+
+    // The next point laid, as laid tells, minding where the tube's glass would press, or not.
+    private Editor laid(Point point, boolean minding) {
         if (!drawing.isEmpty() && samePlace(point, drawing.get(drawing.size() - 1))) {
             return this;
         }
         if (drawing.size() >= Limits.MIN_LOOP_POINTS && samePlace(point, drawing.get(0))) {
-            return done(new Tube(drawing, true, color, thickness, effect));
+            Tube loop = new Tube(drawing, true, color, thickness, effect);
+            return minding && presses(loop) ? this : done(loop);
         }
         if (drawing.size() >= 2 && samePlace(point, drawing.get(0))) {
             return this;
@@ -188,6 +224,10 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         List<Point> more = new ArrayList<>(drawing);
         more.add(point);
         if (design().pointCount() + more.size() > Limits.MAX_POINTS || design().tubes().size() >= Limits.MAX_TUBES) {
+            return this;
+        }
+        boolean drawn = more.size() >= Limits.MIN_TUBE_POINTS;
+        if (minding && drawn && presses(new Tube(more, false, color, thickness, effect))) {
             return this;
         }
         Editor next = new Editor(history, tool, shape, line, more, drawing.isEmpty() ? NONE : selected, color,
@@ -264,6 +304,9 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
             return this;
         }
         Design changed = withTube(tube, moving.withPoints(kept));
+        if (pressesMore(changed, tube)) {
+            return this;
+        }
         // Every change makes a new history, so the drag has changed the design where this is not the one it began with.
         boolean dragChanged = history != dragFrom.history();
         History next = !dragChanged ? history.then(changed)
@@ -277,7 +320,8 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         List<Point> points = new ArrayList<>(switching.points());
         Point was = points.get(point);
         points.set(point, was.withSharp(!was.sharp()));
-        return changed(withTube(tube, switching.withPoints(points)), tube);
+        Design switched = withTube(tube, switching.withPoints(points));
+        return pressesMore(switched, tube) ? this : changed(switched, tube);
     }
 
     /** The selected tube taken away, none selected after; nothing where none is selected. */
@@ -300,11 +344,17 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
             : next.changed(withTube(selected, selectedTube().withColor(rgb & 0xFFFFFF)), selected);
     }
 
-    /** The next tube's thickness, the one being drawn's, and, editing, the selected tube's too. */
+    /**
+     * The next tube's thickness, the one being drawn's, and, editing, the selected tube's too: nothing where that would
+     * press the selected tube into more tubes.
+     */
     public Editor thickened(Thickness newThickness) {
         Editor next = new Editor(history, tool, shape, line, drawing, selected, color, newThickness, effect);
-        return !restylesSelected() ? next
-            : next.changed(withTube(selected, selectedTube().withThickness(newThickness)), selected);
+        if (!restylesSelected()) {
+            return next;
+        }
+        Design restyled = withTube(selected, selectedTube().withThickness(newThickness));
+        return pressesMore(restyled, selected) ? this : next.changed(restyled, selected);
     }
 
     /** The next tube's effect, the one being drawn's, and, editing, the selected tube's too. */
@@ -381,6 +431,23 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
 
     private Editor changed(Design design, int newSelected) {
         return new Editor(history.then(design), tool, shape, line, List.of(), newSelected, color, thickness, effect);
+    }
+
+    // Whether a tube, put in the design as its last, would press its glass into a tube there, or into its own.
+    private boolean presses(Tube tube) {
+        Design with = design().withTube(tube);
+        return Crossings.clashing(with, with.tubes().size() - 1, other -> true) > 0;
+    }
+
+    // Whether a design changed in one tube has that tube pressing into more tubes than it did.
+    private boolean pressesMore(Design changed, int tube) {
+        return Crossings.clashing(changed, tube, other -> true) > Crossings.clashing(design(), tube, other -> true);
+    }
+
+    // Whether any of a design's tubes from one on presses into one of those before it.
+    private static boolean pressesInto(Design changed, int from) {
+        return IntStream.range(from, changed.tubes().size())
+            .anyMatch(tube -> Crossings.clashing(changed, tube, other -> other < from) > 0);
     }
 
     private static boolean samePlace(Point a, Point b) {

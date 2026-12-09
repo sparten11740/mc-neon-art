@@ -46,7 +46,9 @@ public final class Lettering {
         /** The line reaches past the design's grid. */
         OFF_GRID,
         /** The design has no room left for the line's tubes or points. */
-        PAST_LIMITS
+        PAST_LIMITS,
+        /** The line's glass would press into a tube already there further than a crossing would. */
+        CLASHES
     }
 
     /** A line to set, as typed, and its capitals' height in pixels. */

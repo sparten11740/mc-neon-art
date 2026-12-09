@@ -15,6 +15,7 @@ import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.rules.Editor.Tool;
 import dev.neonart.lettering.rules.Lettering;
+import dev.neonart.lettering.rules.Lettering.Fit;
 import dev.neonart.shapes.rules.Shape;
 import dev.neonart.shapes.rules.Shapes.Box;
 import java.util.List;
@@ -360,5 +361,75 @@ class EditorTest {
         assertSame(writing, writing.lettered(Point.sharp(0, 24)), "wider than the grid");
         Editor blank = Editor.of(BLANK).writing("  ");
         assertSame(blank, blank.lettered(Point.sharp(0, 24)), "nothing typed but spaces");
+    }
+
+    /**
+     * A point that would press the tube being drawn into another's glass further than a crossing would is not laid,
+     * and the editor says why; one crossing the other tube is laid.
+     */
+    @Test
+    void aPointRunningTheTubeAlongAnotherIsNotLaidButOneCrossingItIs() {
+        Editor one = drawn(Editor.of(BLANK), 4, 16, 28, 16).finished();
+        Editor beside = drawn(one, 4, 17);
+        Point along = Point.sharp(28, 17);
+        assertTrue(beside.refusesReaching(along), "a pixel from the other tube all along it");
+        assertEquals(beside, beside.laid(along), "not laid");
+        Editor crossing = drawn(one, 16, 4);
+        assertFalse(crossing.refusesReaching(Point.sharp(16, 28)), "crossing it squarely");
+        assertEquals(2, crossing.laid(Point.sharp(16, 28)).drawing().size(), "laid");
+        assertFalse(one.refusesReaching(along), "nothing refused while nothing is drawn");
+    }
+
+    /** A point dragged so its tube would press into another stops where it last pressed into none. */
+    @Test
+    void aPointDraggedSoItsTubePressesIntoAnotherStopsWhereItLastDidNot() {
+        Editor two = drawn(drawn(Editor.of(BLANK), 4, 16, 28, 16).finished(), 4, 24, 28, 24).finished();
+        Editor editing = two.using(Tool.EDIT).selecting(1);
+        Editor first = editing.moved(1, 0, Point.sharp(4, 17), editing);
+        assertEquals(Point.sharp(4, 17), first.design().tubes().get(1).points().get(0), "a slant clear of the other");
+        Editor second = first.moved(1, 1, Point.sharp(28, 17), editing);
+        assertEquals(first.design(), second.design(), "the drag stopped short of running along it");
+    }
+
+    /** A design that already presses tubes together, as one saved before, can still be edited so as to press less. */
+    @Test
+    void aDesignAlreadyPressingTubesTogetherCanStillBeEditedToPressLess() {
+        Design pressed = BLANK.withTubes(List.of(Tube.open(BLUE, List.of(Point.sharp(4, 16), Point.sharp(28, 16))),
+            Tube.open(RED, List.of(Point.sharp(4, 17), Point.sharp(28, 17)))));
+        Editor editing = Editor.of(pressed).using(Tool.EDIT).selecting(1);
+        Editor eased = editing.moved(1, 1, Point.sharp(28, 22), editing);
+        assertEquals(Point.sharp(28, 22), eased.design().tubes().get(1).points().get(1), "moved apart");
+        assertFalse(editing.toggled(1, 0).design().tubes().get(1).points().get(0).sharp(), "switched as before");
+        assertEquals(Thickness.THIN, editing.thickened(Thickness.THIN).design().tubes().get(1).thickness(), "thinned");
+    }
+
+    /** A tube is not made bolder where that would press it into the tube beside it, but as bold as leaves room. */
+    @Test
+    void aTubeIsNotMadeSoBoldItPressesIntoTheTubeBesideIt() {
+        Design near = BLANK.withTubes(List.of(diagonal(BLUE, 4), diagonal(RED, 6)));
+        Editor editing = Editor.of(near).using(Tool.EDIT).selecting(0);
+        assertEquals(near, editing.thickened(Thickness.BOLD).design(), "bold, it would press into the other");
+        assertEquals(Thickness.REGULAR, editing.thickened(Thickness.REGULAR).design().tubes().get(0).thickness());
+    }
+
+    // A thin tube slanting down to the right from a pixel along the top.
+    private static Tube diagonal(int color, int x) {
+        return Tube.open(color, List.of(Point.sharp(x, 4), Point.sharp(x + 20, 24))).withThickness(Thickness.THIN);
+    }
+
+    /** A line whose glass would press into a tube already there is not set, and says so; set clear of it, it is. */
+    @Test
+    void aLineWhoseGlassWouldPressIntoATubeIsNotSet() {
+        Editor writing = Editor.of(BLANK).writing("I");
+        Point at = writing.letteringPlace(Point.sharp(8, 28));
+        List<Point> stroke = writing.lettered(at).design().tubes().get(0).points();
+        Point top = stroke.get(0);
+        Point bottom = stroke.get(stroke.size() - 1);
+        Design beside = BLANK.withTube(Tube.open(BLUE, List.of(Point.sharp(top.x() + 1, top.y()),
+            Point.sharp(bottom.x() + 1, bottom.y()))));
+        Editor clashing = Editor.of(beside).writing("I");
+        assertEquals(Fit.CLASHES, clashing.letteringFit(at));
+        assertEquals(clashing, clashing.lettered(at), "not set");
+        assertEquals(Fit.SET, clashing.letteringFit(clashing.letteringPlace(Point.sharp(20, 28))), "set clear of it");
     }
 }

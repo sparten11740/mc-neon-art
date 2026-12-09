@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.IntPredicate;
 
 /**
  * Where a design's tubes meet, as glass would have to: where one crosses another, or itself, which a bender makes by
@@ -53,10 +54,7 @@ public record Crossings(List<Crossing> crossings, List<Clash> clashes) {
 
     /** Where a design's tubes cross and where they clash. */
     public static Crossings of(Design design) {
-        List<Traced> traced = new ArrayList<>();
-        for (int i = 0; i < design.tubes().size(); i++) {
-            traced.add(Traced.of(design.tubes().get(i), i));
-        }
+        List<Traced> traced = traced(design);
         Grid grid = new Grid(design, traced);
         List<Crossing> crossings = new ArrayList<>();
         List<Clash> clashes = new ArrayList<>();
@@ -65,6 +63,26 @@ public record Crossings(List<Crossing> crossings, List<Clash> clashes) {
             clashed(tube, traced, grid, clashes);
         }
         return new Crossings(crossings, clashes);
+    }
+
+    /**
+     * How many of the tubes a test passes, a design's tube itself among them, that tube presses into further than a
+     * crossing would: found along that tube alone, so it costs as much as the tube is long, as an edit to one asks.
+     */
+    public static int clashing(Design design, int tube, IntPredicate against) {
+        List<Traced> traced = traced(design);
+        List<Clash> clashes = new ArrayList<>();
+        clashed(traced.get(tube), traced, new Grid(design, traced), clashes);
+        return (int) clashes.stream().filter(clash -> against.test(clash.other())).count();
+    }
+
+    // Each of a design's tubes followed along its path.
+    private static List<Traced> traced(Design design) {
+        List<Traced> traced = new ArrayList<>();
+        for (int i = 0; i < design.tubes().size(); i++) {
+            traced.add(Traced.of(design.tubes().get(i), i));
+        }
+        return traced;
     }
 
     /** How many of the clashes are of a tube, pressing into another or pressed into by one. */
