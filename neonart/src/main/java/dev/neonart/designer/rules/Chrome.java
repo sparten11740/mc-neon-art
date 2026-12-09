@@ -185,21 +185,40 @@ public final class Chrome {
 
     /**
      * A dashed outline, from its top left up to its bottom right, as round what is refused: dashes of {@link #DASH}
-     * with as much between, along each side from its corner.
+     * with as much between, laid along each side from both its corners, so every corner is lit and each side mirrors
+     * about its middle, where what is left over of a side not a whole number of dashes and gaps lies.
      */
     public static List<Fill> dashed(int x0, int y0, int x1, int y1, int argb) {
         List<Fill> fills = new ArrayList<>();
-        for (int x = x0; x < x1; x += 2 * DASH) {
-            int to = Math.min(x + DASH, x1);
-            fills.add(new Fill(x, y0, to, y0 + 1, argb));
-            fills.add(new Fill(x, y1 - 1, to, y1, argb));
+        for (Run run : dashes(x1 - x0)) {
+            fills.add(new Fill(x0 + run.from(), y0, x0 + run.to(), y0 + 1, argb));
+            fills.add(new Fill(x0 + run.from(), y1 - 1, x0 + run.to(), y1, argb));
         }
-        for (int y = y0 + 2 * DASH; y < y1 - 1; y += 2 * DASH) {
-            int to = Math.min(y + DASH, y1 - 1);
-            fills.add(new Fill(x0, y, x0 + 1, to, argb));
-            fills.add(new Fill(x1 - 1, y, x1, to, argb));
+        for (Run run : dashes(y1 - y0)) {
+            int from = Math.max(y0 + run.from(), y0 + 1);
+            int to = Math.min(y0 + run.to(), y1 - 1);
+            if (from < to) {
+                fills.add(new Fill(x0, from, x0 + 1, to, argb));
+                fills.add(new Fill(x1 - 1, from, x1, to, argb));
+            }
         }
         return fills;
+    }
+
+    // The dashes along a side of a length, from its start: a unit lit where it lies within a dash of the nearer end.
+    private static List<Run> dashes(int length) {
+        List<Run> runs = new ArrayList<>();
+        int from = -1;
+        for (int i = 0; i <= length; i++) {
+            boolean lit = i < length && Math.min(i, length - 1 - i) % (2 * DASH) < DASH;
+            if (lit && from < 0) {
+                from = i;
+            } else if (!lit && from >= 0) {
+                runs.add(new Run(from, i));
+                from = -1;
+            }
+        }
+        return runs;
     }
 
     // The glow behind a selected control, from its top left up to its bottom right: the pool a unit out, its dimmer
@@ -215,5 +234,9 @@ public final class Chrome {
     private static List<Fill> lit(int x0, int y0, int x1, int y1) {
         return List.of(new Fill(x0, y0, x1, y0 + 1, LIGHT), new Fill(x0, y0 + 1, x0 + 1, y1 - 2, LIGHT),
             new Fill(x1 - 1, y0 + 1, x1, y1 - 2, LIGHT), new Fill(x0, y1 - 2, x1, y1, LIGHT));
+    }
+
+    /** A run of units along a side, from its start up to its end. */
+    private record Run(int from, int to) {
     }
 }

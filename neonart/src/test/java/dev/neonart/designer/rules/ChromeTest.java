@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
  * The chrome's fills: a control in ink without its corners round its face, lit along its top edge while idle or under
  * the mouse; a selected one in the pool, glowing round it in two bands, its light rim and its lit foot inside the ink;
  * a toggle that is on lit only along its foot; a disabled one flat; the keyboard's focus a spark ring outside; a
- * field sunk in ink; a chosen picture's square rings; refusals dashed two on, two off.
+ * field sunk in ink; a chosen picture's square rings; refusals dashed two on, two off from every corner.
  */
 class ChromeTest {
     // The color the last fill over a unit gives it, or none where nothing fills it.
@@ -131,5 +131,22 @@ class ChromeTest {
         assertEquals(OptionalInt.of(Chrome.REFUSED), at(dashed, 4, 11), "along the foot too");
         assertEquals(OptionalInt.of(Chrome.REFUSED), at(dashed, 19, 4), "and down the sides");
         assertTrue(dashed.stream().allMatch(fill -> fill.x1() <= 20 && fill.y1() <= 12), "within the box");
+    }
+
+    @Test
+    void aRefusalsDashesStartAtEveryCornerAndMirrorAboutEachSidesMiddle() {
+        for (int side : new int[] {5, 8, 9, 12, 20, 37}) {
+            List<Fill> dashed = Chrome.dashed(0, 0, side, side + 3, Chrome.REFUSED);
+            int bottom = side + 2;
+            assertTrue(at(dashed, side - 1, 0).isPresent() && at(dashed, side - 1, bottom).isPresent()
+                && at(dashed, 0, bottom).isPresent(), "every corner lit, " + side + " across");
+            for (int i = 0; i < side; i++) {
+                assertEquals(at(dashed, i, 0), at(dashed, side - 1 - i, 0), "the top mirrored, " + side + " across");
+                assertEquals(at(dashed, 0, i), at(dashed, 0, bottom - i), "the side mirrored, " + side + " across");
+            }
+        }
+        List<Fill> dashed = Chrome.dashed(0, 0, 12, 12, Chrome.REFUSED);
+        assertEquals(OptionalInt.of(Chrome.REFUSED), at(dashed, 4, 0), "two on, two off from the corner");
+        assertEquals(OptionalInt.of(Chrome.REFUSED), at(dashed, 7, 0), "what is left over in the middle");
     }
 }
