@@ -12,6 +12,7 @@ import dev.neonart.designer.rules.Gestures.Button;
 import dev.neonart.designer.rules.Gestures.Key;
 import dev.neonart.designer.rules.Hits.PointHit;
 import dev.neonart.shapes.rules.Shape;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -127,7 +128,9 @@ class GesturesTest {
         gestures.release();
         gestures.press(16, 8, Button.LEFT, false, REACH, 0);
         assertEquals(Editor.NONE, gestures.editor().selected());
-        assertFalse(gestures.isDragging(), "nothing to carry");
+        assertTrue(gestures.boxingTubes().isPresent(), "a box begun round tubes, not a carry");
+        gestures.release();
+        assertFalse(gestures.isDragging());
     }
 
     @Test
@@ -248,6 +251,109 @@ class GesturesTest {
             gestures.key(Key.RIGHT);
         }
         assertEquals(List.of(Point.sharp(8, 20), Point.sharp(32, 20)), points(gestures), "held at the grid's edge");
+    }
+
+    // Three bars across a 2×2 grid, at 8, 16 and 24 pixels up, in Edit, none selected.
+    private static Gestures threeBars() {
+        return new Gestures(Editor.of(Design.blank(2, 2).withTubes(List.of(
+            Tube.open(0xFF2D95, List.of(Point.sharp(4, 8), Point.sharp(28, 8))),
+            Tube.open(0xFF2D95, List.of(Point.sharp(4, 16), Point.sharp(28, 16))),
+            Tube.open(0xFF2D95, List.of(Point.sharp(4, 24), Point.sharp(28, 24)))))).using(Tool.EDIT));
+    }
+
+    /**
+     * A press with the shortcut modifier puts the tube under it among those selected, or takes it out, and starts no
+     * drag; Ctrl+A selects every tube in Edit, and is not taken with another tool.
+     */
+    @Test
+    void aShortcutPressChoosesTubesAndCtrlASelectsAll() {
+        Gestures gestures = threeBars();
+        gestures.press(16, 8, Button.LEFT, false, true, REACH, 0);
+        assertFalse(gestures.isDragging(), "no drag");
+        gestures.release();
+        gestures.press(28, 24, Button.LEFT, false, true, REACH, 1_000);
+        gestures.release();
+        assertEquals(List.of(0, 2), gestures.editor().chosen(), "a point's tube chosen too");
+        gestures.press(16, 8, Button.LEFT, false, true, REACH, 2_000);
+        gestures.release();
+        assertEquals(List.of(2), gestures.editor().chosen(), "chosen again, it leaves");
+        assertEquals(Optional.of(Key.ALL), Gestures.keyOf("a", "a", true, false));
+        assertTrue(gestures.key(Key.ALL));
+        assertEquals(List.of(0, 1, 2), gestures.editor().chosen());
+        gestures.set(gestures.editor().using(Tool.DRAW));
+        assertFalse(gestures.key(Key.ALL), "not taken while drawing");
+    }
+
+    /**
+     * A drag from the grid's empty space boxes in the tubes it crosses, drawing its box, in place of those selected,
+     * or with them when the press held the shortcut modifier; Escape takes it back.
+     */
+    @Test
+    void aDragFromEmptySpaceBoxesTubesIn() {
+        Gestures gestures = threeBars();
+        gestures.press(16, 24, Button.LEFT, false, REACH, 0);
+        gestures.release();
+        gestures.press(10, 4, Button.LEFT, false, REACH, 1_000);
+        assertEquals(List.of(), gestures.editor().chosen(), "a press on nothing selects nothing");
+        gestures.drag(12, 18, false);
+        assertEquals(List.of(0, 1), gestures.editor().chosen());
+        assertEquals(List.of(10.0, 4.0, 12.0, 18.0), Arrays.stream(gestures.boxingTubes().orElseThrow()).boxed()
+            .toList(), "its box drawn from the press to the mouse");
+        gestures.release();
+        assertTrue(gestures.boxingTubes().isEmpty());
+        gestures.press(10, 20, Button.LEFT, false, true, REACH, 2_000);
+        gestures.drag(12, 28, false);
+        assertEquals(List.of(0, 1, 2), gestures.editor().chosen(), "added");
+        gestures.key(Key.ESCAPE);
+        assertEquals(List.of(0, 1), gestures.editor().chosen(), "Escape takes the box back");
+    }
+
+    /**
+     * A drag from a tube among several selected carries them all, and a press on one let go where it was pressed
+     * selects it alone.
+     */
+    @Test
+    void aDragFromOneOfSeveralCarriesThemAllAndAClickSelectsItAlone() {
+        Gestures gestures = threeBars();
+        gestures.key(Key.ALL);
+        gestures.press(16, 16, Button.LEFT, false, REACH, 0);
+        gestures.drag(20, 16, false);
+        gestures.release();
+        assertEquals(List.of(8, 8, 8), gestures.editor().design().tubes().stream().map(t -> t.points().get(0).x())
+            .toList(), "all three carried");
+        assertEquals(List.of(0, 1, 2), gestures.editor().chosen(), "still all selected");
+        gestures.press(20, 8, Button.LEFT, false, REACH, 1_000);
+        gestures.release();
+        assertEquals(List.of(0), gestures.editor().chosen(), "a plain click on one selects it alone");
+    }
+
+    /**
+     * Whether a press among several selected narrows them goes by the mouse, not by what changed: a click on a point
+     * that jitters under half a snap still selects its tube alone, and a drag that moves nothing, held at the grid's
+     * edge, keeps them all; Escape during a box takes back the selection it began with.
+     */
+    @Test
+    void narrowingGoesByTheMouseAndEscapeKeepsTheSelection() {
+        Gestures gestures = threeBars();
+        gestures.key(Key.ALL);
+        gestures.press(4, 8, Button.LEFT, false, REACH, 0);
+        gestures.drag(4.6, 8.4, false);
+        gestures.release();
+        assertEquals(List.of(0), gestures.editor().chosen(), "a jittered click on a point narrows");
+        Gestures edge = new Gestures(Editor.of(Design.blank(2, 2).withTubes(List.of(
+            Tube.open(0xFF2D95, List.of(Point.sharp(0, 8), Point.sharp(28, 8))),
+            Tube.open(0xFF2D95, List.of(Point.sharp(0, 16), Point.sharp(28, 16)))))).using(Tool.EDIT));
+        edge.key(Key.ALL);
+        edge.press(16, 8, Button.LEFT, false, REACH, 0);
+        edge.drag(8, 8, false);
+        edge.release();
+        assertEquals(0, edge.editor().design().tubes().get(0).points().get(0).x(), "held at the left edge");
+        assertEquals(List.of(0, 1), edge.editor().chosen(), "a drag that moved nothing keeps them all");
+        gestures.key(Key.ALL);
+        gestures.press(10, 4, Button.LEFT, false, REACH, 1_000);
+        gestures.drag(12, 10, false);
+        gestures.key(Key.ESCAPE);
+        assertEquals(List.of(0, 1, 2), gestures.editor().chosen(), "Escape takes the box back to the selection before");
     }
 
     @Test

@@ -90,6 +90,9 @@ import net.minecraft.client.input.MouseButtonEvent;
  */
 public final class DesignerScreen extends Screen {
     private static final String KEY = NeonArt.MOD_ID + ".designer.";
+    // The shortcut modifier's name, as the hints say it: Cmd on a Mac, Ctrl elsewhere.
+    private static final String SHORTCUT = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("mac")
+        ? "Cmd" : "Ctrl";
     // The top of the bill's icons, in the top row of buttons, in the screen's units.
     private static final int BILL_TOP = DesignerLayout.PAD + 2;
     // The size picker's cells, and how near a point a click finds it, in the screen's units.
@@ -261,8 +264,9 @@ public final class DesignerScreen extends Screen {
      * down (x,y,card,scroll,rows,across,stepX,stepY) while it is open, the bill in survival
      * ({@link BillRow#report}) and where its icons lie, the tick of the game's clock the picture was painted at, and
      * how many points the picture shows, the tube being drawn reaching where a click would lay its next, and the tube
-     * a click would select with Edit in hand under the mouse, -1 for none, and how the tube selected shows: by the
-     * dragged point's handle alone (dragged), by its handles, by brackets, or empty for none.
+     * a click would select with Edit in hand under the mouse, -1 for none, how the tube selected shows: by the
+     * dragged point's handle alone (dragged), carried, by its handles, by brackets, or empty for none; and every tube
+     * selected, in order, as 0,2.
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
@@ -271,7 +275,7 @@ public final class DesignerScreen extends Screen {
         String shapes, String said, String hidden, String crowded, String menu, String line, int letters,
         String lettering,
         String effect, String effects, String library, String libraryPanel, String bill, String billAt,
-        long painted, int shownPoints, int hoveredTube, String marked) {
+        long painted, int shownPoints, int hoveredTube, String marked, String chosen) {
     }
 
     /** The player's library of saved designs, which the designer saves into and opens from, as the client starts. */
@@ -320,7 +324,8 @@ public final class DesignerScreen extends Screen {
             BillRow.report(showing.billed()),
             BillRow.at(showing.billed(), showing.billSpan()[0], showing.billSpan()[1], BILL_TOP),
             (long) showing.raster.moment(), showing.shown == null ? 0 : showing.shown.pointCount(),
-            showing.hoveredTube, showing.marked));
+            showing.hoveredTube, showing.marked,
+            editor.chosen().stream().map(String::valueOf).collect(Collectors.joining(","))));
     }
 
     /** The shapes panel of the designer open now, for a play test to find a shape's cell; none while it is shut. */
@@ -508,15 +513,17 @@ public final class DesignerScreen extends Screen {
         typedLine(lineBox.getValue());
     }
 
-    // A tool's hint, said under the grid.
+    // A tool's hint, said under the grid: Edit's naming the shortcut modifier.
     private static Component toolHint(Tool tool) {
-        return label("hint." + tool.name());
+        return tool == Tool.EDIT ? Component.translatable(KEY + "hint.edit", SHORTCUT) : label("hint." + tool.name());
     }
 
-    // The hint of the tool in hand: Edit's, once a tube is selected, of what can be done to it, not how to select one.
+    // The hint of the tool in hand: Edit's, once a tube is selected, of what can be done to it, or to the several
+    // selected, not how to select one.
     private static Component toolHint(Editor editor) {
         boolean selected = editor.tool() == Tool.EDIT && editor.selected() != Editor.NONE;
-        return selected ? label("hint.edit.selected") : toolHint(editor.tool());
+        return !selected ? toolHint(editor.tool())
+            : label(editor.chosen().size() > 1 ? "hint.edit.several" : "hint.edit.selected");
     }
 
     // Every hint said under the grid but a shape's or a swatch's name, which the grid leaves room for: each tool's,
@@ -525,7 +532,7 @@ public final class DesignerScreen extends Screen {
         return Stream.concat(Stream.concat(Arrays.stream(Tool.values()).map(DesignerScreen::toolHint),
             Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(DesignerScreen::refusal)),
             Stream.concat(Stream.concat(Stream.of(label("hint.discard"), label("brought_back"),
-                label("hint.edit.selected"), label("hint.draw.clashes")), libraryHints()),
+                label("hint.edit.selected"), label("hint.edit.several"), label("hint.draw.clashes")), libraryHints()),
                 BillRow.hints())).toList();
     }
 
@@ -1310,14 +1317,22 @@ public final class DesignerScreen extends Screen {
         }
     }
 
-    // The tube selected in Edit marked: while a point of it is dragged, by that point's handle alone, the rest of the
-    // tube showing as it is shaped; while it is carried whole, by brackets that move with it; by its handles while the
-    // mouse is on the stage with nothing over it, so they are there to grab; elsewhere, as at the inspector, by
-    // brackets that leave the whole tube showing. How it is marked: dragged, carried, handles, brackets, or empty for
-    // none.
+    // The tubes selected in Edit marked, and a box being dragged round tubes drawn. The others selected with the one
+    // selected show brackets. The one selected: while a point of it is dragged, by that point's handle alone, the rest
+    // of the tube showing as it is shaped; while it is carried whole, by brackets that move with it; by its handles
+    // while the mouse is on the stage with nothing over it, so they are there to grab; elsewhere, as at the inspector,
+    // by brackets that leave the whole tube showing. How it is marked: dragged, carried, handles, brackets, or empty
+    // for none.
     private String drawSelection(GuiGraphics graphics, Grid grid, Editor editor, double mouseX, double mouseY) {
-        if (editor.tool() != Tool.EDIT || editor.selected() == Editor.NONE) {
+        if (editor.tool() != Tool.EDIT) {
             return "";
+        }
+        gestures.boxingTubes().ifPresent(box -> drawBoxing(graphics, grid, box));
+        if (editor.selected() == Editor.NONE) {
+            return "";
+        }
+        for (int other : editor.also()) {
+            Paint.fill(graphics, brackets(grid, editor.design().tubes().get(other)));
         }
         Optional<Point> dragged = gestures.draggedPoint()
             .map(hit -> editor.design().tubes().get(hit.tube()).points().get(hit.point()));
@@ -1336,6 +1351,16 @@ public final class DesignerScreen extends Screen {
         }
         Paint.fill(graphics, brackets(grid, tube));
         return "brackets";
+    }
+
+    // The box being dragged round tubes, from the corner pressed to the mouse: a ring in the accent over a faint wash.
+    private static void drawBoxing(GuiGraphics graphics, Grid grid, double[] box) {
+        int x0 = grid.screenX(Math.min(box[0], box[2]));
+        int x1 = grid.screenX(Math.max(box[0], box[2]));
+        int y0 = grid.screenY(Math.max(box[1], box[3]));
+        int y1 = grid.screenY(Math.min(box[1], box[3]));
+        graphics.fill(x0, y0, x1, y1, Chrome.BLOCK_LINE);
+        Paint.fill(graphics, Chrome.ring(x0, y0, x1, y1, Chrome.ACCENT, false));
     }
 
     // Brackets round a tube's box and its reach beyond its points, on the screen.
@@ -1505,8 +1530,8 @@ public final class DesignerScreen extends Screen {
 
     // A press the buttons and hex field did not take: the size picker's while it is open, closing it; a swatch's,
     // leaving the shapes panel open to show the shapes in the color; the shapes panel's while it is open, closing it;
-    // or the grid's.
-    private boolean pressed(double x, double y, int button, boolean shift) {
+    // or the grid's, with Shift, and the shortcut modifier, held or not.
+    private boolean pressed(double x, double y, int button, boolean shift, boolean shortcut) {
         notice = null;
         library.dropAsk();
         if (menu != null) {
@@ -1543,7 +1568,7 @@ public final class DesignerScreen extends Screen {
         }
         setFocused(null);
         gestures.press(grid.pixelX(x), grid.pixelY(y), button == InputConstants.MOUSE_BUTTON_LEFT ? Gestures.Button.LEFT
-            : Gestures.Button.RIGHT, shift, REACH / grid.scale(), System.nanoTime() / 1_000_000);
+            : Gestures.Button.RIGHT, shift, shortcut, REACH / grid.scale(), System.nanoTime() / 1_000_000);
         return true;
     }
 
@@ -1673,6 +1698,7 @@ public final class DesignerScreen extends Screen {
             case InputConstants.KEY_BACKSPACE -> "backspace";
             case InputConstants.KEY_Z -> "z";
             case InputConstants.KEY_Y -> "y";
+            case InputConstants.KEY_A -> "a";
             case InputConstants.KEY_LEFT -> "left";
             case InputConstants.KEY_RIGHT -> "right";
             case InputConstants.KEY_UP -> "up";
@@ -1705,7 +1731,7 @@ public final class DesignerScreen extends Screen {
         if (widgetsTake(event.x(), event.y()) && super.mouseClicked(event, doubleClick)) {
             return widgetClicked();
         }
-        return pressed(event.x(), event.y(), event.button(), event.hasShiftDown());
+        return pressed(event.x(), event.y(), event.button(), event.hasShiftDown(), event.hasControlDownWithQuirk());
     }
 
     @Override
@@ -1744,7 +1770,7 @@ public final class DesignerScreen extends Screen {
         if (widgetsTake(mouseX, mouseY) && super.mouseClicked(mouseX, mouseY, button)) {
             return widgetClicked();
         }
-        return pressed(mouseX, mouseY, button, hasShiftDown());
+        return pressed(mouseX, mouseY, button, hasShiftDown(), hasControlDown());
     }
 
     @Override

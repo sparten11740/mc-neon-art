@@ -19,6 +19,7 @@ import dev.neonart.lettering.rules.Lettering.Fit;
 import dev.neonart.shapes.rules.Shape;
 import dev.neonart.shapes.rules.Shapes.Box;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 /** Each of the designer's actions, what it does to the design and the editor, and that it is undone and redone. */
@@ -428,6 +429,110 @@ class EditorTest {
         assertSame(near, near.carried(1, 0, -7, two), "a pixel from the other: not made");
         assertTrue(near.refusesCarrying(1, 0, -7, two), "refused for pressing");
         assertFalse(near.refusesCarrying(1, 0, -2, two), "a carry clear of it not refused");
+    }
+
+    // Three bars across a 2×2 grid, at 8, 16 and 24 pixels up, in Edit, none selected.
+    private static Editor threeBars() {
+        return drawn(drawn(drawn(Editor.of(BLANK), 4, 8, 28, 8).finished(), 4, 16, 28, 16).finished(), 4, 24, 28, 24)
+            .finished().using(Tool.EDIT).selecting(Editor.NONE);
+    }
+
+    /**
+     * Tubes chosen one by one, as Ctrl clicks choose them, join those selected, the last chosen the one selected with
+     * its look the next tube's; chosen again, one leaves them, the last left selected; Ctrl+A selects them all.
+     */
+    @Test
+    void tubesChosenJoinAndLeaveThoseSelected() {
+        Editor bars = threeBars();
+        Editor two = bars.choosing(0).choosing(2);
+        assertEquals(List.of(0, 2), two.chosen());
+        assertEquals(2, two.selected());
+        assertEquals(List.of(0), two.also());
+        Editor one = two.choosing(2);
+        assertEquals(List.of(0), one.chosen(), "chosen again, it leaves");
+        assertEquals(0, one.selected());
+        assertEquals(List.of(), one.choosing(0).chosen(), "the last one leaving leaves none");
+        assertEquals(List.of(0, 1, 2), bars.choosingAll().chosen());
+        assertEquals(2, bars.choosingAll().selected(), "the last the one selected");
+        assertEquals(List.of(1), two.selecting(1).chosen(), "a plain selection selects one alone");
+        assertEquals(List.of(0, 2), two.focusing(0).chosen(), "focused, the others stay");
+        assertEquals(0, two.focusing(0).selected());
+    }
+
+    /**
+     * A color, a thickness or an effect picked restyles every tube selected, Delete takes them all, and one undo
+     * brings each back; a thickness that would press any of them into more tubes restyles none.
+     */
+    @Test
+    void aLookOrDeleteActsOnEveryTubeSelected() {
+        Editor two = threeBars().choosing(0).choosing(2);
+        Editor blue = two.colored(BLUE);
+        assertEquals(List.of(BLUE, Palette.FIRST, BLUE), blue.design().tubes().stream().map(Tube::color).toList());
+        assertEquals(two.design(), blue.undone().design(), "one undo");
+        assertEquals(List.of(0, 2), blue.chosen(), "still both selected");
+        Editor blinking = two.animated(Effect.BLINK);
+        assertEquals(List.of(Effect.BLINK, Effect.STEADY, Effect.BLINK),
+            blinking.design().tubes().stream().map(Tube::effect).toList());
+        Editor bold = two.thickened(Thickness.BOLD);
+        assertEquals(List.of(Thickness.BOLD, Thickness.REGULAR, Thickness.BOLD),
+            bold.design().tubes().stream().map(Tube::thickness).toList());
+        Editor deleted = two.deleted();
+        assertEquals(1, deleted.design().tubes().size());
+        assertEquals(16, deleted.design().tubes().get(0).points().get(0).y(), "the middle bar left");
+        assertEquals(List.of(), deleted.chosen());
+        assertEquals(two.design(), deleted.undone().design());
+        Editor thin = Editor.of(BLANK).thickened(Thickness.THIN);
+        Editor close = drawn(drawn(thin, 4, 8, 28, 8).finished(), 4, 9, 28, 9).finished().using(Tool.EDIT)
+            .selecting(0).choosing(1);
+        assertSame(close, close.thickened(Thickness.REGULAR), "a pixel apart, regular would press: neither restyled");
+    }
+
+    /**
+     * A tube carried with others selected carries them all, held within the grid by them all, and keeps them selected;
+     * one carried that isn't among them carries alone.
+     */
+    @Test
+    void aTubeCarriedAmongSeveralCarriesThemAll() {
+        Editor two = threeBars().choosing(0).choosing(1);
+        Editor up = two.carried(0, 0, 4, two);
+        assertEquals(List.of(12, 20, 24), up.design().tubes().stream().map(t -> t.points().get(0).y()).toList());
+        assertEquals(List.of(0, 1), up.chosen());
+        assertEquals(0, up.selected());
+        Editor down = two.carried(1, 0, -20, two);
+        assertEquals(List.of(0, 8, 24), down.design().tubes().stream().map(t -> t.points().get(0).y()).toList(),
+            "held at the bottom by the lower bar");
+        Editor alone = two.carried(2, 0, 4, two);
+        assertEquals(List.of(8, 16, 28), alone.design().tubes().stream().map(t -> t.points().get(0).y()).toList());
+        assertEquals(List.of(2), alone.chosen(), "selected alone");
+    }
+
+    /**
+     * A line set with the text tool, a tube a letter, has all its tubes selected, still selected once Edit is taken up,
+     * so the word can be carried or recolored whole.
+     */
+    @Test
+    void aLineSetIsSelectedWhole() {
+        Editor lettered = Editor.of(BLANK).writing("HI").lettered(Point.sharp(4, 28));
+        int tubes = lettered.design().tubes().size();
+        assertTrue(tubes >= 2, tubes + " tubes");
+        Editor editing = lettered.using(Tool.EDIT);
+        assertEquals(IntStream.range(0, tubes).boxed().toList(), editing.chosen());
+        Editor moved = editing.carried(editing.selected(), 0, -4, editing);
+        assertEquals(lettered.design().tubes().get(0).points().get(0).y() - 4,
+            moved.design().tubes().get(0).points().get(0).y(), "the first letter carried with the last");
+    }
+
+    /**
+     * Tubes boxed in by a drag on the grid's empty space are those whose curves pass through the box, in place of those
+     * selected as it began, or with them when it adds; a box round nothing selects none.
+     */
+    @Test
+    void tubesBoxedInAreThoseTheBoxCrosses() {
+        Editor bars = threeBars().selecting(2);
+        assertEquals(List.of(0, 1), bars.boxing(10, 4, 12, 18, bars, false).chosen());
+        assertEquals(List.of(0, 1, 2), bars.boxing(12, 18, 10, 4, bars, true).chosen(), "either way round, added");
+        assertEquals(List.of(), bars.boxing(10, 10, 12, 14, bars, false).chosen(), "between the bars");
+        assertEquals(List.of(2), bars.boxing(10, 10, 12, 14, bars, true).chosen());
     }
 
     /** A shape's box whose glass would press into a tube already there is refused for that, one clear of it not. */

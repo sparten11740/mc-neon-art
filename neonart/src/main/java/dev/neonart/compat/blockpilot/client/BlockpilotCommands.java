@@ -130,8 +130,9 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("painted", "the tick of the game's clock the picture was painted at")
             .field("shownPoints", "how many points the picture shows, the tube being drawn reaching the mouse's")
             .field("hoveredTube", "the tube a click would select with Edit in hand under the mouse, -1 for none")
-            .field("marked", "how the tube selected shows: the dragged point's handle alone (dragged), handles, "
-                + "brackets, or empty for none"));
+            .field("marked", "how the tube selected shows: the dragged point's handle alone (dragged), carried, "
+                + "handles, brackets, or empty for none")
+            .field("chosen", "every tube selected, in order, as 0,2"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("shape", (context, args) -> shape(args.word(NAME)))
             .arg(NAME, ArgType.WORD)
             .help("where a shape's cell lies in the open designer's shapes panel, by its name, as heart or arc")
@@ -249,7 +250,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("effect", report.effect()).put("effects", report.effects()).put("library", report.library())
             .put("libraryPanel", report.libraryPanel()).put("bill", report.bill())
             .put("billAt", report.billAt()).put("painted", report.painted()).put("shownPoints", report.shownPoints())
-            .put("hoveredTube", report.hoveredTube()).put("marked", report.marked()));
+            .put("hoveredTube", report.hoveredTube()).put("marked", report.marked()).put("chosen", report.chosen()));
     }
 
     private static Result shape(String name) {

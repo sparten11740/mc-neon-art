@@ -18,20 +18,22 @@ import dev.neonart.tube.rules.Crossings;
 import java.util.ArrayList;
 import java.util.IntSummaryStatistics;
 import java.util.List;
+import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
 
 /**
  * What the designer holds: the design and its history, the tool in hand, the shape the shape tool places and the line
- * the text tool sets, the tube being drawn (its points so far, none while none is), the tube selected, and the look
- * the next tube is drawn with, which a tube selected shows and, editing, takes when it changes. Each action gives the
+ * the text tool sets, the tube being drawn (its points so far, none while none is), the tube selected and any others
+ * selected with it, and the look the next tube is drawn with, which the tube selected shows and, editing, takes when it
+ * changes, with the others. Each action gives the
  * next state, leaving this one as it was; one the design or the limits do not allow gives this one back. So does one
  * that would press a tube's glass into another's, or its own, further than a crossing would ({@link Crossings}): a
  * point laid, a loop closed, a point dragged or switched, a shape placed or a line set; but a design that already
  * presses so can still be edited, so long as an edit presses no more. Every change to the design can be undone, and
  * only a whole tube is: the points of one being drawn are not kept until it is done.
  */
-public record Editor(History history, Tool tool, Shape shape, Line line, List<Point> drawing, int selected, int color,
-    Thickness thickness, Effect effect) {
+public record Editor(History history, Tool tool, Shape shape, Line line, List<Point> drawing, int selected,
+    List<Integer> also, int color, Thickness thickness, Effect effect) {
     /** What a click on the grid does. */
     public enum Tool {
         /** Lays a tube's points, one by one. */
@@ -49,8 +51,26 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     /** The pixels a point snaps to every so many of, unless snapped finely, to every one. */
     public static final int SNAP = 4;
 
+    /** An editor as given, the tubes selected with the one selected kept in order, none where none is selected. */
     public Editor {
         drawing = List.copyOf(drawing);
+        int first = selected;
+        also = first == NONE ? List.of() : also.stream().filter(tube -> tube != first).distinct().sorted().toList();
+    }
+
+    /** An editor as given, no other tube selected with the one selected. */
+    public Editor(History history, Tool tool, Shape shape, Line line, List<Point> drawing, int selected, int color,
+        Thickness thickness, Effect effect) {
+        this(history, tool, shape, line, drawing, selected, List.of(), color, thickness, effect);
+    }
+
+    /** The tubes selected, the one selected and those with it, in the design's order; none where none is. */
+    public List<Integer> chosen() {
+        if (selected == NONE) {
+            return List.of();
+        }
+        return IntStream.concat(IntStream.of(selected), also.stream().mapToInt(Integer::intValue)).sorted().boxed()
+            .toList();
     }
 
     /**
@@ -68,16 +88,16 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      */
     public Editor using(Tool newTool) {
         Editor done = finished();
-        Editor next = new Editor(done.history, newTool, done.shape, done.line, List.of(), done.selected, done.color,
-            done.thickness, done.effect);
-        return newTool == Tool.EDIT && done.selected != NONE ? next.selecting(done.selected) : next;
+        Editor next = new Editor(done.history, newTool, done.shape, done.line, List.of(), done.selected, done.also,
+            done.color, done.thickness, done.effect);
+        return newTool == Tool.EDIT && done.selected != NONE ? next.focusing(done.selected) : next;
     }
 
     /** The shape tool taken up, as {@link #using} takes it, with a shape in hand. */
     public Editor holding(Shape newShape) {
         Editor next = using(Tool.SHAPE);
-        return new Editor(next.history, next.tool, newShape, next.line, next.drawing, next.selected, next.color,
-            next.thickness, next.effect);
+        return new Editor(next.history, next.tool, newShape, next.line, next.drawing, next.selected, next.also,
+            next.color, next.thickness, next.effect);
     }
 
     /**
@@ -120,14 +140,15 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
             return this;
         }
         History next = history != dragFrom.history() ? history.amended(changed) : history.then(changed);
-        return new Editor(next, tool, shape, line, List.of(), tubes.size() - 1, color, thickness, effect);
+        return new Editor(next, tool, shape, line, List.of(), tubes.size() - 1, from(before.tubes().size(), tubes),
+            color, thickness, effect);
     }
 
     /** The text tool taken up, as {@link #using} takes it, with a line typed. */
     public Editor writing(String text) {
         Editor next = using(Tool.TEXT);
         return new Editor(next.history, next.tool, next.shape, new Line(text, line.height()), next.drawing,
-            next.selected, next.color, next.thickness, next.effect);
+            next.selected, next.also, next.color, next.thickness, next.effect);
     }
 
     /**
@@ -140,7 +161,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         }
         Editor next = using(Tool.TEXT);
         return new Editor(next.history, next.tool, next.shape, new Line(line.text(), height), next.drawing,
-            next.selected, next.color, next.thickness, next.effect);
+            next.selected, next.also, next.color, next.thickness, next.effect);
     }
 
     /**
@@ -170,8 +191,8 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         if (pressesInto(changed, before.tubes().size())) {
             return this;
         }
-        return new Editor(history.then(changed), tool, shape, line, List.of(), tubes.size() - 1, color, thickness,
-            effect);
+        return new Editor(history.then(changed), tool, shape, line, List.of(), tubes.size() - 1,
+            from(before.tubes().size(), tubes), color, thickness, effect);
     }
 
     /**
@@ -280,7 +301,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
 
     /** The tube being drawn dropped, the design as it was. */
     public Editor dropped() {
-        return new Editor(history, tool, shape, line, List.of(), selected, color, thickness, effect);
+        return new Editor(history, tool, shape, line, List.of(), selected, also, color, thickness, effect);
     }
 
     private Editor done(Tube tube) {
@@ -300,6 +321,62 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         Tube chosen = design().tubes().get(tube);
         return new Editor(history, tool, shape, line, List.of(), tube, chosen.color(), chosen.thickness(),
             chosen.effect());
+    }
+
+    /**
+     * A tube selected as {@link #selecting} selects it, the others selected kept where it was selected among them, so a
+     * drag from it carries them all.
+     */
+    public Editor focusing(int tube) {
+        List<Integer> others = alongWith(tube);
+        Editor one = selecting(tube);
+        return new Editor(one.history, one.tool, one.shape, one.line, one.drawing, one.selected, others, one.color,
+            one.thickness, one.effect);
+    }
+
+    /**
+     * A tube put among those selected, as a Ctrl click does, or taken out where it was among them: put in, it is the
+     * one selected, its look the next tube's; taken out, the last of those left is, or none. Nothing where the index is
+     * no tube's.
+     */
+    public Editor choosing(int tube) {
+        if (tube < 0 || tube >= design().tubes().size()) {
+            return this;
+        }
+        List<Integer> chosen = new ArrayList<>(chosen());
+        if (!chosen.remove(Integer.valueOf(tube))) {
+            Editor one = selecting(tube);
+            return new Editor(one.history, one.tool, one.shape, one.line, one.drawing, tube, chosen, one.color,
+                one.thickness, one.effect);
+        }
+        return chosen.isEmpty() ? selecting(NONE) : selectingAll(chosen);
+    }
+
+    /** Every tube selected, the last the one selected; none where there are none. */
+    public Editor choosingAll() {
+        return selectingAll(IntStream.range(0, design().tubes().size()).boxed().toList());
+    }
+
+    /**
+     * The tubes whose curves pass through a box on the grid selected, from x to x and y to y in pixels, as a drag on
+     * the grid's empty space boxes them in, given the editor as the drag began: in place of those selected then, or
+     * with them, as a Ctrl drag adds; the last of them the one selected.
+     */
+    public Editor boxing(double x1, double y1, double x2, double y2, Editor dragFrom, boolean adding) {
+        List<Integer> caught = new ArrayList<>(adding ? dragFrom.chosen() : List.of());
+        caught.addAll(Hits.within(design(), x1, y1, x2, y2));
+        List<Integer> sorted = caught.stream().distinct().sorted().toList();
+        return sorted.isEmpty() ? dragFrom.selecting(NONE) : dragFrom.selectingAll(sorted);
+    }
+
+    // Tubes selected, in the design's order, the last the one selected, its look the next tube's.
+    private Editor selectingAll(List<Integer> tubes) {
+        if (tubes.isEmpty()) {
+            return selecting(NONE);
+        }
+        Editor last = selecting(tubes.get(tubes.size() - 1));
+        return new Editor(last.history, last.tool, last.shape, last.line, last.drawing, last.selected, tubes,
+            last.color, last.thickness, last.effect);
     }
 
     /**
@@ -331,19 +408,20 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
             return this;
         }
         Design changed = withTube(tube, moving.withPoints(kept));
-        if (minding && pressesMore(changed, tube)) {
+        if (changed.equals(design()) || minding && pressesMore(changed, tube)) {
             return this;
         }
         // Every change makes a new history, so the drag has changed the design where this is not the one it began with.
         boolean dragChanged = history != dragFrom.history();
         History next = !dragChanged ? history.then(changed)
             : changed.equals(dragFrom.design()) ? dragFrom.history() : history.amended(changed);
-        return new Editor(next, tool, shape, line, List.of(), tube, color, thickness, effect);
+        return new Editor(next, tool, shape, line, List.of(), tube, alongWith(tube), color, thickness, effect);
     }
 
     /**
-     * A whole tube carried by a drag, given the editor as the drag began: every point moved as far across and up as
-     * the mouse has gone since, held within the grid so the tube stops at its edge, the tube selected. As for a point
+     * A whole tube carried by a drag, given the editor as the drag began, with the others selected with it then: every
+     * point moved as far across and up as the mouse has gone since, held within the grid so the tubes stop at its edge,
+     * the tube selected. As for a point
      * moved, the drag's first change is a change of its own and each after it amends that one, a carry back to where
      * it began leaving nothing to undo. A carry that would press the tube's glass into more tubes than it did as the
      * drag began is not made, so the tube stays where it last fitted.
@@ -363,22 +441,26 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     // The tube carried, as carried tells, minding where its glass would press, or not.
     private Editor carried(int tube, int across, int up, Editor dragFrom, boolean minding) {
         Design from = dragFrom.design();
-        Tube was = from.tubes().get(tube);
-        IntSummaryStatistics xs = was.points().stream().mapToInt(Point::x).summaryStatistics();
-        IntSummaryStatistics ys = was.points().stream().mapToInt(Point::y).summaryStatistics();
+        List<Integer> group = dragFrom.chosen().contains(tube) ? dragFrom.chosen() : List.of(tube);
+        List<Point> all = group.stream().flatMap(each -> from.tubes().get(each).points().stream()).toList();
+        IntSummaryStatistics xs = all.stream().mapToInt(Point::x).summaryStatistics();
+        IntSummaryStatistics ys = all.stream().mapToInt(Point::y).summaryStatistics();
         int dx = Math.max(-xs.getMin(), Math.min(from.pixelsAcross() - xs.getMax(), across));
         int dy = Math.max(-ys.getMin(), Math.min(from.pixelsUp() - ys.getMax(), up));
         List<Tube> tubes = new ArrayList<>(from.tubes());
-        tubes.set(tube, was.withPoints(was.points().stream().map(p -> p.movedTo(p.x() + dx, p.y() + dy)).toList()));
+        for (int each : group) {
+            Tube was = tubes.get(each);
+            tubes.set(each, was.withPoints(was.points().stream().map(p -> p.movedTo(p.x() + dx, p.y() + dy)).toList()));
+        }
         Design changed = from.withTubes(tubes);
-        int pressed = Crossings.clashing(from, tube, other -> true);
-        if (changed.equals(design()) || minding && Crossings.clashing(changed, tube, other -> true) > pressed) {
+        if (changed.equals(design()) || minding && clashes(changed, group) > clashes(from, group)) {
             return this;
         }
         boolean dragChanged = history != dragFrom.history();
         History next = !dragChanged ? history.then(changed)
             : changed.equals(from) ? dragFrom.history() : history.amended(changed);
-        return new Editor(next, tool, shape, line, List.of(), tube, color, thickness, effect);
+        return new Editor(next, tool, shape, line, List.of(), tube, dragFrom.alongWith(tube), color, thickness,
+            effect);
     }
 
     /** A tube's point switched between smooth and sharp. */
@@ -391,13 +473,14 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         return pressesMore(switched, tube) ? this : changed(switched, tube);
     }
 
-    /** The selected tube taken away, none selected after; nothing where none is selected. */
+    /** The tubes selected taken away, none selected after; nothing where none is selected. */
     public Editor deleted() {
         if (selected == NONE) {
             return this;
         }
-        List<Tube> left = new ArrayList<>(design().tubes());
-        left.remove(selected);
+        List<Integer> going = chosen();
+        List<Tube> left = IntStream.range(0, design().tubes().size()).filter(tube -> !going.contains(tube))
+            .mapToObj(design().tubes()::get).toList();
         return changed(design().withTubes(left), NONE);
     }
 
@@ -406,9 +489,9 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      * finished stays selected but keeps its color, as a pen's next stroke does.
      */
     public Editor colored(int rgb) {
-        Editor next = new Editor(history, tool, shape, line, drawing, selected, rgb & 0xFFFFFF, thickness, effect);
-        return !restylesSelected() ? next
-            : next.changed(withTube(selected, selectedTube().withColor(rgb & 0xFFFFFF)), selected);
+        Editor next = new Editor(history, tool, shape, line, drawing, selected, also, rgb & 0xFFFFFF, thickness,
+            effect);
+        return !restylesSelected() ? next : next.changed(restyled(tube -> tube.withColor(rgb & 0xFFFFFF)), selected);
     }
 
     /**
@@ -416,24 +499,32 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      * press the selected tube into more tubes.
      */
     public Editor thickened(Thickness newThickness) {
-        Editor next = new Editor(history, tool, shape, line, drawing, selected, color, newThickness, effect);
+        Editor next = new Editor(history, tool, shape, line, drawing, selected, also, color, newThickness, effect);
         if (!restylesSelected()) {
             return next;
         }
-        Design restyled = withTube(selected, selectedTube().withThickness(newThickness));
-        return pressesMore(restyled, selected) ? this : next.changed(restyled, selected);
+        Design restyled = restyled(tube -> tube.withThickness(newThickness));
+        return pressesMore(restyled, chosen()) ? this : next.changed(restyled, selected);
     }
 
     /** The next tube's effect, the one being drawn's, and, editing, the selected tube's too. */
     public Editor animated(Effect newEffect) {
-        Editor next = new Editor(history, tool, shape, line, drawing, selected, color, thickness, newEffect);
-        return !restylesSelected() ? next
-            : next.changed(withTube(selected, selectedTube().withEffect(newEffect)), selected);
+        Editor next = new Editor(history, tool, shape, line, drawing, selected, also, color, thickness, newEffect);
+        return !restylesSelected() ? next : next.changed(restyled(tube -> tube.withEffect(newEffect)), selected);
     }
 
-    // Whether a look picked restyles the selected tube: only while editing, with one selected.
+    // Whether a look picked restyles the selected tubes: only while editing, with one selected.
     private boolean restylesSelected() {
         return tool == Tool.EDIT && selected != NONE && !isDrawing();
+    }
+
+    // The design with each tube selected restyled.
+    private Design restyled(UnaryOperator<Tube> restyle) {
+        List<Tube> tubes = new ArrayList<>(design().tubes());
+        for (int tube : chosen()) {
+            tubes.set(tube, restyle.apply(tubes.get(tube)));
+        }
+        return design().withTubes(tubes);
     }
 
     /** The design with a backing, or without. */
@@ -481,9 +572,10 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      */
     private Editor afterHistory(History moved) {
         List<Tube> tubes = moved.now().tubes();
-        int kept = selected == NONE || tubes.size() == design().tubes().size() ? selected
-            : tubes.indexOf(selectedTube());
-        return new Editor(moved, tool, shape, line, List.of(), kept, color, thickness, effect);
+        boolean same = tubes.size() == design().tubes().size();
+        int kept = selected == NONE || same ? selected : tubes.indexOf(selectedTube());
+        return new Editor(moved, tool, shape, line, List.of(), kept, same ? also : List.of(), color, thickness,
+            effect);
     }
 
     private Tube selectedTube() {
@@ -496,8 +588,21 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         return design().withTubes(tubes);
     }
 
+    // A change to the design, a tube selected after it, the others selected kept where it was selected.
     private Editor changed(Design design, int newSelected) {
-        return new Editor(history.then(design), tool, shape, line, List.of(), newSelected, color, thickness, effect);
+        return new Editor(history.then(design), tool, shape, line, List.of(), newSelected, alongWith(newSelected),
+            color, thickness, effect);
+    }
+
+    // The other tubes selected with one, where it is selected; none where it is not.
+    private List<Integer> alongWith(int tube) {
+        List<Integer> chosen = chosen();
+        return chosen.contains(tube) ? chosen.stream().filter(other -> other != tube).toList() : List.of();
+    }
+
+    // The places of a list's tubes from one on.
+    private static List<Integer> from(int first, List<Tube> tubes) {
+        return IntStream.range(first, tubes.size()).boxed().toList();
     }
 
     // Whether a tube, put in the design as its last, would press its glass into a tube there, or into its own.
@@ -508,7 +613,17 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
 
     // Whether a design changed in one tube has that tube pressing into more tubes than it did.
     private boolean pressesMore(Design changed, int tube) {
-        return Crossings.clashing(changed, tube, other -> true) > Crossings.clashing(design(), tube, other -> true);
+        return pressesMore(changed, List.of(tube));
+    }
+
+    // Whether a design changed in some tubes has them pressing into more tubes, all told, than they did.
+    private boolean pressesMore(Design changed, List<Integer> tubes) {
+        return clashes(changed, tubes) > clashes(design(), tubes);
+    }
+
+    // How many tubes some tubes of a design press into, all told.
+    private static int clashes(Design design, List<Integer> tubes) {
+        return tubes.stream().mapToInt(tube -> Crossings.clashing(design, tube, other -> true)).sum();
     }
 
     // Whether any of a design's tubes from one on presses into one of those before it.

@@ -84,11 +84,14 @@ export function designerResources(out) {
     [`${key}.hint.draw`]: ["Click to lay points, Shift for every pixel; right click or Enter finishes, Esc drops",
       "Klick setzt Punkte, mit Umschalt jedes Pixel; Rechtsklick oder Enter beendet, Esc verwirft"],
     [`${key}.hint.edit`]: [
-      "Click a tube to select it, drag it or its points, double-click one to bend it; Delete removes",
-      "Klick wählt eine Röhre, Ziehen verschiebt sie oder Punkte, Doppelklick biegt einen; Entf löscht"],
+      "Click selects a tube, %s+click or a box selects more; drag tubes or points, double-click a point to bend it",
+      "Klick wählt eine Röhre, %s+Klick oder Aufziehen wählt mehr; Ziehen verschiebt, Doppelklick biegt Punkte"],
     [`${key}.hint.edit.selected`]: [
       "Drag it or its points, double-click one to bend it; pick a color to recolor it; Delete removes it",
       "Ziehen verschiebt sie oder Punkte, Doppelklick biegt einen; Farbwahl färbt sie um; Entf löscht sie"],
+    [`${key}.hint.edit.several`]: [
+      "Drag one to move them all, arrows nudge; a color, thickness or effect restyles all; Delete removes them",
+      "Ziehen verschiebt alle, Pfeile rücken sie; Farbe, Stärke oder Effekt gilt für alle; Entf löscht sie"],
     [`${key}.hint.shape`]: ["Click to place the shape a block wide, or drag a box; Shift keeps proportions",
       "Klick setzt die Form einen Block breit, Ziehen spannt sie auf; Umschalt behält die Proportionen"],
     [`${key}.hint.text`]: ["Type a line on the right, then click where its top left goes; Shift for every pixel",

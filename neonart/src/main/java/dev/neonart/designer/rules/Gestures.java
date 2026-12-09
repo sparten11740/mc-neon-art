@@ -46,6 +46,8 @@ public final class Gestures {
         UNDO,
         /** Ctrl+Y or Ctrl+Shift+Z, Cmd on a Mac. */
         REDO,
+        /** Ctrl+A, Cmd on a Mac: editing, selects every tube. */
+        ALL,
         /** The left arrow: editing, moves the selected tube a snap left, a pixel with Shift. */
         LEFT,
         /** The right arrow, as the left. */
@@ -80,6 +82,7 @@ public final class Gestures {
         return switch (letter) {
             case "z" -> Optional.of(shift ? Key.REDO : Key.UNDO);
             case "y" -> Optional.of(Key.REDO);
+            case "a" -> Optional.of(Key.ALL);
             default -> Optional.empty();
         };
     }
@@ -98,8 +101,15 @@ public final class Gestures {
     // The tube being carried whole, NONE while none is, and where it was pressed, snapped.
     private int carrying = Editor.NONE;
     private Point carriedFrom;
-    // Where the shape's corner was pressed, unsnapped, and whether the mouse has gone on from it since, half a snap or
-    // more or to another corner, so its release is no plain click.
+    // The tube pressed among several selected, to select alone if let go where pressed; NONE while there is none.
+    private int narrowing = Editor.NONE;
+    // Whether the mouse has gone half a snap or more from where it was pressed in Edit, so its release is no click.
+    private boolean went;
+    // The box boxing tubes in, from the corner pressed to the mouse, null while none is, and whether it adds them.
+    private double[] boxing;
+    private boolean boxAdding;
+    // Where the shape's corner, or anything in Edit, was pressed, unsnapped, and whether the mouse has gone on from the
+    // corner since, half a snap or more or to another corner, so its release is no plain click.
     private double pressedX;
     private double pressedY;
     private boolean boxDragged;
@@ -126,9 +136,17 @@ public final class Gestures {
         ended();
     }
 
-    /** Whether a point, a whole tube, or a shape's box, is being dragged. */
+    /** Whether a point, a whole tube, a shape's box, or a box boxing tubes in, is being dragged. */
     public boolean isDragging() {
-        return dragging != null || boxFrom != null || carrying != Editor.NONE;
+        return dragging != null || boxFrom != null || carrying != Editor.NONE || boxing != null;
+    }
+
+    /**
+     * The box being dragged to box tubes in, from the corner pressed to the mouse, in the design's pixels, x and y of
+     * each; none while none is.
+     */
+    public Optional<double[]> boxingTubes() {
+        return Optional.ofNullable(boxing).map(double[]::clone);
     }
 
     /** Whether a whole tube is being carried, and has gone anywhere since it was pressed. */
@@ -146,6 +164,17 @@ public final class Gestures {
      * found within a reach in pixels, at a time in milliseconds.
      */
     public void press(double x, double y, Button button, boolean fine, double reach, long now) {
+        press(x, y, button, fine, false, reach, now);
+    }
+
+    /**
+     * A mouse button pressed, as {@link #press(double, double, Button, boolean, double, long)} has it, with the
+     * shortcut modifier held or not, Ctrl or a Mac's Cmd. Editing, a press with it puts the tube under the mouse among
+     * those selected, or takes it out, and starts no drag; with none there it boxes tubes in, adding them. A press
+     * without it on empty space boxes in tubes in place of those selected, and on a tube among several selected keeps
+     * them all, to carry them together, selecting it alone if let go where it was pressed.
+     */
+    public void press(double x, double y, Button button, boolean fine, boolean adding, double reach, long now) {
         if (editor.tool() == Tool.SHAPE) {
             boxFrom = button == Button.LEFT ? Editor.snapped(editor.design(), x, y, fine) : null;
             pressedX = x;
@@ -167,11 +196,23 @@ public final class Gestures {
             return;
         }
         Optional<PointHit> point = Hits.point(editor.design(), x, y, reach);
-        if (point.isEmpty()) {
-            int tube = Hits.tube(editor.design(), x, y, reach);
-            editor = editor.selecting(tube);
+        int under = Hits.selected(editor.design(), x, y, reach);
+        pressedX = x;
+        pressedY = y;
+        went = false;
+        if (under == Editor.NONE || adding) {
             lastClicked = null;
-            carrying = tube;
+            dragFrom = editor;
+            editor = under != Editor.NONE ? editor.choosing(under) : adding ? editor : editor.selecting(Editor.NONE);
+            boxing = under == Editor.NONE ? new double[] {x, y, x, y} : null;
+            boxAdding = adding;
+            return;
+        }
+        narrowing = editor.chosen().size() > 1 && editor.chosen().contains(under) ? under : Editor.NONE;
+        if (point.isEmpty()) {
+            editor = editor.focusing(under);
+            lastClicked = null;
+            carrying = under;
             carriedFrom = Editor.snapped(editor.design(), x, y, fine);
             dragFrom = editor;
             return;
@@ -180,7 +221,7 @@ public final class Gestures {
         boolean twice = hit.equals(lastClicked) && now - lastClickedAt <= DOUBLE_CLICK;
         lastClicked = twice ? null : hit;
         lastClickedAt = now;
-        editor = twice ? editor.toggled(hit.tube(), hit.point()) : editor.selecting(hit.tube());
+        editor = twice ? editor.toggled(hit.tube(), hit.point()) : editor.focusing(hit.tube());
         dragging = twice ? null : hit;
         dragFrom = editor;
     }
@@ -193,6 +234,13 @@ public final class Gestures {
      */
     public void drag(double x, double y, boolean fine) {
         Editor was = editor;
+        went |= Math.max(Math.abs(x - pressedX), Math.abs(y - pressedY)) >= Editor.SNAP / 2.0;
+        if (boxing != null) {
+            boxing[2] = x;
+            boxing[3] = y;
+            editor = editor.boxing(boxing[0], boxing[1], x, y, dragFrom, boxAdding);
+            return;
+        }
         if (boxFrom != null) {
             Box box = box(x, y, fine);
             boxDragged |= box.toX() != boxFrom.x() || box.toY() != boxFrom.y()
@@ -243,6 +291,9 @@ public final class Gestures {
      * press, places the shape a block across or up, centered where it was pressed.
      */
     public void release() {
+        if (narrowing != Editor.NONE && !went) {
+            editor = editor.selecting(narrowing);
+        }
         if (boxFrom != null && !boxDragged) {
             Design design = editor.design();
             editor = editor.shaped(Shapes.around(editor.shape(), boxFrom.x(), boxFrom.y(), Limits.PIXELS,
@@ -256,12 +307,15 @@ public final class Gestures {
         dragging = null;
         boxFrom = null;
         carrying = Editor.NONE;
+        narrowing = Editor.NONE;
+        boxing = null;
         pressing = false;
     }
 
     /**
      * A key pressed; whether the designer took it, Escape not where no tube is being drawn and nothing dragged, so the
-     * screen closes, and an arrow not unless a tube is selected in Edit, so it moves the focus as the game's arrows do.
+     * screen closes, an arrow not unless a tube is selected in Edit, so it moves the focus as the game's arrows do, nor
+     * select all outside Edit.
      * Escape takes a drag under way back to where it began, and a shape's press places nothing.
      */
     public boolean key(Key key) {
@@ -281,6 +335,7 @@ public final class Gestures {
             case ESCAPE -> wasDragging ? dragFrom : editor.dropped();
             case DELETE -> editor.tool() == Tool.EDIT ? editor.deleted() : editor;
             case UNDO -> editor.undone();
+            case ALL -> was.tool() == Tool.EDIT ? editor.choosingAll() : editor;
             case REDO -> editor.redone();
             case LEFT, RIGHT, UP, DOWN -> nudging ? nudged(key, fine ? 1 : Editor.SNAP) : editor;
         };
@@ -288,6 +343,7 @@ public final class Gestures {
         return switch (key) {
             case ESCAPE -> was.isDrawing() || wasDragging;
             case LEFT, RIGHT, UP, DOWN -> nudging;
+            case ALL -> was.tool() == Tool.EDIT;
             default -> true;
         };
     }

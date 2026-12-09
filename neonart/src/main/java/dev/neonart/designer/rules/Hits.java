@@ -4,6 +4,7 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.tube.rules.TubePath;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -60,6 +61,57 @@ public final class Hits {
             }
         }
         return nearest;
+    }
+
+    /**
+     * The tubes whose curves pass through a box, from x to x and y to y in pixels, either way round, in the design's
+     * order.
+     */
+    public static List<Integer> within(Design design, double x1, double y1, double x2, double y2) {
+        double left = Math.min(x1, x2);
+        double right = Math.max(x1, x2);
+        double bottom = Math.min(y1, y2);
+        double top = Math.max(y1, y2);
+        double[] box = {left, right, bottom, top};
+        List<Integer> caught = new ArrayList<>();
+        for (int tube = 0; tube < design.tubes().size(); tube++) {
+            if (passes(design.tubes().get(tube), box)) {
+                caught.add(tube);
+            }
+        }
+        return caught;
+    }
+
+    // Whether any line of a tube's curve, followed to TRACED, passes through a box, left, right, bottom and top.
+    private static boolean passes(Tube tube, double[] box) {
+        float[] path = TubePath.sample(tube, TRACED);
+        int samples = path.length / 2;
+        int pieces = tube.closed() ? samples : samples - 1;
+        for (int i = 0; i < pieces; i++) {
+            int next = (i + 1) % samples;
+            if (crosses(path[2 * i], path[2 * i + 1], path[2 * next], path[2 * next + 1], box)) {
+                return true;
+            }
+        }
+        return samples == 1 && crosses(path[0], path[1], path[0], path[1], box);
+    }
+
+    // Whether a line from one place to another passes through a box, left, right, bottom and top: the line clipped
+    // to each of the box's sides in turn, as Liang and Barsky clip it, some of it left.
+    private static boolean crosses(double ax, double ay, double bx, double by, double[] box) {
+        double[] p = {-(bx - ax), bx - ax, -(by - ay), by - ay};
+        double[] q = {ax - box[0], box[1] - ax, ay - box[2], box[3] - ay};
+        double from = 0;
+        double to = 1;
+        for (int side = 0; side < 4; side++) {
+            if (p[side] == 0 && q[side] < 0) {
+                return false;
+            }
+            double t = p[side] == 0 ? 0 : q[side] / p[side];
+            from = p[side] < 0 ? Math.max(from, t) : from;
+            to = p[side] > 0 ? Math.min(to, t) : to;
+        }
+        return from <= to;
     }
 
     /** How far a place lies from a tube's curve, in pixels. */
