@@ -1821,7 +1821,6 @@ function popAt(base, other) {
  * turned face and the wall round its corner.
  */
 function copiesLines(report) {
-  const one = (value) => value.toFixed(1);
   const copies = (layout) => report.cast[layout] - report.cast.far + 1;
   const percent = (value) => `${Math.round(100 * value)}%`;
   const both = (seen, base, layout, prefix) => `${percent(against(seen[base], seen[layout], prefix).level)} `
