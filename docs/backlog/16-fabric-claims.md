@@ -26,10 +26,11 @@ here", as on NeoForge.
   the claim mods heeded and answers yes where none is, as on NeoForge, whose place event already covers every cell.
 - `compat/protection/CommonProtectionClaims` heeds the Common Protection API. `Compat`'s shared half enters it by name
   where `common-protection-api` is loaded, on servers and clients alike.
-- A Fabric node's `common_protection_api` names the API it compiles against (1.0.0 to 1.21.x, 2.0.0 on 26.x, from
+- A Fabric node's `common_protection_api` names the API it compiles against (1.0.0 on 1.21.x, 2.0.0 on 26.x, from
   Nucleoid's Maven repository); a node without it, as every NeoForge node, leaves the integration out.
 - Out of scope: taking a sign down and editing it are still asked of the block broken and of the anchor, on both
-  loaders, as for doors and beds. A sign across a claim's edge comes only from its owner, or from a claim made over it.
+  loaders, as for doors and beds. A sign across a claim's edge comes only from a player the claim lets build, or
+  from a claim made over it.
 
 ## Tests
 
