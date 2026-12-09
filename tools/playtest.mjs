@@ -733,12 +733,24 @@ function clickButtons(node, ...labels) {
  * after the button it opened from, which may show the same.
  */
 function clickOption(node, label) {
+  must(node, `click ${menuOption(node, label).key}; wait 3t`);
+}
+
+/** Puts the mouse on the open menu's option with a label and reads the designer, the hint saying what it does. */
+function hoverOption(node, label) {
+  const [left, top, across, up] = menuOption(node, label).bounds;
+  must(node, `cursor ${left + Math.floor(across / 2)},${top + Math.floor(up / 2)}; wait 3t`);
+  return designer(node);
+}
+
+// The open menu's option with a label: the last button with it, as the menu is added after its own button.
+function menuOption(node, label) {
   const rows = must(node, "screen").rows ?? [];
   const option = rows.filter((row) => row.kind === "button" && row.label === label).at(-1);
   if (!option) {
     throw new Error(`no ${label} option on the screen, which shows ${rows.map((row) => row.label).join(", ")}`);
   }
-  must(node, `click ${option.key}; wait 3t`);
+  return option;
 }
 
 /** Presses Tab until the designer's hint names a control, 40 times at most: how many it took, or 0 if it never did. */
@@ -2051,6 +2063,7 @@ function checkEffects(node) {
   }
   clickButtons(node, "Effect: Steady");
   const listed = designer(node);
+  const about = hoverOption(node, "Effect: Blink");
   screenshot(node, "effects-menu");
   clickOption(node, "Effect: Blink");
   const picked = designer(node);
@@ -2071,11 +2084,13 @@ function checkEffects(node) {
   must(node, "wait 15t");
   const still = designer(node);
   clickButtons(node, "Cancel");
-  expect(listed.menu === "Steady*|Flicker|Blink|Pulse|Chase|Write-on" && picked.menu === "" && picked.open
-    && escaped.menu === "" && escaped.open && clickedOff.menu === "" && clickedOff.drawing === 0,
-  "the effect button opens a menu of the effects, the next tube's selected, shut by a pick, by Escape and by a click "
-    + "off it, which lays no point",
-  `listed ${listed.menu || "nothing"}; after a pick ${picked.menu || "shut"}, after Escape `
+  expect(listed.menu === "Steady*|Flicker|Blink|Pulse|Chase|Write-on" && about.said === "On and off, once a second"
+    && picked.menu === "" && picked.open && escaped.menu === "" && escaped.open && clickedOff.menu === ""
+    && clickedOff.drawing === 0,
+  "the effect button opens a menu of the effects, the next tube's selected, the hint saying what the one under the "
+    + "mouse does, shut by a pick, by Escape and by a click off it, which lays no point",
+  `listed ${listed.menu || "nothing"}; Blink under the mouse: "${about.said}"; after a pick ${picked.menu || "shut"}, `
+    + "after Escape "
     + `${escaped.menu || "shut"}, after a click off it ${clickedOff.menu || "shut"} with ${clickedOff.drawing} `
     + `${escaped.menu || "shut"}, after a click off it ${clickedOff.menu || "shut"} with ${clickedOff.drawing} `
     + "points laid");

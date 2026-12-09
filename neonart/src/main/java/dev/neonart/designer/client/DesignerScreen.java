@@ -222,8 +222,11 @@ public final class DesignerScreen extends Screen {
     private record Look(int color, Thickness thickness) {
     }
 
-    /** A setting a menu offers: its label, the words its button shows, what picking it does, and whether it holds. */
-    private record Option(Component label, String words, Runnable pick, BooleanSupplier holds) {
+    /**
+     * A setting a menu offers: its label, the words its button shows, what it does, said under the mouse, what picking
+     * it does, and whether it holds.
+     */
+    private record Option(Component label, String words, Component about, Runnable pick, BooleanSupplier holds) {
     }
 
     /**
@@ -753,15 +756,16 @@ public final class DesignerScreen extends Screen {
     // selected tube's while editing.
     private void effectMenu() {
         toggleMenu(effectButton, Arrays.stream(Effect.values()).map(effect -> new Option(
-            label("effect." + effect.name()), effectWords(effect), () -> picked(gestures.editor().animated(effect)),
-            () -> gestures.editor().effect() == effect)).toList(), false);
+            label("effect." + effect.name()), effectWords(effect), label("effect." + effect.name() + ".about"),
+            () -> picked(gestures.editor().animated(effect)), () -> gestures.editor().effect() == effect)).toList(),
+            false);
     }
 
     // The ways of answering redstone in a menu under the redstone button, the design's selected: a pick sets it.
     private void switchingMenu() {
         toggleMenu(switchingButton, Arrays.stream(Switching.values()).map(switching -> new Option(
             label("switching." + switching.name()), label("switching." + switching.name()).getString(),
-            () -> picked(gestures.editor().switched(switching)),
+            label("switching." + switching.name() + ".about"), () -> picked(gestures.editor().switched(switching)),
             () -> gestures.editor().design().switching() == switching)).toList(), true);
     }
 
@@ -992,7 +996,8 @@ public final class DesignerScreen extends Screen {
         int[] billSpan = billSpan();
         boolean asking = discard.asking(editor.design(), now());
         Optional<Component> said = noticeNow().or(() -> shelf.flatMap(panel -> library.hint(panel, mouseX, mouseY)))
-            .or(() -> bill.hint(billed, billSpan[0], billSpan[1], BILL_TOP, mouseX, mouseY)).or(this::namedUnderMouse);
+            .or(() -> bill.hint(billed, billSpan[0], billSpan[1], BILL_TOP, mouseX, mouseY)).or(this::aboutUnderMouse)
+            .or(this::namedUnderMouse);
         Component hint = asking ? label("hint.discard")
             : said.orElseGet(() -> hint(editor, hoveredShape, hovered, letteringAt));
         boolean refusing = asking || noticeRefusing && noticeNow().isPresent()
@@ -1037,6 +1042,19 @@ public final class DesignerScreen extends Screen {
         Paint.fill(graphics, Chrome.tray(room[0], room[1], room[2], room[3]));
         Paint.fill(graphics, Chrome.rings(grid.left() - 1, grid.top() - 1, grid.left() + grid.width() + 1,
             grid.top() + grid.height() + 1, Chrome.INK, Chrome.RULE, Chrome.INK));
+    }
+
+    // What the menu's option under the mouse does, or the one with the keyboard's focus while the keyboard was used
+    // last.
+    private Optional<Component> aboutUnderMouse() {
+        boolean keyboard = keyboardLast();
+        for (int i = 0; i < menuOptions.size(); i++) {
+            NeonButton option = menuOptions.get(i);
+            if (option.isHovered() || keyboard && option.isFocused()) {
+                return Optional.of(menuOffers.get(i).about());
+            }
+        }
+        return Optional.empty();
     }
 
     // The name of the icon button under the mouse, or with the keyboard's focus while the keyboard was used last: it
