@@ -10,12 +10,12 @@ grid.
 ## What the player gets
 
 - A **Neon Sign** item, crafted from three glass panes over a copper ingot, redstone dust and glowstone dust (in the
-  recipe book once a player holds copper, redstone or glowstone), in Neon Art's own creative tab. It carries its
-  design; one without a design is blank, and the tooltip says which ("Blank", or the grid's size, "3 × 2 blocks", even
-  where no tube is drawn on it yet, as it hangs at that size).
+  recipe book once a player holds copper, redstone or glowstone), blank in the Redstone tab after the lamp. It carries
+  its design; one without a design is blank, and the tooltip says which ("Blank", or the grid's size, "3 × 2 blocks",
+  even where no tube is drawn on it yet, as it hangs at that size).
   Signs with the same design stack to 16 and stay out of shulker boxes and bundles; the designer's Done designs one
-  sign of a stack held, the rest given back as they were (F20). The tab also holds the example designs (F12), so a
-  sign can be hung without drawing one, and `/give` takes a design written out as the `neonart:design` component.
+  sign of a stack held, the rest given back as they were (F20). The designer's templates (F12) give a sign to hang
+  without drawing one, and `/give` takes a design written out as the `neonart:design` component.
 - Used on a wall, a sign with a design hangs there, covering as many blocks as its grid, centered on the block clicked
   (the clicked block the lower left of the middle where the grid has no middle cell), running to the player's right
   and up. Every block it covers must be free (air, replaceable or water), have a solid wall behind it, lie within the
@@ -33,7 +33,7 @@ grid.
 
 - [x] The item, the block, its block entity and the `neonart:design` data component registered on both loaders, the
   component through `DesignCodecs` (so neither a save, a `/give` nor a creative client's item gets a design past the
-  limits); the item in the creative tab with the example designs, told apart by their tooltips; the recipe and the
+  limits); the blank item in the creative tab, a designed one told apart by its tooltip; the recipe and the
   advancement unlocking it; English names.
 - [x] Placement as above, every covered block checked for room, wall, height, border and the player's permission
   (`level.mayInteract`, `player.mayUseItemAt`), refused with a reason, never half placed; a sign hung tells
@@ -82,7 +82,7 @@ grid.
 ## Tests
 
 - Unit: `SignCellsTest` (cells for every size, the clicked cell, lit cells and their reach, a long zigzag, neighbors in
-  the sign), `ExampleDesignsTest`.
+  the sign), `TemplatesTest`.
 - GameTests (`SignGameTests`): hanging and refusals, every way down (players, the wall, explosions, commands, water),
   pistons and flowing water, structures and orphan cells, light, picking and ctrl-picking, the item's codec, the
   recipe's unlock and the tooltip.
