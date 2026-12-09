@@ -2278,8 +2278,9 @@ const SWITCHING_LABELS = ["Always on", "On while powered", "Off while powered"];
 // and casts its lights again. The lights are told only with a light renderer, which casts them. Each time read 60 ticks
 // after it is set, as a daylight sensor looks at the sky once a second; screenshotted at both. In the designer, the
 // redstone menu lists the three ways, always on selected, and on while powered and then off while powered are picked
-// from it, which Done saves into the sign in hand; screenshotted. The build is taken down after, as it stands in the
-// billboard's sight of its rows street.
+// from it, which Done saves into the sign in hand; screenshotted. Lit at midnight and switched off at noon again, the
+// night sign goes out with a buzz heard with the player 4 blocks before it, and not 20 off. The build is taken down
+// after, as it stands in the billboard's sight of its rows street.
 function checkRedstone(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 192;
@@ -2292,6 +2293,8 @@ function checkRedstone(node) {
   const noon = nightSignAt(node, x, y, row, "noon");
   const midnight = nightSignAt(node, x, y, row, "midnight");
   must(node, "camera reset");
+  const near = goneOut(node, x, y, row, 4);
+  const far = goneOut(node, x, y, row, 20);
   send(node, "?server time set noon");
   const set = switchingSet(node, x, y, row + 10);
   takeDown(node, [[[x - 6, y, row + 1], [x + 7, y + 4, row + 1]], [[x - 6, y, row], [x + 7, y + 4, row]],
@@ -2310,6 +2313,10 @@ function checkRedstone(node) {
     && (!casts || midnight.night.lights !== ""),
     `at midnight it is switched on, lit as an always-on sign is${casts ? ", casting its lights again" : ""}`,
     told(midnight));
+  const went = (out) => `${out.heard} heard as it went from ${out.was ? "on" : "off"} to ${out.now ? "on" : "off"}`;
+  expect(near.was && !near.now && near.heard === 1 && far.was && !far.now && far.heard === 0,
+    "a sign switched off goes out with a buzz heard 4 blocks before it, and not 20 blocks off",
+    `4 blocks before it ${went(near)}; 20 blocks off ${went(far)}`);
   expect(set.menu === "Always on*|On while powered|Off while powered"
     && set.labels === "Always on > On while powered > Off while powered" && set.designer === "off_while_powered"
     && set.saved === "off_while_powered",
@@ -2354,6 +2361,21 @@ function switchingSet(node, x, y, row) {
  * on as the server has it, both signs as neonart:glow tells them, and how bright each looks from in front;
  * screenshotted.
  */
+/**
+ * The redstone check's night sign lit at midnight and switched off at noon by its daylight sensor, with the player so
+ * many blocks before it: whether it was on and is on after, and how many signs this client heard go out meanwhile.
+ */
+function goneOut(node, x, y, row, away) {
+  // From 26.1 on, setting the clock to the time it already shows is refused.
+  send(node, "?server time set midnight");
+  must(node, `server tp @p ${x - 1.5} ${y} ${row + away + 1.5} 180 0; wait 60t`);
+  const before = glow(node, x - 3, y + 1, row + 1);
+  send(node, "?server time set noon");
+  must(node, "wait 60t");
+  const after = glow(node, x - 3, y + 1, row + 1);
+  return { was: before.on, now: after.on, heard: after.outs - before.outs };
+}
+
 function nightSignAt(node, x, y, row, time) {
   // From 26.1 on, setting the clock to the time it already shows is refused.
   send(node, `?server time set ${time}`);

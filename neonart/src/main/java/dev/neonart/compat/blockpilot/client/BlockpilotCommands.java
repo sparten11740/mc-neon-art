@@ -171,6 +171,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("levels", "each detail's lights, stretches:counts:shares times counts, from 8 stretches to 1")
             .field("capped", "how many of the lights as last cast the light renderer left out for its cap")
             .field("buzzes", "how many buzzes this client has played, of any sign")
+            .field("outs", "how many signs this client has heard go out, of any")
             .field("buzzNext", "the next tick the frames draw a buzz of this sign at, within four minutes; -1 "
                 + "for none, as while it is switched off"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.action("lights",
@@ -308,7 +309,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         BlockPos anchor = state.getBlock() instanceof SignBlock ? SignBlock.anchorOf(state, pos) : pos;
         Design design = state.getBlock() instanceof SignBlock ? SignBlock.designAt(minecraft.level, state, pos) : null;
         long tick = minecraft.level.getGameTime();
-        Fields fields = new Fields().put("sign", design != null).put("tick", tick).put("buzzes", SignBuzz.played());
+        Fields fields = new Fields().put("sign", design != null).put("tick", tick).put("buzzes", SignBuzz.played())
+            .put("outs", SignBuzz.outs());
         if (design == null || !(minecraft.level.getBlockEntity(anchor) instanceof SignBlockEntity sign)) {
             return Result.ok(fields);
         }

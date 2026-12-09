@@ -19,6 +19,7 @@ its effect.
 - [x] Each effect drawn in the world and the designer's preview, from the game's clock so every client sees the same.
 - [x] The light follows the effect: flicker and blink snap (smoothing off for their lights alone), pulse eases.
 - [x] Flicker's buzz is quiet, rare, and only near the sign.
+- [x] A sign switched off goes out with a failing buzz and a click, only near it, not one coming into sight off.
 - [x] Effects are saved by name; a design from before F09 loads steady.
 - [x] The largest design's bytes (`DesignCodecsTest`) measured with every tube on the effect with the longest saved
   name, and still within `DesignCodecs.MOST_BYTES`: names are written out in full, so a longer one grows every design.
@@ -37,8 +38,9 @@ its effect.
   after, as Luminel eases over the next tick. Flicker's and blink's lights are `smooth(false)` (Luminel
   1.0.0-alpha.1, per light).
 - `SignBuzz` plays the buzz on the client, with its own player within 8 blocks, as a stutter of the sign's first
-  flickering tube starts (`Effects.signBuzzes`), so a sign buzzes as rarely however many tubes flicker; the sound is
-  made by `tools/resources/sounds/buzz.mjs`.
+  flickering tube starts (`Effects.signBuzzes`), so a sign buzzes as rarely however many tubes flicker, and a sign
+  going out as one it ticked switched on is off; the sounds are made by `tools/resources/sounds/buzz.mjs` and
+  `out.mjs` from the hum and crackle in `synth.mjs`.
 - The designer: an effect button under the board's; the `Raster` paints each tube as bright as it is now, and again
   at each tick only within the boxes of the tubes that look otherwise then.
 
@@ -50,6 +52,7 @@ its effect.
   `HaloSharesTest`, `SignLightsTest`, `LuminelLightsTest`, `EditorTest`, `RasterTest` and `DesignCodecsTest`.
 - Played, `effects`: six bars, one per effect, with the clock frozen and stepped. Blink is lit while on and dull
   while off, steady alike at both, and write-on half written. Then four frames over two seconds running. Sixteen
-  flickering tubes buzz as one falls due near, and not 20 blocks off. The designer's effect button sets blink,
+  flickering tubes buzz as one falls due near, and not 20 blocks off. `redstone`: a night sign switched off by its
+  daylight sensor is heard going out 4 blocks before it, and not 20 off. The designer's effect button sets blink,
   repainted tick by tick. `effects-lit`: with Luminel, a blinking bar's light turns the wall pink and then leaves it
   unlit, lit and dark on the very tick its tube is.
