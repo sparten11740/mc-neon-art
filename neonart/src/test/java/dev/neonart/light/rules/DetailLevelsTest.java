@@ -24,7 +24,10 @@ class DetailLevelsTest {
     private static final int GREEN = 0x2DFF6A;
     private static final int WHITE = 0xFFE6C4;
 
-    /** Each light of n is one of the two of 2n at its place, or the two merged between their farthest ends. */
+    /**
+     * Each light of n is one of the two of 2n at its place, or the two merged: reaching along it to each of their ends
+     * and no farther than their farthest ends lie apart.
+     */
     @Test
     void eachLevelMergesThePairsOfTheOneBefore() {
         List<Design> designs = new ArrayList<>(ExampleDesigns.ALL);
@@ -78,7 +81,8 @@ class DetailLevelsTest {
     /**
      * A level whose merged lights leave a lit cell to the game light stands in for the sign's every cell, each light
      * by length among them all, so its shares add up to one; a level covering every lit cell keeps its cells' shares: a
-     * board of eight rows of tubes, two a block row, cut to one light a row, then two, then one.
+     * board of eight rows of tubes, two a block row, cut to one light a row, then two along the edges between rows,
+     * each standing in for both, then one along the middle edge.
      */
     @Test
     void aLevelLeavingALitCellUncoveredStandsInForTheSignsBox() {
@@ -89,9 +93,10 @@ class DetailLevelsTest {
         DetailLevels levels = DetailLevels.of(Design.blank(6, 4).withTubes(rows));
         assertFalse(levels.boxed(8), "every tube's own light");
         assertFalse(levels.boxed(4), "one light through each block row");
-        assertTrue(levels.boxed(2), "two lights crossing half the rows");
-        assertTrue(levels.boxed(1));
-        assertEquals(1, lights(levels, 2).stream().mapToDouble(Segment::share).sum(), 1e-4, "sharing the box's light");
+        assertFalse(levels.boxed(2), "two lights along the edges between block rows, each standing in for both");
+        assertTrue(levels.boxed(1), "one light along the middle edge, leaving the top and bottom rows");
+        assertEquals(1, lights(levels, 1).stream().mapToDouble(Segment::share).sum(), 1e-4, "sharing the box's light");
+        assertEquals(2, lights(levels, 2).stream().mapToDouble(Segment::share).sum(), 1e-4, "each two rows' light");
         assertEquals(4, lights(levels, 4).stream().mapToDouble(Segment::share).sum(), 1e-4, "each its row's light");
     }
 
@@ -116,6 +121,33 @@ class DetailLevelsTest {
             }
         }
         assertEquals(PINK, DetailLevels.of(design).fitted(2, 0).color(), "the long pair first");
+    }
+
+    /**
+     * Two tubes side by side merge down their middle, nearer the longer, along their way and spanning both, not
+     * corner to corner; so do two within 30 degrees of parallel, and two lying end to end merge end to end.
+     */
+    @Test
+    void tubesSideBySideMergeDownTheirMiddle() {
+        Segment rows = merged(Point.sharp(2, 4), Point.sharp(30, 4), Point.sharp(4, 12), Point.sharp(28, 12));
+        assertEquals(rows.y1(), rows.y2(), 1e-4, rows + " runs along the rows");
+        assertEquals((28 * 4 + 24 * 12) / 52.0, rows.y1(), 1e-3, rows + " lies between them, by length");
+        assertEquals(2, rows.x1(), 1e-3, rows + " starts where the first does");
+        assertEquals(30, rows.x2(), 1e-3, rows + " ends where the first does");
+        Segment tilted = merged(Point.sharp(2, 4), Point.sharp(30, 4), Point.sharp(30, 20), Point.sharp(4, 10));
+        assertTrue(Math.abs(tilted.y2() - tilted.y1()) < Math.abs(tilted.x2() - tilted.x1()), tilted + " runs across");
+        assertTrue(tilted.x1() < tilted.x2(), tilted + " runs the longer's way, though the other runs back");
+        Segment split = merged(Point.sharp(2, 8), Point.sharp(14, 8), Point.sharp(18, 8), Point.sharp(30, 8));
+        assertEquals(List.of(2F, 8F, 30F, 8F), List.of(split.x1(), split.y1(), split.x2(), split.y2()), split
+            + " runs end to end");
+    }
+
+    /** Two tubes at a right angle merge between their farthest ends, across the corner. */
+    @Test
+    void tubesAtACornerMergeBetweenTheirFarthestEnds() {
+        Segment corner = merged(Point.sharp(2, 4), Point.sharp(30, 4), Point.sharp(2, 6), Point.sharp(2, 30));
+        assertEquals(List.of(30F, 4F, 2F, 30F), List.of(corner.x1(), corner.y1(), corner.x2(), corner.y2()), corner
+            + " from the far end of one to the far end of the other");
     }
 
     /** A merged light keeps the color and effect of its longer part. */
@@ -155,9 +187,17 @@ class DetailLevelsTest {
             Segment first = levels.fitted(2 * stretches, 2 * stretch);
             Segment second = levels.fitted(2 * stretches, 2 * stretch + 1);
             assertEquals(first == null && second == null, merged == null, stretches + " stretches");
-            assertTrue(merged == null || endsAmong(merged, first, second), merged + " from " + first + " and "
+            assertTrue(merged == null || covers(merged, first, second), merged + " from " + first + " and "
                 + second);
         }
+    }
+
+    // The one light of a 2 x 2 sign of two straight tubes, the first pink and the second blue, each from one point to
+    // another.
+    private static Segment merged(Point from, Point to, Point otherFrom, Point otherTo) {
+        Design design = Design.blank(2, 2).withTubes(List.of(Tube.open(PINK, List.of(from, to)),
+            Tube.open(BLUE, List.of(otherFrom, otherTo))));
+        return DetailLevels.of(design).fitted(1, 0);
     }
 
     // Each light of so many merged from two lights has its longer part first.
@@ -188,14 +228,25 @@ class DetailLevelsTest {
         return lights(levels, stretches).size();
     }
 
-    // Whether a light's ends are among the ends of the two it was merged from.
-    private static boolean endsAmong(Segment merged, Segment first, Segment second) {
+    // Whether a light merged from two, or the one there is, reaches along its line to each end of them (within a
+    // hundredth of a pixel) and is no longer than their farthest ends lie apart.
+    private static boolean covers(Segment merged, Segment first, Segment second) {
         List<float[]> ends = new ArrayList<>();
         for (Segment part : Stream.of(first, second).filter(Objects::nonNull).toList()) {
             ends.add(new float[] {part.x1(), part.y1()});
             ends.add(new float[] {part.x2(), part.y2()});
         }
-        return ends.stream().anyMatch(end -> end[0] == merged.x1() && end[1] == merged.y1())
-            && ends.stream().anyMatch(end -> end[0] == merged.x2() && end[1] == merged.y2());
+        double length = merged.length();
+        double widest = ends.stream().flatMapToDouble(end -> ends.stream().mapToDouble(other -> Math.hypot(
+            other[0] - end[0], other[1] - end[1]))).max().orElse(0);
+        return length <= widest + 0.01 && ends.stream().allMatch(end -> along(merged, end) >= -0.01
+            && along(merged, end) <= length + 0.01);
+    }
+
+    // How far along a light's line, from its start, a point lies, in pixels; a point light's own place is at 0.
+    private static double along(Segment light, float[] point) {
+        double length = light.length();
+        return length == 0 ? 0 : ((point[0] - light.x1()) * (light.x2() - light.x1())
+            + (point[1] - light.y1()) * (light.y2() - light.y1())) / length;
     }
 }

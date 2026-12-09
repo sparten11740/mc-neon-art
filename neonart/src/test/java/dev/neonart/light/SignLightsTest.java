@@ -128,7 +128,7 @@ class SignLightsTest {
 
     /**
      * The lights of a level standing in for its sign's every cell are cast with the sign's cells as their box, and the
-     * others with none: a 6×4 board facing south, its cells running east and up from the anchor, cut to two lights.
+     * others with none: a 6×4 board facing south, its cells running east and up from the anchor, cut to one light.
      */
     @Test
     void aBoxedLevelsLightsStandInForTheSignsCells() {
@@ -139,8 +139,8 @@ class SignLightsTest {
         DetailLevels levels = DetailLevels.of(Design.blank(6, 4).withTubes(rows));
         SignLights.Cast cast = SignLights.cast(null, ANCHOR, Direction.SOUTH, levels);
         BoundingBox cells = new BoundingBox(100, 64, -20, 105, 67, -20);
-        assertTrue(levels.boxed(2));
-        assertEquals(List.of(cells, cells), cast(cast, 2).stream().map(Placed::box).toList(), "the sign's cells");
+        assertTrue(levels.boxed(1));
+        assertEquals(List.of(cells), cast(cast, 1).stream().map(Placed::box).toList(), "the sign's cells");
         cast(cast, SignDetail.MOST).forEach(light -> assertNull(light.box(), "every tube's own light, none"));
     }
 

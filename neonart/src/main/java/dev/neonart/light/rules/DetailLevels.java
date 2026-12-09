@@ -15,14 +15,18 @@ import javax.annotation.Nullable;
  * A design's lights at each detail its sign steps through under the cap ({@link SignDetail}): 8, 4, 2 and 1. The 8 are
  * the design's own fit ({@link LightFit}), as many as it has, and each coarser level pairs the nearest lights of the
  * one before, once for the design, so stretch k of n lights is exactly stretches 2k and 2k + 1 of 2n, as the detail
- * merges and splits them, the longer of a pair first. A merged light runs between the farthest ends of its pair,
- * cutting across what lies between, which nearest pairing keeps short; it keeps the color, effect and rank of its
- * longer part, and its reach and brightness are a part's, never wider. Each level's lights take their shares of the
- * game light of the cells they cross afresh ({@link StandInShares}), so a sign stands in for its own game light as one
- * light of its level does at every detail; a level whose lights leave a lit cell to the game light, as merged lights
- * cutting across a board may, stands in for the sign's every cell instead, its box, each light by length.
+ * merges and splits them, the longer of a pair first. A pair lying within 30 degrees of parallel, as two tubes side by
+ * side or one split in two, merges down its middle, along the pair's mean way, spanning both; any other pair runs
+ * between its farthest ends, cutting across what lies between, which nearest pairing keeps short; it keeps the color,
+ * effect and rank of its longer part, and its reach and brightness are a part's, never wider. Each level's lights take
+ * their shares of the game light of the cells they cross afresh ({@link StandInShares}), so a sign stands in for its
+ * own game light as one light of its level does at every detail; a level whose lights leave a lit cell to the game
+ * light, as merged lights cutting across a board may, stands in for the sign's every cell instead, its box, each light
+ * by length.
  */
 public final class DetailLevels {
+    // The cosine of the widest angle two lights may lie apart and still merge down their middle: 30 degrees.
+    private static final double NEAR_PARALLEL = Math.cos(Math.toRadians(30));
     private final Design design;
     private final List<List<Segment>> levels;
     private final List<Boolean> boxed;
@@ -164,12 +168,59 @@ public final class DetailLevels {
         return Math.hypot(x - light.x1() - along * dx, y - light.y1() - along * dy);
     }
 
-    // Two lights as one, between their farthest ends, as the longer is otherwise; the one there is where the other is
+    // Two lights as one, as the longer is otherwise: down the middle of the pair where they lie near parallel, as two
+    // tubes side by side or one split in two, else between their farthest ends; the one there is where the other is
     // none.
     private static @Nullable Segment merged(@Nullable Segment one, @Nullable Segment other) {
         if (one == null || other == null) {
             return one == null ? other : one;
         }
+        Segment longer = one.length() >= other.length() ? one : other;
+        Segment shorter = longer == one ? other : one;
+        float[] ends = nearParallel(longer, shorter) ? alongMiddle(longer, shorter) : farthestEnds(one, other);
+        return new Segment(ends[0], ends[1], ends[2], ends[3], longer.color(), longer.rank(), longer.share(),
+            longer.stretch());
+    }
+
+    // Whether two lights, both of some length, lie within 30 degrees of parallel either way.
+    private static boolean nearParallel(Segment one, Segment other) {
+        double lengths = one.length() * other.length();
+        double dot = (one.x2() - one.x1()) * (other.x2() - other.x1())
+            + (one.y2() - one.y1()) * (other.y2() - other.y1());
+        return lengths > 0 && Math.abs(dot) >= NEAR_PARALLEL * lengths;
+    }
+
+    // The ends of a light down the middle of two near parallel ones: along their mean way, by length, the longer's
+    // way on, through their middle, by length, from the end of either lying farthest back to the one farthest on.
+    private static float[] alongMiddle(Segment longer, Segment shorter) {
+        double dx = longer.x2() - longer.x1();
+        double dy = longer.y2() - longer.y1();
+        double sx = shorter.x2() - shorter.x1();
+        double sy = shorter.y2() - shorter.y1();
+        double turned = dx * sx + dy * sy < 0 ? -1 : 1;
+        double wayX = dx + turned * sx;
+        double wayY = dy + turned * sy;
+        double way = Math.hypot(wayX, wayY);
+        double total = longer.length() + shorter.length();
+        double middleX = (longer.length() * (longer.x1() + longer.x2()) + shorter.length() * (shorter.x1()
+            + shorter.x2())) / (2 * total);
+        double middleY = (longer.length() * (longer.y1() + longer.y2()) + shorter.length() * (shorter.y1()
+            + shorter.y2())) / (2 * total);
+        float[] all = {longer.x1(), longer.y1(), longer.x2(), longer.y2(), shorter.x1(), shorter.y1(), shorter.x2(),
+            shorter.y2()};
+        double back = Double.POSITIVE_INFINITY;
+        double on = Double.NEGATIVE_INFINITY;
+        for (int end = 0; end < 4; end++) {
+            double along = ((all[2 * end] - middleX) * wayX + (all[2 * end + 1] - middleY) * wayY) / way;
+            back = Math.min(back, along);
+            on = Math.max(on, along);
+        }
+        return new float[] {(float) (middleX + back * wayX / way), (float) (middleY + back * wayY / way),
+            (float) (middleX + on * wayX / way), (float) (middleY + on * wayY / way)};
+    }
+
+    // The ends of a light between the farthest ends of two, in the order they come among the four.
+    private static float[] farthestEnds(Segment one, Segment other) {
         float[] ends = {one.x1(), one.y1(), one.x2(), one.y2(), other.x1(), other.y1(), other.x2(), other.y2()};
         int[] farthest = {0, 1};
         for (int from = 0; from < 4; from++) {
@@ -177,9 +228,8 @@ public final class DetailLevels {
                 farthest = farther(ends, from, to, farthest);
             }
         }
-        Segment longer = one.length() >= other.length() ? one : other;
-        return new Segment(ends[2 * farthest[0]], ends[2 * farthest[0] + 1], ends[2 * farthest[1]],
-            ends[2 * farthest[1] + 1], longer.color(), longer.rank(), longer.share(), longer.stretch());
+        return new float[] {ends[2 * farthest[0]], ends[2 * farthest[0] + 1], ends[2 * farthest[1]],
+            ends[2 * farthest[1] + 1]};
     }
 
     // The two ends, by their places among the four, lying farther apart: these, or the farthest so far.
