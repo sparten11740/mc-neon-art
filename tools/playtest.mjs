@@ -1698,13 +1698,14 @@ function checkSignTab(node) {
   }
   const signs = items.filter((row) => row.item === SIGN);
   const at = items.findIndex((row) => row.item === SIGN);
-  const before = at > 0 ? items[at - 1].item : "nothing";
+  // The game's own items are named without their namespace.
+  const before = at > 0 ? items[at - 1].item.replace(/^minecraft:/, "") : "nothing";
   if (signs.length > 0) {
     must(node, `cursor ${signs[0].at.join(",")}; wait 10t`);
     screenshot(node, "sign-tab");
   }
   must(node, "key press escape; wait 5t; option hud off");
-  expect(signs.length === 1 && before === "minecraft:redstone_lamp",
+  expect(signs.length === 1 && before === "redstone_lamp",
     "the creative inventory's Redstone tab lists the one blank sign, right after the redstone lamp",
     tab ? `${signs.length} signs listed, after ${before}` : "no Redstone Blocks tab on any page");
 }
