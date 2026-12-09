@@ -36,9 +36,10 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * full brightness. Or, for the light renderer's question whether a light should count as several (countsAs), the sign's
  * own lights at a detail of its own: the finest, or its far one, each far light whole or stacked, as many copies at one
  * point as the finest lights' shares it stands for add up to (or half as many), each at its share, at full brightness
- * or at half; or its two lights a level nearer, each stacked so. Laid between the signs and the light renderer, so the
- * sign's detail goes on as it does but for what is cast; its halo given way whole, as to its own light drawn whole. The
- * sign is cast afresh as a layout is set or cleared. Client main thread only.
+ * or at half; or its two or four lights a level or two nearer, each stacked so, the two at full brightness or at half.
+ * Laid between the signs and the light renderer, so the sign's detail goes on as it does but for what is cast; its halo
+ * given way whole, as to its own light drawn whole. The sign is cast afresh as a layout is set or cleared. Client main
+ * thread only.
  */
 final class LightTrials implements SignLights.Renderer {
     private static final Map<SignBlockEntity, Layout> TRIED = new WeakHashMap<>();
@@ -65,7 +66,9 @@ final class LightTrials implements SignLights.Renderer {
         FAR(1, 0, 1),
         STACKED(1, 1, 1),
         TWO_STACKED(2, 1, 1),
+        FOUR_STACKED(4, 1, 1),
         STACKED_DIM(1, 1, 0.5F),
+        TWO_STACKED_DIM(2, 1, 0.5F),
         HALF_STACKED(1, 0.5F, 1);
 
         private final float intensity;
