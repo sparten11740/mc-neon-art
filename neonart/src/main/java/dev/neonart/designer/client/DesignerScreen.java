@@ -349,7 +349,7 @@ public final class DesignerScreen extends Screen {
         redoButton = addRenderableWidget(button(label("redo"), () -> keyGesture(Key.REDO), at.redo())
             .icon(Icon.REDO, chromeIcons));
         addRenderableWidget(button(label("open"), this::toggleLibrary, at.library()).icon(Icon.LIBRARY, chromeIcons)
-            .chosenWhile(library::isOpen));
+            .onWhile(library::isOpen));
         addRenderableWidget(button(label(Tool.DRAW.name()), () -> take(Tool.DRAW), at.tools().get(0))
             .icon(Icon.DRAW, chromeIcons).chosenWhile(() -> gestures.editor().tool() == Tool.DRAW));
         addRenderableWidget(button(label(Tool.EDIT.name()), () -> take(Tool.EDIT), at.tools().get(1))
