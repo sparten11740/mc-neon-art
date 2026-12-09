@@ -535,6 +535,46 @@ const CROSSED_BARS = {
   ],
 };
 
+// A sign inside glass (F15): the pink arrow with no board used on the north face of a window of clear glass, from the
+// north, takes the place of the block used and the one to its right, facing the player, saving its mount and the
+// glass it took; screenshotted at midnight from the front, at an angle and from behind, and at noon from the front.
+function checkGlass(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 208;
+  const at = x + 22;
+  send(node, "?server time set midnight");
+  send(node, "?server clear @p");
+  must(node, `server gamemode creative @p; server weather clear; `
+    + `server fill ${at - 3} ${y - 1} ${row - 3} ${at + 5} ${y - 1} ${row + 6} minecraft:stone; `
+    + `server fill ${at - 2} ${y} ${row + 2} ${at + 4} ${y + 2} ${row + 2} minecraft:glass; `
+    + `server give @p ${signOf(PINK_ARROW)} 1; wait 5t; select 0`);
+  must(node, `server tp @p ${at + 1.5} ${y} ${row - 0.5} 0 0; wait 5t; `
+    + `face ${at + 1},${y + 1},${row + 2} at 0.5,0.5,0; wait 10t`);
+  const preview = must(node, "neonart:preview");
+  must(node, `use ${at + 1},${y + 1},${row + 2} at 0.5,0.5,0; wait 5t`);
+  const cells = [`${at + 1},${y + 1},${row + 2}`, `${at},${y + 1},${row + 2}`];
+  const anchor = must(node, `block ${cells[0]}`);
+  const [mount] = anchor.id === SIGN ? send(node, `?nbt ${cells[0]} path=mount`) : [{}];
+  const [glass] = anchor.id === SIGN ? send(node, `?nbt ${cells[0]} path=glass`) : [{}];
+  const stood = standing(node, cells.map((cell) => ({ at: cell })));
+  must(node, `server clear @p; option hud off; server tp @p ${at + 1} ${y} ${row - 1.5} 0 8; wait 10t`);
+  screenshot(node, "glass-front");
+  must(node, `server tp @p ${at - 1.5} ${y} ${row - 0.5} -50 12; wait 10t`);
+  screenshot(node, "glass-angle");
+  must(node, `server tp @p ${at + 1} ${y} ${row + 5.5} 180 8; wait 10t`);
+  screenshot(node, "glass-behind");
+  must(node, `server time set noon; server tp @p ${at + 1} ${y} ${row - 1.5} 0 8; wait 10t`);
+  screenshot(node, "glass-noon");
+  send(node, "?server time set midnight");
+  takeDown(node, [[[at - 3, y - 1, row - 3], [at + 5, y + 2, row + 6]]]);
+  const right = preview.shown && preview.mount === "glass" && !preview.refusing && anchor.props?.facing === "north"
+    && mount.value === "glass" && stood === 2;
+  expect(right, "a sign used on a window of glass takes the place of the glass, facing the player, saving the glass",
+    `preview: ${preview.shown ? preview.mount : "none"}, refusing "${preview.refusing ?? ""}"; anchor `
+    + `${anchor.id === SIGN ? `facing ${anchor.props?.facing}, mount ${mount.value}, glass ${glass.value}` : anchor.id}`
+    + `; ${stood} of 2 cells`);
+}
+
 // Tubes crossing (a crossover), at midnight: a block-square sign of a bold blue bar crossed by a bold pink one, laid
 // flat on the ground, the blue, drawn first, bending back under the pink where they cross and the pink rising over it,
 // as a board leaves a bold tube too little room behind. Screenshotted low from the side, from a pit beside it, where
@@ -2717,6 +2757,7 @@ const CHECKS = {
   preview: { run: checkPreview, about: "a held sign's outline shows where it would go, its mount and its misfits" },
   flat: { run: checkFlat, about: "a sign lies flat on a floor and under a ceiling as looked at steeply" },
   crossover: { run: checkCrossover, about: "two tubes crossing, the earlier bent back under the later" },
+  glass: { run: checkGlass, about: "a sign inside a window of glass, seen at night from both sides and at noon" },
   claims: { run: checkClaims, needs: "flan",
     about: "with Flan, a sign reaching into a claim from outside is refused; one beside it hangs" },
   "sign-drawn": { run: checkSignDrawn, without: "luminel",
