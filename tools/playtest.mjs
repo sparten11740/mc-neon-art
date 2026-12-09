@@ -1060,6 +1060,44 @@ function checkDesigner(node) {
   must(node, "server time set noon");
 }
 
+// Tubes pressing into each other refused in the designer: a tube drawn across the grid; a second begun a pixel from
+// it, with Shift, and reaching along it, its next point's marker dashed and the hint saying why, a click there laying
+// nothing; then reaching across it, at a slant, laid, and finished, the two tubes crossing. Cancel leaves the sign as
+// it was. Screenshotted refused and crossed.
+function checkClash(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  send(node, "?server clear @p");
+  must(node, `server time set midnight; server give @p ${SIGN} 1; wait 5t; select 0`);
+  const opened = openDesigner(node, x + 20, y, z - 56);
+  if (opened.open !== true) {
+    expect(false, "a blank sign opens the designer", `not open ${opened.err ?? ""}`);
+    return;
+  }
+  clickPixels(node, [[4, 8], [28, 8]]);
+  must(node, "key press enter; wait 3t; key down left.shift; wait 2t");
+  clickPixels(node, [[4, 9]]);
+  const along = hoverPixel(node, opened, [28, 9]);
+  screenshot(node, "clash-refused");
+  clickPixels(node, [[28, 9]]);
+  const clicked = designer(node);
+  must(node, "key up left.shift; wait 2t");
+  const across = hoverPixel(node, opened, [16, 0]);
+  clickPixels(node, [[16, 0]]);
+  must(node, "key press enter; wait 3t");
+  const crossed = designer(node);
+  const [width, height] = opened.screen.split(",").map(Number);
+  must(node, `cursor ${Math.floor(width / 2)},${height - 4}; wait 3t`);
+  screenshot(node, "clash-crossed");
+  clickButtons(node, "Cancel");
+  must(node, "wait 5t");
+  expect(along.said.startsWith("That would press") && along.drawing === 1 && clicked.drawing === 1,
+    "a tube reaching along another a pixel from it is refused, said why, and a click there lays nothing",
+    `the hint says "${along.said}"; ${along.drawing} point drawn, ${clicked.drawing} after the click`);
+  expect(!across.said.startsWith("That would press") && crossed.tubes === 2 && crossed.points === 4,
+    "the same tube reaching across the other at a slant is laid, and the two tubes cross",
+    `the hint says "${across.said}"; ${crossed.tubes} tubes of ${crossed.points} points once finished`);
+}
+
 /**
  * The platform's shortcut modifier as the game names it: Cmd (the game's left.win) on a Mac, Ctrl elsewhere. A chord
  * with it presses keys by the game's names, their places on a US keyboard, while the designer reads the letter the
@@ -2686,6 +2724,7 @@ const CHECKS = {
   "sign-lit": { run: checkSignLit, needs: "luminel",
     about: "with Luminel, signs light a white wall in their own colors" },
   designer: { run: checkDesigner, about: "the designer draws a loop and a zigzag, undoes, redoes and saves them" },
+  clash: { run: checkClash, about: "the designer refuses a tube pressing along another, but lets it cross" },
   "designer-edit": { run: checkDesignerEdit,
     about: "the designer's size picker, editing tools, look, keyboard and GUI scales" },
   "sign-copy": { run: checkSignCopy, about: "a blank sign sneak-used on a hung sign copies its design" },
