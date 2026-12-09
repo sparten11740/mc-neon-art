@@ -46,6 +46,53 @@ class TubeMeshTest {
     }
 
     /**
+     * Where two tubes cross, the earlier dips back behind the later, far enough that its glass clears the later's, and
+     * eases back away from the crossing; with a board behind leaving less room than a bold tube needs, the later rises
+     * by the rest.
+     */
+    @Test
+    void whereTubesCrossTheEarlierDipsBackBehindTheLater() {
+        Tube across = Tube.open(PINK, List.of(Point.sharp(2, 8), Point.sharp(30, 8)));
+        Tube up = Tube.open(PINK, List.of(Point.sharp(16, 1), Point.sharp(16, 15)));
+        Quads glass = TubeMesh.of(Design.blank(2, 1).withTubes(List.of(across, up))).layer(Layer.GLASS);
+        float[] crossing = {15.9F, 16.1F, 0, 16};
+        assertEquals((TubeMesh.AXIS - 0.8F) * PX, lowest(glass, 0, crossing), 1e-4, "dipped under the crossing");
+        assertEquals(TubeMesh.AXIS * PX, lowest(glass, 0, new float[] {2, 8, 0, 16}), 1e-4, "as before away from it");
+        float[] whole = {0, 32, 0, 16};
+        assertTrue(highest(glass, 0, crossing) <= lowest(glass, 1, whole) + 1e-4, "its glass below the later's");
+        assertEquals(TubeMesh.AXIS * PX, lowest(glass, 1, whole), 1e-4, "the later where it was");
+        Tube bold = across.withThickness(Thickness.BOLD);
+        Quads boarded = TubeMesh.of(Design.blank(2, 1).withBacking(Backing.BOARD).withTubes(List.of(bold, up)))
+            .layer(Layer.GLASS);
+        assertEquals((TubeMesh.AXIS - 0.8F) * PX, lowest(boarded, 0, crossing), 1e-4, "as far as the board lets");
+        assertEquals((TubeMesh.AXIS + 0.25F) * PX, lowest(boarded, 1, new float[] {0, 32, 7.9F, 8.1F}), 1e-4,
+            "the later risen by the rest");
+    }
+
+    // The lowest a tube's corners within a box stand off the wall, the box from x to x and y to y in pixels; in blocks.
+    private static float lowest(Quads quads, int tube, float[] box) {
+        return standing(quads, tube, box, true);
+    }
+
+    // The highest a tube's corners within a box stand off the wall, as lowest has the box; in blocks.
+    private static float highest(Quads quads, int tube, float[] box) {
+        return standing(quads, tube, box, false);
+    }
+
+    private static float standing(Quads quads, int tube, float[] box, boolean lowest) {
+        float found = lowest ? Float.MAX_VALUE : -Float.MAX_VALUE;
+        for (int corner = 0; corner < 4 * quads.count(); corner++) {
+            float x = quads.corners()[3 * corner] / PX;
+            float y = quads.corners()[3 * corner + 1] / PX;
+            boolean counted = quads.tubes()[corner / 4] == tube && x >= box[0] && x <= box[1] && y >= box[2]
+                && y <= box[3];
+            float z = quads.corners()[3 * corner + 2];
+            found = !counted ? found : lowest ? Math.min(found, z) : Math.max(found, z);
+        }
+        return found;
+    }
+
+    /**
      * Each quad knows its tube, the board's none, and each corner how far along it it lies: along a straight tube, as
      * far as across it; round a loop, from its start back to it, the length all the way round.
      */
