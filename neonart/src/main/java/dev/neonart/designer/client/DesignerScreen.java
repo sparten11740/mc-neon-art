@@ -92,6 +92,8 @@ public final class DesignerScreen extends Screen {
     private static final int BILL_TOP = DesignerLayout.PAD + 2;
     // The size picker's cells, and how near a point a click finds it, in the screen's units.
     private static final int PICKER_CELL = 12;
+    // How far the size picker's cells stand in from its frame's outer edge.
+    private static final int PICKER_INSET = 2;
     // The largest side of a cell of the shapes panel, in the screen's units.
     private static final int SHAPE_CELL = 24;
     private static final double REACH = 6;
@@ -749,8 +751,8 @@ public final class DesignerScreen extends Screen {
     private void togglePicker() {
         panelsShut();
         picker = picker != null || sizeFixed ? null
-            : new SizePicker(sizeButton.getX(), sizeButton.getY() + sizeButton.getHeight() + DesignerLayout.GAP + 1,
-                PICKER_CELL);
+            : new SizePicker(DesignerLayout.PAD - DesignerLayout.TRAY + PICKER_INSET, sizeButton.getY()
+                + sizeButton.getHeight() + DesignerLayout.TRAY - 1 + PICKER_INSET, PICKER_CELL);
     }
 
     // The effects in a menu to the effect button's left, the next tube's selected: a pick sets the next tube's, and the
@@ -1283,10 +1285,12 @@ public final class DesignerScreen extends Screen {
         return x >= box[0] && x < box[2] && y >= box[1] && y < box[3];
     }
 
-    // The size picker's frame, round its cells and the size it names under them, as x0, y0, x1, y1.
+    // The size picker's frame, round its cells and the size it names under them, as x0, y0, x1, y1: its left and top
+    // borders on the lines of the trays it opens over, the rail's left and the top tray's foot, as a menu's frame
+    // shares the stage's.
     private int[] pickerFrame() {
-        return new int[] {picker.left() - 2, picker.top() - 2, picker.left() + picker.width() + 2,
-            picker.top() + picker.height() + 14};
+        return new int[] {picker.left() - PICKER_INSET, picker.top() - PICKER_INSET, picker.left() + picker.width()
+            + PICKER_INSET, picker.top() + picker.height() + 14};
     }
 
     // The widgets the size picker or a menu lies over hidden while it is open, as a menu hides what it is over: the
@@ -1340,7 +1344,7 @@ public final class DesignerScreen extends Screen {
         }
         if (hovered != null) {
             Paint.text(graphics, font, Component.translatable(KEY + "size", hovered.width(), hovered.height())
-                .getString(), picker.left(), picker.top() + picker.height() + 3, Chrome.TEXT);
+                .getString(), picker.left() + 1, picker.top() + picker.height() + 3, Chrome.TEXT);
         }
     }
 
