@@ -1,6 +1,6 @@
 # F16 Claims on Fabric
 
-Milestone: after v1 · Status: todo · Depends on: F03
+Milestone: after v1 · Status: done · Depends on: F03
 
 ## Why
 
@@ -16,15 +16,24 @@ here", as on NeoForge.
 
 ## Acceptance criteria
 
-- [ ] Each cell checked through the Common Protection API, which most Fabric claim mods implement, where it is
+- [x] Each cell checked through the Common Protection API, which most Fabric claim mods implement, where it is
   installed: entered by name, nothing of it loaded where it is not, and a node built without it leaves it out.
-- [ ] The same refusal and message as `level.mayInteract` failing.
+- [x] The same refusal and message as `level.mayInteract` failing.
 
 ## Design
 
-- `compat/protection/` on Fabric, asked from `SignPlacing.refusal` through the platform (NeoForge answers yes: its
-  place event covers it).
+- `SignPlacing.refusal` asks each cell of `sign/Claims` besides the game's own protection. Claims holds the checks of
+  the claim mods heeded and answers yes where none is, as on NeoForge, whose place event already covers every cell.
+- `compat/protection/CommonProtectionClaims` heeds the Common Protection API. `Compat`'s shared half enters it by name
+  where `common-protection-api` is loaded, on servers and clients alike.
+- A Fabric node's `common_protection_api` names the API it compiles against (1.0.0 to 1.21.x, 2.0.0 on 26.x, from
+  Nucleoid's Maven repository); a node without it, as every NeoForge node, leaves the integration out.
+- Out of scope: taking a sign down and editing it are still asked of the block broken and of the anchor, on both
+  loaders, as for doors and beds. A sign across a claim's edge comes only from its owner, or from a claim made over it.
 
 ## Tests
 
-- Played on Fabric with a claim mod: a sign reaching into a claim from outside is refused; one wholly outside hangs.
+- GameTests on every Fabric node, with a make-believe claim registered through the API: a sign reaching into the claim
+  is refused with `not_allowed` and kept; one beside it hangs.
+- Played on Fabric with a claim mod (`claims`, with Flan on 26.3): a sign reaching into another player's claim from
+  outside is refused; one wholly outside hangs.
