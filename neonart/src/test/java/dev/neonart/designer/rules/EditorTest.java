@@ -432,4 +432,15 @@ class EditorTest {
         assertEquals(clashing, clashing.lettered(at), "not set");
         assertEquals(Fit.SET, clashing.letteringFit(clashing.letteringPlace(Point.sharp(20, 28))), "set clear of it");
     }
+
+    /** A shape placed over one just like it is not, as their glass would fill the same room; inside it, it is. */
+    @Test
+    void aShapePlacedOverOneJustLikeItIsNotPlacedButBesideItIs() {
+        Editor holding = Editor.of(BLANK).holding(Shape.RECTANGLE);
+        Box box = new Box(4, 4, 28, 28);
+        Editor once = holding.shaped(box, holding);
+        assertEquals(1, once.design().tubes().size(), "placed on a blank design");
+        assertEquals(once.design(), once.shaped(box, once).design(), "not placed over itself");
+        assertEquals(2, once.shaped(new Box(10, 10, 22, 22), once).design().tubes().size(), "placed inside it");
+    }
 }

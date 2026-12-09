@@ -84,7 +84,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      * editor as the drag began: the drag's first shape a change of its own, each after it amending that one, so the
      * whole drag is undone at once. The box is held the next tube's reach in from the grid's edges, so no tube is cut
      * by one. A box too small for any of the shape's strokes leaves the design as the drag found it; one the limits
-     * have no room for, as the last that had.
+     * have no room for, or whose strokes would press into a tube already there, as the last that did not.
      */
     public Editor shaped(Box box, Editor dragFrom) {
         Design grid = dragFrom.design();
