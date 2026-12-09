@@ -1,5 +1,6 @@
 package dev.neonart.platform.fabric.client;
 
+import dev.neonart.client.BlockOutline;
 import dev.neonart.client.ClientPlatform;
 import dev.neonart.platform.fabric.FabricPlatform;
 import java.nio.file.Path;
@@ -14,6 +15,27 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.phys.Vec3;
+//? if >=26.2 {
+/*import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+*///?} else if >=26.1 {
+/*import com.mojang.blaze3d.vertex.PoseStack;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+*///?} else if >=1.21.11 {
+/*import com.mojang.blaze3d.vertex.PoseStack;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+*///?} else {
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+//?}
 //? if >=1.21.9
 /*import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;*/
 
@@ -40,6 +62,48 @@ public final class FabricClientPlatform implements ClientPlatform {
     public <T extends BlockEntity> void blockEntityRenderer(Supplier<BlockEntityType<T>> type,
         BlockEntityRendererProvider<T> provider) {
         BlockEntityRendererRegistry.register(type.get(), provider);
+    }
+    //?}
+
+    /**
+     * Before the game draws its block outline, through Fabric API's event, which leaves the game's out where it is
+     * told so: drawn into the frame's buffers, or from 26.2 handed to the frame as geometry of its own.
+     */
+    @Override
+    public void replaceBlockOutline(Supplier<Optional<BlockOutline>> source) {
+        //? if >=26.2 {
+        /*LevelRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, state) -> submitted(source, context));
+        *///?} else if >=26.1 {
+        /*LevelRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, state) -> drawn(source, context.poseStack(),
+            context.bufferSource(), context.levelState().cameraRenderState.pos));
+        *///?} else if >=1.21.11 {
+        /*WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, state) -> drawn(source, context.matrices(),
+            context.consumers(), context.worldState().cameraRenderState.pos));
+        *///?} else {
+        WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, hit) -> drawn(source, context.matrixStack(),
+            context.consumers(), context.camera().getPosition()));
+        //?}
+    }
+
+    //? if >=26.2 {
+    /*// Hands the outline a source gives, if any, to the frame as geometry; whether the game should draw its own.
+    private static boolean submitted(Supplier<Optional<BlockOutline>> source, LevelRenderContext context) {
+        Optional<BlockOutline> outline = source.get();
+        Vec3 camera = context.levelState().cameraRenderState.pos;
+        outline.ifPresent(drawn -> context.submitNodeCollector().submitCustomGeometry(context.poseStack(),
+            RenderTypes.lines(), (pose, lines) -> drawn.draw(pose, lines, camera)));
+        return outline.isEmpty();
+    }
+    *///?} else {
+    // Draws the outline a source gives, if any, into the frame's buffers; whether the game should draw its own.
+    private static boolean drawn(Supplier<Optional<BlockOutline>> source, PoseStack poseStack,
+        MultiBufferSource buffers, Vec3 camera) {
+        Optional<BlockOutline> outline = source.get();
+        //? if >=1.21.11 {
+        /*outline.ifPresent(drawn -> drawn.draw(poseStack.last(), buffers.getBuffer(RenderTypes.lines()), camera));
+        *///?} else
+        outline.ifPresent(drawn -> drawn.draw(poseStack.last(), buffers.getBuffer(RenderType.lines()), camera));
+        return outline.isEmpty();
     }
     //?}
 

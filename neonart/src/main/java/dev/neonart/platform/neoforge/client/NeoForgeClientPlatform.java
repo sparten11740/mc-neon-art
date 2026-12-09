@@ -1,5 +1,6 @@
 package dev.neonart.platform.neoforge.client;
 
+import dev.neonart.client.BlockOutline;
 import dev.neonart.client.ClientPlatform;
 import dev.neonart.platform.neoforge.NeoForgePlatform;
 import java.nio.file.Path;
@@ -21,6 +22,24 @@ import net.neoforged.neoforge.common.NeoForge;
 /*import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 *///?} else
 import net.neoforged.neoforge.network.PacketDistributor;
+//? if >=26.2 {
+/*import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.neoforged.neoforge.client.CustomBlockOutlineRenderer;
+import net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent;
+*///?} else if >=1.21.11 {
+/*import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.CustomBlockOutlineRenderer;
+import net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent;
+*///?} else {
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.RenderHighlightEvent;
+//?}
 //? if >=1.21.9
 /*import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;*/
 
@@ -59,6 +78,55 @@ public final class NeoForgeClientPlatform implements ClientPlatform {
     private void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         renderers.forEach(renderer -> renderer.accept(event));
     }
+
+    /**
+     * On NeoForge's game bus: as the outline is taken from the world from 1.21.11, by a renderer of the frame's own in
+     * place of the game's; on 1.21.1, as the game would draw the highlight, which is then left out.
+     */
+    @Override
+    public void replaceBlockOutline(Supplier<Optional<BlockOutline>> source) {
+        //? if >=1.21.11 {
+        /*NeoForge.EVENT_BUS.addListener((ExtractBlockOutlineRenderStateEvent event) -> source.get()
+            .ifPresent(outline -> event.addCustomRenderer(renderer(outline))));
+        *///?} else
+        NeoForge.EVENT_BUS.addListener((RenderHighlightEvent.Block event) -> highlighted(event, source));
+    }
+
+    //? if >=26.2 {
+    /*// A renderer handing an outline to the frame as geometry, the game's left out.
+    private static CustomBlockOutlineRenderer renderer(BlockOutline outline) {
+        return (state, collector, poseStack, level) -> {
+            collector.submitCustomGeometry(poseStack, RenderTypes.lines(),
+                (pose, lines) -> outline.draw(pose, lines, level.cameraRenderState.pos));
+            return true;
+        };
+    }
+    *///?} else if >=1.21.11 {
+    /*// A renderer drawing an outline in the pass the block's own outline is drawn in, of the two it is asked in.
+    private static CustomBlockOutlineRenderer renderer(BlockOutline outline) {
+        return (state, buffers, poseStack, translucent, level) -> drawn(outline, state.isTranslucent() == translucent,
+            poseStack, buffers, level.cameraRenderState.pos);
+    }
+
+    // Draws an outline into a frame's buffers in its pass; the game's left out in both.
+    private static boolean drawn(BlockOutline outline, boolean inItsPass, PoseStack poseStack,
+        MultiBufferSource buffers, Vec3 camera) {
+        if (inItsPass) {
+            outline.draw(poseStack.last(), buffers.getBuffer(RenderTypes.lines()), camera);
+        }
+        return true;
+    }
+    *///?} else {
+    // Draws the outline a source gives, if any, in place of the game's highlight of the block aimed at.
+    private static void highlighted(RenderHighlightEvent.Block event, Supplier<Optional<BlockOutline>> source) {
+        Optional<BlockOutline> outline = source.get();
+        PoseStack poseStack = event.getPoseStack();
+        MultiBufferSource buffers = event.getMultiBufferSource();
+        Vec3 camera = event.getCamera().getPosition();
+        outline.ifPresent(drawn -> drawn.draw(poseStack.last(), buffers.getBuffer(RenderType.lines()), camera));
+        event.setCanceled(outline.isPresent());
+    }
+    //?}
 
     /** On NeoForge's game bus, as each client tick ends. */
     @Override

@@ -36,6 +36,12 @@ public interface ClientPlatform {
         BlockEntityRendererProvider<T> provider);
     //?}
 
+    /**
+     * Draws the outline a source gives in place of the game's outline of the block the player aims at, each frame it
+     * gives one, as the loader's hook for the outline lets it; the game's own where it gives none.
+     */
+    void replaceBlockOutline(Supplier<Optional<BlockOutline>> source);
+
     /** Runs something at the end of every client tick, on the client's main thread, in a world or not. */
     void everyTick(Runnable each);
 
