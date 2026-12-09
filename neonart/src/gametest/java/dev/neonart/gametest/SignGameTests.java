@@ -168,7 +168,12 @@ final class SignGameTests {
 
     /** Fails unless the sign is gone, every cell of it, and so many signs lie on the site, each with the design. */
     private static void checkTakenDown(GameTestHelper helper, int dropped) {
-        CELLS.forEach(cell -> check(!isCell(helper, cell), "a cell left at " + cell));
+        checkTakenDown(helper, CELLS, dropped);
+    }
+
+    /** Fails unless a 2×2 sign of the cells given is gone, and so many signs lie on the site, each with its design. */
+    static void checkTakenDown(GameTestHelper helper, List<BlockPos> cells, int dropped) {
+        cells.forEach(cell -> check(!isCell(helper, cell), "a cell left at " + cell));
         List<ItemStack> signs = signsDropped(helper);
         int count = signs.stream().mapToInt(ItemStack::getCount).sum();
         check(count == dropped, count + " signs dropped, not " + dropped);

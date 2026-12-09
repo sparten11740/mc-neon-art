@@ -81,6 +81,7 @@ public final class NeonArtTests {
         tests.put("loads", NeonArtTests::loads);
         tests.put("a make-believe player plays on the test's level", NeonArtTests::makeBelievePlayer);
         tests.putAll(SignGameTests.TESTS);
+        tests.putAll(MountGameTests.TESTS);
         tests.putAll(EditGameTests.TESTS);
         tests.putAll(PlacedEditGameTests.TESTS);
         tests.putAll(RedstoneGameTests.TESTS);
