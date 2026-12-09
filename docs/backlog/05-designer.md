@@ -14,12 +14,13 @@ placed sign in F17:
 
 - **The grid**: the design's blocks as a wall of squares, each split into the game's 16 pixels, the tubes drawn
   glowing on it as they will look. A size picker like a word processor's table picker: hover over a block grid up to
-  8 across and 6 up and click to pick 1×1, 2×1, 2×2, 4×3 or any size up to 24 blocks.
+  8 across and 6 up and click to pick 1×1, 2×1, 2×2, 4×3 or any size up to 24 blocks; a smaller size says, before
+  and after the pick, how many tubes it drops, and Undo brings them back.
 - **Draw**: click to lay a tube's points one by one; each point snaps to every fourth pixel, or to every pixel while
-  Shift is held; a click on the first point closes the loop; right click or Enter finishes the tube; Escape drops the
-  tube being drawn.
-- **Edit**: click a tube to select it; drag its points; double-click a point to switch it between smooth and sharp;
-  Delete removes the selected tube.
+  Shift is held; the tube shows reaching the mouse before each click; a click on the first point closes the loop;
+  right click or Enter finishes the tube; Escape drops the tube being drawn.
+- **Edit**: click a tube to select it, the one a click would select marked under the mouse; drag its points, Escape
+  taking a drag back; double-click a point to switch it between smooth and sharp; Delete removes the selected tube.
 - **Look**: a palette of neon colors (warm white, cool white, red, orange, amber, yellow, lime, green, mint, ice blue,
   blue, violet, purple, pink, hot pink, UV) and any color by hex; thin, regular or bold; the backing on or off.
   Changing them changes the next tube drawn and, with Edit, the selected tube too; with Draw the tube just finished

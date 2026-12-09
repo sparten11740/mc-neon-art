@@ -10,8 +10,9 @@ further or mix with others.
 
 ## What the player gets
 
-A Shapes panel in the designer. Pick a shape, then drag a box on the grid: the shape fills the box as tubes in the
-current look, which can then be edited like any drawn tube. Shift keeps its proportions. Arrows, the chevron and the
+A Shapes panel in the designer. Pick a shape, then drag a box on the grid, or click to place it a block wide: the
+shape fills the box as tubes in the current look, a tube's reach in from the grid's edges, which can then be edited
+like any drawn tube. Shift keeps its proportions. Arrows, the chevron and the
 speech bubble point the way the box was dragged; the straight line and corner bracket begin at the corner it began
 at; the rest stand upright.
 
@@ -34,8 +35,8 @@ at; the rest stand upright.
 
 - `shapes/rules/Shape`: each shape written as text strokes on a small grid of its own, with its group and which way
   it follows the drag (`Facing`). `Shapes.filled` scales it into a box, snapped to pixels; a point in the far half
-  is measured from the far edge, so symmetric shapes stay symmetric. `proportioned` is Shift's box, `centered` a
-  picture's.
+  is measured from the far edge, so symmetric shapes stay symmetric. `proportioned` is Shift's box, `around` a
+  click's, both inside the inset `Box.heldIn` keeps; `centered` is a picture's.
 - `Editor.holding`/`shaped` and `Gestures`: the shape tool's box drag, amended as it goes, so one undo takes it.
 - `designer/rules/ShapePicker` lays out the panel over the grid (a group to a row start); `ShapeIcons` paints every
   shape at one block with F05's `Raster` into one picture, drawn from one `DesignerTexture`.
