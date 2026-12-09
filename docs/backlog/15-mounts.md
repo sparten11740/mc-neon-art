@@ -1,6 +1,6 @@
 # F15 Mounts
 
-Milestone: after v1 · Status: todo · Depends on: F14
+Milestone: after v1 · Status: in progress · Depends on: F14
 
 ## Why
 
@@ -33,10 +33,24 @@ automatically based on where the user clicks/looks").
 Signs bigger than a block snap to the four directions. Sneaking stays the game's own. A free-standing sign is held
 where its mount is: a bracket by its cells against the wall, chains by the blocks over its two top corners, a post or
 base by the block under its middle; its other cells hang on their neighbors, as before. The anchor keeps the mount, so
-the block's states stay as they are.
+the block's states stay as they are. The look is the way from the player's eyes to the point clicked, not the way the
+server last heard them face, which lags the click by a tick.
+
+A free sign on a board shows two faces back to back, each reading as the front does. One with no board is its tubes
+alone, in the middle of its blocks: from behind they read the other way round, as glass does, and they have no glow,
+as nothing stands behind them. Its light shines both ways from the middle.
+
+## Preview
+
+Ruled by Identity on 2026-12-09. While a sign is held and aimed at a face in reach, an unlit outline shows where it
+would go: the sign's edge and its block lines in the designer's block-line accent, thin, blended, depth-tested, at
+about the game's block outline alpha, and the mount's metal outlined too, as the mount is what a player can't guess.
+No ghost of the design, glow or pulse. Cells that refuse are dashed in REFUSED (dashes of 2/16 block), and then the
+rest of the outline is dashed too.
 
 ## Acceptance criteria
 
-- [ ] Bracket, post and hanging mounts, each chosen by where the sign is placed, with a preview.
+- [ ] Bracket, post and hanging mounts, each chosen by where the sign is placed, with a preview. The mounts and
+  base are in; the preview is not.
 - [ ] Flat on a floor or under a ceiling, free-standing on a base, and inside a glass block or pane.
-- [ ] Two-sided signs: the design drawn mirrored on the back, the light cast both ways.
+- [x] Two-sided signs: the design drawn on the back, the light cast both ways.
