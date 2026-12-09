@@ -151,6 +151,10 @@ export function designerResources(out) {
       "Die Zeile ist größer als das Raster: kleinere Buchstaben oder eine kürzere Zeile"],
     [`${key}.hint.text.past_limits`]: ["No room for the line: a sign holds at most %s tubes and %s points",
       "Kein Platz für die Zeile: ein Schild fasst höchstens %s Röhren und %s Punkte"],
+    [`${key}.hint.text.clashes`]: ["The line would press into a tube: tubes may cross, but not run along each other",
+      "Die Zeile drückt in eine Röhre: Röhren dürfen sich kreuzen, aber nicht aneinander entlanglaufen"],
+    [`${key}.hint.draw.clashes`]: ["That would press the tube into one: tubes may cross, but not run along each other",
+      "So drückt die Röhre in eine: Röhren dürfen sich kreuzen, aber nicht aneinander entlanglaufen"],
     ...Object.fromEntries(Object.entries(COLORS).map(([name, words]) => [`${key}.color.${name}`, words])),
     ...Object.fromEntries(Object.entries(SHAPES).map(([name, words]) => [`${key}.shape.${name}`, words])),
   });

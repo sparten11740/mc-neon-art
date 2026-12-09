@@ -150,6 +150,14 @@ public final class DesignerScreen extends Screen {
     @Nullable
     private Component notice;
     private long noticeUntil;
+    // Whether a click would lay nothing for the tube being drawn, its glass pressing into a tube's, as last drawn.
+    private boolean drawRefused;
+    // The line in hand's fit last asked, and the editor and point it was asked for.
+    private Fit fit = Fit.SET;
+    @Nullable
+    private Editor fitEditor;
+    @Nullable
+    private Point fitPoint;
     // Whether what was last said refuses something, as Done waiting on the bill does.
     private boolean noticeRefusing;
     // Whether Enter is held since it saved from the name field: its repeats save nothing, so holding it never confirms
@@ -517,7 +525,7 @@ public final class DesignerScreen extends Screen {
         return Stream.concat(Stream.concat(Arrays.stream(Tool.values()).map(DesignerScreen::toolHint),
             Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(DesignerScreen::refusal)),
             Stream.concat(Stream.concat(Stream.of(label("hint.discard"), label("brought_back"),
-                label("hint.edit.selected")), libraryHints()),
+                label("hint.edit.selected"), label("hint.draw.clashes")), libraryHints()),
                 BillRow.hints())).toList();
     }
 
@@ -1012,10 +1020,12 @@ public final class DesignerScreen extends Screen {
         Grid grid = grid();
         double[] mouse = exact(mouseX, mouseY);
         Point letteringAt = letteringAt(grid, mouse[0], mouse[1]);
-        refresh(letteringAt, drawingTo(grid, mouse[0], mouse[1]));
+        Point drawingTo = drawingTo(grid, mouse[0], mouse[1]);
+        refresh(letteringAt, drawingTo);
         shelved();
         hideCovered();
         Editor editor = gestures.editor();
+        drawRefused = drawingTo != null && editor.refusesReaching(drawingTo);
         undoButton.active = editor.history().canUndo();
         redoButton.active = editor.history().canRedo();
         smaller.active = editor.line().height() > Lettering.HEIGHTS.get(0);
@@ -1050,7 +1060,7 @@ public final class DesignerScreen extends Screen {
             : said.orElseGet(() -> hint(editor, hoveredShape, hovered, letteringAt));
         boolean refusing = asking || noticeRefusing && noticeNow().isPresent() || noticeNow().isEmpty()
             && dropping.isPresent()
-            || said.isEmpty() && hoveredShape == null && hovered == null && refusedAt(editor, letteringAt).isPresent();
+            || said.isEmpty() && hoveredShape == null && hovered == null && refused(editor, letteringAt).isPresent();
         hintSaid = hint.getString();
         List<FormattedCharSequence> lines = hintLines(hint);
         List<int[]> boxes = hintBoxes(lines);
@@ -1117,7 +1127,7 @@ public final class DesignerScreen extends Screen {
 
     // The hint under the grid: the shape or the swatch under the mouse named, why the line in hand isn't set where the
     // mouse is, or else the tool's.
-    private static Component hint(Editor editor, @Nullable Shape shape, @Nullable Swatch swatch,
+    private Component hint(Editor editor, @Nullable Shape shape, @Nullable Swatch swatch,
         @Nullable Point letteringAt) {
         if (shape != null) {
             return label("shape." + shape.name());
@@ -1125,19 +1135,32 @@ public final class DesignerScreen extends Screen {
         if (swatch != null) {
             return Component.translatable(KEY + "color." + swatch.name()).append(" " + Palette.hex(swatch.rgb()));
         }
-        return refusedAt(editor, letteringAt).map(DesignerScreen::refusal).orElseGet(() -> toolHint(editor));
+        return refused(editor, letteringAt).orElseGet(() -> toolHint(editor));
+    }
+
+    // Why a click on the grid would do nothing, said: the tube being drawn not reaching where it would lay a point, its
+    // glass pressing into a tube's, or the line in hand not set where it would; none where a click would do its work.
+    private Optional<Component> refused(Editor editor, @Nullable Point letteringAt) {
+        return drawRefused ? Optional.of(label("hint.draw.clashes"))
+            : refusedAt(editor, letteringAt).map(DesignerScreen::refusal);
     }
 
     // Why the line in hand isn't set where a click would set it, if it isn't: none with no line typed.
-    private static Optional<Fit> refusedAt(Editor editor, @Nullable Point letteringAt) {
+    private Optional<Fit> refusedAt(Editor editor, @Nullable Point letteringAt) {
         Fit fit = letteringAt == null ? Fit.SET : fitAt(editor, letteringAt);
         boolean refused = fit != Fit.SET && !(fit == Fit.EMPTY && editor.line().text().isBlank());
         return refused ? Optional.of(fit) : Optional.empty();
     }
 
-    // Whether the line in hand sets with its top left at a point, or why not.
-    private static Fit fitAt(Editor editor, Point at) {
-        return Lettering.fit(editor.design(), editor.line().text(), editor.line().height(), at.x(), at.y());
+    // Whether the line in hand sets with its top left at a point, or why not: asked again only for another editor or
+    // point, as finding where its glass would press takes a while on a full design and a frame asks more than once.
+    private Fit fitAt(Editor editor, Point at) {
+        if (editor != fitEditor || !at.equals(fitPoint)) {
+            fit = editor.letteringFit(at);
+            fitEditor = editor;
+            fitPoint = at;
+        }
+        return fit;
     }
 
     // The mouse's place for a preview: unrounded, from the pointer as a click reads it, where that is the place the
@@ -1277,7 +1300,7 @@ public final class DesignerScreen extends Screen {
         drawPoints(graphics, grid, editor.drawing(), Chrome.LIGHT);
         if (grid.contains(mouseX, mouseY, REACH)) {
             Point next = Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), hasShift());
-            marker(graphics, grid.screenX(next.x()), grid.screenY(next.y()), true);
+            marker(graphics, grid.screenX(next.x()), grid.screenY(next.y()), !drawRefused);
         }
     }
 
