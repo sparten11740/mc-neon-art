@@ -125,12 +125,12 @@ public final class SignPlacing {
         if (hold == null || SignBlock.holds(level, cell, SignSpace.toward(facing, hold), hold)) {
             return Optional.empty();
         }
-        return refused(switch (hold) {
-            case BEHIND -> "no_wall";
-            case LEFT, RIGHT -> "no_bracket_wall";
-            case ABOVE -> "no_ceiling";
-            case BELOW -> "no_footing";
-        });
+        return switch (hold) {
+            case BEHIND -> refused("no_wall");
+            case LEFT, RIGHT -> refused("no_bracket_wall");
+            case ABOVE -> refused("no_ceiling");
+            case BELOW -> refused("no_footing");
+        };
     }
 
     private static Optional<Component> refused(String why) {
