@@ -59,7 +59,9 @@ the player walks.
   - A merged light gives at most one light's worth of direct light, against the several of the sign's own, so the
     awning stays dim however it lies: boxv, one light upright through the middle, reads 35% as box1 does.
   - A light standing for several comes as `countsAs` in Luminel 1.0.0-alpha.5, decided on the copies check's numbers
-    (copies of a merged light stacked at its point).
+    (copies of a merged light stacked at its point). Each level's lights count as the finest lights' shares over the
+    level's, and light as their copies did. Two lights on columns and open boards still pop 2.4 to 3.5 at 32 blocks
+    against the finest, from where they lie, not how much they light; four hold under 2 on the street.
   - Two near parallel lights merge down their middle, held inside the sign, or between their farthest ends where the
     border would cut that short. So a rows board at two lights lies on the row edges, unboxed.
   - Jan to choose, on Luminel's panel's advice: no single light on a board wider than 2 to 3 blocks, merged lights at
