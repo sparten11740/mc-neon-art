@@ -24,7 +24,7 @@ public final class Chrome {
     public static final int RAISED = 0xFF341A2C;
     /** A control's face under the mouse. */
     public static final int HOVER = 0xFF44233A;
-    /** Dividers, the canvas's bezel and a control's lit top edge. */
+    /** The canvas's bezel and a control's lit top edge. */
     public static final int RULE = 0xFF4F3345;
     /** The lit top edge under the mouse, a step up from the rule. */
     public static final int RULE_LIT = 0xFF5A3D50;

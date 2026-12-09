@@ -8,7 +8,7 @@ import net.minecraft.util.FormattedCharSequence;
 
 /**
  * The designer's chrome drawn: {@link Chrome}'s fills, and text with an ink shadow in place of the game's, which
- * darkens the text's own color to a grey on plum. Only {@code fill} and {@code drawString} reach the game, the same on
+ * darkens the text's own color to a gray on plum. Only {@code fill} and {@code drawString} reach the game, the same on
  * every version but for the names the build's renames swap from 26.1.
  */
 final class Paint {

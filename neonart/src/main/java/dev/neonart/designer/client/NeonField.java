@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 /**
  * A designer's text field, drawn in the {@link Chrome}: a well sunk in ink, its border muted, or spark while it has the
  * keyboard, lit while its tool is in hand. It is still the game's field, typing, caret and narration the game's: only
- * the game's grey frame is left out, by answering that it has none, while the field it reads its text's inset from
+ * the game's gray frame is left out, by answering that it has none, while the field it reads its text's inset from
  * still says it has, and the text is kept within the well. Only the method it draws in differs by version.
  */
 final class NeonField extends EditBox implements Glowing {
