@@ -146,12 +146,14 @@ public final class SignHalos {
         }
     }
 
-    // A sign's glow and its quads' strengths this frame; null where it has no mesh or casts no light.
+    // A sign's glow and its quads' strengths this frame; null where it has no mesh, casts no light or has nothing to
+    // glow on.
     @Nullable
     private static Strengths strengths(SignBlockEntity sign, Brightness lit) {
         TubeMesh mesh = SignMeshes.of(sign);
         List<Placed> lights = SignLights.castBy(sign);
-        if (mesh == null || lights.isEmpty()) {
+        SignDrawing.Held held = SignDrawing.Held.of(sign);
+        if (mesh == null || lights.isEmpty() || !held.glows()) {
             return null;
         }
         float[] strength = new float[lights.size()];
@@ -159,7 +161,7 @@ public final class SignHalos {
             strength[i] = 1 - SignLights.shown(sign, lights.get(i));
         }
         return new Strengths(mesh.layer(Layer.GLOW), sharesOf(mesh, SignLights.fittedBy(sign)), strength, lit,
-            sign.mount().twoSided() ? 2 : 1);
+            held.mount().twoSided() ? 2 : 1);
     }
 
     private static int[] sharesOf(TubeMesh mesh, List<Segment> lights) {

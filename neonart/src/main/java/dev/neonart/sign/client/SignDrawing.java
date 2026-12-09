@@ -103,16 +103,24 @@ public final class SignDrawing {
     }
 
     /**
-     * How a sign is held, as drawing it asks each frame: the way it faces, its mount and its size; on its wall, a block
-     * big, for one carrying no design.
+     * How a sign is held, as drawing it asks each frame: the way it faces, its mount, its size and whether it has a
+     * board; on its wall, a block big, for one carrying no design.
      */
-    public record Held(Direction facing, Mount mount, int width, int height) {
+    public record Held(Direction facing, Mount mount, int width, int height, boolean board) {
         /** How a sign's anchor says it is held. */
         public static Held of(SignBlockEntity sign) {
             Direction facing = sign.getBlockState().getValue(SignBlock.FACING);
             Design design = sign.design();
-            return design == null ? new Held(facing, Mount.WALL, 1, 1)
-                : new Held(facing, sign.mount(), design.width(), design.height());
+            return design == null ? new Held(facing, Mount.WALL, 1, 1, false)
+                : new Held(facing, sign.mount(), design.width(), design.height(), design.backing() == Backing.BOARD);
+        }
+
+        /**
+         * Whether its tubes glow on what stands behind them, its wall or its board: not where it is free with no
+         * board, its tubes in the open with nothing behind them.
+         */
+        public boolean glows() {
+            return board || !mount.twoSided();
         }
     }
 
@@ -173,14 +181,22 @@ public final class SignDrawing {
     }
 
     /**
-     * The frames a sign's tubes are drawn in, from the pose of its anchor's block: its own on a wall; for a free sign
-     * ({@link Mount#twoSided}) two, their walls back to back in the blocks' middle, the back one turned half round
-     * about the sign's upright middle, so the design reads from behind as it does from the front.
+     * The frames a sign's tubes are drawn in, from the pose of its anchor's block: its own on a wall. A free sign
+     * ({@link Mount#twoSided}) on a board has two, their walls back to back in the blocks' middle, the back one turned
+     * half round about the sign's upright middle, so the design reads from behind as it does from the front. One with
+     * no board has its tubes alone in the open, their axis in the blocks' middle: two frames mirrored through it, each
+     * drawing the half of each tube toward its side, so the tubes are whole and read from behind as glass tubes do,
+     * the other way round; the mirrored one's quads are drawn wound the other way ({@link #mirrors}).
      */
     public static List<Matrix4f> frames(Matrix4f anchor, Held held) {
         Matrix4f own = frame(anchor, held.facing());
         if (!held.mount().twoSided()) {
             return List.of(own);
+        }
+        if (!held.board()) {
+            float axis = TubeMesh.AXIS / 16;
+            return List.of(new Matrix4f(own).translate(0, 0, MIDDLE - axis),
+                new Matrix4f(own).translate(0, 0, MIDDLE + axis).scale(1, 1, -1));
         }
         float across = held.width() / 2F;
         return List.of(new Matrix4f(own).translate(0, 0, MIDDLE), new Matrix4f(own).translate(across, 0, MIDDLE)
@@ -200,12 +216,20 @@ public final class SignDrawing {
         drawMount(to, frame(anchor, held.facing()), MountParts.of(held.mount(), held.width(), held.height()), lights);
     }
 
-    /** Draws a whole sign's see-through layers, as it is held, in each of its frames ({@link #frames}). */
+    /**
+     * Draws a whole sign's see-through layers, as it is held, in each of its frames ({@link #frames}): its glass alone
+     * where its glow is drawn over a light renderer's light instead, or it has nothing to glow on ({@link Held#glows}).
+     */
     public static void drawSeeThrough(VertexConsumer to, Matrix4f anchor, Held held, TubeMesh mesh,
         boolean glowOverLight, Brightness lit) {
         for (Matrix4f frame : frames(anchor, held)) {
-            drawSeeThrough(to, frame, mesh, glowOverLight, lit);
+            drawSeeThrough(to, frame, mesh, glowOverLight || !held.glows(), lit);
         }
+    }
+
+    /** Whether a frame mirrors, so quads wound to face out are drawn wound the other way, to face out still. */
+    static boolean mirrors(Matrix4f frame) {
+        return frame.determinant() < 0;
     }
 
     /**
@@ -270,24 +294,25 @@ public final class SignDrawing {
         TubeMesh.Quads board = mesh.layer(Layer.BOARD);
         float[] corners = board.corners();
         quadsDrawn += board.count();
+        boolean mirrored = mirrors(frame);
         for (int quad = 0; quad < board.count(); quad++) {
             int first = 12 * quad;
             float x = (corners[first] + corners[first + 3] + corners[first + 6] + corners[first + 9]) / 4;
             float y = (corners[first + 1] + corners[first + 4] + corners[first + 7] + corners[first + 10]) / 4;
-            draw(board, quad, frame, vertices(to, lights.at(x, y)), Brightness.STEADY, TubeLook::dimmed);
+            draw(board, quad, frame, mirrored, vertices(to, lights.at(x, y)), Brightness.STEADY, TubeLook::dimmed);
         }
         draw(mesh.layer(Layer.SOLID), frame, vertices(to, LightTexture.FULL_BRIGHT), lit, TubeLook::dimmed);
     }
 
     /**
      * Draws a sign's see-through layers, placed by its frame, into a see-through render type's: glow, then glass, each
-     * as bright as its tube is; the glass alone where the glow is drawn over a light renderer's light instead
-     * ({@link SignHalos}), or every tube is dark, glowing not at all.
+     * as bright as its tube is; the glass alone where asked, as where the glow is drawn over a light renderer's light
+     * instead ({@link SignHalos}), or where every tube is dark, glowing not at all.
      */
-    public static void drawSeeThrough(VertexConsumer to, Matrix4f frame, TubeMesh mesh, boolean glowOverLight,
+    public static void drawSeeThrough(VertexConsumer to, Matrix4f frame, TubeMesh mesh, boolean glassAlone,
         Brightness lit) {
         Corners corners = vertices(to, LightTexture.FULL_BRIGHT);
-        if (!glowOverLight && !lit.dark()) {
+        if (!glassAlone && !lit.dark()) {
             draw(mesh.layer(Layer.GLOW), frame, corners, lit, TubeLook::faded);
         }
         draw(mesh.layer(Layer.GLASS), frame, corners, lit, TubeLook::dimmed);
@@ -317,6 +342,7 @@ public final class SignDrawing {
         float[] corners = quads.corners();
         int[] colors = quads.colors();
         Vector3f at = new Vector3f();
+        boolean mirrored = mirrors(pose);
         for (int quad = 0; quad < quads.count(); quad++) {
             float shown = Math.min(1, strength.of(quad));
             if (shown <= 0) {
@@ -325,7 +351,8 @@ public final class SignDrawing {
             if (!to.room(1)) {
                 return false;
             }
-            for (int i = 4 * quad; i < 4 * quad + 4; i++) {
+            for (int turn = 0; turn < 4; turn++) {
+                int i = corner(quad, turn, mirrored);
                 pose.transformPosition(corners[3 * i], corners[3 * i + 1], corners[3 * i + 2], at);
                 to.corner(at.x, at.y, at.z, TubeLook.faded(colors[i], shown * brightness(quads, quad, i, lit)));
             }
@@ -348,21 +375,32 @@ public final class SignDrawing {
     /** Writes a layer of a mesh's quads into corners, each corner placed by a pose and shaded as bright as it is. */
     private static void draw(TubeMesh.Quads quads, Matrix4f pose, Corners to, Brightness lit, Shade shade) {
         quadsDrawn += quads.count();
+        boolean mirrored = mirrors(pose);
         for (int quad = 0; quad < quads.count(); quad++) {
-            draw(quads, quad, pose, to, lit, shade);
+            draw(quads, quad, pose, mirrored, to, lit, shade);
         }
     }
 
-    /** Writes one of a layer's quads into corners, each corner placed by a pose and shaded as bright as it is. */
-    private static void draw(TubeMesh.Quads quads, int quad, Matrix4f pose, Corners to, Brightness lit, Shade shade) {
+    /**
+     * Writes one of a layer's quads into corners, each corner placed by a pose, wound the other way where it mirrors,
+     * and shaded as bright as it is.
+     */
+    private static void draw(TubeMesh.Quads quads, int quad, Matrix4f pose, boolean mirrored, Corners to,
+        Brightness lit, Shade shade) {
         float[] corners = quads.corners();
         int[] colors = quads.colors();
         Vector3f at = new Vector3f();
-        for (int i = 4 * quad; i < 4 * quad + 4; i++) {
+        for (int turn = 0; turn < 4; turn++) {
+            int i = corner(quad, turn, mirrored);
             pose.transformPosition(corners[3 * i], corners[3 * i + 1], corners[3 * i + 2], at);
             float brightness = brightness(quads, quad, i, lit);
             to.corner(at.x, at.y, at.z, brightness >= 1 ? colors[i] : shade.shaded(colors[i], brightness));
         }
+    }
+
+    // A quad's corner drawn at a turn of four: its corners in turn, or the first and then the rest the other way round.
+    private static int corner(int quad, int turn, boolean mirrored) {
+        return 4 * quad + (mirrored ? (4 - turn) % 4 : turn);
     }
 
     // How bright a quad's corner is: its tube's brightness at its place along it.

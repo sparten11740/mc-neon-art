@@ -36,7 +36,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
     public static final class State extends BlockEntityRenderState {
         @Nullable
         private TubeMesh mesh;
-        private SignDrawing.Held held = new SignDrawing.Held(Direction.SOUTH, Mount.WALL, 1, 1);
+        private SignDrawing.Held held = new SignDrawing.Held(Direction.SOUTH, Mount.WALL, 1, 1, false);
         private SignDrawing.CellLights cellLights = SignDrawing.CellLights.all(1, 1, 0);
         private boolean glowOverLight;
         private Brightness brightness = Brightness.STEADY;

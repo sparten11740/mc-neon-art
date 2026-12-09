@@ -84,15 +84,15 @@ class SignDrawingTest {
     }
 
     /**
-     * A free sign is drawn twice, back to back in its blocks' middle, the back turned half round about the sign's
-     * upright middle, never mirrored: a point at its left, out from its wall, lands at its right, as far behind.
+     * A free sign on a board is drawn twice, back to back in its blocks' middle, the back turned half round about the
+     * sign's upright middle, never mirrored: a point at its left, out from its wall, lands at its right, as far behind.
      */
     @Test
     void aFreeSignIsDrawnBackToBackInItsBlocksMiddle() {
         for (Direction facing : Direction.Plane.HORIZONTAL) {
             Matrix4f own = SignDrawing.frame(new Matrix4f(), facing);
-            assertEquals(List.of(own), SignDrawing.frames(new Matrix4f(), new Held(facing, Mount.WALL, 3, 2)));
-            List<Matrix4f> frames = SignDrawing.frames(new Matrix4f(), new Held(facing, Mount.HANGING, 3, 2));
+            assertEquals(List.of(own), SignDrawing.frames(new Matrix4f(), new Held(facing, Mount.WALL, 3, 2, true)));
+            List<Matrix4f> frames = SignDrawing.frames(new Matrix4f(), new Held(facing, Mount.HANGING, 3, 2, true));
             assertEquals(2, frames.size());
             Vector3f front = frames.get(0).transformPosition(new Vector3f(0, 1, 0.1F));
             Vector3f back = frames.get(1).transformPosition(new Vector3f(0, 1, 0.1F));
@@ -100,6 +100,46 @@ class SignDrawingTest {
             assertWhere(own, back, 3, 1, 0.4F, facing + "'s back");
             assertEquals(1, frames.get(1).determinant(), 1e-5, facing + "'s back mirrors");
         }
+    }
+
+    /**
+     * A free sign with no board is its tubes alone in the open, their axis in its blocks' middle: drawn in two frames
+     * mirrored through it, every core's quad facing out from the middle on its side, so the cores are whole and the
+     * game, culling by winding, keeps each seen from its side; read from behind the other way round, as glass is. No
+     * glow, as nothing stands behind the tubes, nor halos.
+     */
+    @Test
+    void aFreeSignWithNoBoardIsItsTubesWholeInTheOpen() {
+        Held held = new Held(Direction.SOUTH, Mount.HANGING, 2, 1, false);
+        Matrix4f own = SignDrawing.frame(new Matrix4f(), Direction.SOUTH);
+        List<Matrix4f> frames = SignDrawing.frames(new Matrix4f(), held);
+        float axis = TubeMesh.AXIS / 16;
+        assertWhere(own, frames.get(0).transformPosition(new Vector3f(1, 0.5F, axis + 0.05F)), 1, 0.5F, 0.55F, "front");
+        assertWhere(own, frames.get(1).transformPosition(new Vector3f(1, 0.5F, axis + 0.05F)), 1, 0.5F, 0.45F, "back");
+        TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8),
+            Point.sharp(28, 8)))));
+        int[] sides = new int[2];
+        for (Matrix4f frame : frames) {
+            List<Corner> solid = new ArrayList<>();
+            SignDrawing.drawSolid(recording(solid), frame, mesh, CellLights.all(1, 1, FULL_BRIGHT), Brightness.STEADY);
+            for (int quad = 0; quad < solid.size() / 4; quad++) {
+                Vector3f[] in = inOwn(own, solid.subList(4 * quad, 4 * quad + 4));
+                Vector3f normal = new Vector3f(in[1]).sub(in[0]).cross(new Vector3f(in[2]).sub(in[0]));
+                boolean out = new Vector3f(in[0]).add(in[2]).z / 2 > 0.5F;
+                sides[out ? 0 : 1] += Math.abs(normal.z) > 1e-6 ? 1 : 0;
+                assertTrue(Math.abs(normal.z) < 1e-6 || normal.z > 0 == out, "core quad " + quad + " faces in");
+            }
+        }
+        assertTrue(sides[0] > 0 && sides[0] == sides[1], "halves of the cores: " + Arrays.toString(sides));
+        assertFalse(held.glows(), "glowing on nothing");
+        assertTrue(new Held(Direction.SOUTH, Mount.HANGING, 2, 1, true).glows(), "on a board");
+        assertTrue(new Held(Direction.SOUTH, Mount.WALL, 2, 1, false).glows(), "on its wall");
+    }
+
+    // A quad's four corners drawn, in a sign's own space, its frame given.
+    private static Vector3f[] inOwn(Matrix4f own, List<Corner> corners) {
+        Matrix4f back = new Matrix4f(own).invert();
+        return corners.stream().map(corner -> back.transformPosition(corner.at())).toArray(Vector3f[]::new);
     }
 
     /** The metal's faces are wound counterclockwise seen from outside, so the game, culling by winding, keeps them. */
@@ -262,8 +302,11 @@ class SignDrawingTest {
         }
     }
 
-    /** A corner written to a vertex consumer: where across it lies, its light, and its color as ARGB. */
-    private record Corner(float x, int light, int argb) {
+    /** A corner written to a vertex consumer: where it lies, its light, and its color as ARGB. */
+    private record Corner(float x, float y, float z, int light, int argb) {
+        Vector3f at() {
+            return new Vector3f(x, y, z);
+        }
     }
 
     // A vertex consumer keeping each corner written to it, whatever its version's methods: each vertex begun, and the
@@ -277,13 +320,13 @@ class SignDrawingTest {
 
     private static Object written(List<Corner> corners, Object self, Method method, Object[] args) {
         if (method.getName().equals("addVertex") && args.length == 3) {
-            corners.add(new Corner((Float) args[0], -1, 0));
+            corners.add(new Corner((Float) args[0], (Float) args[1], (Float) args[2], -1, 0));
         } else if (method.getName().equals("setLight")) {
             Corner last = corners.remove(corners.size() - 1);
-            corners.add(new Corner(last.x(), (Integer) args[0], last.argb()));
+            corners.add(new Corner(last.x(), last.y(), last.z(), (Integer) args[0], last.argb()));
         } else if (method.getName().equals("setColor") && args.length == 1) {
             Corner last = corners.remove(corners.size() - 1);
-            corners.add(new Corner(last.x(), last.light(), (Integer) args[0]));
+            corners.add(new Corner(last.x(), last.y(), last.z(), last.light(), (Integer) args[0]));
         }
         return method.getReturnType() == VertexConsumer.class ? self : null;
     }
