@@ -205,7 +205,8 @@ final class LibraryPanel {
     /**
      * The panel drawn over the stage's popup: each entry's card, its picture in a border as the canvas's over its name,
      * content in the text's color, an example's as a saved one's; the one under the mouse ringed muted, the one a right
-     * click asks about dashed, as what is refused.
+     * click asks about dashed, as what is refused; while it scrolls, its track in the rule's color and its thumb muted,
+     * the text's color under the mouse: neither pink, which tells a state.
      */
     void draw(GuiGraphics graphics, Font font, LibraryPicker panel, int mouseX, int mouseY) {
         if (!painted) {
@@ -218,6 +219,19 @@ final class LibraryPanel {
                 drawEntry(graphics, font, panel, index, hovered.isPresent() && hovered.getAsInt() == index);
             }
         }
+        panel.track().ifPresent(track -> Paint.fill(graphics, List.of(fill(track, Chrome.RULE))));
+        panel.thumb().ifPresent(thumb -> Paint.fill(graphics, List.of(fill(thumb, under(thumb.grown(2), mouseX, mouseY)
+            ? Chrome.TEXT : Chrome.MUTED))));
+    }
+
+    // A box filled in a color.
+    private static Chrome.Fill fill(DesignerLayout.Box box, int argb) {
+        return new Chrome.Fill(box.x(), box.y(), box.right(), box.bottom(), argb);
+    }
+
+    // Whether a place on the screen lies in a box.
+    private static boolean under(DesignerLayout.Box box, int x, int y) {
+        return x >= box.x() && x < box.right() && y >= box.y() && y < box.bottom();
     }
 
     // An entry's card: its picture in a border as the canvas's, its name under it on up to two lines, centered; ringed

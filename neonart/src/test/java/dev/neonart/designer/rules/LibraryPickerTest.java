@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Optional;
 import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
 
@@ -11,7 +12,8 @@ import org.junit.jupiter.api.Test;
  * The library panel's cards: as many columns as cards of the least width fit, sharing the room out from its left; a
  * picture as large as its card and two rows leave room for, down to the least, up to the largest, its design's
  * proportions kept, standing on its name's line; a click on a card finds its design, none between cards or past the
- * last; scrolled by rows, held to the rows there are; a name kept in from its card's sides.
+ * last; scrolled by rows, held to the rows there are, a thin track at the right while it scrolls, its thumb as long
+ * and as far down as the rows shown are among all; a name kept in from its card's sides.
  */
 class LibraryPickerTest {
     @Test
@@ -72,5 +74,17 @@ class LibraryPickerTest {
         assertEquals(5, panel.scrolled(9).scroll(), "seven rows, two shown");
         assertEquals(0, down.scrolled(-9).scroll());
         assertEquals(0, LibraryPicker.fit(0, 0, 152, 156, 48, 3, 7).scroll(), "one row, none to scroll");
+    }
+
+    @Test
+    void whileItScrollsAThinTrackStandsAtTheRightItsThumbTheRowsShown() {
+        LibraryPicker panel = LibraryPicker.fit(0, 0, 152, 156, 48, 14, 0);
+        assertEquals(72, panel.card(), "the cards give way to the track");
+        assertEquals(Optional.of(new DesignerLayout.Box(150, 0, 2, 156)), panel.track(), "against the room's right");
+        assertEquals(Optional.of(new DesignerLayout.Box(150, 0, 2, 44)), panel.thumb(), "two rows of seven shown");
+        assertEquals(Optional.of(new DesignerLayout.Box(150, 112, 2, 44)), panel.scrolled(9).thumb(), "at the last");
+        LibraryPicker still = LibraryPicker.fit(0, 0, 152, 400, 48, 6, 0);
+        assertEquals(Optional.empty(), still.track(), "none while every row shows");
+        assertEquals(74, still.card(), "the cards the room's whole width");
     }
 }

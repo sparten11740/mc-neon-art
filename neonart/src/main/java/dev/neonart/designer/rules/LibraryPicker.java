@@ -1,5 +1,7 @@
 package dev.neonart.designer.rules;
 
+import dev.neonart.designer.rules.DesignerLayout.Box;
+import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
@@ -9,7 +11,8 @@ import java.util.OptionalInt;
  * shows. A picture keeps its design's proportions within a square as large as its card leaves room for, and two rows
  * of cards where the room is that high, down to {@link #SMALLEST}, up to the largest given; standing on its name's
  * line, so the names of a row line up, each name kept {@link #NAME_INSET} in from its card's sides so a row's names
- * read apart. From its top left corner, on the screen.
+ * read apart. Where the rows are more than the room shows, the cards give way at the room's right to a thin track,
+ * its thumb as long and as far down as the rows shown are among them all. From its top left corner, on the screen.
  */
 public record LibraryPicker(int left, int top, int across, int card, int picture, int count, int scroll,
     int rowsShown) {
@@ -25,10 +28,13 @@ public record LibraryPicker(int left, int top, int across, int card, int picture
     public static final int LINES = 2;
     /** How far a card's name keeps in from its card's sides. */
     public static final int NAME_INSET = 3;
+    /** The scroll track's width, and the gap between it and the cards. */
+    public static final int TRACK = 2;
     /** The least a picture's square gives way to two rows of cards. */
     public static final int SMALLEST = 24;
-    // The room between a picture's border and its name.
+    // The room between a picture's border and its name, and the least a scroll thumb is long.
     private static final int UNDER = 2;
+    private static final int THUMB = 8;
 
     /**
      * The panel of so many designs in a room on the screen, from its top left, its cards as wide as share the room out
@@ -36,6 +42,12 @@ public record LibraryPicker(int left, int top, int across, int card, int picture
      * many rows shown as fit, at least one, scrolled so many rows down, held to the rows there are.
      */
     public static LibraryPicker fit(int left, int top, int right, int bottom, int largest, int count, int scroll) {
+        LibraryPicker whole = laid(left, top, right, bottom, largest, count, scroll);
+        return whole.scrolls() ? laid(left, top, right - 2 * TRACK, bottom, largest, count, scroll) : whole;
+    }
+
+    // The panel laid out across a room's whole width.
+    private static LibraryPicker laid(int left, int top, int right, int bottom, int largest, int count, int scroll) {
         int width = right - left;
         int across = Math.max(1, (width + GAP) / (CARD + GAP));
         int card = Math.max(1, (width - (across - 1) * GAP) / across);
@@ -49,6 +61,24 @@ public record LibraryPicker(int left, int top, int across, int card, int picture
     public LibraryPicker scrolled(int rows) {
         return new LibraryPicker(left, top, across, card, picture, count, held(scroll + rows, count, across, rowsShown),
             rowsShown);
+    }
+
+    /** Whether the rows are more than the panel shows, so it scrolls. */
+    public boolean scrolls() {
+        return rows(count, across) > rowsShown;
+    }
+
+    /** The scroll track, along the cards' right, while the panel scrolls. */
+    public Optional<Box> track() {
+        return scrolls() ? Optional.of(new Box(left + width() + TRACK, top, TRACK, height())) : Optional.empty();
+    }
+
+    /** The track's thumb, as long and as far down as the rows shown are among them all, while the panel scrolls. */
+    public Optional<Box> thumb() {
+        int rows = rows(count, across);
+        int length = Math.max(THUMB, height() * rowsShown / Math.max(1, rows));
+        int down = (height() - length) * scroll / Math.max(1, rows - rowsShown);
+        return track().map(track -> new Box(track.x(), top + down, TRACK, length));
     }
 
     /** How wide a card's name is at most: its card less a keep at each side. */
@@ -129,7 +159,11 @@ public record LibraryPicker(int left, int top, int across, int card, int picture
 
     // Rows scrolled held between none and the last rows shown.
     private static int held(int scroll, int count, int across, int shown) {
-        int rows = (count + across - 1) / across;
-        return Math.clamp(scroll, 0, Math.max(0, rows - shown));
+        return Math.clamp(scroll, 0, Math.max(0, rows(count, across) - shown));
+    }
+
+    // The rows so many cards take, so many to a row.
+    private static int rows(int count, int across) {
+        return (count + across - 1) / across;
     }
 }
