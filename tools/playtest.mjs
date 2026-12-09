@@ -1217,6 +1217,46 @@ function gridFits(report) {
     && top + up * report.scale <= roomBottom && paletteLeft < width && widest <= width - 12 && titled;
 }
 
+// Several tubes selected in the designer: three bars drawn on a blank sign opened in the air; in Edit, the shortcut
+// and A selecting all three, a drag from the middle one carrying them all, a plain click on the top one selecting it
+// alone, and a drag from the grid's empty space boxing in the two it crosses, their brackets screenshotted. Cancel
+// leaves the sign blank.
+function checkDesignerSelect(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 96;
+  send(node, "?server clear @p");
+  must(node, `server give @p ${SIGN} 1; wait 5t; select 0`);
+  const opened = openDesigner(node, x, y, row);
+  if (opened.open !== true) {
+    expect(false, "several tubes selected in the designer", "the designer did not open");
+    return;
+  }
+  for (const bar of [4, 8, 12]) {
+    clickPixels(node, [[4, bar], [28, bar]]);
+    must(node, "key press enter; wait 3t");
+  }
+  clickButtons(node, "Edit");
+  must(node, `key press ${SHORTCUT}+a; wait 3t`);
+  const all = designer(node);
+  must(node, `drag left ${onGrid(all, [16, 8]).join(",")} ${onGrid(all, [20, 8]).join(",")} 10t; wait 3t`);
+  const carried = designer(node);
+  const top = onGrid(carried, [20, 12]).join(",");
+  must(node, `click ${top}; wait 3t`);
+  const alone = designer(node);
+  must(node, `drag left ${onGrid(alone, [2, 2]).join(",")} ${onGrid(alone, [24, 10]).join(",")} 10t; wait 3t`);
+  const boxed = designer(node);
+  screenshot(node, "designer-select");
+  clickButtons(node, "Cancel");
+  must(node, "wait 10t");
+  const kept = held(node);
+  expect(opened.tubes === 0 && all.chosen === "0,1,2" && carried.chosen === "0,1,2" && carried.shape === "8,8 32,8"
+    && alone.chosen === "2" && boxed.chosen === "0,1" && boxed.marked !== "" && kept.size === "blank",
+  "the shortcut and A select every tube, a drag from one carries them all, a click selects one alone, and a drag "
+    + "from empty space boxes in the tubes it crosses",
+  `all: ${all.chosen}; carried: ${carried.chosen}, the middle at ${carried.shape}; clicked: ${alone.chosen}; `
+      + `boxed: ${boxed.chosen}, marked ${boxed.marked || "none"}; the sign ${kept.size} after Cancel`);
+}
+
 // The designer's other tools, played. A blank sign used on a wall opens it too; the size picker, the buttons it lies
 // over hidden while it is open, makes the design 4 × 2; a tube drawn, a second, and a third begun and dropped with
 // Escape. Editing: a point of the first dragged, then double-clicked smooth, the tube made bold and colored by its hex,
@@ -2808,6 +2848,8 @@ const CHECKS = {
   clash: { run: checkClash, about: "the designer refuses a tube pressing along another, but lets it cross" },
   "designer-edit": { run: checkDesignerEdit,
     about: "the designer's size picker, editing tools, look, keyboard and GUI scales" },
+  "designer-select": { run: checkDesignerSelect,
+    about: "several tubes selected: all at once, carried together, one alone, two boxed in" },
   "sign-copy": { run: checkSignCopy, about: "a blank sign sneak-used on a hung sign copies its design" },
   "sign-edit": { run: checkSignEdit, about: "a hung sign sneak-used opens the designer, recolored, saved on the wall" },
   examples: { run: checkExamples, about: "each example design opened from the library and hung on a wall" },
