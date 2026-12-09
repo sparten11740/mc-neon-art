@@ -923,7 +923,7 @@ public final class DesignerScreen extends Screen {
     // The name of the icon button under the mouse, or with the keyboard's focus while the keyboard was used last: it
     // shows no words of its own.
     private Optional<Component> namedUnderMouse() {
-        boolean keyboard = minecraft != null && minecraft.getLastInputType().isKeyboard();
+        boolean keyboard = keyboardLast();
         return children().stream().filter(child -> child instanceof NeonButton button && button.visible
             && button.iconOnly() && (button.isHovered() || keyboard && button.isFocused()))
             .map(child -> ((NeonButton) child).getMessage()).findFirst();
@@ -1314,8 +1314,23 @@ public final class DesignerScreen extends Screen {
             boolean losing = !gestures.editor().design().equals(opened) && !waitingOnBill();
             return !discard.closes(losing, gestures.editor().design(), now());
         }
+        if (named(key).equals("enter") && buttonInFocus()) {
+            return false;
+        }
         Optional<Key> gesture = Gestures.keyOf(named(key), typed, shortcut, shift);
         return gesture.isPresent() && keyGesture(gesture.get());
+    }
+
+    // Whether a shown, active button has the keyboard's focus while the keyboard was used last, as after Tab: Enter
+    // presses it, as the game's buttons take Enter, rather than finishing a tube. A click leaves a button the focus
+    // too, with no ring, and Enter then finishes the tube still.
+    private boolean buttonInFocus() {
+        return keyboardLast() && getFocused() instanceof NeonButton button && button.visible && button.active;
+    }
+
+    // Whether the keyboard was used last, as Tab moves the focus, rather than the mouse.
+    private boolean keyboardLast() {
+        return minecraft != null && minecraft.getLastInputType().isKeyboard();
     }
 
     // A key's gesture, by a key or a button: whether the designer took it. Undo and Redo move the design off the one

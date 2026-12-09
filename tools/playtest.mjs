@@ -728,6 +728,17 @@ function clickButtons(node, ...labels) {
   }
 }
 
+/** Presses Tab until the designer's hint names a control, 40 times at most: how many it took, or 0 if it never did. */
+function tabTo(node, name) {
+  for (let tabs = 1; tabs <= 40; tabs++) {
+    must(node, "key press tab; wait 2t");
+    if (designer(node).said.startsWith(name)) {
+      return tabs;
+    }
+  }
+  return 0;
+}
+
 /** Clicks the designer's grid at pixels of the design, each in turn. */
 function clickPixels(node, points) {
   const report = designer(node);
@@ -930,6 +941,17 @@ function checkDesignerEdit(node) {
       + `bent ${bent.shape}; ${typed.thickness} in ${typed.color}; tube ${second.selected} selected, its color `
       + `${second.color} in the hex field as ${second.hex}, `
       + `${deleted.tubes} left deleted, ${cleared.tubes} cleared, ${restored.tubes} undone, ${restored.backing}`);
+  // The keyboard: Tab moves the focus along the controls, the hint naming the icon button it is on, and Enter presses
+  // that button, as the game's buttons take Enter, rather than finishing a tube; once more puts the board back.
+  const tabs = tabTo(node, "Board");
+  must(node, "key press enter; wait 3t");
+  const pressed = designer(node);
+  must(node, "key press enter; wait 3t");
+  const back = designer(node);
+  expect(tabs > 0 && pressed.backing !== "board" && back.backing === "board",
+    "Tab moves the keyboard's focus along the buttons, the hint naming the one it is on, and Enter presses it",
+    `${tabs > 0 ? `on Board after ${tabs} Tabs` : "never on Board"}; Enter: ${pressed.backing}, again: `
+      + `${back.backing}`);
   const before = held(node);
   clickButtons(node, "Done");
   must(node, "wait 10t");
@@ -2218,7 +2240,8 @@ const CHECKS = {
   "sign-lit": { run: checkSignLit, needs: "luminel",
     about: "with Luminel, signs light a white wall in their own colors" },
   designer: { run: checkDesigner, about: "the designer draws a loop and a zigzag, undoes, redoes and saves them" },
-  "designer-edit": { run: checkDesignerEdit, about: "the designer's size picker, editing tools, look and GUI scales" },
+  "designer-edit": { run: checkDesignerEdit,
+    about: "the designer's size picker, editing tools, look, keyboard and GUI scales" },
   "sign-copy": { run: checkSignCopy, about: "a blank sign sneak-used on a hung sign copies its design" },
   "sign-edit": { run: checkSignEdit, about: "a hung sign sneak-used opens the designer, recolored, saved on the wall" },
   examples: { run: checkExamples, about: "each example design opened from the library and hung on a wall" },
