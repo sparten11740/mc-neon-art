@@ -1595,10 +1595,13 @@ function ripple(seen, prefix) {
  * the sign, and, in the screenshots, armor stands a block and three blocks out. For each layout, the street read and
  * screenshotted near, ten blocks out at eye height, and from 8, 16 and 32 blocks out, where a sign swapping its own
  * lights for fewer would pop: each straight out in front of the sign, so every part read is in the picture. What each
- * layout casts is counted from Luminel's owners. Other layouts may be named; and with a corner, the sign's face is read
- * too, and a block stands on the wall beside the sign's right edge, read near from beside it for each layout.
+ * layout casts is counted from Luminel's owners. Other layouts and distances may be named, and "dark" among the
+ * layouts powers the wall behind the sign's anchor, switching off a sign hung off while powered, and "again" lays the
+ * finest lights once more; and with a corner, the
+ * sign's face is read too, and a block stands on the wall beside the sign's right edge, read near from beside it for
+ * each layout.
  */
-function billboard(node, design, x, y, row, name, { layouts = Object.keys(LAYOUTS), corner = false } = {}) {
+function billboard(node, design, x, y, row, name, { layouts = Object.keys(LAYOUTS), corner = false, far = FAR } = {}) {
   const { width, height } = design;
   const middle = x + width / 2;
   must(node, `server fill ${x - 4} ${y} ${row} ${x + width + 3} ${y + height + 3} ${row} minecraft:white_concrete; `
@@ -1620,8 +1623,18 @@ function billboard(node, design, x, y, row, name, { layouts = Object.keys(LAYOUT
   const parts = [...streetParts(x, y, row, width, height), ...(corner ? faceParts(x, y, row, width, height) : [])];
   const near = `server tp @p ${middle} ${y} ${row + 12} 180 0; `
     + `camera at ${middle},${y + 1.7},${row + 11} look ${middle},${y + 1.7},${row + 1}`;
-  const far = (d) => `camera at ${middle},${y + 1.7},${row + 1 + d} look ${middle},${y + 1.5},${row + 1}`;
-  const lay = (layout) => must(node, `neonart:lights ${x},${y + 1},${row + 1} ${layout}; wait 60t`);
+  const out = (d) => `camera at ${middle},${y + 1.7},${row + 1 + d} look ${middle},${y + 1.5},${row + 1}`;
+  // A layout laid: "dark" powers the wall behind the sign's anchor, any other powers it no longer, each only where it
+  // changes, as setting a block to what it is fails; then the layout, but for the dark sign.
+  let powered = false;
+  const lay = (layout) => {
+    const wall = (layout === "dark") === powered ? ""
+      : `server setblock ${x} ${y + 1} ${row} minecraft:${powered ? "white_concrete" : "redstone_block"}; `;
+    powered = layout === "dark";
+    // "again" lays the finest lights a second time, for how far a reading strays with nothing changed.
+    const laid = layout === "again" ? "finest" : layout;
+    must(node, `${wall}${powered ? "" : `neonart:lights ${x},${y + 1},${row + 1} ${laid}; `}wait 60t`);
+  };
   const report = { near: {}, far: {}, cast: {} };
   must(node, `${near}; wait 40t`);
   for (const layout of layouts) {
@@ -1639,8 +1652,8 @@ function billboard(node, design, x, y, row, name, { layouts = Object.keys(LAYOUT
       screenshot(node, `${name}-${layout}-side`);
     }
   }
-  for (const d of FAR) {
-    must(node, `server tp @p ${middle} ${y} ${row + 2 + d}; ${far(d)}; wait 20t`);
+  for (const d of far) {
+    must(node, `server tp @p ${middle} ${y} ${row + 2 + d}; ${out(d)}; wait 20t`);
     report.far[d] = {};
     for (const layout of layouts) {
       lay(layout);
@@ -1660,7 +1673,8 @@ function placedLights(node) {
   const since = now(node);
   must(node, "cmd luminel owners");
   const owned = said(node, since, "*neonart:*").map((row) => row.text).join(" ");
-  return Number(owned.match(/(\d+) placed/)?.[1] ?? NaN);
+  // Luminel lists no row for an owner with no lights placed.
+  return owned === "" ? 0 : Number(owned.match(/(\d+) placed/)?.[1] ?? NaN);
 }
 
 /** A billboard's report in a line: each layout against the sign's own near, and the pop from it far. */
@@ -1713,65 +1727,93 @@ function checkBillboard(node) {
   Object.entries(reports).forEach(([name, report]) => console.log(`       ${name}: ${billboardLine(report)}`));
 }
 
-// The stacked-copies layouts, for the light renderer's countsAs: the sign's finest lights, its far one alone, it
-// stacked at one point as many times as the finest lights' shares it stands for add up to (n); then at half
-// brightness, as a tube breathing at its middle, the finest lights, n copies, and n/2 copies at full brightness.
-const COPIES = ["finest", "far", "stacked", "finest_dim", "stacked_dim", "half_stacked"];
+// The stacked-copies layouts, for the light renderer's countsAs: the sign switched off, for the moonlit street the
+// lights' own light is read against; its finest lights, its far one alone, it stacked at one point as many times as
+// the finest lights' shares it stands for add up to (n), its two lights a level nearer each stacked so as to light as
+// much together, and the finest lights again, for how far a reading strays with nothing changed; then at half
+// brightness, as a tube breathing at its middle, the finest lights, n copies, and n/2 copies at full.
+const COPIES = ["dark", "finest", "far", "stacked", "two_stacked", "again", "finest_dim", "stacked_dim",
+  "half_stacked"];
+// The distances the copies are read from: the billboard's, and 64 blocks, as a sign's detail follows the cap rather
+// than distance and so steps wherever a street of signs reaches the cap.
+const COPIES_FAR = [...FAR, 64];
 
 /** A part's reading kept only for the street, the sign's own face left out. */
 const street = (seen) => Object.fromEntries(Object.entries(seen).filter(([name]) => !name.startsWith("s")));
 
 /**
- * A stacked-copies report in lines: n, the copies a far light stood for; the floor, wall and awning against the
- * finest lights near, and the pop from them at 8, 16 and 32 blocks; the face, its middle and its edge; and at half
- * brightness, against the finest lights at half, the same, with the block's turned face and the sidewalk round it.
+ * How a layout's own light reads against another's over the parts named so: their lumas less a dark sign's, mean on
+ * mean.
+ */
+function ownLevel(dark, base, other, prefix) {
+  const names = Object.keys(base).filter((name) => name.startsWith(prefix));
+  const lit = (seen) => mean(names.map((name) => seen[name].luma - dark[name].luma));
+  return lit(other) / Math.max(1, lit(base));
+}
+
+/**
+ * A stacked-copies report in lines: n, the copies a far light stood for, and those of the two lights a level nearer;
+ * each against the finest lights near, the floor, wall and awning, then the face, all, middle and edge, as total luma
+ * and, in brackets, as the lights' own light (less the dark sign's), and the pop from the finest lights at each
+ * distance read; at half brightness, against the finest lights at half, the same, with the block's turned face and the
+ * wall round its corner.
  */
 function copiesLines(report) {
   const one = (value) => value.toFixed(1);
   const copies = (layout) => report.cast[layout] - report.cast.far + 1;
-  const percent = (base, other, prefix) => `${Math.round(100 * against(base, other, prefix).level)}%`;
-  const parts = (base, layout, prefixes) => prefixes.map((prefix) => percent(report.near[base], report.near[layout],
-    prefix)).join("/");
-  const pop = (base, layout) => FAR.map((d) => one(against(street(report.far[d][base]),
+  const percent = (value) => `${Math.round(100 * value)}%`;
+  const both = (seen, base, layout, prefix) => `${percent(against(seen[base], seen[layout], prefix).level)} `
+    + `(${percent(ownLevel(seen.dark, seen[base], seen[layout], prefix))})`;
+  const parts = (base, layout, prefixes) => prefixes.map((prefix) => both(report.near, base, layout, prefix)).join("/");
+  const pop = (base, layout) => Object.keys(report.far).map((d) => one(against(street(report.far[d][base]),
     street(report.far[d][layout])).change)).join("/");
   const row = (base, layout) => `${layout}: floor/wall/awning ${parts(base, layout, ["f", "w_", "a_"])}, face `
-    + `${parts(base, layout, ["s", "sc_", "se_"])} (all/middle/edge), pop ${pop(base, layout)}`;
-  const turned = (layout) => ["t_", "c_"].map((prefix) => percent(report.side.finest_dim, report.side[layout], prefix))
-    .join("/");
+    + `${parts(base, layout, ["s", "sc_", "se_"])} (all/middle/edge), pop at ${Object.keys(report.far).join("/")} `
+    + `${pop(base, layout)}`;
+  const turned = (layout) => ["t_", "c_"].map((prefix) => both(report.side, "finest_dim", layout, prefix)).join("/");
   return [
-    `n ${copies("stacked")} (half ${copies("half_stacked")}); against finest: ${row("finest", "far")}; `
-      + `${row("finest", "stacked")}`,
+    `n ${copies("stacked")} (two_stacked ${copies("two_stacked")}, half ${copies("half_stacked")}); against finest, `
+      + `total (own): ${row("finest", "far")}; ${row("finest", "stacked")}; ${row("finest", "two_stacked")}; `
+      + `${row("finest", "again")}`,
     `at half, against finest_dim: ${row("finest_dim", "stacked_dim")}, turned/round ${turned("stacked_dim")}; `
       + `${row("finest_dim", "half_stacked")}, turned/round ${turned("half_stacked")}`,
   ];
 }
 
 // With Luminel, the light renderer's stacked-copies test, whether a light should count as several (countsAs): each
-// billboard (rows, columns, OPEN) on a street of its own, a block on the wall beside its right edge, lit by its finest
-// lights, by its far light alone, and by its far light stacked at one point n times, n the finest lights' shares it
-// stands for added up, each read near and from 8, 16 and 32 blocks, the sign's face too; then at half brightness, as a
-// tube breathing at its middle, by its finest lights, by n copies and by n/2 copies at full, read also on the block's
-// face turned from the sign and on the sidewalk round its corner. Kept as build/playtest/<node>/copies.json with the
-// screenshots, for the renderer to decide on; held where each far light stacks to its copies and every part reads.
+// billboard (rows, columns, OPEN), hung off while powered, on a street of its own, a block on the wall beside its right
+// edge, switched off, then lit by its finest lights, by its far light alone, by its far light stacked at one point n
+// times, n the finest lights' shares it stands for added up, and by its two lights a level nearer stacked n/2 times
+// each, each read near and from 8, 16, 32 and 64 blocks, the sign's face too; then at half brightness, as a tube
+// breathing at its middle, by its finest lights, by n copies and by n/2 copies at full, read also on the block's face
+// turned from the sign and on the wall round its corner. Kept as build/playtest/<node>/copies.json with the
+// screenshots, for the renderer to decide on; held where the dark sign casts nothing, each far light stacks to its
+// copies, and every part reads.
 function checkCopies(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   must(node, "fly on");
-  const streets = { rows: PINK_ROWS, columns: PINK_COLUMNS, open: PINK_OPEN };
+  const dark = (design) => ({ ...design, switching: "off_while_powered" });
+  const streets = { rows: dark(PINK_ROWS), columns: dark(PINK_COLUMNS), open: dark(PINK_OPEN) };
   const reports = {};
   Object.entries(streets).forEach(([name, design], i) => {
     // West of the billboard check's streets, as far out, in chunks the server keeps loaded round the player.
     reports[name] = billboard(node, design, x - 120 + 40 * i, y, z - 216, `copies-${name}`, { layouts: COPIES,
-      corner: true });
+      corner: true, far: COPIES_FAR });
   });
   const kept = join(SHOTS, node, "copies.json");
   mkdirSync(dirname(kept), { recursive: true });
   writeFileSync(kept, JSON.stringify(reports, null, 1));
   const read = (seen) => Object.values(seen).every((part) => Number.isFinite(part.luma));
-  const held = Object.values(reports).every((report) => report.cast.stacked - report.cast.far >= 1
-    && report.cast.stacked_dim === report.cast.stacked && report.cast.half_stacked <= report.cast.stacked
+  const copies = (report, layout) => report.cast[layout] - report.cast.far + 1;
+  // Half of n copies, rounded either way, as the shares are rounded before and after halving.
+  const halved = (report) => Math.abs(copies(report, "half_stacked") - copies(report, "stacked") / 2) <= 0.5;
+  const held = Object.values(reports).every((report) => report.cast.dark === report.cast.far - 1
+    && report.cast.again === report.cast.finest && copies(report, "stacked") >= 2
+    && copies(report, "two_stacked") >= 2 && halved(report) && report.cast.stacked_dim === report.cast.stacked
     && COPIES.every((layout) => read(report.near[layout]) && read(report.side[layout])));
-  expect(held, "with Luminel, a billboard's far light stacks to as many copies as the shares it stands for, half "
-    + "as many at half, and every part of its street, its face and round its corner reads",
+  expect(held, "with Luminel, a billboard switched off casts nothing; its far light stacks to as many copies as the "
+    + "shares it stands for, half as many at full, its two nearer lights to theirs, and every part of its street, its "
+    + "face and round its corner reads",
     Object.entries(reports).map(([name, report]) => `${name}: ${COPIES.map((layout) => `${layout} `
       + `${report.cast[layout]}`).join(", ")} placed`).join("; "));
   Object.entries(reports).forEach(([name, report]) => copiesLines(report).forEach((line) => console.log(
