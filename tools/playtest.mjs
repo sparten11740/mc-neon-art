@@ -1595,11 +1595,10 @@ function ripple(seen, prefix) {
  * the sign, and, in the screenshots, armor stands a block and three blocks out. For each layout, the street read and
  * screenshotted near, ten blocks out at eye height, and from 8, 16 and 32 blocks out, where a sign swapping its own
  * lights for fewer would pop: each straight out in front of the sign, so every part read is in the picture. What each
- * layout casts is counted from Luminel's owners. Other layouts and distances may be named, and "dark" among the
- * layouts powers the wall behind the sign's anchor, switching off a sign hung off while powered, and "again" lays the
- * finest lights once more; and with a corner, the
- * sign's face is read too, and a block stands on the wall beside the sign's right edge, read near from beside it for
- * each layout.
+ * layout casts is counted from Luminel's owners. Other layouts and distances may be named, and "dark" among the layouts
+ * powers the wall behind the sign's anchor, switching off a sign hung off while powered, and "again" lays the finest
+ * lights once more; and with a corner, the sign's face is read too, and a block stands on the wall beside the sign's
+ * right edge, read near from beside it for each layout.
  */
 function billboard(node, design, x, y, row, name, { layouts = Object.keys(LAYOUTS), corner = false, far = FAR } = {}) {
   const { width, height } = design;
@@ -1783,12 +1782,12 @@ function copiesLines(report) {
 // With Luminel, the light renderer's stacked-copies test, whether a light should count as several (countsAs): each
 // billboard (rows, columns, OPEN), hung off while powered, on a street of its own, a block on the wall beside its right
 // edge, switched off, then lit by its finest lights, by its far light alone, by its far light stacked at one point n
-// times, n the finest lights' shares it stands for added up, and by its two lights a level nearer stacked n/2 times
-// each, each read near and from 8, 16, 32 and 64 blocks, the sign's face too; then at half brightness, as a tube
-// breathing at its middle, by its finest lights, by n copies and by n/2 copies at full, read also on the block's face
-// turned from the sign and on the wall round its corner. Kept as build/playtest/<node>/copies.json with the
-// screenshots, for the renderer to decide on; held where the dark sign casts nothing, each far light stacks to its
-// copies, and every part reads.
+// times, n the finest lights' shares it stands for added up, and by its two lights a level nearer, each stacked so the
+// two light as much as the finest lights, each read near and from 8, 16, 32 and 64 blocks, the sign's face too; then at
+// half brightness, as a tube breathing at its middle, by its finest lights, by n copies and by n/2 copies at full, read
+// also on the block's face turned from the sign and on the wall round its corner. Kept as
+// build/playtest/<node>/copies.json with the screenshots, for the renderer to decide on; held where the dark sign casts
+// nothing, each far light stacks to its copies, and every part reads.
 function checkCopies(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   must(node, "fly on");
