@@ -99,8 +99,10 @@ public final class DesignerScreen extends Screen {
     private static final int LINE_LENGTH = 32;
     // How far the canvas keeps within the stage, its bezel between, in the screen's units.
     private static final int STAGE = 4;
-    // How far a menu option's words keep from its sides, at least.
+    // How far a menu option's words keep from its sides, at least; and the room a rail button's name takes beside, its
+    // icon and the keeps between and round them, its shadow's unit.
     private static final int MENU_INSET = 6;
+    private static final int RAIL_ROOM = 3 + ChromeIcons.CELL + 3 + 1 + 3;
 
     // The designer open now, for the play tests' report; null while none is.
     private static DesignerScreen showing;
@@ -378,16 +380,16 @@ public final class DesignerScreen extends Screen {
             .icon(Icon.REDO, chromeIcons));
         addRenderableWidget(button(label("open"), this::toggleLibrary, at.library()).icon(Icon.LIBRARY, chromeIcons)
             .onWhile(library::isOpen));
-        addRenderableWidget(button(label(Tool.DRAW.name()), () -> take(Tool.DRAW), at.tools().get(0))
-            .icon(Icon.DRAW, chromeIcons).chosenWhile(() -> gestures.editor().tool() == Tool.DRAW));
-        addRenderableWidget(button(label(Tool.EDIT.name()), () -> take(Tool.EDIT), at.tools().get(1))
-            .icon(Icon.EDIT, chromeIcons).chosenWhile(() -> gestures.editor().tool() == Tool.EDIT));
-        addRenderableWidget(button(label("shapes"), this::toggleShapes, at.tools().get(2))
-            .icon(Icon.SHAPES, chromeIcons).chosenWhile(() -> shapesOpen || gestures.editor().tool() == Tool.SHAPE));
-        addRenderableWidget(button(label("text"), this::takeText, at.tools().get(3)).icon(Icon.TEXT, chromeIcons)
+        addRenderableWidget(railButton(label(Tool.DRAW.name()), () -> take(Tool.DRAW), at.tools().get(0), Icon.DRAW)
+            .chosenWhile(() -> gestures.editor().tool() == Tool.DRAW));
+        addRenderableWidget(railButton(label(Tool.EDIT.name()), () -> take(Tool.EDIT), at.tools().get(1), Icon.EDIT)
+            .chosenWhile(() -> gestures.editor().tool() == Tool.EDIT));
+        addRenderableWidget(railButton(label("shapes"), this::toggleShapes, at.tools().get(2), Icon.SHAPES)
+            .chosenWhile(() -> shapesOpen || gestures.editor().tool() == Tool.SHAPE));
+        addRenderableWidget(railButton(label("text"), this::takeText, at.tools().get(3), Icon.TEXT)
             .chosenWhile(() -> gestures.editor().tool() == Tool.TEXT));
-        addRenderableWidget(button(label("clear"), () -> edit(gestures.editor().cleared()), at.clear())
-            .icon(Icon.CLEAR, chromeIcons));
+        addRenderableWidget(railButton(label("clear"), () -> edit(gestures.editor().cleared()), at.clear(),
+            Icon.CLEAR));
         hex = addRenderableWidget(field(at.hex(), label("hex")));
         hex.setMaxLength(7);
         hex.setValue(Palette.hex(gestures.editor().color()));
@@ -422,6 +424,12 @@ public final class DesignerScreen extends Screen {
         return new NeonButton(label, pressed, box.x(), box.y(), box.width(), box.height());
     }
 
+    // A button of the rail: its icon, and its name beside it where the layout gave the rail room for names.
+    private NeonButton railButton(Component label, Runnable pressed, Box box, Icon icon) {
+        NeonButton button = button(label, pressed, box).icon(icon, chromeIcons);
+        return box.width() > DesignerLayout.BUTTON ? button.showing(label::getString) : button;
+    }
+
     private NeonField field(Box box, Component label) {
         return new NeonField(font, box.x(), box.y(), box.width(), box.height(), label);
     }
@@ -430,8 +438,10 @@ public final class DesignerScreen extends Screen {
     // rows as its longest hint wraps to.
     private DesignerLayout laidOut() {
         int sizeWidth = font.width(Component.translatable(KEY + "size", Limits.MAX_WIDTH, Limits.MAX_HEIGHT));
+        int named = Stream.of(label(Tool.DRAW.name()), label(Tool.EDIT.name()), label("shapes"), label("text"),
+            label("clear")).mapToInt(font::width).max().orElse(0) + RAIL_ROOM;
         DesignerLayout.Widths widths = new DesignerLayout.Widths(sizeWidth, font.width(label("done")),
-            font.width(label("cancel")), font.width(label("save")), DesignerLayout.BUTTON);
+            font.width(label("cancel")), font.width(label("save")), named);
         List<Component> hints = hints();
         return DesignerLayout.fit(width, height, widths,
             across -> hints.stream().mapToInt(hint -> font.split(hint, across).size()).max().orElse(1));

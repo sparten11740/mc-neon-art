@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Test;
  */
 class DesignerLayoutTest {
     // The widths of the labels, and the longest hint, in each language, as the game's font measures them.
-    private static final Widths ENGLISH = new Widths(30, 24, 34, 22, 20);
-    private static final Widths GERMAN = new Widths(30, 32, 51, 50, 20);
+    private static final Widths ENGLISH = new Widths(30, 24, 34, 22, 52);
+    private static final Widths GERMAN = new Widths(30, 32, 51, 50, 64);
     private static final int ENGLISH_HINT = 430;
     private static final int GERMAN_HINT = 560;
     private static final List<int[]> SCREENS = List.of(new int[] {320, 240}, new int[] {427, 240},
@@ -81,6 +81,16 @@ class DesignerLayoutTest {
         assertEquals(small.palette().x() - small.chip().x(), small.hex().right() - small.palette().right(),
             "the palette centered over the hex field's row");
         assertEquals(layout.palette().bottom(), last.bottom(), "four rows");
+    }
+
+    @Test
+    void onAWideScreenTheRailShowsItsToolsNamesAndOnANarrowOneTheirIconsAlone() {
+        DesignerLayout wide = DesignerLayout.fit(DesignerLayout.NAMED_RAIL, 360, GERMAN, wrapping(GERMAN_HINT));
+        assertEquals(64, wide.tools().get(0).width(), "a tool's icon and name");
+        assertEquals(64, wide.clear().width(), "and Clear's");
+        DesignerLayout narrow = DesignerLayout.fit(DesignerLayout.NAMED_RAIL - 1, 360, GERMAN, wrapping(GERMAN_HINT));
+        assertEquals(DesignerLayout.BUTTON, narrow.tools().get(0).width(), "the icon alone");
+        assertEquals(wide.room().x() - narrow.room().x(), 64 - DesignerLayout.BUTTON, "the stage giving way");
     }
 
     @Test

@@ -38,6 +38,8 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
     public static final int LARGEST_SWATCH = 20;
     /** The swatches to a row. */
     public static final int SWATCHES_ACROSS = 4;
+    /** The least width of a screen whose rail shows its tools' names beside their icons. */
+    public static final int NAMED_RAIL = 640;
     // The room between two trays: each one's reach and the panel's gap of two between.
     private static final int APART = 2 * TRAY + 2;
     // The font's line height, and the least a text button keeps round its label.
@@ -79,8 +81,8 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
 
     /**
      * The widths a layout leaves room for, in the screen's units, in the player's language: the size button's widest
-     * label, Done's and Cancel's, Save's, and the rail's, as wide as a tool's icon or, where it has room, its icon and
-     * label.
+     * label, Done's and Cancel's, Save's, and the rail's with a tool's icon and its name, which it takes on a screen at
+     * least {@link #NAMED_RAIL} wide, and elsewhere a button's side, the icon alone.
      */
     public record Widths(int size, int done, int cancel, int save, int rail) {
     }
@@ -91,6 +93,7 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
      */
     public static DesignerLayout fit(int width, int height, Widths widths, IntUnaryOperator statusRows) {
         int top = PAD;
+        int rail = width >= NAMED_RAIL ? Math.max(BUTTON, widths.rail()) : BUTTON;
         Box size = new Box(PAD, top, Math.max(SIZE_BUTTON, widths.size() + LABEL_ROOM), BUTTON);
         Box board = new Box(size.right() + GAP, top, BUTTON, BUTTON);
         Box redstone = new Box(board.right() + GAP, top, BUTTON, BUTTON);
@@ -125,10 +128,10 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         Box larger = new Box(inspectorLeft + across - SMALL, smaller.y(), SMALL, SMALL);
         List<Box> tools = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
-            tools.add(new Box(PAD, middleTop + i * (BUTTON + GAP), widths.rail(), BUTTON));
+            tools.add(new Box(PAD, middleTop + i * (BUTTON + GAP), rail, BUTTON));
         }
-        Box clear = new Box(PAD, middleBottom - BUTTON, widths.rail(), BUTTON);
-        int roomLeft = PAD + widths.rail() + TRAY + 2;
+        Box clear = new Box(PAD, middleBottom - BUTTON, rail, BUTTON);
+        int roomLeft = PAD + rail + TRAY + 2;
         Box room = new Box(roomLeft, middleTop - TRAY, inspectorLeft - TRAY - 2 - roomLeft,
             middleBottom - middleTop + 2 * TRAY);
         int saveWidth = Math.max(SIZE_BUTTON, widths.save() + LABEL_ROOM);
