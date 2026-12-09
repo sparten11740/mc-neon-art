@@ -124,8 +124,9 @@ class DetailLevelsTest {
     }
 
     /**
-     * Two tubes side by side merge down their middle, nearer the longer, along their way and spanning both, not
-     * corner to corner; so do two within 30 degrees of parallel, and two lying end to end merge end to end.
+     * Two tubes side by side merge down their middle, nearer the longer, along their way and spanning both, not corner
+     * to corner; so do two within 30 degrees of parallel, and two lying end to end merge end to end. A diagonal and a
+     * short tube in a corner, whose middle the border would cut short, merge between their farthest ends instead.
      */
     @Test
     void tubesSideBySideMergeDownTheirMiddle() {
@@ -137,6 +138,9 @@ class DetailLevelsTest {
         Segment tilted = merged(Point.sharp(2, 4), Point.sharp(30, 4), Point.sharp(30, 20), Point.sharp(4, 10));
         assertTrue(Math.abs(tilted.y2() - tilted.y1()) < Math.abs(tilted.x2() - tilted.x1()), tilted + " runs across");
         assertTrue(tilted.x1() < tilted.x2(), tilted + " runs the longer's way, though the other runs back");
+        Segment cornered = merged(Point.sharp(1, 1), Point.sharp(31, 31), Point.sharp(1, 24), Point.sharp(7, 30));
+        assertTrue(cornered.length() >= Math.hypot(30, 30) - 1e-3, cornered + " no shorter than the diagonal, "
+            + "though the border cuts the middle the short one in the corner draws aside");
         Segment split = merged(Point.sharp(2, 8), Point.sharp(14, 8), Point.sharp(18, 8), Point.sharp(30, 8));
         assertEquals(List.of(2F, 8F, 30F, 8F), List.of(split.x1(), split.y1(), split.x2(), split.y2()), split
             + " runs end to end");
@@ -257,7 +261,8 @@ class DetailLevelsTest {
     }
 
     // Whether a light merged from two, or the one there is, reaches along its line to each end of them (within a
-    // hundredth of a pixel) and is no longer than their farthest ends lie apart.
+    // hundredth of a pixel) and is no longer than their farthest ends lie apart: so for merges the border never cuts,
+    // as on the examples and the stripes, whose lights run along the sign or lie inside it.
     private static boolean covers(Segment merged, Segment first, Segment second) {
         List<float[]> ends = new ArrayList<>();
         for (Segment part : Stream.of(first, second).filter(Objects::nonNull).toList()) {

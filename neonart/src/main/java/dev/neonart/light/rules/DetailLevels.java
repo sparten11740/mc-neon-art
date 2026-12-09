@@ -170,15 +170,18 @@ public final class DetailLevels {
     }
 
     // Two lights as one, as the longer is otherwise: down the middle of the pair where they lie near parallel, as two
-    // tubes side by side or one split in two, held to the border, else between their farthest ends; the one there is
-    // where the other is none.
+    // tubes side by side or one split in two, held to the border, unless the border cuts it shorter than the longer,
+    // as it may a slanted pair, else between their farthest ends, which lie inside; the one there is where the other
+    // is none.
     private static @Nullable Segment merged(@Nullable Segment one, @Nullable Segment other, Border border) {
         if (one == null || other == null) {
             return one == null ? other : one;
         }
         Segment longer = one.length() >= other.length() ? one : other;
         Segment shorter = longer == one ? other : one;
-        float[] ends = nearParallel(longer, shorter) ? alongMiddle(longer, shorter, border) : farthestEnds(one, other);
+        float[] middle = nearParallel(longer, shorter) ? alongMiddle(longer, shorter, border) : null;
+        float[] ends = middle != null && Math.hypot(middle[2] - middle[0], middle[3] - middle[1]) >= longer.length()
+            ? middle : farthestEnds(one, other);
         return new Segment(ends[0], ends[1], ends[2], ends[3], longer.color(), longer.rank(), longer.share(),
             longer.stretch());
     }
