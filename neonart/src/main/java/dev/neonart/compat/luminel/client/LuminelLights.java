@@ -32,7 +32,7 @@ import net.minecraft.world.phys.Vec3;
  * its lease, so the light goes soon after the sign stops ticking; and kept by each light's key, its stretch's under the
  * sign's detail, which reads back by those keys how much of each Luminel shows and which it left out for its cap. Each
  * light lies along its tubes' axis, faces out of the wall, so it lights the room and not the far side of the wall,
- * stands in for the game light its sign gives ({@link Light#standingInFor}), so the floor beside a pink sign reads pink
+ * stands in for the game light its sign gives ({@link Light#standsInFor}), so the floor beside a pink sign reads pink
  * rather than pale, for its share of it among the lights crossing the same cells ({@link Light#standInShare}), so a
  * sign of many tubes lights as one light of its level does, and reaches as far as that light does; as bright as its
  * tubes' effect has it, snapping from tick to tick where that effect does ({@link Light#smooth}), eased between ticks
@@ -58,12 +58,14 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
 
     /**
      * The integration, refused here where Luminel is older than the API it was built against: a light's share of its
-     * blocks' light (1.0.0-alpha.1), the box of blocks it stands in for (1.0.0-alpha.3) and how many lights it counts
-     * as (1.0.0-alpha.5) are asked for once, so a Luminel without them fails as {@link dev.neonart.compat.Compat}
-     * enters this, which says so and leaves Luminel be, rather than on the first sign's tick.
+     * blocks' light (1.0.0-alpha.1), the box of blocks it stands in for (1.0.0-alpha.3), how many lights it counts as
+     * (1.0.0-alpha.5) and the level it stands in for, by its name since 1.0.0-alpha.6, are asked for once, so a
+     * Luminel without them fails as {@link dev.neonart.compat.Compat} enters this, which says so and leaves Luminel
+     * be, rather than on the first sign's tick.
      */
     public LuminelLights() {
-        SegmentLight.between(0, 0, 0, 1, 0, 0).standInShare(1).standInBox(BlockBox.of(0, 0, 0, 0, 0, 0)).countsAs(1);
+        SegmentLight.between(0, 0, 0, 1, 0, 0).standsInFor(1).standInShare(1).standInBox(BlockBox.of(0, 0, 0, 0, 0, 0))
+            .countsAs(1);
     }
 
     /** Casts every sign's light through Luminel from now on, and draws the signs' halos over it. */
@@ -81,7 +83,7 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
         }
         Map<Integer, Light> keyed = new LinkedHashMap<>();
         lights.forEach(light -> keyed.put(light.key(), light(light)));
-        owner.keyedGroupFor(sign, level).lease(LEASE_TICKS).set(keyed);
+        owner.<Integer>keyedGroupFor(sign, level).lease(LEASE_TICKS).set(keyed);
     }
 
     @Override
@@ -91,32 +93,35 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
 
     @Override
     public float shown(Object sign, int key) {
-        KeyedLightGroup group = owner.existingKeyedGroup(sign);
-        return group == null ? 0 : group.shown(key);
+        KeyedLightGroup<Integer> group = owner.existingKeyedGroup(sign);
+        return group == null ? 0 : group.visibility(key);
     }
 
     /** Whether a light the sign cast, by its key, was in sight in Luminel's last frame, as its cap ranks lights. */
     @Override
     public boolean inSight(Object sign, int key) {
-        KeyedLightGroup group = owner.existingKeyedGroup(sign);
+        KeyedLightGroup<Integer> group = owner.existingKeyedGroup(sign);
         return group != null && group.inSight(key);
     }
 
-    /** Whether Luminel left a light the sign cast out of the frame for its cap on lights a frame, by its key. */
+    /**
+     * Whether Luminel left a light the sign cast out of the frame for its cap on lights a frame, by its key; not one
+     * chosen and waiting a few ticks for a place while others fade out ({@link LightState#WAITING_FOR_PLACE}).
+     */
     @Override
     public boolean pastCap(Object sign, int key) {
-        KeyedLightGroup group = owner.existingKeyedGroup(sign);
-        return group != null && group.why(key) == LightState.PAST_CAP;
+        KeyedLightGroup<Integer> group = owner.existingKeyedGroup(sign);
+        return group != null && group.state(key) == LightState.PAST_CAP;
     }
 
     /**
      * The most lights Luminel draws a frame, by the player's setting where lower than its backend's; no cap while it
-     * draws none, as before its first frame, where its status says a cap of 0.
+     * draws none, nor before its first frame, while its status knows none.
      */
     @Override
     public int maxLights() {
         LightStatus status = LuminelApi.status();
-        return status.drawing() ? status.maxLights() : Integer.MAX_VALUE;
+        return status.drawing() ? status.maxLights().orElse(Integer.MAX_VALUE) : Integer.MAX_VALUE;
     }
 
     /**
@@ -127,7 +132,7 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
     @Override
     public boolean drawsOverLight() {
         LitDrawing handed = overLightHandle;
-        return handed != null && handed.called();
+        return handed != null && handed.calledThisFrame();
     }
 
     /** Hands Luminel, once, what it calls each frame once its light is laid, keeping its handle. */
@@ -165,14 +170,13 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
      * A sign's light as Luminel's: along its tubes' axis end to end, in its color, facing out of the wall, or no way
      * for a free sign, which lights both sides, standing in
      * for its share of its sign's game light, in its box too where it has one, and reaching as far as that light does,
-     * as bright as it is now, eased between ticks or not, and counting as as many lights as it stands for, within
-     * what Luminel takes ({@link Light#MAX_COUNT}).
+     * which standing in for it sets, as bright as it is now, eased between ticks or not, and counting as as many
+     * lights as it stands for, which Luminel holds within its most ({@link Light#MAX_COUNT}).
      */
     static SegmentLight light(Placed light) {
         SegmentLight lying = SegmentLight.between(light.x1(), light.y1(), light.z1(), light.x2(), light.y2(),
-            light.z2()).color(light.color()).standingInFor(light.light()).standInShare(light.share())
-            .reach(Light.reachOfLevel(light.light())).intensity(light.intensity()).smooth(light.smooth())
-            .countsAs(counted(light.countsAs()));
+            light.z2()).color(light.color()).standsInFor(light.light()).standInShare(light.share())
+            .intensity(light.intensity()).smooth(light.smooth()).countsAs(counted(light.countsAs()));
         boolean faces = light.facingX() != 0 || light.facingY() != 0 || light.facingZ() != 0;
         SegmentLight facing = faces ? lying.facing(light.facingX(), light.facingY(), light.facingZ()) : lying;
         BoundingBox box = light.box();
@@ -180,9 +184,8 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
             : facing.standInBox(BlockBox.of(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()));
     }
 
-    // How many lights a light counts as, as Luminel takes it: within its most, and one for a count of none (NaN),
-    // which it would refuse.
+    // How many lights a light counts as: one for a count of none (NaN), which Luminel refuses.
     private static float counted(float count) {
-        return Float.isNaN(count) ? 1 : Math.clamp(count, 1, Light.MAX_COUNT);
+        return Float.isNaN(count) ? 1 : count;
     }
 }

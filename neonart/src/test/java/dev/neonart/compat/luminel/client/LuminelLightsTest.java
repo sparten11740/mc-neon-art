@@ -10,18 +10,19 @@ import dev.luminel.api.Light;
 import dev.luminel.api.KeyedLightGroup;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightState;
-import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.SegmentLight;
 import dev.luminel.testkit.TestLuminel;
 import dev.luminel.testkit.TestLuminel.Corner;
+import dev.luminel.testkit.TestLuminel.Status;
 import dev.neonart.NeonArt;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.light.SignLights.Placed;
 import dev.neonart.light.client.OverLight;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -54,7 +55,7 @@ class LuminelLightsTest {
 
     @BeforeEach
     void start() {
-        luminel = TestLuminel.start();
+        luminel = TestLuminel.start().status(Status.ownRenderer());
         luminel.enterLevel(level);
         lights = new LuminelLights();
     }
@@ -65,7 +66,7 @@ class LuminelLightsTest {
         Placed blinking = new Placed(0, Effect.BLINK, 100.1, 64.25, -20.5, 100.1, 65.5, -18.75, 1, 0, 0,
             PINK, 10, 0.75F, 0.25F, false, null, 1);
         lights.cast(sign, level, List.of(blinking, BLUE_LIGHT));
-        Map<Object, Light> cast = luminel.keyedLights(owner.existingKeyedGroup(sign));
+        Map<Integer, Light> cast = luminel.keyedLights(owner.existingKeyedGroup(sign));
         assertEquals(0.25, cast.get(blinking.key()).intensity(), 1e-6, "as bright as it is");
         assertFalse(cast.get(blinking.key()).smooth(), "snapping");
         assertEquals(1, cast.get(BLUE_LIGHT.key()).intensity(), 1e-6, "a steady light lit whole");
@@ -76,11 +77,11 @@ class LuminelLightsTest {
     @Test
     void aLightCountsAsTheLightsItStandsForWithinLuminelsMost() {
         lights.cast(sign, level, List.of(PINK_LIGHT.withCountsAs(2.5F), BLUE_LIGHT.withCountsAs(1000)));
-        Map<Object, Light> cast = luminel.keyedLights(owner.existingKeyedGroup(sign));
+        Map<Integer, Light> cast = luminel.keyedLights(owner.existingKeyedGroup(sign));
         assertEquals(2.5, cast.get(PINK_LIGHT.key()).countsAs(), 1e-6, "as many as it stands for");
         assertEquals(Light.MAX_COUNT, cast.get(BLUE_LIGHT.key()).countsAs(), 1e-6, "at most Luminel's most");
         lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT.withCountsAs(Float.NaN)));
-        Map<Object, Light> again = luminel.keyedLights(owner.existingKeyedGroup(sign));
+        Map<Integer, Light> again = luminel.keyedLights(owner.existingKeyedGroup(sign));
         assertEquals(1, again.get(PINK_LIGHT.key()).countsAs(), 1e-6, "one for itself alone");
         assertEquals(1, again.get(BLUE_LIGHT.key()).countsAs(), 1e-6, "and one for a count of none");
     }
@@ -88,17 +89,18 @@ class LuminelLightsTest {
     @Test
     void aSignsLightsAreCastAsPlaced() {
         lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
-        KeyedLightGroup group = owner.existingKeyedGroup(sign);
-        Map<Object, Light> cast = luminel.keyedLights(group);
+        KeyedLightGroup<Integer> group = owner.existingKeyedGroup(sign);
+        Map<Integer, Light> cast = luminel.keyedLights(group);
         assertEquals(2, cast.size());
         SegmentLight pink = (SegmentLight) cast.get(PINK_LIGHT.key());
         assertEquals(SegmentLight.between(100.1, 64.25, -20.5, 100.1, 65.5, -18.75).color(PINK).facing(1, 0, 0)
-            .standingInFor(10).standInShare(0.75F).reach(Light.reachOfLevel(10)), pink,
+            .standsInFor(10).standInShare(0.75F), pink,
             "along its tubes, facing out, standing in for its share");
         assertTrue(pink.standsIn(), "standing in for the sign's game light");
         assertEquals(0.75, pink.standInShare(), 1e-6, "for its share of it");
-        assertEquals(Light.reachOfLevel(10), pink.reach(), 1e-6, "reaching as far as that light");
-        assertEquals(LuminelLights.LEASE_TICKS, luminel.settings(group).leaseTicks(), "leased");
+        assertEquals(SegmentLight.between(0, 0, 0, 1, 0, 0).standsInFor(10).reach(), pink.reach(), 1e-6,
+            "reaching as far as that light");
+        assertEquals(OptionalInt.of(LuminelLights.LEASE_TICKS), luminel.settings(group).leaseTicks(), "leased");
         assertEquals(List.of(group), luminel.groups(owner), "one group for the sign");
     }
 
@@ -106,8 +108,8 @@ class LuminelLightsTest {
     @Test
     void aFreeSignsLightFacesEveryWay() {
         Placed free = new Placed(2, 100.5, 64.5, -20.5, 101.5, 64.5, -20.5, 0, 0, 0, PINK, 10, 1);
-        assertEquals(SegmentLight.between(100.5, 64.5, -20.5, 101.5, 64.5, -20.5).color(PINK).standingInFor(10)
-            .standInShare(1).reach(Light.reachOfLevel(10)), LuminelLights.light(free), "no facing given");
+        assertEquals(SegmentLight.between(100.5, 64.5, -20.5, 101.5, 64.5, -20.5).color(PINK).standsInFor(10)
+            .standInShare(1), LuminelLights.light(free), "no facing given");
     }
 
     /** A sign lying on a floor casts its light facing the sky, as Luminel takes a facing of any way. */
@@ -115,7 +117,7 @@ class LuminelLightsTest {
     void aFloorSignsLightFacesUp() {
         Placed up = new Placed(3, 100.5, 64.09, -20.5, 101.5, 64.09, -20.5, 0, 1, 0, PINK, 10, 1);
         assertEquals(SegmentLight.between(100.5, 64.09, -20.5, 101.5, 64.09, -20.5).color(PINK).facing(0, 1, 0)
-            .standingInFor(10).standInShare(1).reach(Light.reachOfLevel(10)), LuminelLights.light(up));
+            .standsInFor(10).standInShare(1), LuminelLights.light(up));
     }
 
     /**
@@ -126,9 +128,9 @@ class LuminelLightsTest {
     void aBoxedLightStandsInForItsBoxAndAnotherForItsOwnBlocksAlone() {
         BoundingBox cells = new BoundingBox(100, 64, -21, 100, 65, -18);
         lights.cast(sign, level, List.of(PINK_LIGHT.withBox(cells), BLUE_LIGHT));
-        Map<Object, Light> cast = luminel.keyedLights(owner.existingKeyedGroup(sign));
+        Map<Integer, Light> cast = luminel.keyedLights(owner.existingKeyedGroup(sign));
         assertEquals(SegmentLight.between(100.1, 64.25, -20.5, 100.1, 65.5, -18.75).color(PINK).facing(1, 0, 0)
-            .standingInFor(10).standInShare(0.75F).reach(Light.reachOfLevel(10))
+            .standsInFor(10).standInShare(0.75F)
             .standInBox(BlockBox.of(100, 64, -21, 100, 65, -18)), cast.get(PINK_LIGHT.key()),
             "standing in for the box");
         assertNull(cast.get(BLUE_LIGHT.key()).standInBox(), "a light given none stands in for its own blocks alone");
@@ -138,13 +140,13 @@ class LuminelLightsTest {
     @Test
     void anEditLeavesTheOtherLightsShown() {
         lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
-        KeyedLightGroup group = owner.existingKeyedGroup(sign);
-        luminel.shown(group, BLUE_LIGHT.key(), 1).shown(group, PINK_LIGHT.key(), 1);
+        KeyedLightGroup<Integer> group = owner.existingKeyedGroup(sign);
+        luminel.visibility(group, BLUE_LIGHT.key(), 1).visibility(group, PINK_LIGHT.key(), 1);
         Placed edited = new Placed(PINK_LIGHT.key(), 100.1, 64.25, -21.5, 100.1, 65.5, -18.75, 1, 0, 0, PINK, 10,
             0.75F);
         lights.cast(sign, level, List.of(edited, BLUE_LIGHT));
-        assertEquals(1, group.shown(BLUE_LIGHT.key()), 1e-6, "the blue light shown as it was");
-        assertEquals(1, group.shown(PINK_LIGHT.key()), 1e-6, "the pink light moved, not lit anew");
+        assertEquals(1, group.visibility(BLUE_LIGHT.key()), 1e-6, "the blue light shown as it was");
+        assertEquals(1, group.visibility(PINK_LIGHT.key()), 1e-6, "the pink light moved, not lit anew");
         assertEquals(LuminelLights.light(edited), luminel.keyedLights(group).get(PINK_LIGHT.key()),
             "the pink light where the edit put it");
     }
@@ -160,7 +162,7 @@ class LuminelLightsTest {
     @Test
     void noneAreCastWhileLuminelDrawsNothing() {
         lights.cast(sign, level, List.of(PINK_LIGHT));
-        luminel.status(LightStatus.none());
+        luminel.status(Status.none());
         lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
         assertEquals(List.of(), luminel.lights(owner), "its lights taken away, none cast");
     }
@@ -169,23 +171,28 @@ class LuminelLightsTest {
     void eachLightsFadeIsReadByItsKey() {
         assertEquals(0, lights.shown(sign, PINK_LIGHT.key()), 1e-6, "a sign that never cast");
         lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
-        luminel.shown(owner.existingKeyedGroup(sign), PINK_LIGHT.key(), 0.25F)
-            .shown(owner.existingKeyedGroup(sign), BLUE_LIGHT.key(), 0.75F);
+        luminel.visibility(owner.existingKeyedGroup(sign), PINK_LIGHT.key(), 0.25F)
+            .visibility(owner.existingKeyedGroup(sign), BLUE_LIGHT.key(), 0.75F);
         assertEquals(0.25, lights.shown(sign, PINK_LIGHT.key()), 1e-6);
         assertEquals(0.75, lights.shown(sign, BLUE_LIGHT.key()), 1e-6);
         lights.gone(sign);
         assertEquals(0, lights.shown(sign, PINK_LIGHT.key()), 1e-6, "gone, so its halo shows whole");
     }
 
-    /** Which of a sign's lights Luminel left out for its cap, read by key, for the sign's detail; none for no sign. */
+    /**
+     * Which of a sign's lights Luminel left out for its cap, read by key, for the sign's detail; not one waiting for a
+     * place among the drawn, which Luminel chose; none for no sign.
+     */
     @Test
     void eachLightPastTheCapIsReadByItsKey() {
         assertFalse(lights.pastCap(sign, PINK_LIGHT.key()), "a sign that never cast");
         lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
-        luminel.why(owner.existingKeyedGroup(sign), PINK_LIGHT.key(), LightState.PAST_CAP)
-            .why(owner.existingKeyedGroup(sign), BLUE_LIGHT.key(), LightState.DRAWN);
+        KeyedLightGroup<Integer> group = owner.existingKeyedGroup(sign);
+        luminel.state(group, PINK_LIGHT.key(), LightState.PAST_CAP).state(group, BLUE_LIGHT.key(), LightState.DRAWN);
         assertTrue(lights.pastCap(sign, PINK_LIGHT.key()));
         assertFalse(lights.pastCap(sign, BLUE_LIGHT.key()));
+        luminel.state(group, BLUE_LIGHT.key(), LightState.WAITING_FOR_PLACE);
+        assertFalse(lights.pastCap(sign, BLUE_LIGHT.key()), "chosen, waiting for a place");
     }
 
     /** Which of a sign's lights were in sight in Luminel's last frame, read by key; none for no sign. */
@@ -203,10 +210,12 @@ class LuminelLightsTest {
     @Test
     void theCapIsLuminels() {
         assertEquals(256, lights.maxLights());
-        luminel.status(LuminelApi.status().maxLights(48));
+        luminel.status(Status.ownRenderer().maxLights(48));
         assertEquals(48, lights.maxLights());
-        luminel.status(LightStatus.none());
+        luminel.status(Status.none());
         assertEquals(Integer.MAX_VALUE, lights.maxLights(), "no cap while Luminel draws none, not one of 0");
+        luminel.status(Status.none().drawing(true));
+        assertEquals(Integer.MAX_VALUE, lights.maxLights(), "nor while it knows none");
     }
 
     @Test
@@ -215,7 +224,7 @@ class LuminelLightsTest {
         lights.drawingOverLight((batch, camera) -> {
         });
         assertTrue(lights.drawsOverLight(), "while Luminel's own renderer lays its light");
-        luminel.status(LightStatus.none());
+        luminel.status(Status.none());
         assertFalse(lights.drawsOverLight(), "where it lays none");
     }
 

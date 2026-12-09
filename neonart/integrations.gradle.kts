@@ -9,9 +9,10 @@
 // too. Its unit tests run against Luminel's test kit, dev.luminel:luminel-api-testkit, where `./gradlew
 // :luminel-api-testkit:publishToMavenLocal` has put it beside the API, and are left out without it.
 // -Pneonart.requireLuminel refuses a build missing either instead, for one meant to have the integration and its tests.
+// Both are pinned to that version alone, as an alpha's API changes from one to the next.
 val luminelVersion = parent!!.property("luminel_api_version").toString()
-val luminelApi = "dev.luminel:luminel-api:$luminelVersion"
-val luminelTestKit = "dev.luminel:luminel-api-testkit:$luminelVersion"
+val luminelApi = "dev.luminel:luminel-api:[$luminelVersion]"
+val luminelTestKit = "dev.luminel:luminel-api-testkit:[$luminelVersion]"
 val mavenLocalRepository = System.getProperty("maven.repo.local") ?: "${System.getProperty("user.home")}/.m2/repository"
 val luminelApiHere = file("$mavenLocalRepository/dev/luminel/luminel-api/$luminelVersion").isDirectory
 val luminelTestKitHere = file("$mavenLocalRepository/dev/luminel/luminel-api-testkit/$luminelVersion").isDirectory
