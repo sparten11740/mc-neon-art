@@ -16,6 +16,7 @@ import dev.neonart.light.rules.LightFit;
 import dev.neonart.light.rules.LightFit.Segment;
 import dev.neonart.light.rules.SignDetail;
 import dev.neonart.sign.Lie;
+import dev.neonart.sign.Plane;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.sign.Signs;
 import dev.neonart.sign.rules.Mount;
@@ -50,6 +51,7 @@ class SignLightsTest {
         assertEquals(-20 + off, light.z1(), 1e-6, "off the wall at the anchor's north face");
         assertEquals(-20 + off, light.z2(), 1e-6);
         assertEquals(0, light.facingX());
+        assertEquals(0, light.facingY(), "level");
         assertEquals(1, light.facingZ(), "out of the wall, south");
         assertEquals(Effect.STEADY, light.effect());
         assertEquals(PINK, light.color());
@@ -71,6 +73,7 @@ class SignLightsTest {
             assertEquals(0, Math.min(left.distanceTo(new Vec3(light.x1(), light.y1(), light.z1())),
                 left.distanceTo(new Vec3(light.x2(), light.y2(), light.z2()))), 1e-6, facing + ": in the middle");
             assertEquals(0, light.facingX(), facing + ": facing no way");
+            assertEquals(0, light.facingY(), facing + ": facing no way");
             assertEquals(0, light.facingZ(), facing + ": facing no way");
         }
         assertEquals(SignLights.placed(ANCHOR, Lie.upright(Direction.SOUTH), LightFit.fit(BAR).get(0)),
@@ -182,20 +185,27 @@ class SignLightsTest {
         return lights;
     }
 
-    /** Facing any way, a sign's light lies where SignSpace puts its tube and faces the way the sign does. */
+    /**
+     * Lying any way, upright or flat, a sign's light lies where SignSpace puts its tube and faces out of the sign's
+     * front: the way it faces upright, the sky on a floor, the ground under a ceiling.
+     */
     @Test
-    void aSignLightsWhereItsTubesLieFacingAnyWay() {
-        for (Direction facing : Direction.Plane.HORIZONTAL) {
-            Placed light = SignLights.placed(ANCHOR, Lie.upright(facing), LightFit.fit(BAR).get(0));
-            Vec3 left = SignSpace.inWorld(ANCHOR, Lie.upright(facing), 4 / 16.0, 0.5, TubeMesh.AXIS / 16);
-            Vec3 right = SignSpace.inWorld(ANCHOR, Lie.upright(facing), 28 / 16.0, 0.5, TubeMesh.AXIS / 16);
-            Vec3 one = new Vec3(light.x1(), light.y1(), light.z1());
-            Vec3 other = new Vec3(light.x2(), light.y2(), light.z2());
-            double apart = Math.min(one.distanceTo(left) + other.distanceTo(right),
-                one.distanceTo(right) + other.distanceTo(left));
-            assertEquals(0, apart, 1e-6, facing + ": along its tube");
-            assertEquals(facing.getStepX(), light.facingX(), facing + ": facing out");
-            assertEquals(facing.getStepZ(), light.facingZ(), facing + ": facing out");
+    void aSignLightsWhereItsTubesLieFacingOutOfItsFront() {
+        for (Plane plane : Plane.values()) {
+            for (Direction facing : Direction.Plane.HORIZONTAL) {
+                Lie lie = new Lie(facing, plane);
+                Placed light = SignLights.placed(ANCHOR, lie, LightFit.fit(BAR).get(0));
+                Vec3 left = SignSpace.inWorld(ANCHOR, lie, 4 / 16.0, 0.5, TubeMesh.AXIS / 16);
+                Vec3 right = SignSpace.inWorld(ANCHOR, lie, 28 / 16.0, 0.5, TubeMesh.AXIS / 16);
+                Vec3 one = new Vec3(light.x1(), light.y1(), light.z1());
+                Vec3 other = new Vec3(light.x2(), light.y2(), light.z2());
+                double apart = Math.min(one.distanceTo(left) + other.distanceTo(right),
+                    one.distanceTo(right) + other.distanceTo(left));
+                assertEquals(0, apart, 1e-6, lie + ": along its tube");
+                Direction out = lie.out();
+                assertEquals(List.of((double) out.getStepX(), (double) out.getStepY(), (double) out.getStepZ()),
+                    List.of(light.facingX(), light.facingY(), light.facingZ()), lie + ": facing out");
+            }
         }
     }
 }

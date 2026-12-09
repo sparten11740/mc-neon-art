@@ -104,7 +104,7 @@ public final class SignLights {
 
     /**
      * A sign's light in the world, in blocks: its stretch's key among the sign's lights, its tubes' effect, from one
-     * end to the other along its tubes' axis, facing out of the wall (level, its length one), or none (0, 0) for a
+     * end to the other along its tubes' axis, facing out of its front (its length one), or none (0, 0, 0) for a
      * free sign, which lights both ways from its middle between its two faces' tubes, its color as RGB, the
      * game light it stands in for and its share of that light among the sign's lights crossing the same cells
      * ({@link dev.neonart.light.rules.StandInShares}), how bright it is now, from 0 to 1, whether it is eased between
@@ -113,36 +113,37 @@ public final class SignLights {
      * lights' worth of light does, one for itself alone.
      */
     public record Placed(int key, Effect effect, double x1, double y1, double z1, double x2, double y2, double z2,
-        double facingX, double facingZ, int color, int light, float share, float intensity, boolean smooth,
-        @Nullable BoundingBox box, float countsAs) {
+        double facingX, double facingY, double facingZ, int color, int light, float share, float intensity,
+        boolean smooth, @Nullable BoundingBox box, float countsAs) {
         /** A steady tube's light, lit whole, eased between ticks, standing in for the blocks it lies in alone. */
         public Placed(int key, double x1, double y1, double z1, double x2, double y2, double z2, double facingX,
-            double facingZ, int color, int light, float share) {
-            this(key, Effect.STEADY, x1, y1, z1, x2, y2, z2, facingX, facingZ, color, light, share, 1, true, null, 1);
+            double facingY, double facingZ, int color, int light, float share) {
+            this(key, Effect.STEADY, x1, y1, z1, x2, y2, z2, facingX, facingY, facingZ, color, light, share, 1, true,
+                null, 1);
         }
 
         /** The same light at another brightness. */
         public Placed withIntensity(float brightness) {
-            return new Placed(key, effect, x1, y1, z1, x2, y2, z2, facingX, facingZ, color, light, share, brightness,
-                smooth, box, countsAs);
+            return new Placed(key, effect, x1, y1, z1, x2, y2, z2, facingX, facingY, facingZ, color, light,
+                share, brightness, smooth, box, countsAs);
         }
 
         /** The same light kept by another key. */
         public Placed withKey(int other) {
-            return new Placed(other, effect, x1, y1, z1, x2, y2, z2, facingX, facingZ, color, light, share, intensity,
-                smooth, box, countsAs);
+            return new Placed(other, effect, x1, y1, z1, x2, y2, z2, facingX, facingY, facingZ, color, light,
+                share, intensity, smooth, box, countsAs);
         }
 
         /** The same light standing in for the blocks of a box besides its own, or for its own alone for none. */
         public Placed withBox(@Nullable BoundingBox blocks) {
-            return new Placed(key, effect, x1, y1, z1, x2, y2, z2, facingX, facingZ, color, light, share, intensity,
-                smooth, blocks, countsAs);
+            return new Placed(key, effect, x1, y1, z1, x2, y2, z2, facingX, facingY, facingZ, color, light,
+                share, intensity, smooth, blocks, countsAs);
         }
 
         /** The same light counting as so many lights. */
         public Placed withCountsAs(float count) {
-            return new Placed(key, effect, x1, y1, z1, x2, y2, z2, facingX, facingZ, color, light, share, intensity,
-                smooth, box, count);
+            return new Placed(key, effect, x1, y1, z1, x2, y2, z2, facingX, facingY, facingZ, color, light,
+                share, intensity, smooth, box, count);
         }
     }
 
@@ -431,8 +432,8 @@ public final class SignLights {
         Effect effect = segment.stretch().effect();
         Direction out = lie.out();
         return new Placed(0, effect, one.x, one.y, one.z, other.x, other.y, other.z, free ? 0 : out.getStepX(),
-            free ? 0 : out.getStepZ(), segment.color(), Signs.LIGHT, segment.share(), 1, !Effects.snaps(effect),
-            null, 1);
+            free ? 0 : out.getStepY(), free ? 0 : out.getStepZ(), segment.color(), Signs.LIGHT, segment.share(), 1,
+            !Effects.snaps(effect), null, 1);
     }
 
     /** The blocks a sign of a design anchored at a place, lying a way, takes: its cells, corner to corner. */

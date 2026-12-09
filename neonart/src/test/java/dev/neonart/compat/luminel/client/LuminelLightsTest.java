@@ -40,11 +40,11 @@ class LuminelLightsTest {
     private static final int BLUE = 0x2D6BFF;
     /** A pink light along a sign's tubes facing east, sharing its cells, and a blue one beside it, as placed. */
     private static final Placed PINK_LIGHT = new Placed(0, 100.1, 64.25, -20.5, 100.1, 65.5, -18.75,
-        1, 0, PINK, 10, 0.75F);
+        1, 0, 0, PINK, 10, 0.75F);
     /** A halo's corner: pink, faint. */
     private static final int HALO = 0x48FF2D95;
     private static final Placed BLUE_LIGHT = new Placed(1, 100.1, 64.5, -17.5, 100.1, 64.5, -16.25,
-        1, 0, BLUE, 10, 1);
+        1, 0, 0, BLUE, 10, 1);
 
     private TestLuminel luminel;
     private final LightOwner owner = LuminelApi.owner(NeonArt.MOD_ID);
@@ -62,7 +62,7 @@ class LuminelLightsTest {
     /** A light cast as bright as it is now, and eased between ticks or not, as its tubes' effect has it. */
     @Test
     void aLightIsCastAsBrightAsItIsAndSnapsWhereItsEffectDoes() {
-        Placed blinking = new Placed(0, Effect.BLINK, 100.1, 64.25, -20.5, 100.1, 65.5, -18.75, 1, 0,
+        Placed blinking = new Placed(0, Effect.BLINK, 100.1, 64.25, -20.5, 100.1, 65.5, -18.75, 1, 0, 0,
             PINK, 10, 0.75F, 0.25F, false, null, 1);
         lights.cast(sign, level, List.of(blinking, BLUE_LIGHT));
         Map<Object, Light> cast = luminel.keyedLights(owner.existingKeyedGroup(sign));
@@ -105,9 +105,17 @@ class LuminelLightsTest {
     /** A free sign's light, facing no way, is cast facing every way, as Luminel's start: it lights both sides. */
     @Test
     void aFreeSignsLightFacesEveryWay() {
-        Placed free = new Placed(2, 100.5, 64.5, -20.5, 101.5, 64.5, -20.5, 0, 0, PINK, 10, 1);
+        Placed free = new Placed(2, 100.5, 64.5, -20.5, 101.5, 64.5, -20.5, 0, 0, 0, PINK, 10, 1);
         assertEquals(SegmentLight.between(100.5, 64.5, -20.5, 101.5, 64.5, -20.5).color(PINK).standingInFor(10)
             .standInShare(1).reach(Light.reachOfLevel(10)), LuminelLights.light(free), "no facing given");
+    }
+
+    /** A sign lying on a floor casts its light facing the sky, as Luminel takes a facing of any way. */
+    @Test
+    void aFloorSignsLightFacesUp() {
+        Placed up = new Placed(3, 100.5, 64.09, -20.5, 101.5, 64.09, -20.5, 0, 1, 0, PINK, 10, 1);
+        assertEquals(SegmentLight.between(100.5, 64.09, -20.5, 101.5, 64.09, -20.5).color(PINK).facing(0, 1, 0)
+            .standingInFor(10).standInShare(1).reach(Light.reachOfLevel(10)), LuminelLights.light(up));
     }
 
     /**
@@ -132,7 +140,8 @@ class LuminelLightsTest {
         lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
         KeyedLightGroup group = owner.existingKeyedGroup(sign);
         luminel.shown(group, BLUE_LIGHT.key(), 1).shown(group, PINK_LIGHT.key(), 1);
-        Placed edited = new Placed(PINK_LIGHT.key(), 100.1, 64.25, -21.5, 100.1, 65.5, -18.75, 1, 0, PINK, 10, 0.75F);
+        Placed edited = new Placed(PINK_LIGHT.key(), 100.1, 64.25, -21.5, 100.1, 65.5, -18.75, 1, 0, 0, PINK, 10,
+            0.75F);
         lights.cast(sign, level, List.of(edited, BLUE_LIGHT));
         assertEquals(1, group.shown(BLUE_LIGHT.key()), 1e-6, "the blue light shown as it was");
         assertEquals(1, group.shown(PINK_LIGHT.key()), 1e-6, "the pink light moved, not lit anew");

@@ -173,8 +173,8 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
             light.z2()).color(light.color()).standingInFor(light.light()).standInShare(light.share())
             .reach(Light.reachOfLevel(light.light())).intensity(light.intensity()).smooth(light.smooth())
             .countsAs(counted(light.countsAs()));
-        boolean faces = light.facingX() != 0 || light.facingZ() != 0;
-        SegmentLight facing = faces ? lying.facing(light.facingX(), 0, light.facingZ()) : lying;
+        boolean faces = light.facingX() != 0 || light.facingY() != 0 || light.facingZ() != 0;
+        SegmentLight facing = faces ? lying.facing(light.facingX(), light.facingY(), light.facingZ()) : lying;
         BoundingBox box = light.box();
         return box == null ? facing
             : facing.standInBox(BlockBox.of(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()));
