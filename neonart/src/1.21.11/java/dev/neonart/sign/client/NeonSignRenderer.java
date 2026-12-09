@@ -7,7 +7,9 @@ import dev.neonart.sign.Lie;
 import dev.neonart.sign.NeonSignBlockEntity;
 import dev.neonart.sign.rules.Mount;
 import dev.neonart.tube.rules.TubeMesh;
+import java.util.List;
 import javax.annotation.Nullable;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -15,7 +17,10 @@ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.CameraRenderState;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -30,9 +35,11 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
      * drawn after the glow and glass, which write no depth, and cover them.
      */
     private static final int SEE_THROUGH_ORDER = 1;
+    /** The order the glass round a sign inside glass is submitted at: last, over the tubes and their glow. */
+    private static final int GLASS_ORDER = 2;
     /**
      * What a frame draws of a sign: its mesh, none where it carries no design or none is built yet, how it is held, the
-     * light the world gives each of its cells and how bright its tubes are.
+     * light the world gives each of its cells, how bright its tubes are, and the glass round it inside glass.
      */
     public static final class State extends BlockEntityRenderState {
         @Nullable
@@ -41,6 +48,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         private SignDrawing.CellLights cellLights = SignDrawing.CellLights.all(1, 1, 0);
         private boolean glowOverLight;
         private Brightness brightness = Brightness.STEADY;
+        private List<SignGlassDrawing.Face> glass = List.of();
     }
 
     public NeonSignRenderer(BlockEntityRendererProvider.Context context) {
@@ -60,6 +68,17 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         state.cellLights = SignDrawing.cellLights(sign);
         state.brightness = SignDrawing.brightness(sign, state.mesh, partialTick);
         state.glowOverLight = SignHalos.overLight(sign, state.brightness);
+        state.glass = SignGlassDrawing.faces(sign, camera, NeonSignRenderer::uv);
+    }
+
+    // Where a glass block's texture lies on the block atlas: its model's particle texture, as glass is one texture.
+    private static float[] uv(BlockState glass) {
+        //? if >=26.1 {
+        /*TextureAtlasSprite sprite = Minecraft.getInstance().getModelManager().getBlockStateModelSet()
+            .getParticleMaterial(glass).sprite();
+        *///?} else
+        TextureAtlasSprite sprite = Minecraft.getInstance().getBlockRenderer().getBlockModel(glass).particleIcon();
+        return new float[] {sprite.getU0(), sprite.getV0(), sprite.getU1(), sprite.getV1()};
     }
 
     /** Drawn wherever any of the sign may be seen, though its anchor is not. */
@@ -75,6 +94,12 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
 
     @Override
     public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        List<SignGlassDrawing.Face> glass = state.glass;
+        if (!glass.isEmpty()) {
+            collector.order(GLASS_ORDER).submitCustomGeometry(pose,
+                RenderTypes.entityTranslucent(TextureAtlas.LOCATION_BLOCKS), (last, consumer) ->
+                    SignGlassDrawing.draw(consumer, last.pose(), glass));
+        }
         TubeMesh mesh = state.mesh;
         if (mesh == null) {
             return;

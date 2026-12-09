@@ -151,7 +151,7 @@ public final class SignDrawing {
     }
 
     // The light the world gives a block, packed, as the game lights a block entity's.
-    private static int lightAt(Level level, BlockPos pos) {
+    static int lightAt(Level level, BlockPos pos) {
         //? if >=26.2 {
         /*return LightCoordsUtil.getLightCoords(level, pos);
         *///?} else if >=26.1 {

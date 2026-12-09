@@ -5,11 +5,16 @@ import dev.neonart.effects.rules.Brightness;
 import dev.neonart.light.client.SignHalos;
 import dev.neonart.sign.NeonSignBlockEntity;
 import dev.neonart.tube.rules.TubeMesh;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
@@ -23,17 +28,26 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
     @Override
     public void render(NeonSignBlockEntity sign, float partialTick, PoseStack pose, MultiBufferSource buffers,
         int light, int overlay) {
+        Matrix4f anchor = pose.last().pose();
+        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        SignGlassDrawing.draw(buffers.getBuffer(RenderType.entityTranslucent(TextureAtlas.LOCATION_BLOCKS)), anchor,
+            SignGlassDrawing.faces(sign, camera, NeonSignRenderer::uv));
         TubeMesh mesh = SignMeshes.of(sign);
         if (mesh == null) {
             return;
         }
-        Matrix4f anchor = pose.last().pose();
         SignDrawing.Held held = SignDrawing.Held.of(sign);
         Brightness lit = SignDrawing.brightness(sign, mesh, partialTick);
         SignDrawing.drawSolid(buffers.getBuffer(RenderType.entityCutout(SignDrawing.WHITE)), anchor, held, mesh,
             SignDrawing.cellLights(sign), lit);
         SignDrawing.drawSeeThrough(buffers.getBuffer(RenderType.entityTranslucentEmissive(SignDrawing.WHITE)), anchor,
             held, mesh, SignHalos.overLight(sign, lit), lit);
+    }
+
+    // Where a glass block's texture lies on the block atlas: its model's particle texture, as glass is one texture.
+    private static float[] uv(BlockState glass) {
+        TextureAtlasSprite sprite = Minecraft.getInstance().getBlockRenderer().getBlockModel(glass).getParticleIcon();
+        return new float[] {sprite.getU0(), sprite.getV0(), sprite.getU1(), sprite.getV1()};
     }
 
     /** Drawn wherever any of the sign may be seen, though its anchor is not. */
