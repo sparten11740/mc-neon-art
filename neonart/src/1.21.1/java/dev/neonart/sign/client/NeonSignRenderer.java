@@ -29,13 +29,20 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
     public void render(NeonSignBlockEntity sign, float partialTick, PoseStack pose, MultiBufferSource buffers,
         int light, int overlay) {
         Matrix4f anchor = pose.last().pose();
+        TubeMesh mesh = SignMeshes.of(sign);
+        if (mesh != null) {
+            drawTubes(sign, partialTick, buffers, anchor, mesh);
+        }
+        // The glass last, as the game draws glass over what stands behind it: asking for its buffer ends the tubes'
+        // batches, so they are drawn first, and their depth keeps the glass from hiding them.
         Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         SignGlassDrawing.draw(buffers.getBuffer(RenderType.entityTranslucent(TextureAtlas.LOCATION_BLOCKS)), anchor,
             SignGlassDrawing.faces(sign, camera, NeonSignRenderer::uv));
-        TubeMesh mesh = SignMeshes.of(sign);
-        if (mesh == null) {
-            return;
-        }
+    }
+
+    // The sign's board, cores and glass tubes, then their glow.
+    private static void drawTubes(NeonSignBlockEntity sign, float partialTick, MultiBufferSource buffers,
+        Matrix4f anchor, TubeMesh mesh) {
         SignDrawing.Held held = SignDrawing.Held.of(sign);
         Brightness lit = SignDrawing.brightness(sign, mesh, partialTick);
         SignDrawing.drawSolid(buffers.getBuffer(RenderType.entityCutout(SignDrawing.WHITE)), anchor, held, mesh,
