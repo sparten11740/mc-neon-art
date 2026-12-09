@@ -535,6 +535,13 @@ const CROSSED_BARS = {
   ],
 };
 
+// The crossed bars with a third, amber bar across their middle, as an asterisk's strokes cross: three tubes stacked at
+// one place, the blue deepest, the pink in front of it and the amber in front of both, squeezed to fit the sign.
+const CROSSED_THREE = {
+  ...CROSSED_BARS,
+  tubes: [...CROSSED_BARS.tubes, { points: [[2, 8], [14, 8]], closed: false, color: 0xFFB02D, thickness: "regular" }],
+};
+
 // A sign inside glass (F15): the pink arrow with no board used on the north face of a window of clear glass, from the
 // north, takes the place of the block used and the one to its right, facing the player, saving its mount and the
 // glass it took; screenshotted at midnight from the front, at an angle and from behind, and at noon from the front.
@@ -597,8 +604,9 @@ function checkGlass(node) {
 // Tubes crossing (a crossover), at midnight: a block-square sign of a bold blue bar crossed by a bold pink one, laid
 // flat on the ground, the blue, drawn first, bending back under the pink where they cross and the pink rising over it,
 // as a board leaves a bold tube too little room behind. Screenshotted low from the side, from a pit beside it, where
-// the bend shows, and from above, where the gap round the pink does; the sign lies whole.
-function checkCrossover(node) {
+// the bend shows, and from above, where the gap round the pink does; the sign lies whole. Or another design so laid,
+// its screenshots named for it.
+function checkCrossover(node, design = CROSSED_BARS, name = "crossover") {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 208;
   const at = x + 14;
@@ -607,18 +615,19 @@ function checkCrossover(node) {
   must(node, `server gamemode creative @p; server weather clear; `
     + `server fill ${at - 2} ${y - 2} ${row - 2} ${at + 3} ${y - 1} ${row + 3} minecraft:stone; `
     + `server setblock ${at + 2} ${y - 1} ${row + 1} minecraft:air; `
-    + `server give @p ${signOf(CROSSED_BARS)} 1; wait 5t; select 0`);
+    + `server give @p ${signOf(design)} 1; wait 5t; select 0`);
   must(node, `server tp @p ${at + 0.5} ${y} ${row + 0.9}; wait 5t; face ${at},${y - 1},${row + 1} at 0.5,1,0.5; `
     + "wait 10t");
   must(node, `use ${at},${y - 1},${row + 1} at 0.5,1,0.5; wait 5t`);
   const laid = must(node, `block ${at},${y},${row + 1}`);
   must(node, `server clear @p; option hud off; server tp @p ${at + 2.5} ${y - 1} ${row + 1.5} 90 18; wait 10t`);
-  screenshot(node, "crossover-side");
+  screenshot(node, `${name}-side`);
   must(node, `server tp @p ${at + 0.5} ${y} ${row - 0.3} 0 62; wait 10t`);
-  screenshot(node, "crossover-above");
+  screenshot(node, `${name}-above`);
   takeDown(node, [[[at - 2, y - 2, row - 2], [at + 3, y, row + 3]]]);
-  expect(laid.props?.plane === "floor", "a sign of two tubes crossing lies whole, the earlier bent back under the "
-    + "later", `the sign ${laid.props?.plane ? `lies on the ${laid.props.plane}` : "is not there"}`);
+  const lies = laid.props?.plane ? `lies on the ${laid.props.plane}` : "is not there";
+  expect(laid.props?.plane === "floor", `a sign of ${design.tubes.length} tubes crossing lies whole, each earlier one `
+    + "bent back under the later", `the sign ${lies}`);
 }
 
 // The preview of where a held sign would go (F15), in place of the block's outline, at midnight, the arrow on a board
@@ -2782,6 +2791,10 @@ const CHECKS = {
   preview: { run: checkPreview, about: "a held sign's outline shows where it would go, its mount and its misfits" },
   flat: { run: checkFlat, about: "a sign lies flat on a floor and under a ceiling as looked at steeply" },
   crossover: { run: checkCrossover, about: "two tubes crossing, the earlier bent back under the later" },
+  "crossover-three": {
+    run: (node) => checkCrossover(node, CROSSED_THREE, "crossover-three"),
+    about: "three tubes crossing at one place, stacked each behind the next",
+  },
   glass: { run: checkGlass, about: "a sign inside a window of glass, seen at night from both sides and at noon" },
   claims: { run: checkClaims, needs: "flan",
     about: "with Flan, a sign reaching into a claim from outside is refused; one beside it hangs" },
