@@ -1767,12 +1767,13 @@ function checkBillboard(node) {
 }
 
 // The stacked-copies layouts, for the light renderer's countsAs: the sign switched off, for the moonlit street the
-// lights' own light is read against; its finest lights, its far one alone, it stacked at one point as many times as
-// the finest lights' shares it stands for add up to (n), its two lights a level nearer each stacked so as to light as
-// much together, and the finest lights again, for how far a reading strays with nothing changed; then at half
-// brightness, as a tube breathing at its middle, the finest lights, n copies, and n/2 copies at full.
-const COPIES = ["dark", "finest", "far", "stacked", "two_stacked", "again", "finest_dim", "stacked_dim",
-  "half_stacked"];
+// lights' own light is read against; its finest lights, its far one alone, it stacked at one point as many times as the
+// finest lights' shares it stands for add up to (n), its two lights a level nearer and its four two levels nearer, each
+// stacked so as to light as much together, and the finest lights again, for how far a reading strays with nothing
+// changed; then at half brightness, as a tube breathing at its middle, the finest lights, n copies, the two nearer
+// lights so stacked, and n/2 copies at full.
+const COPIES = ["dark", "finest", "far", "stacked", "two_stacked", "four_stacked", "again", "finest_dim",
+  "stacked_dim", "two_stacked_dim", "half_stacked"];
 // The distances the copies are read from: the billboard's, and 64 blocks, as a sign's detail follows the cap rather
 // than distance and so steps wherever a street of signs reaches the cap.
 const COPIES_FAR = [...FAR, 64];
@@ -1790,12 +1791,34 @@ function ownLevel(dark, base, other, prefix) {
   return lit(other) / Math.max(1, lit(base));
 }
 
+/** The 95th percentile of some values, between the two nearest where it falls between. */
+function p95(values) {
+  const sorted = [...values].sort((one, other) => one - other);
+  const at = 0.95 * (sorted.length - 1);
+  const below = Math.floor(at);
+  const above = Math.min(below + 1, sorted.length - 1);
+  return sorted[below] + (sorted[above] - sorted[below]) * (at - below);
+}
+
 /**
- * A stacked-copies report in lines: n, the copies a far light stood for, and those of the two lights a level nearer;
- * each against the finest lights near, the floor, wall and awning, then the face, all, middle and edge, as total luma
- * and, in brackets, as the lights' own light (less the dark sign's), and the pop from the finest lights at each
- * distance read; at half brightness, against the finest lights at half, the same, with the block's turned face and the
- * wall round its corner.
+ * How far a layout's reading strays from another's at one distance, as each part's luma less the other's, whole: on
+ * the street alone and on every part, the sign's face too, the mean, then the 95th percentile, each so.
+ */
+function popAt(base, other) {
+  const strays = (names) => names.map((name) => Math.abs(other[name].luma - base[name].luma));
+  const onStreet = strays(Object.keys(street(base)));
+  const onAll = strays(Object.keys(base));
+  return `${mean(onStreet).toFixed(1)}/${mean(onAll).toFixed(1)}, p95 ${p95(onStreet).toFixed(1)}/`
+    + `${p95(onAll).toFixed(1)}`;
+}
+
+/**
+ * A stacked-copies report in lines: n, the copies a far light stood for, and those of the two lights a level nearer and
+ * the four two levels nearer; each against the finest lights near, the floor, wall and awning, then the face, all,
+ * middle and edge, as total luma and, in brackets, as the lights' own light (less the dark sign's), and the pop from
+ * the finest lights at each distance read, on the street and on every part, mean and 95th percentile; at half
+ * brightness, against the finest lights at half, the same for n copies and the two nearer lights, each with the block's
+ * turned face and the wall round its corner.
  */
 function copiesLines(report) {
   const one = (value) => value.toFixed(1);
@@ -1804,17 +1827,19 @@ function copiesLines(report) {
   const both = (seen, base, layout, prefix) => `${percent(against(seen[base], seen[layout], prefix).level)} `
     + `(${percent(ownLevel(seen.dark, seen[base], seen[layout], prefix))})`;
   const parts = (base, layout, prefixes) => prefixes.map((prefix) => both(report.near, base, layout, prefix)).join("/");
-  const pop = (base, layout) => Object.keys(report.far).map((d) => one(against(street(report.far[d][base]),
-    street(report.far[d][layout])).change)).join("/");
+  const pop = (base, layout) => Object.keys(report.far)
+    .map((d) => popAt(report.far[d][base], report.far[d][layout])).join("; ");
   const row = (base, layout) => `${layout}: floor/wall/awning ${parts(base, layout, ["f", "w_", "a_"])}, face `
     + `${parts(base, layout, ["s", "sc_", "se_"])} (all/middle/edge), pop at ${Object.keys(report.far).join("/")} `
-    + `${pop(base, layout)}`;
+    + `(street/all, mean and p95) ${pop(base, layout)}`;
   const turned = (layout) => ["t_", "c_"].map((prefix) => both(report.side, "finest_dim", layout, prefix)).join("/");
   return [
-    `n ${copies("stacked")} (two_stacked ${copies("two_stacked")}, half ${copies("half_stacked")}); against finest, `
-      + `total (own): ${row("finest", "far")}; ${row("finest", "stacked")}; ${row("finest", "two_stacked")}; `
+    `n ${copies("stacked")} (two_stacked ${copies("two_stacked")}, four_stacked ${copies("four_stacked")}, half `
+      + `${copies("half_stacked")}); against finest, total (own): ${row("finest", "far")}; `
+      + `${row("finest", "stacked")}; ${row("finest", "two_stacked")}; ${row("finest", "four_stacked")}; `
       + `${row("finest", "again")}`,
     `at half, against finest_dim: ${row("finest_dim", "stacked_dim")}, turned/round ${turned("stacked_dim")}; `
+      + `${row("finest_dim", "two_stacked_dim")}, turned/round ${turned("two_stacked_dim")}; `
       + `${row("finest_dim", "half_stacked")}, turned/round ${turned("half_stacked")}`,
   ];
 }
@@ -1848,11 +1873,12 @@ function checkCopies(node) {
   const halved = (report) => Math.abs(copies(report, "half_stacked") - copies(report, "stacked") / 2) <= 0.5;
   const held = Object.values(reports).every((report) => report.cast.dark === report.cast.far - 1
     && report.cast.again === report.cast.finest && copies(report, "stacked") >= 2
-    && copies(report, "two_stacked") >= 2 && halved(report) && report.cast.stacked_dim === report.cast.stacked
+    && copies(report, "two_stacked") >= 2 && copies(report, "four_stacked") >= 4 && halved(report)
+    && report.cast.stacked_dim === report.cast.stacked && report.cast.two_stacked_dim === report.cast.two_stacked
     && COPIES.every((layout) => read(report.near[layout]) && read(report.side[layout])));
   expect(held, "with Luminel, a billboard switched off casts nothing; its far light stacks to as many copies as the "
-    + "shares it stands for, half as many at full, its two nearer lights to theirs, and every part of its street, its "
-    + "face and round its corner reads",
+    + "shares it stands for, half as many at full, its two and four nearer lights to theirs, and every part of its "
+    + "street, its face and round its corner reads",
     Object.entries(reports).map(([name, report]) => `${name}: ${COPIES.map((layout) => `${layout} `
       + `${report.cast[layout]}`).join(", ")} placed`).join("; "));
   Object.entries(reports).forEach(([name, report]) => copiesLines(report).forEach((line) => console.log(
