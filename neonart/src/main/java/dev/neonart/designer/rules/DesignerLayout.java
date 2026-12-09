@@ -135,9 +135,8 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         Box room = new Box(roomLeft, middleTop - TRAY, inspectorLeft - TRAY - 2 - roomLeft,
             middleBottom - middleTop + 2 * TRAY);
         int saveWidth = Math.max(SIZE_BUTTON, widths.save() + LABEL_ROOM);
-        Box save = new Box(room.right() - SECTION - saveWidth, room.y() + SECTION, saveWidth, BUTTON);
-        Box name = new Box(room.x() + SECTION, save.y() + (BUTTON - FIELD) / 2, save.x() - GAP - room.x() - SECTION,
-            FIELD);
+        Box save = new Box(room.right() - TRAY - saveWidth, room.y() + TRAY, saveWidth, BUTTON);
+        Box name = new Box(room.x() + TRAY, save.y() + (BUTTON - FIELD) / 2, save.x() - GAP - room.x() - TRAY, FIELD);
         Box shelf = new Box(room.x(), save.bottom() + SECTION, room.width(), room.bottom() - save.bottom() - SECTION);
         Box signs = span(size, redstone);
         Box history = span(undo, redo);

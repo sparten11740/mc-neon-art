@@ -12,9 +12,10 @@ import java.util.OptionalInt;
  * of cards where the room is that high, down to {@link #SMALLEST}, up to the largest given; standing on its name's
  * line, so the names of a row line up, each name kept {@link #NAME_INSET} in from its card's sides so a row's names
  * read apart. Where the rows are more than the room shows, the cards give way at the room's right to a thin track,
- * its thumb as long and as far down as the rows shown are among them all. From its top left corner, on the screen.
+ * against the room's right edge, its thumb as long and as far down as the rows shown are among them all. From its top
+ * left corner to the room's right, on the screen.
  */
-public record LibraryPicker(int left, int top, int across, int card, int picture, int count, int scroll,
+public record LibraryPicker(int left, int top, int right, int across, int card, int picture, int count, int scroll,
     int rowsShown) {
     /** A card's least width, in the screen's units: most names of two words on a line. */
     public static final int CARD = 72;
@@ -42,25 +43,27 @@ public record LibraryPicker(int left, int top, int across, int card, int picture
      * many rows shown as fit, at least one, scrolled so many rows down, held to the rows there are.
      */
     public static LibraryPicker fit(int left, int top, int right, int bottom, int largest, int count, int scroll) {
-        LibraryPicker whole = laid(left, top, right, bottom, largest, count, scroll);
-        return whole.scrolls() ? laid(left, top, right - 2 * TRACK, bottom, largest, count, scroll) : whole;
+        LibraryPicker whole = laid(left, top, right, right, bottom, largest, count, scroll);
+        return whole.scrolls() ? laid(left, top, right - 2 * TRACK, right, bottom, largest, count, scroll) : whole;
     }
 
-    // The panel laid out across a room's whole width.
-    private static LibraryPicker laid(int left, int top, int right, int bottom, int largest, int count, int scroll) {
-        int width = right - left;
+    // The panel in a room, its cards laid out across it up to a right of their own.
+    private static LibraryPicker laid(int left, int top, int cardsRight, int right, int bottom, int largest, int count,
+        int scroll) {
+        int width = cardsRight - left;
         int across = Math.max(1, (width + GAP) / (CARD + GAP));
         int card = Math.max(1, (width - (across - 1) * GAP) / across);
         int twoRows = Math.max(SMALLEST, (bottom - top + GAP) / 2 - GAP - cardHeight(0));
         int picture = Math.max(1, Math.min(Math.min(largest, twoRows), card - 2 * BORDER));
         int shown = Math.max(1, (bottom - top + GAP) / (cardHeight(picture) + GAP));
-        return new LibraryPicker(left, top, across, card, picture, count, held(scroll, count, across, shown), shown);
+        return new LibraryPicker(left, top, right, across, card, picture, count, held(scroll, count, across, shown),
+            shown);
     }
 
     /** The same panel scrolled so many rows further down, or up for fewer than none, held to the rows there are. */
     public LibraryPicker scrolled(int rows) {
-        return new LibraryPicker(left, top, across, card, picture, count, held(scroll + rows, count, across, rowsShown),
-            rowsShown);
+        return new LibraryPicker(left, top, right, across, card, picture, count, held(scroll + rows, count, across,
+            rowsShown), rowsShown);
     }
 
     /** Whether the rows are more than the panel shows, so it scrolls. */
@@ -68,9 +71,9 @@ public record LibraryPicker(int left, int top, int across, int card, int picture
         return rows(count, across) > rowsShown;
     }
 
-    /** The scroll track, along the cards' right, while the panel scrolls. */
+    /** The scroll track, against the room's right edge, while the panel scrolls. */
     public Optional<Box> track() {
-        return scrolls() ? Optional.of(new Box(left + width() + TRACK, top, TRACK, height())) : Optional.empty();
+        return scrolls() ? Optional.of(new Box(right - TRACK, top, TRACK, height())) : Optional.empty();
     }
 
     /** The track's thumb, as long and as far down as the rows shown are among them all, while the panel scrolls. */

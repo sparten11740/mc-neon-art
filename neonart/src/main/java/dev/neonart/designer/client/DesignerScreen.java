@@ -742,7 +742,8 @@ public final class DesignerScreen extends Screen {
     // The library panel while it is open, on the stage under its name and Save.
     private Optional<LibraryPicker> libraryShown() {
         int[] shelf = corners(layout.shelf());
-        return library.shown(new int[] {shelf[0] + STAGE, shelf[1], shelf[2] - STAGE, shelf[3] - STAGE});
+        return library.shown(new int[] {shelf[0] + DesignerLayout.TRAY, shelf[1], shelf[2] - DesignerLayout.TRAY,
+            shelf[3] - DesignerLayout.TRAY});
     }
 
     private void togglePicker() {

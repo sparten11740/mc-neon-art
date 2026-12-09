@@ -86,5 +86,8 @@ class LibraryPickerTest {
         LibraryPicker still = LibraryPicker.fit(0, 0, 152, 400, 48, 6, 0);
         assertEquals(Optional.empty(), still.track(), "none while every row shows");
         assertEquals(74, still.card(), "the cards the room's whole width");
+        LibraryPicker spare = LibraryPicker.fit(0, 0, 153, 156, 48, 14, 0);
+        assertEquals(72, spare.card(), "a unit spare after the cards");
+        assertEquals(151, spare.track().orElseThrow().x(), "the track still against the room's right, not the cards'");
     }
 }
