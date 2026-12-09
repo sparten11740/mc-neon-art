@@ -1212,7 +1212,7 @@ public final class DesignerScreen extends Screen {
     // refused.
     private static void marker(GuiGraphics graphics, int x, int y, boolean taken) {
         Paint.fill(graphics, taken ? Chrome.rings(x - 3, y - 3, x + 3, y + 3, Chrome.SPARK, Chrome.INK)
-            : Chrome.dashed(x - 4, y - 4, x + 4, y + 4, Chrome.REFUSED));
+            : Chrome.refusedMark(x - 4, y - 4, x + 4, y + 4));
     }
 
     // An outline kept within a box, each as x0, y0, x1, y1, a side past it drawn along its edge: in spark, or dashed

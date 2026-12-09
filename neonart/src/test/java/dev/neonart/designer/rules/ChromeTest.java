@@ -202,13 +202,29 @@ class ChromeTest {
         }
     }
 
-    /** A dashed line is lit at both its ends and dashed between, along its longer way, a diagonal as well. */
+    /**
+     * A dashed line is lit at both its ends and dashed between, along its longer way, a diagonal as well, each dash
+     * over ink, which is all laid first.
+     */
     @Test
-    void aDashedLineIsLitAtBothEndsAndDashedBetween() {
-        List<Fill> line = Chrome.dashedLine(10, 20, 40, 5, 0xFFFF0000);
-        assertTrue(line.stream().anyMatch(fill -> fill.x0() == 9 && fill.y0() == 19), "lit at its start");
-        assertTrue(line.stream().anyMatch(fill -> fill.x1() == 41 && fill.y1() == 6), "lit at its end");
-        assertTrue(line.size() > 10 && line.size() < 31, "dashed between: " + line.size() + " of 31 steps lit");
-        assertEquals(1, Chrome.dashedLine(3, 3, 3, 3, 0xFFFF0000).size(), "a line of no length is a dot");
+    void aDashedLineIsLitAtBothEndsAndDashedBetweenOverInk() {
+        int red = 0xFFFF0000;
+        List<Fill> line = Chrome.dashedLine(10, 20, 40, 5, red);
+        List<Fill> lit = line.stream().filter(fill -> fill.argb() == red).toList();
+        assertTrue(lit.stream().anyMatch(fill -> fill.x0() == 9 && fill.y0() == 19), "lit at its start");
+        assertTrue(lit.stream().anyMatch(fill -> fill.x1() == 41 && fill.y1() == 6), "lit at its end");
+        assertTrue(lit.size() > 10 && lit.size() < 31, "dashed between: " + lit.size() + " of 31 steps lit");
+        assertEquals(line.subList(lit.size(), line.size()), lit, "each dash over ink laid before");
+        assertEquals(2, Chrome.dashedLine(3, 3, 3, 3, red).size(), "a line of no length is a dot over ink");
+    }
+
+    /** A refused click's mark is dashed in the refusal's color between ink rings, so it shows on any tube. */
+    @Test
+    void aRefusedMarkIsDashedBetweenInkRings() {
+        List<Fill> mark = Chrome.refusedMark(0, 0, 9, 9);
+        assertTrue(mark.stream().anyMatch(fill -> fill.argb() == Chrome.REFUSED), "dashed");
+        assertTrue(mark.stream().anyMatch(fill -> fill.argb() == Chrome.INK && fill.x0() == -1), "ink outside");
+        assertTrue(mark.stream().anyMatch(fill -> fill.argb() == Chrome.INK && fill.x0() == 1 && fill.y0() == 1),
+            "ink inside");
     }
 }

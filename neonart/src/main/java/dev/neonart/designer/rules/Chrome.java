@@ -265,25 +265,41 @@ public final class Chrome {
     }
 
     /**
-     * A dashed line, two units thick, from one place to another, as a refused stroke: dashes of {@link #DASH} steps
-     * along its longer way with as much between, laid from both its ends, so both are lit.
+     * A dashed line, two units thick in an ink edge, from one place to another, as a refused stroke: dashes of
+     * {@link #DASH} steps along its longer way with as much between, laid from both its ends, so both are lit. The ink
+     * goes under every dash first, so it shows on warm white and on black alike.
      */
     public static List<Fill> dashedLine(int x0, int y0, int x1, int y1, int argb) {
         int steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
-        List<Fill> fills = new ArrayList<>();
+        List<Fill> ink = new ArrayList<>();
+        List<Fill> lit = new ArrayList<>();
         for (Run run : dashes(steps + 1)) {
             for (int i = run.from(); i < run.to(); i++) {
-                fills.add(step(x0, x1, y0, y1, steps == 0 ? 0 : (float) i / steps, argb));
+                float share = steps == 0 ? 0 : (float) i / steps;
+                ink.add(step(x0, x1, y0, y1, share, 2, INK));
+                lit.add(step(x0, x1, y0, y1, share, 1, argb));
             }
         }
-        return fills;
+        ink.addAll(lit);
+        return ink;
     }
 
-    // The two-unit square of a line from one place to another at a share along it.
-    private static Fill step(int x0, int x1, int y0, int y1, float share, int argb) {
+    // The square of a line from one place to another at a share along it, reaching as far either way from it.
+    private static Fill step(int x0, int x1, int y0, int y1, float share, int reach, int argb) {
         int x = x0 + Math.round((x1 - x0) * share);
         int y = y0 + Math.round((y1 - y0) * share);
-        return new Fill(x - 1, y - 1, x + 1, y + 1, argb);
+        return new Fill(x - reach, y - reach, x + reach, y + reach, argb);
+    }
+
+    /**
+     * Where a click is refused, from its top left up to its bottom right: a dashed outline in {@link #REFUSED}
+     * between ink rings just outside and inside it, so it shows on warm white and on black alike.
+     */
+    public static List<Fill> refusedMark(int x0, int y0, int x1, int y1) {
+        List<Fill> fills = new ArrayList<>(ring(x0 - 1, y0 - 1, x1 + 1, y1 + 1, INK, false));
+        fills.addAll(ring(x0 + 1, y0 + 1, x1 - 1, y1 - 1, INK, false));
+        fills.addAll(dashed(x0, y0, x1, y1, REFUSED));
+        return fills;
     }
 
     /**
