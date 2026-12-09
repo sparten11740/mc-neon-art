@@ -195,6 +195,27 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         return more.size() == Limits.MAX_TUBE_POINTS ? next.finished() : next;
     }
 
+    /**
+     * The design as the designer shows it: with the tube being drawn in it, open, once it has two points, where the
+     * design has room for it.
+     */
+    public Design shown() {
+        if (drawing.size() < Limits.MIN_TUBE_POINTS) {
+            return design();
+        }
+        Tube drawn = Tube.open(color, drawing).withThickness(thickness).withEffect(effect);
+        return design().hasRoomFor(drawn) ? design().withTube(drawn) : design();
+    }
+
+    /**
+     * The design as it would show once a click laid the next point of the tube being drawn at a point: the tube
+     * reaching it, closed into a loop where the click would close it, or as it is where the click would lay nothing.
+     */
+    public Design shownReaching(Point next) {
+        Editor after = laid(next);
+        return after.isDrawing() ? after.shown() : after.design();
+    }
+
     /** The tube being drawn finished open, where it has two points or more, selected; dropped where it has fewer. */
     public Editor finished() {
         if (drawing.size() < Limits.MIN_TUBE_POINTS) {

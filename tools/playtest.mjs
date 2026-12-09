@@ -773,7 +773,8 @@ function clickPixels(node, points) {
 }
 
 // The designer (docs/backlog/05-designer.md), played: a blank Neon Sign used in the air opens it; a diamond drawn by
-// clicking its corners and the first again closes into a loop; a swatch picked, a zigzag drawn in it and finished
+// clicking its corners and the first again closes into a loop, its tube shown reaching the mouse before the fourth
+// corner's click; a swatch picked, a zigzag drawn in it and finished
 // with Enter; Undo takes the zigzag away and Redo puts it back; Done saves both tubes into the sign in hand, in their
 // colors, and the sign then hangs on a wall. With the game's ticks frozen, an edit 20 ticks after the last still
 // saves, as the server counts its own ticks. Screenshotted with the designer open and the sign hung.
@@ -792,7 +793,9 @@ function checkDesigner(node) {
   if (opened.open !== true) {
     return;
   }
-  clickPixels(node, [[4, 8], [8, 12], [12, 8], [8, 4], [4, 8]]);
+  clickPixels(node, [[4, 8], [8, 12], [12, 8]]);
+  const reaching = hoverPixel(node, opened, [8, 4]);
+  clickPixels(node, [[8, 4], [4, 8]]);
   const looped = designer(node);
   const [paletteLeft, paletteTop] = opened.palette.split(",").map(Number);
   // Hot pink, the fifteenth swatch: the third of the fourth row.
@@ -811,6 +814,9 @@ function checkDesigner(node) {
   "a loop and a zigzag drawn, undone and redone, are saved into the sign by Done, in their colors",
   `${looped.tubes} tube of ${looped.points} points closed, ${zigzag.tubes} tubes with the zigzag in `
       + `${zigzag.color}, ${undone.tubes} once undone; the sign carries ${saved.tubes} tubes in ${saved.colors}`);
+  expect(reaching.drawing === 3 && reaching.shownPoints === 4 && reaching.tubes === 0,
+    "the tube being drawn shows reaching the mouse, where a click would lay its next point, before the click",
+    `${reaching.drawing} points laid, ${reaching.shownPoints} shown, ${reaching.tubes} tubes in the design`);
   // Each open aims straight up again: the cursor's moves on the designer can turn the camera as the screen closes.
   must(node, "server tick freeze; wait 5t");
   openDesigner(node, x, y, row);

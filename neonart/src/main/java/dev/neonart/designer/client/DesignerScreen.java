@@ -11,7 +11,6 @@ import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
-import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.rules.Chrome;
 import dev.neonart.designer.rules.ChromeIcons;
 import dev.neonart.designer.rules.ChromeIcons.Icon;
@@ -245,7 +244,8 @@ public final class DesignerScreen extends Screen {
      * tube's effect, each tube's effect in order, the library panel's designs by name (an example's marked *) and its
      * top left, a card's width, rows scrolled and shown, cards to a row and the steps from card to card across and
      * down (x,y,card,scroll,rows,across,stepX,stepY) while it is open, the bill in survival
-     * ({@link BillRow#report}) and where its icons lie, and the tick of the game's clock the picture was painted at.
+     * ({@link BillRow#report}) and where its icons lie, the tick of the game's clock the picture was painted at, and
+     * how many points the picture shows, the tube being drawn reaching where a click would lay its next.
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
@@ -254,7 +254,7 @@ public final class DesignerScreen extends Screen {
         String shapes, String said, String hidden, String crowded, String menu, String line, int letters,
         String lettering,
         String effect, String effects, String library, String libraryPanel, String bill, String billAt,
-        long painted) {
+        long painted, int shownPoints) {
     }
 
     /** The player's library of saved designs, which the designer saves into and opens from, as the client starts. */
@@ -302,7 +302,7 @@ public final class DesignerScreen extends Screen {
                 + LibraryPicker.GAP) + "," + (panel.cardHeight() + LibraryPicker.GAP)).orElse(""),
             BillRow.report(showing.billed()),
             BillRow.at(showing.billed(), showing.billSpan()[0], showing.billSpan()[1], BILL_TOP),
-            (long) showing.raster.moment()));
+            (long) showing.raster.moment(), showing.shown == null ? 0 : showing.shown.pointCount()));
     }
 
     /** The shapes panel of the designer open now, for a play test to find a shape's cell; none while it is shut. */
@@ -946,24 +946,29 @@ public final class DesignerScreen extends Screen {
     }
 
     // The design the picture shows: the editor's, with the line in hand set where a click would set it, or the tube
-    // being drawn in it once it has two points.
-    private Design shownNow(@Nullable Point letteringAt) {
+    // being drawn in it, reaching where a click would lay its next point.
+    private Design shownNow(@Nullable Point letteringAt, @Nullable Point drawingTo) {
         Editor editor = gestures.editor();
         if (letteringAt != null) {
             return editor.lettered(letteringAt).design();
         }
-        if (editor.drawing().size() < Limits.MIN_TUBE_POINTS) {
-            return editor.design();
-        }
-        Tube drawn = Tube.open(editor.color(), editor.drawing()).withThickness(editor.thickness())
-            .withEffect(editor.effect());
-        return editor.design().hasRoomFor(drawn) ? editor.design().withTube(drawn) : editor.design();
+        return drawingTo != null ? editor.shownReaching(drawingTo) : editor.shown();
+    }
+
+    // Where a click would lay the next point of the tube being drawn: the point snapped under the mouse, finely with
+    // Shift, while a tube is being drawn and nothing lies over the grid; null otherwise.
+    @Nullable
+    private Point drawingTo(Grid grid, double mouseX, double mouseY) {
+        Editor editor = gestures.editor();
+        boolean over = editor.tool() == Tool.DRAW && editor.isDrawing() && picker == null && menu == null
+            && !shapesOpen && !library.isOpen() && grid.contains(mouseX, mouseY, REACH);
+        return over ? Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), hasShift()) : null;
     }
 
     // Paints and uploads the picture again where the design shown changed, or the game's clock moved on to a tick a
     // tube in it looks otherwise at; only then.
-    private void refresh(@Nullable Point letteringAt) {
-        Design now = shownNow(letteringAt);
+    private void refresh(@Nullable Point letteringAt, @Nullable Point drawingTo) {
+        Design now = shownNow(letteringAt, drawingTo);
         boolean changed = shown == null || !shown.equals(now);
         if (changed) {
             raster.paint(now);
@@ -990,7 +995,7 @@ public final class DesignerScreen extends Screen {
         Grid grid = grid();
         double[] mouse = exact(mouseX, mouseY);
         Point letteringAt = letteringAt(grid, mouse[0], mouse[1]);
-        refresh(letteringAt);
+        refresh(letteringAt, drawingTo(grid, mouse[0], mouse[1]));
         shelved();
         hideCovered();
         Editor editor = gestures.editor();

@@ -272,6 +272,20 @@ class EditorTest {
     }
 
     @Test
+    void theTubeBeingDrawnShowsReachingWhereTheNextClickWouldLayAPoint() {
+        Editor one = Editor.of(BLANK).laid(Point.sharp(4, 4));
+        assertEquals(BLANK, one.shown(), "one point shows no tube");
+        assertEquals(List.of(Point.sharp(4, 4), Point.sharp(12, 4)), one.shownReaching(Point.sharp(12, 4)).tubes()
+            .get(0).points(), "reaching the mouse");
+        Editor three = one.laid(Point.sharp(12, 4)).laid(Point.sharp(12, 12));
+        Tube loop = three.shownReaching(Point.sharp(4, 4)).tubes().get(0);
+        assertTrue(loop.closed(), "closed where the click would close it");
+        assertEquals(3, loop.points().size());
+        assertEquals(three.shown(), three.shownReaching(Point.sharp(12, 12)), "as it is where a click lays nothing");
+        assertEquals(BLANK, Editor.of(BLANK).shownReaching(Point.sharp(4, 4)), "nothing drawn yet, nothing shown");
+    }
+
+    @Test
     void aShapeDraggedFillsItsBoxInTheNextLookSelectedAndIsUndoneAtOnce() {
         Editor from = drawn(Editor.of(BLANK), 4, 4, 28, 4).finished().colored(BLUE).thickened(Thickness.BOLD)
             .holding(Shape.RECTANGLE);
