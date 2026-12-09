@@ -539,7 +539,9 @@ const CROSSED_BARS = {
 // north, takes the place of the block used and the one to its right, facing the player, saving its mount and the
 // glass it took; screenshotted at midnight from the front, at an angle and from behind, and at noon from the front.
 // Another in a window of light blue stained glass beside it keeps that glass and shows its tubes through it, tinted
-// (the glass drawn after the tubes, as the game draws glass over what stands behind it).
+// (the glass drawn after the tubes, as the game draws glass over what stands behind it). The preview, the hotbar shown
+// as the game draws block outlines only with it, outlines the glass blocks whole (glass-preview); aimed at the window's
+// end, the cell past it refuses, dashed (glass-preview-refused).
 function checkGlass(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 208;
@@ -551,9 +553,14 @@ function checkGlass(node) {
     + `server fill ${at - 2} ${y} ${row + 2} ${at + 4} ${y + 2} ${row + 2} minecraft:glass; `
     + `server fill ${at + 6} ${y} ${row + 2} ${at + 10} ${y + 2} ${row + 2} minecraft:light_blue_stained_glass; `
     + `server give @p ${signOf(PINK_ARROW)} 2; wait 5t; select 0`);
+  must(node, `option hud on; server tp @p ${at - 1.5} ${y} ${row - 0.5} 0 0; wait 5t; `
+    + `face ${at - 2},${y + 1},${row + 2} at 0.5,0.5,0; wait 10t`);
+  const refusedPreview = must(node, "neonart:preview");
+  screenshot(node, "glass-preview-refused");
   must(node, `server tp @p ${at + 1.5} ${y} ${row - 0.5} 0 0; wait 5t; `
     + `face ${at + 1},${y + 1},${row + 2} at 0.5,0.5,0; wait 10t`);
   const preview = must(node, "neonart:preview");
+  screenshot(node, "glass-preview");
   must(node, `use ${at + 1},${y + 1},${row + 2} at 0.5,0.5,0; wait 5t`);
   const cells = [`${at + 1},${y + 1},${row + 2}`, `${at},${y + 1},${row + 2}`];
   const anchor = must(node, `block ${cells[0]}`);
@@ -578,10 +585,11 @@ function checkGlass(node) {
   send(node, "?server time set midnight");
   takeDown(node, [[[at - 3, y - 1, row - 3], [at + 11, y + 2, row + 6]]]);
   const right = preview.shown && preview.mount === "glass" && !preview.refusing && anchor.props?.facing === "north"
-    && mount.value === "glass" && stood === 2 && stained.stood === 2
+    && mount.value === "glass" && stood === 2 && stained.stood === 2 && refusedPreview.refusing === "1,0"
     && stained.glass?.value === "minecraft:light_blue_stained_glass,minecraft:light_blue_stained_glass";
   expect(right, "a sign used on a window of glass takes the place of the glass, facing the player, saving the glass",
-    `preview: ${preview.shown ? preview.mount : "none"}, refusing "${preview.refusing ?? ""}"; anchor `
+    `preview: ${preview.shown ? preview.mount : "none"}, refusing "${preview.refusing ?? ""}", at the window's end `
+    + `"${refusedPreview.refusing ?? ""}"; anchor `
     + `${anchor.id === SIGN ? `facing ${anchor.props?.facing}, mount ${mount.value}, glass ${glass.value}` : anchor.id}`
     + `; ${stood} of 2 cells; in stained glass ${stained.stood} of 2 cells, glass ${stained.glass?.value}`);
 }
