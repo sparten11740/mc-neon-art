@@ -2,6 +2,7 @@ package dev.neonart.compat;
 
 import dev.neonart.BuildInfo;
 import dev.neonart.NeonArt;
+import dev.neonart.Platform;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -18,11 +19,15 @@ import javax.annotation.Nullable;
 public final class Compat {
     /**
      * An integration: the mod's id, the class that enters it, which has a constructor taking nothing and takes the
-     * client's platform, and the version of the mod's API it was built against, where only a version that fits it
-     * (VersionFit) may be worked with; none where any may.
+     * platform of its half (the client's, or the shared one), and the version of the mod's API it was built against,
+     * where only a version that fits it (VersionFit) may be worked with; none where any may.
      */
     private record Integration(String modId, String className, @Nullable String builtFor) {
     }
+
+    /** Every integration of the shared half, entered on a client and on a server alike with the shared platform. */
+    private static final List<Integration> COMMON_INTEGRATIONS = List.of(
+        new Integration("common-protection-api", "dev.neonart.compat.protection.CommonProtectionClaims", null));
 
     /** Every integration of the client half, entered on a client only with the client's platform. */
     private static final List<Integration> CLIENT_INTEGRATIONS = List.of(
@@ -30,6 +35,15 @@ public final class Compat {
         new Integration("blockpilot", "dev.neonart.compat.blockpilot.client.BlockpilotCommands", null));
 
     private Compat() {
+    }
+
+    /**
+     * Enters every integration of the shared half whose mod is loaded at a version it fits, as the {@link Consumer} of
+     * the platform, which says what is loaded at which version; called as the mod starts, on a client and a server.
+     */
+    public static void initCommon(Platform platform) {
+        COMMON_INTEGRATIONS.stream().filter(integration -> loadedToWorkWith(integration, platform::modVersion))
+            .forEach(integration -> enter(integration, platform));
     }
 
     /**

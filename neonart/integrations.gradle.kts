@@ -42,6 +42,36 @@ if (luminelNode && luminelApiHere && luminelTestKitHere) {
     the<SourceSetContainer>().named("test") { java.exclude("dev/neonart/compat/luminel/**") }
 }
 
+// The Common Protection API, eu.pb4:common-protection-api, which most Fabric claim mods implement, asked whether a
+// player may place each cell of a sign (compat/protection): a Fabric node's `common_protection_api` names the version
+// it compiles against, from Nucleoid's Maven repository, 1.0.0 (in intermediary names, remapped) up to 1.21.x and 2.0.0
+// (in Mojang's) on 26.x, and puts it in its development runs, where the GameTests' make-believe claim mod registers
+// through it. Without the property, as on NeoForge, whose place event shows a claim mod every cell, the integration
+// and its GameTests are left out.
+val commonProtectionApi = findProperty("common_protection_api")?.toString()
+if (commonProtectionApi != null) {
+    repositories {
+        exclusiveContent {
+            forRepository {
+                maven("https://maven.nucleoid.xyz") { name = "Nucleoid" }
+            }
+            filter { includeModule("eu.pb4", "common-protection-api") }
+        }
+    }
+    // The API alone: its own Fabric Loader dependency would put a second loader in the runs.
+    val runtime = extra["integrationRuntime"].toString()
+    val api = "eu.pb4:common-protection-api:$commonProtectionApi"
+    dependencies {
+        add(if (runtime == "modLocalRuntime") "modCompileOnly" else "compileOnly", api) { isTransitive = false }
+        add(runtime, api) { isTransitive = false }
+    }
+} else {
+    the<SourceSetContainer>().named("main") { java.exclude("dev/neonart/compat/protection/**") }
+    the<SourceSetContainer>().matching { it.name == "gametest" }.all {
+        java.exclude("dev/neonart/gametest/ClaimGameTests.java")
+    }
+}
+
 // Blockpilot, which plays the development client in the play tests (tools/playtest.mjs), takes commands other mods add
 // through its API jar, dev.blockpilot:blockpilot-api, which holds nothing of Minecraft's or a loader's and is in no
 // public repository: compat/blockpilot adds Neon Art's (neonart:halos, what the eye cannot tell from a frame), compiled

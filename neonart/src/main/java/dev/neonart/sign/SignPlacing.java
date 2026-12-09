@@ -92,7 +92,8 @@ public final class SignPlacing {
         if (level.isOutsideBuildHeight(cell) || !level.getWorldBorder().isWithinBounds(cell)) {
             return refused("outside_world");
         }
-        if (player != null && (!level.mayInteract(player, cell) || !player.mayUseItemAt(cell, facing, stack))) {
+        if (player != null && (!level.mayInteract(player, cell) || !player.mayUseItemAt(cell, facing, stack)
+            || !Claims.mayPlace(level, cell, player))) {
             return refused("not_allowed");
         }
         BlockState there = level.getBlockState(cell);

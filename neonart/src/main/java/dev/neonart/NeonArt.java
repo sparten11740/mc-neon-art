@@ -1,5 +1,6 @@
 package dev.neonart;
 
+import dev.neonart.compat.Compat;
 import dev.neonart.net.DesignPackets;
 import dev.neonart.sign.Signs;
 import dev.neonart.survival.SignCosts;
@@ -34,6 +35,7 @@ public final class NeonArt {
         Signs.register(platform);
         DesignPackets.register(platform);
         SignCosts.register(platform);
+        Compat.initCommon(platform);
         loadedOn = platform.name();
         LOG.info("Neon Art loaded on {}", platform.name());
     }
