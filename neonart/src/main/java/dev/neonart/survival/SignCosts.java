@@ -72,15 +72,18 @@ public final class SignCosts {
         return pays(player) ? Payment.pay(bill, new PlayerPurse(player)) : Bill.NONE;
     }
 
-    /** What a player is told of a bill they lack some of: each item missing and how many, as 2 × Glass Pane. */
+    /**
+     * What a player is told of a bill they lack some of: each item missing and how many, as 2 × Glass Pane, with the
+     * player's language's word between two.
+     */
     public static Component lacking(Bill lacking) {
         MutableComponent items = Component.empty();
-        String between = "";
+        Component between = Component.empty();
         for (Map.Entry<String, Integer> item : lacking.items().entrySet()) {
             Component name = new ItemStack(Mc.item(item.getKey())).getHoverName();
             items.append(between).append(Component.translatable(NeonArt.MOD_ID + ".sign.lacking_item",
                 item.getValue(), name));
-            between = ", ";
+            between = Component.translatable(NeonArt.MOD_ID + ".sign.lacking_between");
         }
         return Component.translatable(NeonArt.MOD_ID + ".sign.refused.lacking", items);
     }

@@ -117,6 +117,8 @@ export function signResources(out) {
     [`${out.modId}.sign.copied`]: ["Design copied into your sign", "Design in dein Schild kopiert"],
     [`${out.modId}.sign.refused.lacking`]: ["Missing %s", "Es fehlt: %s"],
     [`${out.modId}.sign.lacking_item`]: ["%s × %s", "%s × %s"],
+    // What stands between two items missing.
+    [`${out.modId}.sign.lacking_between`]: [", ", ", "],
     // The game rule, as 1.21.1 names its rules (in full) and as 1.21.11 on name them (by their id's parts).
     ...gameRule(`gamerule.${out.modId}:free_signs`),
     ...gameRule(`gamerule.${out.modId}.free_signs`),

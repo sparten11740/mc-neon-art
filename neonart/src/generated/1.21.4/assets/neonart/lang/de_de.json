@@ -155,6 +155,7 @@
   "neonart.sign.edit_refused.changed": "Das Schild hat sich geändert; Änderung nicht gespeichert",
   "neonart.sign.edit_refused.gone": "Das Schild ist weg; Änderung nicht gespeichert",
   "neonart.sign.edit_refused.too_far": "Du bist zu weit vom Schild weg; Änderung nicht gespeichert",
+  "neonart.sign.lacking_between": ", ",
   "neonart.sign.lacking_item": "%s × %s",
   "neonart.sign.refused.chunk_full": "In diesem Chunk sind schon zu viele Neonschilder",
   "neonart.sign.refused.lacking": "Es fehlt: %s",
