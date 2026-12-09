@@ -190,6 +190,18 @@ public final class Chrome {
     }
 
     /**
+     * A point's handle, centered on it, one size on every shape and drawn over the tube: a corner's a solid square of
+     * the color in ink, a smooth point's a ring of the color in ink round a window onto the tube, so the lobes of a
+     * small curve still show through their handles.
+     */
+    public static List<Fill> handle(int x, int y, int argb, boolean sharp) {
+        if (!sharp) {
+            return rings(x - 2, y - 2, x + 2, y + 2, argb, INK);
+        }
+        return List.of(new Fill(x - 3, y - 3, x + 3, y + 3, INK), new Fill(x - 2, y - 2, x + 2, y + 2, argb));
+    }
+
+    /**
      * A dashed outline, from its top left up to its bottom right, as round what is refused: dashes of {@link #DASH}
      * with as much between, laid along each side from both its corners, so every corner is lit and each side mirrors
      * about its middle, where what is left over of a side not a whole number of dashes and gaps lies.

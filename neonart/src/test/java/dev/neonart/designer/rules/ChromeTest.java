@@ -14,7 +14,8 @@ import org.junit.jupiter.api.Test;
  * The chrome's fills: a control in ink without its corners round its face, lit along its top edge while idle or under
  * the mouse; a selected one in the pool, its light rim and its lit foot inside the ink, its glow of two bands drawn
  * apart; a toggle that is on lit only along its foot; a disabled one flat; the keyboard's focus a spark ring outside;
- * a field sunk in ink; a chosen picture's square rings; refusals dashed two on, two off from every corner.
+ * a field sunk in ink; a chosen picture's square rings; a point's handle, solid or a window; refusals dashed two on,
+ * two off from every corner.
  */
 class ChromeTest {
     // The color the last fill over a unit gives it, or none where nothing fills it.
@@ -122,6 +123,21 @@ class ChromeTest {
         assertEquals(OptionalInt.of(Chrome.SPARK), at(rings, 9, 9));
         assertEquals(OptionalInt.of(Chrome.INK), at(rings, 8, 8));
         assertEquals(OptionalInt.empty(), at(rings, 12, 12), "the picture left showing");
+    }
+
+    @Test
+    void aCornersHandleIsSolidAndASmoothPointsAWindowOntoTheTube() {
+        List<Fill> corner = Chrome.handle(20, 20, Chrome.SPARK, true);
+        List<Fill> smooth = Chrome.handle(20, 20, Chrome.SPARK, false);
+        assertEquals(OptionalInt.of(Chrome.SPARK), at(corner, 20, 20), "a corner's solid");
+        assertEquals(OptionalInt.empty(), at(smooth, 19, 19), "a smooth point's core left showing the tube");
+        assertEquals(OptionalInt.empty(), at(smooth, 20, 20));
+        assertEquals(OptionalInt.of(Chrome.SPARK), at(smooth, 18, 20), "its ring");
+        for (List<Fill> handle : List.of(corner, smooth)) {
+            assertEquals(OptionalInt.of(Chrome.INK), at(handle, 17, 17), "the ink edge");
+            assertEquals(OptionalInt.of(Chrome.INK), at(handle, 22, 22));
+            assertEquals(OptionalInt.empty(), at(handle, 23, 20), "one size on every point");
+        }
     }
 
     @Test
