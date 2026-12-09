@@ -2,6 +2,7 @@
 // the renderer's) but the bits its breaking throws; the item, drawn as a pink neon wave on a dark board; its recipe;
 // the anchor-only loot table copying the design onto the item; and the names and the reasons a sign may not hang.
 import { png } from "./encoding.mjs";
+import { inLanguages } from "./lang.mjs";
 
 const NAME = "neon_sign";
 // The item's size in pixels, and how many points across each pixel is worked out from, so its edges blend.
@@ -92,31 +93,47 @@ export function signResources(out) {
     }],
     random_sequence: `${out.modId}:blocks/${NAME}`,
   });
-  out.lang({
-    [`block.${out.modId}.${NAME}`]: "Neon Sign",
-    [`item.${out.modId}.${NAME}`]: "Neon Sign",
-    [`item.${out.modId}.${NAME}.blank`]: "Blank",
-    [`item.${out.modId}.${NAME}.size`]: "%s × %s blocks",
-    [`itemGroup.${out.modId}`]: "Neon Art",
-    [`${out.modId}.sign.refused.not_on_a_wall`]: "A neon sign hangs on a wall",
-    [`${out.modId}.sign.refused.outside_world`]: "The sign would reach past the edge of the world",
-    [`${out.modId}.sign.refused.not_allowed`]: "You can't build here",
-    [`${out.modId}.sign.refused.no_room`]: "There's no room for the sign here",
-    [`${out.modId}.sign.refused.no_wall`]: "Every block of the sign needs a solid wall behind it",
-    [`${out.modId}.sign.refused.no_bracket_wall`]: "A sign on a bracket needs a solid wall along its edge",
-    [`${out.modId}.sign.refused.no_ceiling`]: "A hanging sign needs a block above each of its top corners",
-    [`${out.modId}.sign.refused.no_footing`]: "A standing sign needs something solid under its middle",
-    [`${out.modId}.sign.refused.chunk_full`]: "This chunk holds too many neon signs already",
-    [`${out.modId}.sign.copied`]: "Design copied into your sign",
-    [`${out.modId}.sign.refused.lacking`]: "Missing %s",
-    [`${out.modId}.sign.lacking_item`]: "%s × %s",
+  inLanguages(out, {
+    [`block.${out.modId}.${NAME}`]: ["Neon Sign", "Neonschild"],
+    [`item.${out.modId}.${NAME}`]: ["Neon Sign", "Neonschild"],
+    [`item.${out.modId}.${NAME}.blank`]: ["Blank", "Leer"],
+    [`item.${out.modId}.${NAME}.size`]: ["%s × %s blocks", "%s × %s Blöcke"],
+    [`itemGroup.${out.modId}`]: ["Neon Art", "Neon Art"],
+    [`${out.modId}.sign.refused.not_on_a_wall`]: ["A neon sign hangs on a wall", "Neonschilder hängen an Wänden"],
+    [`${out.modId}.sign.refused.outside_world`]: ["The sign would reach past the edge of the world",
+      "Das Schild würde über den Rand der Welt hinausragen"],
+    [`${out.modId}.sign.refused.not_allowed`]: ["You can't build here", "Hier darfst du nicht bauen"],
+    [`${out.modId}.sign.refused.no_room`]: ["There's no room for the sign here", "Hier ist kein Platz für das Schild"],
+    [`${out.modId}.sign.refused.no_wall`]: ["Every block of the sign needs a solid wall behind it",
+      "Jeder Block des Schilds braucht eine feste Wand dahinter"],
+    [`${out.modId}.sign.refused.no_bracket_wall`]: ["A sign on a bracket needs a solid wall along its edge",
+      "Ein Schild am Ausleger braucht eine feste Wand an seiner Kante"],
+    [`${out.modId}.sign.refused.no_ceiling`]: ["A hanging sign needs a block above each of its top corners",
+      "Ein hängendes Schild braucht einen Block über jeder oberen Ecke"],
+    [`${out.modId}.sign.refused.no_footing`]: ["A standing sign needs something solid under its middle",
+      "Ein stehendes Schild braucht unter seiner Mitte etwas Festes"],
+    [`${out.modId}.sign.refused.chunk_full`]: ["This chunk holds too many neon signs already",
+      "In diesem Chunk sind schon zu viele Neonschilder"],
+    [`${out.modId}.sign.copied`]: ["Design copied into your sign", "Design in dein Schild kopiert"],
+    [`${out.modId}.sign.refused.lacking`]: ["Missing %s", "Es fehlt: %s"],
+    [`${out.modId}.sign.lacking_item`]: ["%s × %s", "%s × %s"],
     // The game rule, as 1.21.1 names its rules (in full) and as 1.21.11 on name them (by their id's parts).
-    [`gamerule.${out.modId}:free_signs`]: "Free Neon Signs",
-    [`gamerule.${out.modId}:free_signs.description`]: "Neon Signs take nothing from players' inventories",
-    [`gamerule.${out.modId}.free_signs`]: "Free Neon Signs",
-    [`gamerule.${out.modId}.free_signs.description`]: "Neon Signs take nothing from players' inventories",
-    [`${out.modId}.sign.edit_refused.gone`]: "The sign is gone; your edit wasn't saved",
-    [`${out.modId}.sign.edit_refused.changed`]: "The sign changed while you edited it; your edit wasn't saved",
-    [`${out.modId}.sign.edit_refused.too_far`]: "You're too far from the sign; your edit wasn't saved",
+    ...gameRule(`gamerule.${out.modId}:free_signs`),
+    ...gameRule(`gamerule.${out.modId}.free_signs`),
+    [`${out.modId}.sign.edit_refused.gone`]: ["The sign is gone; your edit wasn't saved",
+      "Das Schild ist weg; Änderung nicht gespeichert"],
+    [`${out.modId}.sign.edit_refused.changed`]: ["The sign changed while you edited it; your edit wasn't saved",
+      "Das Schild hat sich geändert; Änderung nicht gespeichert"],
+    [`${out.modId}.sign.edit_refused.too_far`]: ["You're too far from the sign; your edit wasn't saved",
+      "Du bist zu weit vom Schild weg; Änderung nicht gespeichert"],
   });
+}
+
+/** The free signs game rule's name and description, under a key as one version or another names its rules. */
+function gameRule(key) {
+  return {
+    [key]: ["Free Neon Signs", "Kostenlose Neonschilder"],
+    [`${key}.description`]: ["Neon Signs take nothing from players' inventories",
+      "Neonschilder verbrauchen nichts aus dem Inventar der Spieler"],
+  };
 }

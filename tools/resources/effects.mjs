@@ -4,10 +4,14 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { inLanguages } from "./lang.mjs";
 
 const SOUNDS = join(dirname(fileURLToPath(import.meta.url)), "sounds");
-// Each sign sound by its name, and its subtitle.
-const SIGN_SOUNDS = { buzz: "Neon sign buzzes", out: "Neon sign goes out" };
+// Each sign sound by its name, and its subtitle in English and German.
+const SIGN_SOUNDS = {
+  buzz: ["Neon sign buzzes", "Neonschild surrt"],
+  out: ["Neon sign goes out", "Neonschild erlischt"],
+};
 // How far off the buzz is heard at all, in blocks, falling away to nothing there.
 const HEARD = 8;
 
@@ -20,5 +24,5 @@ export function effectsResources(out) {
   for (const name of names) {
     out.write("main", `assets/${out.modId}/sounds/sign/${name}.ogg`, readFileSync(join(SOUNDS, `${name}.ogg`)));
   }
-  out.lang(Object.fromEntries(names.map((name) => [subtitle(name), SIGN_SOUNDS[name]])));
+  inLanguages(out, Object.fromEntries(names.map((name) => [subtitle(name), SIGN_SOUNDS[name]])));
 }
