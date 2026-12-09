@@ -170,8 +170,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
                 + "each block row, one along the edge between each pair of rows, or one or two across standing in "
                 + "for every cell, or one upright through the middle doing so; or its own finest lights (finest), "
                 + "its far light (far), that stacked as many times as the finest lights' shares it stands for "
-                + "(stacked), half as many (half_stacked), or finest and stacked at half brightness (finest_dim, "
-                + "stacked_dim)")
+                + "(stacked), half as many (half_stacked), finest and stacked at half brightness (finest_dim, "
+                + "stacked_dim), or its two lights a level nearer, each stacked so (two_stacked)")
             .field("layout", "the layout laid"));
     }
 

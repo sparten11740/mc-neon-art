@@ -36,9 +36,9 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * full brightness. Or, for the light renderer's question whether a light should count as several (countsAs), the sign's
  * own lights at a detail of its own: the finest, or its far one, each far light whole or stacked, as many copies at one
  * point as the finest lights' shares it stands for add up to (or half as many), each at its share, at full brightness
- * or at half. Laid between the signs and the light renderer, so the sign's detail goes on as it does but for what
- * is cast; its halo given way whole, as to its own light drawn whole. The sign is cast afresh as a layout is set or
- * cleared. Client main thread only.
+ * or at half; or its two lights a level nearer, each stacked so. Laid between the signs and the light renderer, so the
+ * sign's detail goes on as it does but for what is cast; its halo given way whole, as to its own light drawn whole. The
+ * sign is cast afresh as a layout is set or cleared. Client main thread only.
  */
 final class LightTrials implements SignLights.Renderer {
     private static final Map<SignBlockEntity, Layout> TRIED = new WeakHashMap<>();
@@ -64,6 +64,7 @@ final class LightTrials implements SignLights.Renderer {
         FINEST_DIM(SignDetail.MOST, 0, 0.5F),
         FAR(1, 0, 1),
         STACKED(1, 1, 1),
+        TWO_STACKED(2, 1, 1),
         STACKED_DIM(1, 1, 0.5F),
         HALF_STACKED(1, 0.5F, 1);
 
@@ -203,8 +204,9 @@ final class LightTrials implements SignLights.Renderer {
 
     /**
      * A sign's own lights at a layout's detail, at its brightness, each repeated where the layout stacks them: as many
-     * copies at one point as the finest level's shares that light stands for add up to, by its share of its level's,
-     * times the layout's part (all, or half), rounded, at least one; each kept by its own key in turn.
+     * copies at one point as the finest level's shares add up to over its own level's, times the layout's part (all,
+     * or half), rounded, at least one, the same for each; so, as a light lights by its share, the level's copies light
+     * as much as the finest lights, each light its own part. Each kept by its own key in turn.
      */
     private static List<Placed> ownLaidOut(SignBlockEntity sign, Layout layout) {
         List<Placed> level = SignLights.lightsAt(sign, layout.detail);
@@ -212,8 +214,7 @@ final class LightTrials implements SignLights.Renderer {
         double here = Math.max(1e-6, level.stream().mapToDouble(Placed::share).sum());
         List<Placed> laid = new ArrayList<>();
         for (Placed light : level) {
-            long copies = layout.stacked == 0 ? 1
-                : Math.max(1, Math.round(layout.stacked * finest * light.share() / here));
+            long copies = layout.stacked == 0 ? 1 : Math.max(1, Math.round(layout.stacked * finest / here));
             for (long copy = 0; copy < copies; copy++) {
                 laid.add(light.withKey(laid.size()).withIntensity(light.intensity() * layout.intensity));
             }
