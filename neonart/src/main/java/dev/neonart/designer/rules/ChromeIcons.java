@@ -5,8 +5,8 @@ import java.util.List;
 /**
  * The designer's chrome's icons: 1 unit pixel art of {@link #GLYPH} square, each with an ink shadow a unit down and
  * right as the chrome's text has, in a row per tint, as one picture for one texture, drawn a texel to a unit. A
- * control's icon is in the label's color for its state, but in the mod's own light where it is selected; never in a
- * swatch's color.
+ * control's icon is in the label's color for its state, spark where it is selected, as a selected label is, the light
+ * pink kept for the rim and bars round it; never in a swatch's color.
  */
 public final class ChromeIcons implements Picture {
     /** An icon's side, in texels. */
@@ -14,7 +14,7 @@ public final class ChromeIcons implements Picture {
     /** An icon's cell, its shadow included, in texels. */
     public static final int CELL = GLYPH + 1;
     // The tints, a row each: a label's, a selected control's, a disabled one's.
-    private static final List<Integer> TINTS = List.of(Chrome.TEXT, Chrome.LIGHT, Chrome.DISABLED);
+    private static final List<Integer> TINTS = List.of(Chrome.TEXT, Chrome.SPARK, Chrome.DISABLED);
     private static final ChromeIcons PAINTED = new ChromeIcons();
     private final int[] pixels = new int[width() * height()];
 

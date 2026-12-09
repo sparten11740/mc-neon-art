@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The chrome's icons: each a glyph of nine by nine, every one its own; painted in a cell a texel larger, in a label's
- * color, a selected control's light or a disabled one's, an ink shadow a texel down and right of each lit texel where
+ * color, a selected label's spark or a disabled one's, an ink shadow a texel down and right of each lit texel where
  * the glyph leaves it, clear elsewhere.
  */
 class ChromeIconsTest {
@@ -37,7 +37,7 @@ class ChromeIconsTest {
         int left = ChromeIcons.u(Icon.TEXT);
         assertEquals(Chrome.TEXT, at(left, ChromeIcons.v(Chrome.State.IDLE)), "the T's top left, a label's color");
         assertEquals(Chrome.TEXT, at(left, ChromeIcons.v(Chrome.State.HOVER)), "the same under the mouse");
-        assertEquals(Chrome.LIGHT, at(left, ChromeIcons.v(Chrome.State.SELECTED)), "the mod's light when selected");
+        assertEquals(Chrome.SPARK, at(left, ChromeIcons.v(Chrome.State.SELECTED)), "spark when selected");
         assertEquals(Chrome.DISABLED, at(left, ChromeIcons.v(Chrome.State.DISABLED)));
         assertEquals(Chrome.INK, at(left + 1, 1), "its shadow, where the glyph leaves the texel");
         assertEquals(Chrome.INK, at(left + 9, 1), "past the glyph, in the cell's last column");
