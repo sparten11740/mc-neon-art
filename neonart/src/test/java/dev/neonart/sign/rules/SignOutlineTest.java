@@ -1,0 +1,67 @@
+package dev.neonart.sign.rules;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.neonart.sign.rules.SignCells.Cell;
+import dev.neonart.sign.rules.SignOutline.Line;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Where a held sign would go is outlined: its slab's edges and block lines in the block-line accent, the metal of its
+ * mount too, and where a cell would not fit, that cell dashed in the refusal tone and every other line dashed.
+ */
+class SignOutlineTest {
+    private static final float DEPTH = 3 / 16F;
+
+    /** A sign on a wall that fits: its slab's twelve edges off the wall and one line between its two blocks. */
+    @Test
+    void aWallSignThatFitsIsItsSlabAndItsBlockLines() {
+        List<Line> lines = SignOutline.of(2, 1, Mount.WALL, List.of());
+        assertEquals(12 + 1, lines.size());
+        assertTrue(lines.stream().allMatch(line -> line.argb() == SignOutline.LINE), "all in the block-line accent");
+        assertTrue(lines.contains(new Line(1, 0, DEPTH, 1, 1, DEPTH, SignOutline.LINE)), "the block line on its face");
+        assertTrue(lines.contains(new Line(0, 0, 0, 2, 0, 0, SignOutline.LINE)), "its edge on the wall");
+        assertEquals(0x66, SignOutline.LINE >>> 24, "at about the game's block outline alpha");
+    }
+
+    /** A free sign: its slab about its blocks' middle, block lines on both faces, and every edge of its metal. */
+    @Test
+    void aFreeSignShowsBothFacesAndItsMetal() {
+        for (Mount mount : List.of(Mount.BRACKET_LEFT, Mount.BRACKET_RIGHT, Mount.HANGING, Mount.POST, Mount.BASE)) {
+            List<Line> lines = SignOutline.of(3, 2, mount, List.of());
+            int parts = MountParts.of(mount, 3, 2).size();
+            assertEquals(12 + 2 * (2 + 1) + 12 * parts, lines.size(), mount + "'s lines");
+            assertTrue(lines.contains(new Line(0, 0, 0.5F - DEPTH, 3, 0, 0.5F - DEPTH, SignOutline.LINE)), "back edge");
+            assertTrue(lines.contains(new Line(1, 0, 0.5F + DEPTH, 1, 2, 0.5F + DEPTH, SignOutline.LINE)), "front");
+            assertTrue(lines.contains(new Line(1, 0, 0.5F - DEPTH, 1, 2, 0.5F - DEPTH, SignOutline.LINE)), "back");
+        }
+    }
+
+    /**
+     * A cell that would not fit: its square dashed in the refusal tone just before each face, and every line of the
+     * outline dashed, none longer than the designer's dashes, two of which meet in a line's middle at most four
+     * pixels long, where it is four more than a whole number of eight pixels long.
+     */
+    @Test
+    void aRefusingCellIsDashedAndSoIsTheRest() {
+        List<Line> lines = SignOutline.of(2, 2, Mount.HANGING, List.of(new Cell(1, 1)));
+        List<Line> refused = lines.stream().filter(line -> line.argb() == SignOutline.REFUSED).toList();
+        assertEquals(2 * 4 * 4, refused.size(), "a block's side in four dashes, four sides on each of two faces");
+        assertTrue(refused.stream().allMatch(line -> line.x1() >= 1 && line.y1() >= 1), "round the top right cell");
+        assertTrue(refused.stream().allMatch(line -> Math.abs(line.z1() - 0.5F) > DEPTH), "before its faces");
+        assertTrue(lines.stream().allMatch(line -> line.length() <= 4 / 16F + 1e-5), "every line dashed");
+        assertTrue(lines.stream().anyMatch(line -> line.argb() == SignOutline.LINE), "the rest in the accent");
+    }
+
+    /** A block long line is four dashes of two pixels, from both its ends, as the designer lays them. */
+    @Test
+    void aLineIsDashedFromBothEnds() {
+        List<Line> dashes = SignOutline.dashed(new Line(0, 0, 0, 1, 0, 0, SignOutline.LINE));
+        assertEquals(List.of(0F, 4 / 16F, 10 / 16F, 14 / 16F), dashes.stream().map(Line::x1).toList());
+        assertEquals(List.of(2 / 16F, 6 / 16F, 12 / 16F, 1F), dashes.stream().map(Line::x2).toList());
+        Line tiny = new Line(0, 0, 0, 0, 0.05F, 0, SignOutline.LINE);
+        assertEquals(List.of(tiny), SignOutline.dashed(tiny), "a line under a pixel whole");
+    }
+}

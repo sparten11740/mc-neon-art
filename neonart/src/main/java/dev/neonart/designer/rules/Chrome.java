@@ -255,8 +255,11 @@ public final class Chrome {
         return fills;
     }
 
-    // The dashes along a side of a length, from its start: a unit lit where it lies within a dash of the nearer end.
-    private static List<Run> dashes(int length) {
+    /**
+     * The dashes along a side of a length, in units, from its start: a unit lit where it lies within a dash of the
+     * nearer end. A sign's preview in the world dashes its lines so too, in its pixels.
+     */
+    public static List<Run> dashes(int length) {
         List<Run> runs = new ArrayList<>();
         int from = -1;
         for (int i = 0; i <= length; i++) {
@@ -279,6 +282,6 @@ public final class Chrome {
     }
 
     /** A run of units along a side, from its start up to its end. */
-    private record Run(int from, int to) {
+    public record Run(int from, int to) {
     }
 }

@@ -84,7 +84,7 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
     /** Whether it holds water, hung in water or with water poured on it. */
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     /** How deep a cell is from its wall, in pixels: the tubes stand a little off the wall. */
-    private static final double DEPTH = 3;
+    private static final double DEPTH = SignCells.DEPTH;
     /** A cell's outline, by the way it faces: a thin slab against the wall behind it. */
     private static final Map<Direction, VoxelShape> SHAPES = Map.of(
         Direction.NORTH, Block.box(0, 0, 16 - DEPTH, 16, 16, 16),
