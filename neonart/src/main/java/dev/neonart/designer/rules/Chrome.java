@@ -84,8 +84,8 @@ public final class Chrome {
 
     /**
      * A button of a size at a place: an ink border without its corners round its face, a lit top edge on an idle or
-     * hovered one; a selected one glowing round it, a light rim inside the ink and a lit bar of two along its foot; a
-     * disabled one sunk, flat; and a spark ring outside it while the keyboard's focus is on it.
+     * hovered one; a selected one a light rim inside the ink and a lit bar of two along its foot, its {@link #glow}
+     * drawn apart; a disabled one sunk, flat; and a spark ring outside it while the keyboard's focus is on it.
      */
     public static List<Fill> button(int x, int y, int width, int height, State state, boolean focused) {
         return button(x, y, width, height, state, false, focused);
@@ -99,9 +99,6 @@ public final class Chrome {
         List<Fill> fills = new ArrayList<>();
         int x1 = x + width;
         int y1 = y + height;
-        if (state == State.SELECTED) {
-            fills.addAll(glow(x, y, x1, y1));
-        }
         int face = switch (state) {
             case HOVER -> HOVER;
             case SELECTED -> POOL;
@@ -125,19 +122,28 @@ public final class Chrome {
 
     /**
      * A text field's well: sunk in ink, its border muted, or spark while it has the keyboard; lit as a selected
-     * control is, with a glow round it and a bar along its foot, while its tool is in hand.
+     * control is, with a bar along its foot and its {@link #glow} drawn apart, while its tool is in hand.
      */
     public static List<Fill> field(int x, int y, int width, int height, boolean focused, boolean lit) {
         List<Fill> fills = new ArrayList<>();
         int x1 = x + width;
         int y1 = y + height;
-        if (lit) {
-            fills.addAll(glow(x, y, x1, y1));
-        }
         fills.addAll(box(x, y, x1, y1, focused ? SPARK : MUTED, INK));
         if (lit) {
             fills.add(new Fill(x + 1, y1 - 3, x1 - 1, y1 - 1, LIGHT));
         }
+        return fills;
+    }
+
+    /**
+     * The glow round a selected control or a lit field of a size at a place, in two bands of the pool, their corners
+     * left out: drawn apart, under every control at once, so that no control's focus ring lies under a neighbor's glow.
+     */
+    public static List<Fill> glow(int x, int y, int width, int height) {
+        int x1 = x + width;
+        int y1 = y + height;
+        List<Fill> fills = new ArrayList<>(ring(x - 2, y - 2, x1 + 2, y1 + 2, POOL_DIM, true));
+        fills.addAll(ring(x - 1, y - 1, x1 + 1, y1 + 1, POOL, true));
         return fills;
     }
 
@@ -219,14 +225,6 @@ public final class Chrome {
             }
         }
         return runs;
-    }
-
-    // The glow behind a selected control, from its top left up to its bottom right: the pool a unit out, its dimmer
-    // band a unit further, each without its corners.
-    private static List<Fill> glow(int x0, int y0, int x1, int y1) {
-        List<Fill> fills = new ArrayList<>(ring(x0 - 2, y0 - 2, x1 + 2, y1 + 2, POOL_DIM, true));
-        fills.addAll(ring(x0 - 1, y0 - 1, x1 + 1, y1 + 1, POOL, true));
-        return fills;
     }
 
     // A selected control's light inside its ink, from the face's top left up to its bottom right: a rim along the top

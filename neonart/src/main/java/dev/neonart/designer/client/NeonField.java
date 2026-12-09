@@ -1,6 +1,7 @@
 package dev.neonart.designer.client;
 
 import dev.neonart.designer.rules.Chrome;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -13,7 +14,7 @@ import net.minecraft.network.chat.Component;
  * the game's grey frame is left out, by answering that it has none, while the field it reads its text's inset from
  * still says it has, and the text is kept within the well. Only the method it draws in differs by version.
  */
-final class NeonField extends EditBox {
+final class NeonField extends EditBox implements Glowing {
     private BooleanSupplier lit = () -> false;
 
     NeonField(Font font, int x, int y, int width, int height, Component label) {
@@ -25,6 +26,11 @@ final class NeonField extends EditBox {
     NeonField litWhile(BooleanSupplier holds) {
         lit = holds;
         return this;
+    }
+
+    @Override
+    public List<Chrome.Fill> glow() {
+        return visible && lit.getAsBoolean() ? Chrome.glow(getX(), getY(), getWidth(), getHeight()) : List.of();
     }
 
     /** A hint shown in the field while it is empty, muted. */

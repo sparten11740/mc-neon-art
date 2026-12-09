@@ -2,6 +2,7 @@ package dev.neonart.designer.client;
 
 import dev.neonart.designer.rules.Chrome;
 import dev.neonart.designer.rules.ChromeIcons;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import javax.annotation.Nullable;
@@ -19,7 +20,7 @@ import net.minecraft.network.chat.Component;
  * label kept for narration and the play tests, or an icon and words of its own beside it, as the effect's name alone.
  * Only the method it draws in differs by version.
  */
-final class NeonButton extends Button {
+final class NeonButton extends Button implements Glowing {
     // How far a label keeps from the button's sides, at least, and from an icon beside it.
     private static final int LABEL_INSET = 3;
     private BooleanSupplier chosen = () -> false;
@@ -45,6 +46,12 @@ final class NeonButton extends Button {
     NeonButton onWhile(BooleanSupplier holds) {
         on = holds;
         return this;
+    }
+
+    @Override
+    public List<Chrome.Fill> glow() {
+        return visible && active && chosen.getAsBoolean() ? Chrome.glow(getX(), getY(), getWidth(), getHeight())
+            : List.of();
     }
 
     /** The button showing an icon from the chrome's icons' texture in place of its label. */

@@ -12,9 +12,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The chrome's fills: a control in ink without its corners round its face, lit along its top edge while idle or under
- * the mouse; a selected one in the pool, glowing round it in two bands, its light rim and its lit foot inside the ink;
- * a toggle that is on lit only along its foot; a disabled one flat; the keyboard's focus a spark ring outside; a
- * field sunk in ink; a chosen picture's square rings; refusals dashed two on, two off from every corner.
+ * the mouse; a selected one in the pool, its light rim and its lit foot inside the ink, its glow of two bands drawn
+ * apart; a toggle that is on lit only along its foot; a disabled one flat; the keyboard's focus a spark ring outside;
+ * a field sunk in ink; a chosen picture's square rings; refusals dashed two on, two off from every corner.
  */
 class ChromeTest {
     // The color the last fill over a unit gives it, or none where nothing fills it.
@@ -49,11 +49,14 @@ class ChromeTest {
     }
 
     @Test
-    void aSelectedButtonGlowsRoundAndIsLitInsideItsInkAlongItsFootByTwo() {
+    void aSelectedButtonIsLitInsideItsInkAlongItsFootByTwoItsGlowDrawnApart() {
         List<Fill> button = Chrome.button(10, 20, 40, 20, State.SELECTED, false);
-        assertEquals(OptionalInt.of(Chrome.POOL), at(button, 30, 19), "the glow's pool a unit out");
-        assertEquals(OptionalInt.of(Chrome.POOL_DIM), at(button, 30, 18), "its dimmer band a unit further");
-        assertEquals(OptionalInt.empty(), at(button, 8, 18), "the glow's corners left out");
+        assertEquals(OptionalInt.empty(), at(button, 30, 19), "no glow of its own, so none lies over a neighbor");
+        List<Fill> glow = Chrome.glow(10, 20, 40, 20);
+        assertEquals(OptionalInt.of(Chrome.POOL), at(glow, 30, 19), "the glow's pool a unit out");
+        assertEquals(OptionalInt.of(Chrome.POOL_DIM), at(glow, 30, 18), "its dimmer band a unit further");
+        assertEquals(OptionalInt.empty(), at(glow, 8, 18), "the glow's corners left out");
+        assertEquals(OptionalInt.empty(), at(glow, 30, 30), "nothing over the control");
         assertEquals(OptionalInt.of(Chrome.INK), at(button, 30, 20), "the ink kept");
         assertEquals(OptionalInt.of(Chrome.LIGHT), at(button, 30, 21), "the rim along the top");
         assertEquals(OptionalInt.of(Chrome.LIGHT), at(button, 11, 30), "and down the sides");
@@ -109,7 +112,7 @@ class ChromeTest {
         assertEquals(OptionalInt.of(Chrome.SPARK), at(Chrome.field(0, 0, 60, 16, true, false), 30, 0));
         List<Fill> lit = Chrome.field(0, 0, 60, 16, false, true);
         assertEquals(OptionalInt.of(Chrome.LIGHT), at(lit, 30, 13), "the foot's bar");
-        assertEquals(OptionalInt.of(Chrome.POOL), at(lit, 30, -1), "the glow");
+        assertEquals(OptionalInt.empty(), at(lit, 30, -1), "its glow drawn apart");
     }
 
     @Test

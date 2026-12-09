@@ -903,11 +903,14 @@ public final class DesignerScreen extends Screen {
         }
     }
 
-    // The panel over the world, the trays the controls stand in, and the stage, the canvas's bezel on it.
+    // The panel over the world, the trays the controls stand in, every control's glow under all the controls, and the
+    // stage, the canvas's bezel on it.
     private void drawChrome(GuiGraphics graphics, Grid grid) {
         graphics.fill(0, 0, width, height, Chrome.BACKDROP);
         layout.trays().forEach(tray -> Paint.fill(graphics, Chrome.tray(tray.x(), tray.y(), tray.right(),
             tray.bottom())));
+        children().stream().filter(Glowing.class::isInstance).map(Glowing.class::cast)
+            .forEach(glowing -> Paint.fill(graphics, glowing.glow()));
         int[] room = room();
         Paint.fill(graphics, Chrome.tray(room[0], room[1], room[2], room[3]));
         Paint.fill(graphics, Chrome.rings(grid.left() - 1, grid.top() - 1, grid.left() + grid.width() + 1,
