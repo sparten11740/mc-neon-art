@@ -22,7 +22,8 @@ import javax.annotation.Nullable;
  * part's, never wider. Each level's lights take their shares of the game light of the cells they cross afresh ({@link
  * StandInShares}), so a sign stands in for its own game light as one light of its level does at every detail; a level
  * whose lights leave a lit cell to the game light, as merged lights cutting across a board may, stands in for the
- * sign's every cell instead, its box, each light by length.
+ * sign's every cell instead, its box, each light by length. A level's lights each count as the lights they stand for
+ * ({@link #countsAs}), so fewer lights light as much as the finest.
  */
 public final class DetailLevels {
     // The cosine of the widest angle two lights may lie apart and still merge down their middle: 30 degrees.
@@ -83,6 +84,21 @@ public final class DetailLevels {
      */
     public boolean boxed(int stretches) {
         return boxed.get(Integer.numberOfTrailingZeros(SignDetail.MOST / stretches));
+    }
+
+    /**
+     * How many lights each light of so many stretches, 8, 4, 2 or 1, counts as: the finest lights' shares added up over
+     * the level's, at least one, the same for each, so a level of merged lights lights as much as the finest lights do
+     * (Luminel's countsAs), as stacking each so many times did in the copies check; one for a blank sign.
+     */
+    public float countsAs(int stretches) {
+        double here = shares(levels.get(Integer.numberOfTrailingZeros(SignDetail.MOST / stretches)));
+        return here <= 0 ? 1 : (float) Math.max(1, shares(levels.get(0)) / here);
+    }
+
+    // The shares of a level's lights added up.
+    private static double shares(List<Segment> level) {
+        return level.stream().filter(Objects::nonNull).mapToDouble(Segment::share).sum();
     }
 
     /**

@@ -436,14 +436,16 @@ public final class SignLights {
         return new Cast(fitting, anchor, facing, levels, List.copyOf(placed), List.copyOf(fitted), steady);
     }
 
-    // A level's lights placed stretch by stretch, none for an empty one, each fitted one added to those given.
+    // A level's lights placed stretch by stretch, none for an empty one, each counting as the lights it stands for,
+    // each fitted one added to those given.
     private static List<Placed> placedLevel(BlockPos anchor, Direction facing, @Nullable DetailLevels levels,
         int stretches, List<Segment> fitted) {
         List<Placed> placed = new ArrayList<>(stretches);
         BoundingBox box = levels != null && levels.boxed(stretches) ? cellsOf(anchor, facing, levels.design()) : null;
+        float counts = levels == null ? 1 : levels.countsAs(stretches);
         for (int stretch = 0; stretch < stretches; stretch++) {
             Segment segment = levels == null ? null : levels.fitted(stretches, stretch);
-            placed.add(segment == null ? null : placed(anchor, facing, segment).withBox(box));
+            placed.add(segment == null ? null : placed(anchor, facing, segment).withBox(box).withCountsAs(counts));
             if (segment != null) {
                 fitted.add(segment);
             }

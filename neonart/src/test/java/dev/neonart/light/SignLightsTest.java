@@ -106,7 +106,7 @@ class SignLightsTest {
 
     /**
      * A sign of five lights casts them at every detail in stretch order, its empty stretches left out, each paired by
-     * its place with the light it was fitted as, as its halos pair them.
+     * its place with the light it was fitted as, as its halos pair them, and counting as its level's lights do.
      */
     @Test
     void eachLightCastPairsWithItsFitByPlace() {
@@ -115,13 +115,14 @@ class SignLightsTest {
         for (int tube = 0; tube < colors.length; tube++) {
             tubes.add(Tube.open(colors[tube], List.of(Point.sharp(4 + 18 * tube, 8), Point.sharp(14 + 18 * tube, 8))));
         }
-        SignLights.Cast cast = SignLights.cast(null, ANCHOR, Direction.SOUTH, DetailLevels.of(Design.blank(6, 1)
-            .withTubes(tubes)));
+        DetailLevels levels = DetailLevels.of(Design.blank(6, 1).withTubes(tubes));
+        SignLights.Cast cast = SignLights.cast(null, ANCHOR, Direction.SOUTH, levels);
         assertEquals(5, cast(cast, SignDetail.MOST).size(), "three of eight stretches empty");
         for (int stretches = SignDetail.MOST; stretches >= 1; stretches /= 2) {
             List<Segment> fitted = cast.fittedAt(stretches);
-            List<Placed> placed = fitted.stream().map(light -> SignLights.placed(ANCHOR, Direction.SOUTH, light))
-                .toList();
+            float counts = levels.countsAs(stretches);
+            List<Placed> placed = fitted.stream().map(light -> SignLights.placed(ANCHOR, Direction.SOUTH, light)
+                .withCountsAs(counts)).toList();
             assertEquals(placed, cast(cast, stretches), stretches + " stretches");
         }
     }

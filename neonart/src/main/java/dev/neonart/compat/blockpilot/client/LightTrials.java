@@ -225,7 +225,8 @@ final class LightTrials implements SignLights.Renderer {
      * copies at one point as the finest level's shares add up to over its own level's, times the layout's part (all,
      * or half), rounded, at least one, the same for each; so, as a light lights by its share, the level's copies light
      * as much as the finest lights, each light its own part. Where the layout counts them instead, each lies once,
-     * counting as that many copies, unrounded. Each kept by its own key in turn.
+     * counting as that many copies, unrounded. Each light's own count let go first, so copies stack its plain light and
+     * the far layout is it alone. Each kept by its own key in turn.
      */
     private static List<Placed> ownLaidOut(SignBlockEntity sign, Layout layout) {
         List<Placed> level = SignLights.lightsAt(sign, layout.detail);
@@ -234,7 +235,7 @@ final class LightTrials implements SignLights.Renderer {
         List<Placed> laid = new ArrayList<>();
         for (Placed light : level) {
             double times = layout.stacked == 0 ? 1 : layout.stacked * finest / here;
-            Placed lit = light.withIntensity(light.intensity() * layout.intensity);
+            Placed lit = light.withIntensity(light.intensity() * layout.intensity).withCountsAs(1);
             if (layout.counted) {
                 laid.add(lit.withKey(laid.size()).withCountsAs((float) Math.max(1, times)));
                 continue;

@@ -86,11 +86,7 @@ class DetailLevelsTest {
      */
     @Test
     void aLevelLeavingALitCellUncoveredStandsInForTheSignsBox() {
-        List<Tube> rows = new ArrayList<>();
-        for (int row = 0; row < 8; row++) {
-            rows.add(Tube.open(PINK, List.of(Point.sharp(4, 4 + 8 * row), Point.sharp(92, 4 + 8 * row))));
-        }
-        DetailLevels levels = DetailLevels.of(Design.blank(6, 4).withTubes(rows));
+        DetailLevels levels = DetailLevels.of(rows());
         assertFalse(levels.boxed(8), "every tube's own light");
         assertFalse(levels.boxed(4), "one light through each block row");
         assertFalse(levels.boxed(2), "two lights along the edges between block rows, each standing in for both");
@@ -98,6 +94,20 @@ class DetailLevelsTest {
         assertEquals(1, lights(levels, 1).stream().mapToDouble(Segment::share).sum(), 1e-4, "sharing the box's light");
         assertEquals(2, lights(levels, 2).stream().mapToDouble(Segment::share).sum(), 1e-4, "each two rows' light");
         assertEquals(4, lights(levels, 4).stream().mapToDouble(Segment::share).sum(), 1e-4, "each its row's light");
+    }
+
+    /**
+     * Each light of a level counts as the lights it stands for, the finest lights' shares over the level's: on the
+     * board of eight rows, two a block row, one each at 4, two at 2 and four at 1; a blank sign's one.
+     */
+    @Test
+    void eachLightOfALevelCountsAsTheFinestLightsItStandsFor() {
+        DetailLevels levels = DetailLevels.of(rows());
+        assertEquals(1, levels.countsAs(8), 1e-4, "the finest lights themselves");
+        assertEquals(1, levels.countsAs(4), 1e-4, "one a row, its row's light, as the two there were");
+        assertEquals(2, levels.countsAs(2), 1e-4, "each along an edge, for two rows");
+        assertEquals(4, levels.countsAs(1), 1e-4, "one for the whole board");
+        assertEquals(1, DetailLevels.of(Design.blank(1, 1)).countsAs(1), 1e-4, "a blank sign's none");
     }
 
     /**
@@ -191,6 +201,15 @@ class DetailLevelsTest {
                 assertNull(levels.fitted(stretches, stretch));
             }
         }
+    }
+
+    // Eight rows of tubes across a 6 x 4 sign, two a block row.
+    private static Design rows() {
+        List<Tube> rows = new ArrayList<>();
+        for (int row = 0; row < 8; row++) {
+            rows.add(Tube.open(PINK, List.of(Point.sharp(4, 4 + 8 * row), Point.sharp(92, 4 + 8 * row))));
+        }
+        return Design.blank(6, 4).withTubes(rows);
     }
 
     // So many parallel tubes of alternating colors across a 6 x 4 sign, more than it keeps lights for.
