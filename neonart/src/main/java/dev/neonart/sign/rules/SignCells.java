@@ -4,7 +4,6 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
-import dev.neonart.tube.rules.TubeMesh;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -16,11 +15,8 @@ import java.util.Set;
  * neighbors are in the sign. The world's directions are the caller's: across is to the viewer's right, up is up.
  */
 public final class SignCells {
-    /**
-     * How deep a cell's shape is, in pixels: out from its wall, or each side of a free sign's blocks' middle; as deep
-     * as its tubes may stand ({@link TubeMesh#DEPTH}).
-     */
-    public static final double DEPTH = TubeMesh.DEPTH;
+    /** How deep a cell's shape is, in pixels: out from its wall, or each side of a free sign's blocks' middle. */
+    public static final double DEPTH = 3;
     /** How far either side of a tube's middle it lights a cell, in pixels: a little more than the boldest tube. */
     private static final double REACH = 1.0;
 

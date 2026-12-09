@@ -12,6 +12,7 @@ import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.examples.rules.ExampleDesigns;
+import dev.neonart.sign.rules.SignCells;
 import dev.neonart.tube.rules.TubeMesh.Layer;
 import dev.neonart.tube.rules.TubeMesh.Quads;
 import java.util.ArrayList;
@@ -89,15 +90,26 @@ class TubeMeshTest {
         Tube across = Tube.open(PINK, List.of(Point.sharp(2, 8), Point.sharp(30, 8)));
         Tube up = Tube.open(PINK, List.of(Point.sharp(16, 1), Point.sharp(16, 15)));
         Tube slant = Tube.open(PINK, List.of(Point.sharp(9, 1), Point.sharp(23, 15)));
-        Quads glass = TubeMesh.of(Design.blank(2, 1).withTubes(List.of(across, up, slant))).layer(Layer.GLASS);
+        assertStacked(Design.blank(2, 1).withTubes(List.of(across, up, slant)), "on the wall");
+        assertStacked(Design.blank(2, 1).withBacking(Backing.BOARD).withTubes(List.of(
+            across.withThickness(Thickness.BOLD), up.withThickness(Thickness.BOLD), slant)), "bold on a board");
+    }
+
+    /**
+     * A stack of a design's three tubes crossing at the middle of a 2×1 grid, as above, standing each behind the next,
+     * past the sign's depth where it must but within the most a stack may stand out.
+     */
+    private static void assertStacked(Design design, String what) {
+        Quads glass = TubeMesh.of(design).layer(Layer.GLASS);
         float[] onAcross = {15.9F, 16.1F, 0, 16};
         float[] onUp = {0, 32, 7.9F, 8.1F};
         float[] onSlant = {15.9F, 16.1F, 7.9F, 8.1F};
-        assertTrue(highest(glass, 0, onAcross) <= lowest(glass, 1, onUp) + 1e-4,
-            "the first's glass behind the second's: " + highest(glass, 0, onAcross) + ", " + lowest(glass, 1, onUp));
-        assertTrue(highest(glass, 1, onUp) <= lowest(glass, 2, onSlant) + 1e-4,
-            "the second's behind the third's: " + highest(glass, 1, onUp) + ", " + lowest(glass, 2, onSlant));
-        assertTrue(lowest(glass, 0, onAcross) < lowest(glass, 1, onUp) - 1e-4, "the first deepest");
+        assertTrue(highest(glass, 0, onAcross) <= lowest(glass, 1, onUp) + 1e-4, what + ": the first's glass behind "
+            + "the second's: " + highest(glass, 0, onAcross) + ", " + lowest(glass, 1, onUp));
+        assertTrue(highest(glass, 1, onUp) <= lowest(glass, 2, onSlant) + 1e-4, what + ": the second's behind the "
+            + "third's: " + highest(glass, 1, onUp) + ", " + lowest(glass, 2, onSlant));
+        assertTrue(lowest(glass, 0, onAcross) < lowest(glass, 1, onUp) - 1e-4, what + ": the first deepest");
+        assertTrue(highest(glass, 2, onSlant) <= Crossovers.MOST_OUT * PX + 1e-4, what + ": within the most out");
     }
 
     // The lowest a tube's corners within a box stand off the wall, the box from x to x and y to y in pixels; in blocks.
@@ -387,7 +399,7 @@ class TubeMeshTest {
         TubeMesh mesh = TubeMesh.of(zigzags);
         assertTrue(mesh.quads() <= TubeMesh.MOST_QUADS, mesh.quads() + " quads");
         assertTrue(mesh.quads() > 7 * (Limits.MAX_POINTS - Limits.MAX_TUBES), mesh.quads() + " quads, too few");
-        assertWithinSign(zigzags, mesh);
+        assertWithinSign(zigzags, mesh, Crossovers.MOST_OUT);
     }
 
     /** Every glow quad faces off the wall, by both its triangles; one held to no width is left out. */
@@ -410,6 +422,11 @@ class TubeMeshTest {
 
     /** Every corner within the grid grown by a tube's glow and radius, and no deeper off the wall than its blocks. */
     private static void assertWithinSign(Design design, TubeMesh mesh) {
+        assertWithinSign(design, mesh, (float) SignCells.DEPTH);
+    }
+
+    // As above, no farther off the wall than so many pixels.
+    private static void assertWithinSign(Design design, TubeMesh mesh, float most) {
         float margin = (TubeLook.GLOW + Thickness.BOLD.pixels() / 2) * PX + 1e-4F;
         for (Layer layer : Layer.values()) {
             float[] corners = mesh.layer(layer).corners();
@@ -417,7 +434,7 @@ class TubeMeshTest {
                 String at = layer + " corner " + corners[i] + ", " + corners[i + 1] + ", " + corners[i + 2];
                 assertTrue(corners[i] >= -margin && corners[i] <= design.width() + margin, at);
                 assertTrue(corners[i + 1] >= -margin && corners[i + 1] <= design.height() + margin, at);
-                assertTrue(corners[i + 2] >= 0 && corners[i + 2] <= 3 * PX, at);
+                assertTrue(corners[i + 2] >= 0 && corners[i + 2] <= most * PX + 1e-4F, at);
             }
         }
     }

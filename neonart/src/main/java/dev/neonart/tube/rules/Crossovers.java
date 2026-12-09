@@ -17,6 +17,13 @@ import java.util.List;
 final class Crossovers {
     /** How far a bend eases in and out each side of its flat stretch, along its tube, in pixels. */
     static final float RAMP = 2.5F;
+    /**
+     * The farthest off the wall the front of a stack of tubes crossing at one place may stand, in pixels: short of a
+     * free sign's block face, from the middle of its blocks. A stack stands as far out as keeps each tube's glass clear
+     * of the next one's, past the sign's own depth where it must, as a bender's would; only one deeper still, as an
+     * old design's tube passing one place again and again, is squeezed to fit.
+     */
+    static final float MOST_OUT = 7F;
     // How far a tube's glass clears the other's beyond touching, in pixels.
     private static final float CLEAR = 0.05F;
     // How near the wall or board's glow a tube's axis may come, in pixels, so its rims never sink into it.
@@ -82,9 +89,8 @@ final class Crossovers {
     // The tubes passing through one place where tubes cross, stacked: in the design's order, a tube crossing itself
     // its earlier pass first, the first deepest, each back from the next by its own radius and a little, so its glass
     // clears that one's, and the last where it was; where the wall or board leaves too little room behind the first,
-    // the whole stack rises by the rest. A stack deeper than the room behind and in front of the last together, as of
-    // three bold tubes on a board, is squeezed evenly to fit, its glass pressing a little rather than standing out of
-    // the sign. Each tube moved gets a bend there, flat as far as the widest crossing needs.
+    // the whole stack rises by the rest, out to MOST_OUT, and is squeezed evenly to fit only past that. Each tube moved
+    // gets a bend there, flat as far as the widest crossing needs.
     private static void stacked(Design design, List<Crossing> here, float room, List<List<Bend>> bends) {
         List<Pass> passes = new ArrayList<>();
         float half = 0;
@@ -100,7 +106,7 @@ final class Crossovers {
             levels[k] = levels[k + 1] - radius(design, passes.get(k).tube()) - CLEAR;
         }
         float span = -levels[0];
-        float front = TubeMesh.DEPTH - TubeMesh.AXIS - radius(design, passes.get(passes.size() - 1).tube());
+        float front = MOST_OUT - TubeMesh.AXIS - radius(design, passes.get(passes.size() - 1).tube());
         float squeeze = span > room + front ? (room + front) / span : 1;
         float rise = Math.max(0, span * squeeze - room);
         Crossing at = here.get(0);

@@ -31,8 +31,6 @@ public final class TubeMesh {
     public static final float BOARD = 0.5F;
     /** How far a tube's axis stands off the wall, in pixels: a bold tube's back at the board's face. */
     public static final float AXIS = 1.5F;
-    /** How far off the wall a sign's tubes may stand at most, in pixels: as deep as its cells' shape. */
-    public static final float DEPTH = 3F;
     /**
      * The most crossings a design's tubes bend at, the first found; past them, or past its budget, the rest are drawn
      * through each other, flat.
