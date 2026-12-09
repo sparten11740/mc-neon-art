@@ -1248,6 +1248,7 @@ function checkShapes(node) {
   clickPixels(node, [[0, 42]]);
   clickSwatch(node, sized, 10);
   // The heart's tip, the bottom middle of the third box of the second row; the heart the twelfth tube.
+  const hovering = hoverPixel(node, sized, [38, 20]);
   clickPixels(node, [[38, 20]]);
   const heart = designer(node);
   clickSwatch(node, sized, 10);
@@ -1256,6 +1257,9 @@ function checkShapes(node) {
   must(node, "wait 10t");
   const saved = held(node);
   const colors = (saved.colors ?? "").split(",");
+  expect(hovering.hoveredTube === 11 && hovering.selected === 0,
+    "in Edit the tube a click would select is marked under the mouse before the click",
+    `the heart's tip under the mouse marks tube ${hovering.hoveredTube}, tube ${hovering.selected} still selected`);
   expect(saved.tubes === tubes + 1 && heart.selected === 11 && colors[0] === "#2D6BFF" && colors[11] === "#2D6BFF"
     && new Set(colors).size >= 12,
   "in Edit the rectangle and the heart are selected and recolored blue, and Done saves every shape into the sign",

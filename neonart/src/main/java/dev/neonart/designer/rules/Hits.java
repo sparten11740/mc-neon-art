@@ -39,6 +39,14 @@ public final class Hits {
         return Optional.ofNullable(nearest);
     }
 
+    /**
+     * The tube a click at a place selects, as Edit has it: the tube of the point nearest it within a reach, or else the
+     * one whose curve passes nearest; -1 where none does.
+     */
+    public static int selected(Design design, double x, double y, double reach) {
+        return point(design, x, y, reach).map(PointHit::tube).orElseGet(() -> tube(design, x, y, reach));
+    }
+
     /** The tube whose curve passes nearest a place, within a reach; -1 where none does. */
     public static int tube(Design design, double x, double y, double reach) {
         int nearest = -1;

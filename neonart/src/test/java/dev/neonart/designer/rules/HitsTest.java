@@ -33,6 +33,15 @@ class HitsTest {
         assertEquals(-1, Hits.tube(design, 16, 14, 2), "inside the ring, near neither");
     }
 
+    @Test
+    void aClickSelectsTheTubeOfAPointNearItOrElseTheNearestCurve() {
+        Tube crossing = Tube.open(0x2D6BFF, List.of(Point.sharp(16, 4), Point.sharp(16, 20)));
+        Design design = Design.blank(2, 2).withTubes(List.of(BAR, crossing));
+        assertEquals(0, Hits.selected(design, 5, 8.5, 2), "the bar's end point");
+        assertEquals(1, Hits.selected(design, 16, 8.5, 2), "no point near: the nearest curve, the crossing tube's");
+        assertEquals(-1, Hits.selected(design, 28, 28, 2), "near neither");
+    }
+
     /** A closed tube is hit along its last piece too, from its last point back to its first. */
     @Test
     void aLoopIsHitAlongItsClosingPiece() {

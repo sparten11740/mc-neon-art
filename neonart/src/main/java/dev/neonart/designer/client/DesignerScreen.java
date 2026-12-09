@@ -22,6 +22,7 @@ import dev.neonart.designer.rules.Editor.Tool;
 import dev.neonart.designer.rules.Gestures;
 import dev.neonart.designer.rules.Gestures.Key;
 import dev.neonart.designer.rules.Grid;
+import dev.neonart.designer.rules.Hits;
 import dev.neonart.designer.rules.LibraryPicker;
 import dev.neonart.designer.rules.Menu;
 import dev.neonart.designer.rules.Palette;
@@ -192,6 +193,8 @@ public final class DesignerScreen extends Screen {
     private Button larger;
     // Where a click would set the line in hand and whether it fits there (x,y,fit), as last drawn, for the play tests.
     private String letteringSaid = "";
+    // The tube a click would select with Edit in hand, under the mouse as last drawn; none else.
+    private int hoveredTube = Editor.NONE;
 
     /**
      * The designer on a sign's design, or a blank one (a new design of two blocks across), its size fixed or not,
@@ -245,7 +248,8 @@ public final class DesignerScreen extends Screen {
      * top left, a card's width, rows scrolled and shown, cards to a row and the steps from card to card across and
      * down (x,y,card,scroll,rows,across,stepX,stepY) while it is open, the bill in survival
      * ({@link BillRow#report}) and where its icons lie, the tick of the game's clock the picture was painted at, and
-     * how many points the picture shows, the tube being drawn reaching where a click would lay its next.
+     * how many points the picture shows, the tube being drawn reaching where a click would lay its next, and the tube
+     * a click would select with Edit in hand under the mouse, -1 for none.
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
@@ -254,7 +258,7 @@ public final class DesignerScreen extends Screen {
         String shapes, String said, String hidden, String crowded, String menu, String line, int letters,
         String lettering,
         String effect, String effects, String library, String libraryPanel, String bill, String billAt,
-        long painted, int shownPoints) {
+        long painted, int shownPoints, int hoveredTube) {
     }
 
     /** The player's library of saved designs, which the designer saves into and opens from, as the client starts. */
@@ -302,7 +306,8 @@ public final class DesignerScreen extends Screen {
                 + LibraryPicker.GAP) + "," + (panel.cardHeight() + LibraryPicker.GAP)).orElse(""),
             BillRow.report(showing.billed()),
             BillRow.at(showing.billed(), showing.billSpan()[0], showing.billSpan()[1], BILL_TOP),
-            (long) showing.raster.moment(), showing.shown == null ? 0 : showing.shown.pointCount()));
+            (long) showing.raster.moment(), showing.shown == null ? 0 : showing.shown.pointCount(),
+            showing.hoveredTube));
     }
 
     /** The shapes panel of the designer open now, for a play test to find a shape's cell; none while it is shut. */
@@ -1246,8 +1251,13 @@ public final class DesignerScreen extends Screen {
         return pixel % Limits.PIXELS == 0 ? Chrome.BLOCK_LINE : Chrome.SNAP_LINE;
     }
 
-    // The selected tube's points while editing, the drawn tube's while drawing and, there, where a click would lay one.
+    // The selected tube's points while editing, and muted, the tube's a click would select under the mouse; the drawn
+    // tube's while drawing and, there, where a click would lay one.
     private void drawPoints(GuiGraphics graphics, Grid grid, Editor editor, double mouseX, double mouseY) {
+        hoveredTube = editTubeAt(grid, editor, mouseX, mouseY);
+        if (hoveredTube != Editor.NONE && hoveredTube != editor.selected()) {
+            drawPoints(graphics, grid, editor.design().tubes().get(hoveredTube).points(), Chrome.MUTED);
+        }
         if (editor.tool() == Tool.EDIT && editor.selected() != Editor.NONE) {
             drawPoints(graphics, grid, editor.design().tubes().get(editor.selected()).points(), Chrome.SPARK);
         }
@@ -1259,6 +1269,14 @@ public final class DesignerScreen extends Screen {
             Point next = Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), hasShift());
             marker(graphics, grid.screenX(next.x()), grid.screenY(next.y()), true);
         }
+    }
+
+    // The tube a click would select with Edit in hand, under the mouse while nothing lies over the grid; none else.
+    private int editTubeAt(Grid grid, Editor editor, double mouseX, double mouseY) {
+        boolean over = editor.tool() == Tool.EDIT && picker == null && menu == null && !shapesOpen
+            && !library.isOpen() && grid.contains(mouseX, mouseY, REACH);
+        return over ? Hits.selected(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), REACH / grid.scale())
+            : Editor.NONE;
     }
 
     // Points as small squares of a color in ink, a smooth one with an ink heart.
