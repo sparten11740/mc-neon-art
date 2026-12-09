@@ -10,6 +10,7 @@ import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.lettering.rules.Lettering.Bounds;
 import dev.neonart.lettering.rules.Lettering.Fit;
+import dev.neonart.tube.rules.Crossings;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -120,5 +121,31 @@ class LetteringTest {
         Design full = WIDE.withTubes(tubes);
         assertEquals(Fit.SET, Lettering.fit(full, "I", 12, 0, 12), "one tube more, the last there is room for");
         assertEquals(Fit.PAST_LIMITS, Lettering.fit(full, "II", 12, 0, 12));
+    }
+
+    /**
+     * Every glyph is bent as glass can be: from 12 pixels high up, in each thickness, none of its tubes presses into
+     * another, or into itself, further than a crossing would; the 8 one tube crossing itself, the @'s bowl clear of
+     * its stem. Smaller, a pixel of the grid is narrower than the glass and the strokes crowd each other.
+     */
+    @Test
+    void everyGlyphFromTwelvePixelsUpIsBentWithoutItsGlassClashing() {
+        List<String> clashing = new ArrayList<>();
+        for (Thickness thickness : Thickness.values()) {
+            for (int height : List.of(12, 16, 20, 24, 32, 40, 48)) {
+                clashing.addAll(clashingAt(height, thickness));
+            }
+        }
+        assertEquals(List.of(), clashing);
+    }
+
+    // The glyphs whose tubes clash, set so high in a thickness, each named with the height and thickness.
+    private static List<String> clashingAt(int height, Thickness thickness) {
+        Design room = Design.blank(6, 4);
+        return "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789&!?.,'\"-+#@$%:/()*\u2665".codePoints()
+            .mapToObj(Character::toString)
+            .filter(glyph -> !Crossings.of(room.withTubes(Lettering.set(room, glyph, height, 2, 62, PINK, thickness)))
+                .clashes().isEmpty())
+            .map(glyph -> glyph + " " + height + " " + thickness).toList();
     }
 }
