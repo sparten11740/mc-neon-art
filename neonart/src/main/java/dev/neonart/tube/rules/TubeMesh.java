@@ -263,7 +263,8 @@ public final class TubeMesh {
         float coreRadius = glassRadius * TubeLook.CORE;
         int color = tube.color() & 0xFFFFFF;
         int core = 0xFF000000 | TubeLook.core(color);
-        int glassColor = TubeLook.GLASS_ALPHA << 24 | color;
+        Shade glassShade = (x, y, z) -> TubeLook.glass(color, x, y, z);
+        Shade coreShade = (x, y, z) -> core;
         int glowInner = TubeLook.GLOW_ALPHA << 24 | color;
         int glowOuter = color;
         float[][] joins = new float[samples][];
@@ -276,20 +277,20 @@ public final class TubeMesh {
         for (int i = 0; i < lines; i++) {
             int j = (i + 1) % samples;
             float[] span = {along[i], along[i + 1]};
-            ring(glass, path, i, j, joins, glassRadius, GLASS_FACES, glassColor, span);
-            ring(solid, corePath, i, j, joins, coreRadius, CORE_FACES, core, span);
+            ring(glass, path, i, j, joins, glassRadius, GLASS_FACES, glassShade, span);
+            ring(solid, corePath, i, j, joins, coreRadius, CORE_FACES, coreShade, span);
             band(glow, path, i, j, joins, glassRadius, glowAt, glowInner, glowOuter, span);
         }
         if (!closed) {
             for (Builder layer : List.of(solid, glass, glow)) {
                 layer.at(0);
             }
-            end(path, corePath, 0, joins[0], -1, glassRadius, coreRadius, glowAt, glassColor, core, glowInner,
+            end(path, corePath, 0, joins[0], -1, glassRadius, coreRadius, glowAt, glassShade, core, glowInner,
                 glowOuter, solid, glass, glow);
             for (Builder layer : List.of(solid, glass, glow)) {
                 layer.at(1);
             }
-            end(path, corePath, samples - 1, joins[samples - 1], 1, glassRadius, coreRadius, glowAt, glassColor, core,
+            end(path, corePath, samples - 1, joins[samples - 1], 1, glassRadius, coreRadius, glowAt, glassShade, core,
                 glowInner, glowOuter, solid, glass, glow);
         }
     }
@@ -380,11 +381,11 @@ public final class TubeMesh {
 
     /**
      * The faces round the front half of a tube between two samples, from its left side over its front to its right,
-     * at a radius, each a quad from one sample's cross section to the next's, each sample as far along the tube as its
-     * span has it.
+     * at a radius, each a quad from one sample's cross section to the next's, each corner shaded as the way it faces
+     * has it, each sample as far along the tube as its span has it.
      */
     private static void ring(Builder to, float[] path, int i, int j, float[][] joins, float radius, int faces,
-        int argb, float[] span) {
+        Shade shade, float[] span) {
         for (int face = 0; face < faces; face++) {
             double from = Math.PI * face / faces;
             double next = Math.PI * (face + 1) / faces;
@@ -392,9 +393,16 @@ public final class TubeMesh {
             float[] b = around(path, i, joins[i], radius, next);
             float[] c = around(path, j, joins[j], radius, next);
             float[] d = around(path, j, joins[j], radius, from);
-            to.quad(corners(a, b, c, d), new int[] {argb, argb, argb, argb},
-                new float[] {span[0], span[0], span[1], span[1]});
+            int[] colors = {shaded(shade, joins[i], from), shaded(shade, joins[i], next), shaded(shade, joins[j], next),
+                shaded(shade, joins[j], from)};
+            to.quad(corners(a, b, c, d), colors, new float[] {span[0], span[0], span[1], span[1]});
         }
+    }
+
+    // A layer's color on a tube's cross section at a join, at an angle round its axis, as the way it faces has it.
+    private static int shaded(Shade shade, float[] join, double angle) {
+        float across = (float) Math.cos(angle);
+        return shade.at(join[0] * across, join[1] * across, (float) Math.sin(angle));
     }
 
     /**
@@ -477,7 +485,7 @@ public final class TubeMesh {
      * glass and its core closed off flat, and its glow carried round the end.
      */
     private static void end(float[] path, float[] corePath, int i, float[] join, int facing, float glassRadius,
-        float coreRadius, float glowAt, int glassColor, int core, int glowInner, int glowOuter, Builder solid,
+        float coreRadius, float glowAt, Shade glassShade, int core, int glowInner, int glowOuter, Builder solid,
         Builder glass, Builder glow) {
         float[] flatJoin = {join[0], join[1], 1, join[3], join[4]};
         float[] middle = block(path[2 * i], path[2 * i + 1], AXIS);
@@ -489,13 +497,18 @@ public final class TubeMesh {
         float[] c0 = around(corePath, i, flatJoin, coreRadius, 0);
         float[] c1 = around(corePath, i, flatJoin, coreRadius, Math.PI / 2);
         float[] c2 = around(corePath, i, flatJoin, coreRadius, Math.PI);
+        int front = glassShade.at(0, 0, 1);
+        int s0 = shaded(glassShade, flatJoin, 0);
+        int s1 = shaded(glassShade, flatJoin, Math.PI / 3);
+        int s2 = shaded(glassShade, flatJoin, 2 * Math.PI / 3);
+        int s3 = shaded(glassShade, flatJoin, Math.PI);
         if (facing > 0) {
-            glass.quad(corners(middle, g0, g1, g2), glassColor);
-            glass.quad(corners(middle, g2, g3, g3), glassColor);
+            glass.quad(corners(middle, g0, g1, g2), new int[] {front, s0, s1, s2});
+            glass.quad(corners(middle, g2, g3, g3), new int[] {front, s2, s3, s3});
             solid.quad(corners(coreMiddle, c0, c1, c2), core);
         } else {
-            glass.quad(corners(middle, g2, g1, g0), glassColor);
-            glass.quad(corners(middle, g3, g3, g2), glassColor);
+            glass.quad(corners(middle, g2, g1, g0), new int[] {front, s2, s1, s0});
+            glass.quad(corners(middle, g3, g3, g2), new int[] {front, s3, s3, s2});
             solid.quad(corners(coreMiddle, c2, c1, c0), core);
         }
         float x = path[2 * i];
@@ -525,6 +538,12 @@ public final class TubeMesh {
             glow.quad(corners(innerLeft, outerLeft, cornerLeft, beyondLeft), corner);
             glow.quad(corners(innerRight, beyondRight, cornerRight, outerRight), corner);
         }
+    }
+
+    /** A layer's color where its surface faces a way: x right, y up and z out of the sign, as a unit. */
+    @FunctionalInterface
+    private interface Shade {
+        int at(float x, float y, float z);
     }
 
     // A point in pixels as the sign's space has it, in blocks.

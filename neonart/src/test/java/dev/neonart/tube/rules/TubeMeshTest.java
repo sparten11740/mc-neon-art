@@ -34,6 +34,17 @@ class TubeMeshTest {
         assertEquals(21, mesh.quads());
     }
 
+    /** A tube's glass is shaded round: its corners at the rims denser than those over its front. */
+    @Test
+    void aTubesGlassIsDenserAtItsRimsThanOverItsFront() {
+        TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),
+            Point.sharp(28, 8)))));
+        // The glass's first face runs from the tube's left rim, its first corner, a third of the way round its front.
+        int[] colors = mesh.layer(Layer.GLASS).colors();
+        assertTrue(colors[0] >>> 24 > colors[1] >>> 24,
+            "the rim denser: " + (colors[0] >>> 24) + ", " + (colors[1] >>> 24));
+    }
+
     /**
      * Each quad knows its tube, the board's none, and each corner how far along it it lies: along a straight tube, as
      * far as across it; round a loop, from its start back to it, the length all the way round.

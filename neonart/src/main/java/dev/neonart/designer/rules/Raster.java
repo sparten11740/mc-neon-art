@@ -256,13 +256,14 @@ public final class Raster implements Picture {
         float[] along = TubePath.along(path, tube.closed());
         float length = along[along.length - 1];
         float[] shares = Effects.alongTube(tube.effect()) ? new float[distance.length] : null;
+        float[] offsets = new float[2 * distance.length];
         int samples = path.length / 2;
         int pieces = tube.closed() ? samples : samples - 1;
         double reach = reach(tube);
         for (int i = 0; i < pieces; i++) {
             int j = (i + 1) % samples;
             nearer(new Piece(path[2 * i], path[2 * i + 1], path[2 * j], path[2 * j + 1], along[i] / length,
-                along[i + 1] / length), reach, box, distance, shares);
+                along[i + 1] / length), reach, box, new Nearest(distance, offsets, shares));
         }
         int rgb = tube.color() & 0xFFFFFF;
         int core = TubeLook.core(rgb);
@@ -273,24 +274,30 @@ public final class Raster implements Picture {
             int at = (box[1] + i / across) * width + box[0] + i % across;
             float brightness = shares == null ? whole : Effects.at(tube.effect(), ticks, seed, shares[i], length);
             pixels[at] = dirty[at] && distance[i] < reach * reach
-                ? lit(pixels[at], rgb, core, glass, Math.sqrt(distance[i]), brightness) : pixels[at];
+                ? lit(pixels[at], rgb, core, glass, offsets[2 * i], offsets[2 * i + 1], brightness) : pixels[at];
         }
     }
 
     /**
-     * A texel's color with a tube painted over it, at a distance from the tube's curve, as bright as its effect has it
-     * there, in the order the world draws it: its glow over what is behind, whole under the glass and fading out to its
-     * reach, faded by the brightness; its core and its glass over it, dulled by it ({@link TubeLook#dimmed}). Each edge
-     * is softened across a texel.
+     * A texel's color with a tube painted over it, so far right and up of the nearest place on the tube's curve, in
+     * pixels, as bright as its effect has it there, in the order the world draws it: its glow over what is behind,
+     * whole under the glass and fading out to its reach, faded by the brightness; its core, and its glass over it,
+     * round as {@link TubeLook#glass} shades it where it faces there, both dulled by it ({@link TubeLook#dimmed}). Each
+     * edge is softened across a texel.
      */
-    static int lit(int behind, int rgb, int core, float glass, double distance, float brightness) {
+    static int lit(int behind, int rgb, int core, float glass, double right, double up, float brightness) {
+        double distance = Math.hypot(right, up);
         double glowing = distance <= glass ? 1 : Math.max(0, 1 - (distance - glass) / TubeLook.GLOW);
         int out = over(behind, rgb, TubeLook.GLOW_ALPHA / 255.0 * glowing * brightness);
         if (distance >= glass + 0.5 / SCALE) {
             return out;
         }
         out = over(out, TubeLook.dimmed(core, brightness), covered(glass * TubeLook.CORE, distance));
-        return over(out, TubeLook.dimmed(rgb, brightness), TubeLook.GLASS_ALPHA / 255.0 * covered(glass, distance));
+        double across = Math.min(1, distance / glass);
+        double sideways = distance == 0 ? 0 : across / distance;
+        int shaded = TubeLook.glass(rgb, (float) (right * sideways), (float) (up * sideways),
+            (float) Math.sqrt(1 - across * across));
+        return over(out, TubeLook.dimmed(shaded, brightness), (shaded >>> 24) / 255.0 * covered(glass, distance));
     }
 
     // How much of a texel a disc's edge covers, at a distance from its middle, softened across a texel.
@@ -327,10 +334,18 @@ public final class Raster implements Picture {
         }
     }
 
+    /**
+     * What is kept of each texel within a box as a tube's curve is gone over: its squared distance to the nearest place
+     * on the curve so far, how far right and up of that place it lies, and, where kept, how far along the tube the
+     * place lies, as a share of its length.
+     */
+    private record Nearest(float[] distance, float[] offsets, float[] shares) {
+    }
+
     // Lowers each texel's squared distance within a box to that to a piece of the curve, row by row, only across the
-    // texels of each row within reach of the piece: those beside the part of it within reach of the row; and where
-    // shares are kept, how far along the tube the place nearest it lies.
-    private void nearer(Piece piece, double reach, int[] box, float[] distance, float[] shares) {
+    // texels of each row within reach of the piece: those beside the part of it within reach of the row; and keeps
+    // where the place nearest it lies.
+    private void nearer(Piece piece, double reach, int[] box, Nearest nearest) {
         double ax = piece.ax();
         double ay = piece.ay();
         double bx = piece.bx();
@@ -350,7 +365,7 @@ public final class Raster implements Picture {
             int x1 = Math.min(box[2], (int) Math.ceil((Math.max(from, to) + reach) * SCALE));
             int row = (y - box[1]) * (box[2] - box[0]) - box[0];
             for (int x = x0; x < x1; x++) {
-                closer(piece, (x + 0.5) / SCALE, gy, row + x, distance, shares);
+                closer(piece, (x + 0.5) / SCALE, gy, row + x, nearest);
             }
         }
     }
@@ -369,17 +384,20 @@ public final class Raster implements Picture {
         return from <= to ? new double[] {from, to} : null;
     }
 
-    // Lowers a texel's squared distance to how far a place lies from a piece, squared, where it lies nearer; and where
-    // shares are kept, keeps how far along the tube the place on the piece nearest it lies.
-    private static void closer(Piece piece, double x, double y, int at, float[] distance, float[] shares) {
+    // Lowers a texel's squared distance to how far a place lies from a piece, squared, where it lies nearer, keeping
+    // how far right and up of the place on the piece nearest it the texel lies and, where shares are kept, how far
+    // along the tube that place lies.
+    private static void closer(Piece piece, double x, double y, int at, Nearest nearest) {
         double t = piece.nearest(x, y);
         double ox = x - piece.ax() - t * (piece.bx() - piece.ax());
         double oy = y - piece.ay() - t * (piece.by() - piece.ay());
         float squared = (float) (ox * ox + oy * oy);
-        if (squared < distance[at]) {
-            distance[at] = squared;
-            if (shares != null) {
-                shares[at] = (float) (piece.from() + (piece.to() - piece.from()) * t);
+        if (squared < nearest.distance()[at]) {
+            nearest.distance()[at] = squared;
+            nearest.offsets()[2 * at] = (float) ox;
+            nearest.offsets()[2 * at + 1] = (float) oy;
+            if (nearest.shares() != null) {
+                nearest.shares()[at] = (float) (piece.from() + (piece.to() - piece.from()) * t);
             }
         }
     }
