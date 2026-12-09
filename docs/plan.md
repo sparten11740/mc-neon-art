@@ -29,6 +29,9 @@ Rules the code keeps. The work is in the backlog. A change's commit body says wh
   - Where `LuminelApi.drawing()` is false, the signs keep their own glow.
 - Design limits only ever loosen: both codecs refuse a design past them, so a tighter limit would lose saved signs.
   The largest design takes at most 12 KiB, and a chunk holds at most 256 KiB of designs.
+- Tubes may cross, as a bender's do: the earlier tube bends back under the later, and in the designer it breaks
+  beside it. Glass pressing into glass (tubes running along each other, crossing under 30°, a tube folded back) is
+  refused by the editor alone, for new edits. The codecs and the server don't refuse it, so saved signs keep loading.
 - Light budget: 256 lights a frame for everything, block and entity lights included. Far signs drop to 1 or 2 lights,
   with hysteresis so their keys don't churn.
 - No area lights for v1. The case for them would be a billboard play test that shows stripes, or a dense street that
