@@ -58,7 +58,12 @@ the player walks.
     alike), and under the cap a boxed sign settles at fewer lights. A boxed light at 0.5 is worth half a slot.
   - A merged light gives at most one light's worth of direct light, against the several of the sign's own, so the
     awning stays dim however it lies: boxv, one light upright through the middle, reads 35% as box1 does.
-  - Luminel is putting a light that stands for several (intensity above 1) to Jan.
+  - A light standing for several comes as `countsAs` in Luminel 1.0.0-alpha.5, decided on the copies check's numbers
+    (copies of a merged light stacked at its point).
+  - Two near parallel lights merge down their middle, held inside the sign, or between their farthest ends where the
+    border would cut that short. So a rows board at two lights lies on the row edges, unboxed.
+  - Jan to choose, on Luminel's panel's advice: no single light on a board wider than 2 to 3 blocks, merged lights at
+    most about 2 blocks apart (upright tubes stop at four lights), and a hold against flapping at the cap's edge.
 
 ## Tests
 
