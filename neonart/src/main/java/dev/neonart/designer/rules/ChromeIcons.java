@@ -1,0 +1,123 @@
+package dev.neonart.designer.rules;
+
+import java.util.List;
+
+/**
+ * The designer's chrome's icons: 1 unit pixel art of {@link #GLYPH} square, each with an ink shadow a unit down and
+ * right as the chrome's text has, in a row per tint, as one picture for one texture, drawn a texel to a unit. A
+ * control's icon is in the label's color for its state, but in the mod's own light where it is selected; never in a
+ * swatch's color.
+ */
+public final class ChromeIcons implements Picture {
+    /** An icon's side, in texels. */
+    public static final int GLYPH = 9;
+    /** An icon's cell, its shadow included, in texels. */
+    public static final int CELL = GLYPH + 1;
+    // The tints, a row each: a label's, a selected control's, a disabled one's.
+    private static final List<Integer> TINTS = List.of(Chrome.TEXT, Chrome.LIGHT, Chrome.DISABLED);
+    private static final ChromeIcons PAINTED = new ChromeIcons();
+    private final int[] pixels = new int[width() * height()];
+
+    /** An icon, by its glyph's rows from the top, a lit texel an X. */
+    public enum Icon {
+        DRAW("......XX.", ".....X..X", "....X..X.", "...X..X..", "..X..X...", ".X..X....", ".XXX.....", "XX.......",
+            "X........"),
+        EDIT("X........", "XX.......", "XXX......", "XXXX.....", "XXXXX....", "XXX......", "X.XX.....", "...XX....",
+            "....X...."),
+        SHAPES(".........", ".XX...XX.", "X..X.X..X", "X...X...X", "X.......X", ".X.....X.", "..X...X..", "...X.X...",
+            "....X...."),
+        TEXT("XXXXXXXXX", "X...X...X", "....X....", "....X....", "....X....", "....X....", "....X....", "...XXX...",
+            "........."),
+        UNDO("..X......", ".XX......", "XXXXXXX..", ".XX....X.", "..X.....X", "........X", "........X", ".......X.",
+            "....XXX.."),
+        REDO("......X..", "......XX.", "..XXXXXXX", ".X....XX.", "X.....X..", "X........", "X........", ".X.......",
+            "..XXX...."),
+        CLEAR("...XXX...", "XXXXXXXXX", ".........", ".XXXXXXX.", ".X.X.X.X.", ".X.X.X.X.", ".X.X.X.X.", ".X.X.X.X.",
+            ".XXXXXXX."),
+        THIN(".........", ".........", ".........", ".........", ".XXXXXXX.", ".........", ".........", ".........",
+            "........."),
+        REGULAR(".........", ".........", ".........", ".XXXXXXX.", ".XXXXXXX.", ".........", ".........", ".........",
+            "........."),
+        BOLD(".........", ".........", ".........", ".XXXXXXX.", "XXXXXXXXX", ".XXXXXXX.", ".........", ".........",
+            "........."),
+        BOARD("XXXXXXXXX", "X.......X", "X.X...X.X", "X.......X", "X.......X", "X.......X", "X.X...X.X", "X.......X",
+            "XXXXXXXXX"),
+        EFFECT("....X....", "....X....", "...X.X...", ".XX...XX.", "X.......X", ".XX...XX.", "...X.X...", "....X....",
+            "....X...."),
+        REDSTONE(".X.....X.", "...XXX...", "X..XXX..X", "...XXX...", "....X....", "....X....", "....X....", "....X....",
+            "....X...."),
+        LIBRARY(".........", "XXXX.....", "X...X....", "X....XXXX", "X.......X", "X.......X", "X.......X", "X.......X",
+            "XXXXXXXXX"),
+        SAVE("....X....", "....X....", "....X....", "..X.X.X..", "...XXX...", "....X....", "X.......X", "X.......X",
+            "XXXXXXXXX");
+
+        private final List<String> rows;
+
+        Icon(String... rows) {
+            this.rows = List.of(rows);
+        }
+
+        /** Whether the glyph's texel at a place, from its top left, is lit. */
+        public boolean lit(int x, int y) {
+            return x >= 0 && y >= 0 && x < GLYPH && y < GLYPH && rows.get(y).charAt(x) == 'X';
+        }
+
+        /** The glyph's rows from the top, a lit texel an X. */
+        public List<String> rows() {
+            return rows;
+        }
+    }
+
+    private ChromeIcons() {
+        for (Icon icon : Icon.values()) {
+            for (int tint = 0; tint < TINTS.size(); tint++) {
+                paint(icon, u(icon), tint * CELL, TINTS.get(tint));
+            }
+        }
+    }
+
+    /** Every icon in every tint, painted once. */
+    public static ChromeIcons of() {
+        return PAINTED;
+    }
+
+    /** The left of an icon's cell, in texels. */
+    public static int u(Icon icon) {
+        return icon.ordinal() * CELL;
+    }
+
+    /** The top of the row of icons tinted for a control's state, in texels. */
+    public static int v(Chrome.State state) {
+        int tint = switch (state) {
+            case SELECTED -> 1;
+            case DISABLED -> 2;
+            default -> 0;
+        };
+        return tint * CELL;
+    }
+
+    // An icon's cell painted at a place: its shadow in ink, then its glyph over it in a tint.
+    private void paint(Icon icon, int left, int top, int tint) {
+        for (int y = 0; y < CELL; y++) {
+            for (int x = 0; x < CELL; x++) {
+                int argb = icon.lit(x, y) ? tint : icon.lit(x - 1, y - 1) ? Chrome.INK : 0;
+                pixels[(top + y) * width() + left + x] = argb;
+            }
+        }
+    }
+
+    @Override
+    public int width() {
+        return Icon.values().length * CELL;
+    }
+
+    @Override
+    public int height() {
+        return TINTS.size() * CELL;
+    }
+
+    @Override
+    public int[] pixels() {
+        return pixels;
+    }
+}
