@@ -1084,9 +1084,7 @@ function checkDesigner(node) {
   const reaching = hoverPixel(node, opened, [8, 4]);
   clickPixels(node, [[8, 4], [4, 8]]);
   const looped = designer(node);
-  const [paletteLeft, paletteTop] = opened.palette.split(",").map(Number);
-  // Hot pink, the fifteenth swatch: the third of the fourth row.
-  must(node, `click ${paletteLeft + 2 * opened.step + 8},${paletteTop + 3 * opened.step + 8}; wait 3t`);
+  clickSwatch(node, opened, CYAN_SWATCH);
   clickPixels(node, [[16, 4], [20, 12], [24, 4], [28, 12]]);
   must(node, "key press enter; wait 3t");
   const zigzag = designer(node);
@@ -1096,8 +1094,8 @@ function checkDesigner(node) {
   clickButtons(node, "Redo", "Done");
   must(node, "wait 10t");
   const saved = held(node);
-  expect(looped.tubes === 1 && looped.points === 4 && zigzag.tubes === 2 && zigzag.color === "#FF2D95"
-    && undone.tubes === 1 && saved.tubes === 2 && saved.colors === "#FFE6C4,#FF2D95",
+  expect(looped.tubes === 1 && looped.points === 4 && zigzag.tubes === 2 && zigzag.color === "#1FE6FF"
+    && undone.tubes === 1 && saved.tubes === 2 && saved.colors === "#FF5CB4,#1FE6FF",
   "a loop and a zigzag drawn, undone and redone, are saved into the sign by Done, in their colors",
   `${looped.tubes} tube of ${looped.points} points closed, ${zigzag.tubes} tubes with the zigzag in `
       + `${zigzag.color}, ${undone.tubes} once undone; the sign carries ${saved.tubes} tubes in ${saved.colors}`);
@@ -1305,9 +1303,7 @@ function checkDesignerEdit(node) {
   must(node, `click ${corner}; click ${corner}; wait 3t`);
   const bent = designer(node);
   clickButtons(node, "Bold");
-  // Green, the palette's seventh swatch: three to a row, the first of the third row.
-  const [paletteLeft, paletteTop] = bent.palette.split(",").map(Number);
-  must(node, `click ${paletteLeft + 4},${paletteTop + 2 * bent.step + 4}; wait 3t`);
+  clickSwatch(node, bent, GREEN_SWATCH);
   const typed = designer(node);
   clickButtons(node, "Board: off");
   clickPixels(node, [[16, 24]]);
@@ -1315,7 +1311,7 @@ function checkDesignerEdit(node) {
   must(node, `drag left ${onGrid(second, [16, 24]).join(",")} ${onGrid(second, [20, 28]).join(",")} 10t; wait 3t`);
   const carried = designer(node);
   // A swatch picked (warm white, the first) recolors the second tube, and Delete then takes it.
-  must(node, `click ${paletteLeft + 4},${paletteTop + 4}; wait 3t`);
+  clickSwatch(node, second, 0);
   must(node, "key press delete; wait 3t");
   const deleted = designer(node);
   screenshot(node, "designer-edit");
@@ -1420,11 +1416,11 @@ function placed(node, [x, y, z]) {
 }
 
 // Editing a hung sign (F17), at midnight on a white wall: a sneak-use with both hands empty opens the designer on its
-// design, its size fixed (the size button opens no picker); its pink tube selected and recolored blue, Done saves it
-// on the wall. Opened again, cleared and cancelled, the sign keeps it; a sneak-use with a stick in hand uses the stick
-// and opens nothing. Opened, cleared and Done from 20 blocks away, nothing is saved and the player is told they are too
-// far; in adventure mode a sneak-use opens nothing and tells them they can't build there. Screenshotted before, in the
-// designer, and after.
+// design, its size fixed (the size button opens no picker); its pink tube, in a color the palette no longer offers,
+// selected, the hint saying so, and recolored blue, Done saves it on the wall. Opened again, cleared and cancelled, the
+// sign keeps it; a sneak-use with a stick in hand uses the stick and opens nothing. Opened, cleared and Done from 20
+// blocks away, nothing is saved and the player is told they are too far; in adventure mode a sneak-use opens nothing
+// and tells them they can't build there. Screenshotted before, in the designer, and after.
 function checkSignEdit(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 80;
@@ -1448,19 +1444,21 @@ function checkSignEdit(node) {
   clickButtons(node, "2 × 1");
   const noPicker = designer(node);
   clickPixels(node, [[8, 8]]);
-  const [paletteLeft, paletteTop] = opened.palette.split(",").map(Number);
-  // Blue, the eleventh swatch: the third of the third row.
-  must(node, `click ${paletteLeft + 2 * opened.step + 8},${paletteTop + 2 * opened.step + 8}; wait 3t`);
+  const older = designer(node);
+  clickSwatch(node, opened, BLUE_SWATCH);
   const recolored = designer(node);
   screenshot(node, "sign-edit-open");
   clickButtons(node, "Done");
   must(node, "wait 20t");
   const saved = placed(node, cell);
+  const olderSaid = older.said ?? "";
   expect(before.colors === "#FF2D95,#FFE6C4" && noPicker.picker === "" && recolored.selected === 0
-    && saved.size === "2x1" && saved.colors === "#2D6BFF,#FFE6C4",
-  "its pink tube selected and recolored blue, Done saves the design on the wall",
+    && olderSaid.startsWith("This tube keeps an older color") && saved.size === "2x1"
+    && saved.colors === "#2E6BFF,#FFE6C4",
+  "its pink tube, in a color the palette no longer offers, selected and recolored blue, the hint saying it keeps an "
+    + "older color till then, and Done saves the design on the wall",
   `hung ${before.colors}; the size button opened ${noPicker.picker || "no picker"}; tube ${recolored.selected} `
-      + `selected; the sign now ${saved.size} in ${saved.colors}`);
+      + `selected, the hint "${olderSaid}"; the sign now ${saved.size} in ${saved.colors}`);
   must(node, front);
   screenshot(node, "sign-edit-after");
   must(node, `use ${cell.join(",")} sneak; wait 10t`);
@@ -1469,7 +1467,7 @@ function checkSignEdit(node) {
   const cancelled = placed(node, cell);
   must(node, `server give @p minecraft:stick 1; wait 5t; select 0; use ${cell.join(",")} sneak; wait 10t`);
   const withStick = designer(node);
-  expect(cancelled.colors === "#2D6BFF,#FFE6C4" && withStick.open === false,
+  expect(cancelled.colors === "#2E6BFF,#FFE6C4" && withStick.open === false,
     "Cancel leaves the hung sign as it was, and a sneak-use with something in hand opens nothing",
     `after Clear and Cancel the sign is in ${cancelled.colors}; with a stick the designer is `
       + `${withStick.open ? "open" : "shut"}`);
@@ -1487,7 +1485,7 @@ function checkSignEdit(node) {
   const denied = said(node, deniedSince, "*build*").length;
   const deniedOpen = designer(node).open;
   must(node, "server gamemode creative @p");
-  expect(tooFar > 0 && keptFar.colors === "#2D6BFF,#FFE6C4" && denied > 0 && deniedOpen === false,
+  expect(tooFar > 0 && keptFar.colors === "#2E6BFF,#FFE6C4" && denied > 0 && deniedOpen === false,
     "an edit from too far is not saved and says so, and a player who can't build there is told and shown nothing",
     `from 20 blocks: ${tooFar} message(s) of being too far, the sign in ${keptFar.colors}; in adventure mode: `
       + `${denied} message(s) of not building, the designer ${deniedOpen ? "open" : "shut"}`);
@@ -1509,10 +1507,23 @@ function shapeCell(node, name) {
   return report.at;
 }
 
-/** Clicks one of the open designer's swatches, by its place in the palette, four to a row. */
+// The palette's swatches to a row, as DesignerLayout lays them, and those the checks pick by their place in it.
+const SWATCHES_ACROSS = 3;
+const GREEN_SWATCH = 6;
+const CYAN_SWATCH = 8;
+const BLUE_SWATCH = 9;
+
+/** Clicks one of the open designer's swatches, by its place in the palette. */
 function clickSwatch(node, report, index) {
+  must(node, `click ${swatchMiddle(report, index)}; wait 3t`);
+}
+
+/** The middle of one of the open designer's swatches, by its place in the palette, as x,y. */
+function swatchMiddle(report, index) {
   const [left, top] = report.palette.split(",").map(Number);
-  must(node, `click ${left + (index % 4) * report.step + 8},${top + Math.floor(index / 4) * report.step + 8}; wait 3t`);
+  const half = Math.floor((report.step - 2) / 2);
+  return `${left + (index % SWATCHES_ACROSS) * report.step + half},`
+    + `${top + Math.floor(index / SWATCHES_ACROSS) * report.step + half}`;
 }
 
 /**
@@ -1525,7 +1536,7 @@ function placeShapes(node, sized) {
   let tubes = 0;
   let arrowHead = "";
   for (const [i, name] of SHAPES_PLACED.entries()) {
-    clickSwatch(node, sized, i < 10 ? i : i + 1);
+    clickSwatch(node, sized, i < BLUE_SWATCH ? i : i + 1);
     clickButtons(node, "Shapes");
     must(node, `click ${shapeCell(node, name)}; wait 3t`);
     const [left, top] = [(i % 8) * 16, 48 - Math.floor(i / 8) * 16];
@@ -1584,7 +1595,7 @@ function checkShapes(node) {
       + "shuts it",
     `${sized.pixels} pixels; the panel at ${panel.shapes || "none"}; the hint on the heart says "${named.said}"; `
       + `after Escape the panel is ${shut.shapes ? "open" : "shut"}`);
-  expect(restyled.shapes !== "" && restyled.color === "#2D6BFF" && restyled.thickness === "bold",
+  expect(restyled.shapes !== "" && restyled.color === "#2E6BFF" && restyled.thickness === "bold",
     "a swatch and a thickness picked with the panel open leave it open, its pictures in the look",
     `the panel ${restyled.shapes ? "open" : "shut"}, the look ${restyled.color} ${restyled.thickness}`);
   const { missed, tubes, arrowHead } = placeShapes(node, sized);
@@ -1610,12 +1621,12 @@ function checkShapes(node) {
   `${clicked.tubes - tubes} tube placed holding ${clicked.holding}, across ${from} to ${to} for a click at 104`);
   clickButtons(node, "Edit");
   clickPixels(node, [[0, 42]]);
-  clickSwatch(node, sized, 10);
+  clickSwatch(node, sized, BLUE_SWATCH);
   // The heart's tip, the bottom middle of the third box of the second row; the heart the twelfth tube.
   const hovering = hoverPixel(node, sized, [38, 20]);
   clickPixels(node, [[38, 20]]);
   const heart = designer(node);
-  clickSwatch(node, sized, 10);
+  clickSwatch(node, sized, BLUE_SWATCH);
   const bracketed = designer(node);
   screenshot(node, "shapes-placed");
   // The mouse on the stage, on no tube: low in the empty bottom row (a pixel's y counts up from the grid's foot).
@@ -1634,7 +1645,7 @@ function checkShapes(node) {
   screenshot(node, "shapes-placed-warm");
   hoverPixel(node, sized, [60, 8]);
   screenshot(node, "shapes-placed-warm-handles");
-  clickSwatch(node, sized, 10);
+  clickSwatch(node, sized, BLUE_SWATCH);
   clickButtons(node, "Done");
   must(node, "wait 10t");
   const saved = held(node);
@@ -1654,7 +1665,7 @@ function checkShapes(node) {
   expect(hovering.hoveredTube === 11 && hovering.selected === 0,
     "in Edit the tube a click would select is marked under the mouse before the click",
     `the heart's tip under the mouse marks tube ${hovering.hoveredTube}, tube ${hovering.selected} still selected`);
-  expect(saved.tubes === tubes + 1 && heart.selected === 11 && colors[0] === "#2D6BFF" && colors[11] === "#2D6BFF"
+  expect(saved.tubes === tubes + 1 && heart.selected === 11 && colors[0] === "#2E6BFF" && colors[11] === "#2E6BFF"
     && new Set(colors).size >= 12,
   "in Edit the rectangle and the heart are selected and recolored blue, and Done saves every shape into the sign",
   `the sign carries ${saved.tubes} tubes in ${new Set(colors).size} colors, the first ${colors[0]}, the twelfth `
