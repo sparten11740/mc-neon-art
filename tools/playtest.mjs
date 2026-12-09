@@ -538,6 +538,8 @@ const CROSSED_BARS = {
 // A sign inside glass (F15): the pink arrow with no board used on the north face of a window of clear glass, from the
 // north, takes the place of the block used and the one to its right, facing the player, saving its mount and the
 // glass it took; screenshotted at midnight from the front, at an angle and from behind, and at noon from the front.
+// Another in a window of light blue stained glass beside it keeps that glass and shows its tubes through it, tinted
+// (the glass drawn after the tubes, as the game draws glass over what stands behind it).
 function checkGlass(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 208;
@@ -545,9 +547,10 @@ function checkGlass(node) {
   send(node, "?server time set midnight");
   send(node, "?server clear @p");
   must(node, `server gamemode creative @p; server weather clear; `
-    + `server fill ${at - 3} ${y - 1} ${row - 3} ${at + 5} ${y - 1} ${row + 6} minecraft:stone; `
+    + `server fill ${at - 3} ${y - 1} ${row - 3} ${at + 11} ${y - 1} ${row + 6} minecraft:stone; `
     + `server fill ${at - 2} ${y} ${row + 2} ${at + 4} ${y + 2} ${row + 2} minecraft:glass; `
-    + `server give @p ${signOf(PINK_ARROW)} 1; wait 5t; select 0`);
+    + `server fill ${at + 6} ${y} ${row + 2} ${at + 10} ${y + 2} ${row + 2} minecraft:light_blue_stained_glass; `
+    + `server give @p ${signOf(PINK_ARROW)} 2; wait 5t; select 0`);
   must(node, `server tp @p ${at + 1.5} ${y} ${row - 0.5} 0 0; wait 5t; `
     + `face ${at + 1},${y + 1},${row + 2} at 0.5,0.5,0; wait 10t`);
   const preview = must(node, "neonart:preview");
@@ -557,22 +560,30 @@ function checkGlass(node) {
   const [mount] = anchor.id === SIGN ? send(node, `?nbt ${cells[0]} path=mount`) : [{}];
   const [glass] = anchor.id === SIGN ? send(node, `?nbt ${cells[0]} path=glass`) : [{}];
   const stood = standing(node, cells.map((cell) => ({ at: cell })));
+  must(node, `server tp @p ${at + 8.5} ${y} ${row - 0.5} 0 0; wait 5t; use ${at + 8},${y + 1},${row + 2} at 0.5,0.5,0; `
+    + "wait 5t");
+  const stained = { cells: [`${at + 8},${y + 1},${row + 2}`, `${at + 7},${y + 1},${row + 2}`] };
+  [stained.glass] = send(node, `?nbt ${stained.cells[0]} path=glass`);
+  stained.stood = standing(node, stained.cells.map((cell) => ({ at: cell })));
   must(node, `server clear @p; option hud off; server tp @p ${at + 1} ${y} ${row - 1.5} 0 8; wait 10t`);
   screenshot(node, "glass-front");
   must(node, `server tp @p ${at - 1.5} ${y} ${row - 0.5} -50 12; wait 10t`);
   screenshot(node, "glass-angle");
   must(node, `server tp @p ${at + 1} ${y} ${row + 5.5} 180 8; wait 10t`);
   screenshot(node, "glass-behind");
+  must(node, `server tp @p ${at + 8} ${y} ${row - 1.5} 0 8; wait 10t`);
+  screenshot(node, "glass-stained");
   must(node, `server time set noon; server tp @p ${at + 1} ${y} ${row - 1.5} 0 8; wait 10t`);
   screenshot(node, "glass-noon");
   send(node, "?server time set midnight");
-  takeDown(node, [[[at - 3, y - 1, row - 3], [at + 5, y + 2, row + 6]]]);
+  takeDown(node, [[[at - 3, y - 1, row - 3], [at + 11, y + 2, row + 6]]]);
   const right = preview.shown && preview.mount === "glass" && !preview.refusing && anchor.props?.facing === "north"
-    && mount.value === "glass" && stood === 2;
+    && mount.value === "glass" && stood === 2 && stained.stood === 2
+    && stained.glass?.value === "minecraft:light_blue_stained_glass,minecraft:light_blue_stained_glass";
   expect(right, "a sign used on a window of glass takes the place of the glass, facing the player, saving the glass",
     `preview: ${preview.shown ? preview.mount : "none"}, refusing "${preview.refusing ?? ""}"; anchor `
     + `${anchor.id === SIGN ? `facing ${anchor.props?.facing}, mount ${mount.value}, glass ${glass.value}` : anchor.id}`
-    + `; ${stood} of 2 cells`);
+    + `; ${stood} of 2 cells; in stained glass ${stained.stood} of 2 cells, glass ${stained.glass?.value}`);
 }
 
 // Tubes crossing (a crossover), at midnight: a block-square sign of a bold blue bar crossed by a bold pink one, laid
