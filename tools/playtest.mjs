@@ -1807,8 +1807,9 @@ function creativeTab(node, label) {
 
 // The creative inventory lists one sign, the blank one that opens the designer, in the Redstone tab right after the
 // redstone lamp, among the game's lights; the wheel scrolls the tab down until it shows. Screenshotted with its
-// tooltip showing.
+// tooltip showing (sign-tab), and then the hotbar, a sign carrying a design in hand beside a blank one (sign-hotbar).
 function checkSignTab(node) {
+  send(node, "?server clear @p");
   must(node, "option hud on; key press key.inventory; wait 10t");
   const tab = creativeTab(node, "Redstone Blocks");
   let items = [];
@@ -1830,7 +1831,12 @@ function checkSignTab(node) {
     must(node, `cursor ${signs[0].at.join(",")}; wait 10t`);
     screenshot(node, "sign-tab");
   }
-  must(node, "key press escape; wait 5t; option hud off");
+  // A sign carrying a design beside a blank one in the hotbar, the designed one in hand, named over the hotbar: the lit
+  // icon and the blank one side by side.
+  must(node, `key press escape; wait 5t; server give @p ${signOf(PINK_ARROW)} 1; server give @p ${SIGN} 1; wait 5t; `
+    + "select 1; wait 2t; select 0; wait 10t");
+  screenshot(node, "sign-hotbar");
+  must(node, "option hud off; server clear @p");
   expect(signs.length === 1 && before === "redstone_lamp",
     "the creative inventory's Redstone tab lists the one blank sign, right after the redstone lamp",
     tab ? `${signs.length} signs listed, after ${before}` : "no Redstone Blocks tab on any page");
