@@ -2,8 +2,11 @@ package dev.neonart.gametest;
 
 import static dev.neonart.gametest.GameTestKit.check;
 
+import dev.neonart.sign.Mounting;
 import dev.neonart.sign.SignBlockEntity;
+import dev.neonart.sign.SignPlacing;
 import dev.neonart.sign.rules.Mount;
+import dev.neonart.sign.rules.SignCells.Cell;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +38,7 @@ final class MountGameTests {
         tests.put("on a fence's top a sign stands on a post", helper -> stands(helper, Blocks.OAK_FENCE, Mount.POST));
         tests.put("under two blocks a sign hangs on chains", MountGameTests::hangs);
         tests.put("along a wall a sign stands out on a bracket, as clicked", MountGameTests::onABracket);
+        tests.put("the preview finds each cell that would not fit", MountGameTests::misfits);
         return tests;
     }
 
@@ -78,6 +82,26 @@ final class MountGameTests {
         placed(helper, player, wall, Direction.WEST, wall.west(), Mount.BRACKET_LEFT);
         helper.setBlock(wall.above(), Blocks.AIR.defaultBlockState());
         SignGameTests.checkTakenDown(helper, cellsFrom(wall.west()), 1);
+    }
+
+    /**
+     * The cells a preview shows refusing: under a lone block, the top right cell of a sign hanging from it, which has
+     * nothing over it, and with glass where its anchor would go, that cell too; under two blocks, none.
+     */
+    private static void misfits(GameTestHelper helper) {
+        BlockPos over = new BlockPos(4, 3, 2);
+        helper.setBlock(over, Blocks.STONE.defaultBlockState());
+        SignPlacing placing = SignPlacing.at(helper.absolutePos(over), Direction.DOWN, SignGameTests.TWO_BY_TWO,
+            new Mounting(Mount.HANGING, Direction.NORTH));
+        check(placing.misfits(helper.getLevel()).equals(List.of(new Cell(1, 1))), "misfits under a lone block: "
+            + placing.misfits(helper.getLevel()));
+        helper.setBlock(over.below(2), Blocks.GLASS.defaultBlockState());
+        check(placing.misfits(helper.getLevel()).equals(List.of(new Cell(0, 0), new Cell(1, 1))),
+            "misfits with glass in the anchor's way: " + placing.misfits(helper.getLevel()));
+        helper.setBlock(over.below(2), Blocks.AIR.defaultBlockState());
+        helper.setBlock(over.west(), Blocks.STONE.defaultBlockState());
+        check(placing.misfits(helper.getLevel()).isEmpty(), "misfits under two blocks: "
+            + placing.misfits(helper.getLevel()));
     }
 
     // Uses the 2×2 sign on a face of a block, and fails unless it stands whole, facing north from the anchor given,

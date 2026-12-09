@@ -80,6 +80,24 @@ public final class SignPlacing {
         return anchor;
     }
 
+    /** The way the sign faces. */
+    public Direction facing() {
+        return facing;
+    }
+
+    /**
+     * The cells that would not fit where they go as the world stands: outside it, where a block stands, or not held
+     * where their mount holds them; who places it and the chunk's budget, which the server alone knows, left out.
+     */
+    public List<Cell> misfits(Level level) {
+        return SignCells.cells(design.width(), design.height()).stream().filter(cell -> misfits(level, cell)).toList();
+    }
+
+    private boolean misfits(Level level, Cell cell) {
+        BlockPos at = SignBlock.cellPos(anchor, facing, cell);
+        return outside(level, at) || fit(level, at, cell).isPresent();
+    }
+
     /** Where every cell goes, the anchor first. */
     public List<BlockPos> cells() {
         return SignCells.cells(design.width(), design.height()).stream()
@@ -109,13 +127,22 @@ public final class SignPlacing {
 
     private Optional<Component> refusal(Level level, @Nullable Player player, ItemStack stack, Cell placed) {
         BlockPos cell = SignBlock.cellPos(anchor, facing, placed);
-        if (level.isOutsideBuildHeight(cell) || !level.getWorldBorder().isWithinBounds(cell)) {
+        if (outside(level, cell)) {
             return refused("outside_world");
         }
         if (player != null && (!level.mayInteract(player, cell) || !player.mayUseItemAt(cell, facing, stack)
             || !Claims.mayPlace(level, cell, player))) {
             return refused("not_allowed");
         }
+        return fit(level, cell, placed);
+    }
+
+    private static boolean outside(Level level, BlockPos cell) {
+        return level.isOutsideBuildHeight(cell) || !level.getWorldBorder().isWithinBounds(cell);
+    }
+
+    // Why a cell would not fit where it goes, the world's edge aside: a block in its way, or nothing to hold it.
+    private Optional<Component> fit(Level level, BlockPos cell, Cell placed) {
         BlockState there = level.getBlockState(cell);
         FluidState fluid = there.getFluidState();
         if (!there.canBeReplaced() || !fluid.isEmpty() && !fluid.is(FluidTags.WATER)) {
