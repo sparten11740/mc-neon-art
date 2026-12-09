@@ -265,6 +265,28 @@ public final class Chrome {
     }
 
     /**
+     * A dashed line, two units thick, from one place to another, as a refused stroke: dashes of {@link #DASH} steps
+     * along its longer way with as much between, laid from both its ends, so both are lit.
+     */
+    public static List<Fill> dashedLine(int x0, int y0, int x1, int y1, int argb) {
+        int steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+        List<Fill> fills = new ArrayList<>();
+        for (Run run : dashes(steps + 1)) {
+            for (int i = run.from(); i < run.to(); i++) {
+                fills.add(step(x0, x1, y0, y1, steps == 0 ? 0 : (float) i / steps, argb));
+            }
+        }
+        return fills;
+    }
+
+    // The two-unit square of a line from one place to another at a share along it.
+    private static Fill step(int x0, int x1, int y0, int y1, float share, int argb) {
+        int x = x0 + Math.round((x1 - x0) * share);
+        int y = y0 + Math.round((y1 - y0) * share);
+        return new Fill(x - 1, y - 1, x + 1, y + 1, argb);
+    }
+
+    /**
      * The dashes along a side of a length, in units, from its start: a unit lit where it lies within a dash of the
      * nearer end. A sign's preview in the world dashes its lines so too, in its pixels.
      */

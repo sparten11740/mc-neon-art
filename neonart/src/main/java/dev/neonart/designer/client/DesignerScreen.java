@@ -971,13 +971,13 @@ public final class DesignerScreen extends Screen {
     }
 
     // The design the picture shows: the editor's, with the line in hand set where a click would set it, or the tube
-    // being drawn in it, reaching where a click would lay its next point.
+    // being drawn in it, reaching where a click would lay its next point, unless a click there would lay none.
     private Design shownNow(@Nullable Point letteringAt, @Nullable Point drawingTo) {
         Editor editor = gestures.editor();
         if (letteringAt != null) {
             return editor.lettered(letteringAt).design();
         }
-        return drawingTo != null ? editor.shownReaching(drawingTo) : editor.shown();
+        return drawingTo != null && !drawRefused ? editor.shownReaching(drawingTo) : editor.shown();
     }
 
     // Where a click would lay the next point of the tube being drawn: the point snapped under the mouse, finely with
@@ -1021,11 +1021,11 @@ public final class DesignerScreen extends Screen {
         double[] mouse = exact(mouseX, mouseY);
         Point letteringAt = letteringAt(grid, mouse[0], mouse[1]);
         Point drawingTo = drawingTo(grid, mouse[0], mouse[1]);
+        Editor editor = gestures.editor();
+        drawRefused = drawingTo != null && editor.refusesReaching(drawingTo);
         refresh(letteringAt, drawingTo);
         shelved();
         hideCovered();
-        Editor editor = gestures.editor();
-        drawRefused = drawingTo != null && editor.refusesReaching(drawingTo);
         undoButton.active = editor.history().canUndo();
         redoButton.active = editor.history().canRedo();
         smaller.active = editor.line().height() > Lettering.HEIGHTS.get(0);
@@ -1287,7 +1287,8 @@ public final class DesignerScreen extends Screen {
     }
 
     // The selected tube marked while editing, and muted, the points of the tube a click would select under the mouse;
-    // the drawn tube's while drawing and, there, where a click would lay one.
+    // the drawn tube's while drawing and, there, where a click would lay one: where it would lay none, as the tube
+    // would press into one, a dashed line reaching there in place of the tube.
     private void drawPoints(GuiGraphics graphics, Grid grid, Editor editor, double mouseX, double mouseY) {
         hoveredTube = editTubeAt(grid, editor, mouseX, mouseY);
         if (hoveredTube != Editor.NONE && hoveredTube != editor.selected()) {
@@ -1300,6 +1301,9 @@ public final class DesignerScreen extends Screen {
         drawPoints(graphics, grid, editor.drawing(), Chrome.LIGHT);
         if (grid.contains(mouseX, mouseY, REACH)) {
             Point next = Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), hasShift());
+            Point last = editor.drawing().isEmpty() ? next : editor.drawing().get(editor.drawing().size() - 1);
+            Paint.fill(graphics, !drawRefused ? List.of() : Chrome.dashedLine(grid.screenX(last.x()),
+                grid.screenY(last.y()), grid.screenX(next.x()), grid.screenY(next.y()), Chrome.REFUSED));
             marker(graphics, grid.screenX(next.x()), grid.screenY(next.y()), !drawRefused);
         }
     }

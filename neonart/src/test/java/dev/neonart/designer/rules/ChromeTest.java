@@ -201,4 +201,14 @@ class ChromeTest {
             assertTrue(top == bottom || top == bottom + 1, height + " high: " + top + " above, " + bottom + " below");
         }
     }
+
+    /** A dashed line is lit at both its ends and dashed between, along its longer way, a diagonal as well. */
+    @Test
+    void aDashedLineIsLitAtBothEndsAndDashedBetween() {
+        List<Fill> line = Chrome.dashedLine(10, 20, 40, 5, 0xFFFF0000);
+        assertTrue(line.stream().anyMatch(fill -> fill.x0() == 9 && fill.y0() == 19), "lit at its start");
+        assertTrue(line.stream().anyMatch(fill -> fill.x1() == 41 && fill.y1() == 6), "lit at its end");
+        assertTrue(line.size() > 10 && line.size() < 31, "dashed between: " + line.size() + " of 31 steps lit");
+        assertEquals(1, Chrome.dashedLine(3, 3, 3, 3, 0xFFFF0000).size(), "a line of no length is a dot");
+    }
 }
