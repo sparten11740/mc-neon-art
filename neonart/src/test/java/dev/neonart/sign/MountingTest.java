@@ -46,6 +46,34 @@ class MountingTest {
             true), "a post's fence above is no matter");
     }
 
+    /**
+     * Looked down at sixty degrees or more from level, a block's top takes a sign lying flat on it, and looked up at as
+     * steeply its underside one flat under it, each facing the player, held as on a wall; less steeply, a base or
+     * chains; a fence's top a post at any look.
+     */
+    @Test
+    void lookedAtSteeplyATopOrUndersideTakesASignLyingFlat() {
+        assertEquals(new Mounting(Mount.WALL, Direction.NORTH, Plane.FLOOR), Mounting.of(Direction.UP, below(61),
+            false));
+        assertEquals(new Mounting(Mount.WALL, Direction.NORTH, Plane.FLOOR), Mounting.of(Direction.UP, below(89),
+            false));
+        assertEquals(new Mounting(Mount.BASE, Direction.NORTH), Mounting.of(Direction.UP, below(59), false));
+        assertEquals(new Mounting(Mount.POST, Direction.NORTH), Mounting.of(Direction.UP, below(80), true));
+        assertEquals(new Mounting(Mount.WALL, Direction.NORTH, Plane.CEILING), Mounting.of(Direction.DOWN, below(-61),
+            false));
+        assertEquals(new Mounting(Mount.HANGING, Direction.NORTH), Mounting.of(Direction.DOWN, below(-59), false));
+        assertEquals(new Mounting(Mount.WALL, Direction.NORTH, Plane.FLOOR), Mounting.of(Direction.UP,
+            new Vec3(0, -1, 0), false), "straight down, facing north as backAlong has it");
+        assertEquals(new Lie(Direction.NORTH, Plane.CEILING), Mounting.of(Direction.DOWN, new Vec3(0, 1, 0), false)
+            .lie(), "straight up");
+    }
+
+    // A look south, so a sign faces back north, the degrees given below level; above it for less than none.
+    private static Vec3 below(double degrees) {
+        double angle = Math.toRadians(degrees);
+        return new Vec3(0, -Math.sin(angle), Math.cos(angle));
+    }
+
     @Test
     void itFacesBackAlongTheLookSnappedToTheFourWays() {
         assertEquals(Direction.NORTH, Mounting.backAlong(new Vec3(0.4, 0, 0.5)));

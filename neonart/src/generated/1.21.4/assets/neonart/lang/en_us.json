@@ -161,6 +161,8 @@
   "neonart.sign.refused.lacking": "Missing %s",
   "neonart.sign.refused.no_bracket_wall": "A sign on a bracket needs a solid wall along its edge",
   "neonart.sign.refused.no_ceiling": "A hanging sign needs a block above each of its top corners",
+  "neonart.sign.refused.no_ceiling_over": "A sign under a ceiling needs a solid ceiling over every block of it",
+  "neonart.sign.refused.no_floor": "A sign lying on a floor needs solid ground under every block of it",
   "neonart.sign.refused.no_footing": "A standing sign needs something solid under its middle",
   "neonart.sign.refused.no_room": "There's no room for the sign here",
   "neonart.sign.refused.no_wall": "Every block of the sign needs a solid wall behind it",

@@ -87,18 +87,25 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
     /** How deep a cell is from its wall, in pixels: the tubes stand a little off the wall. */
     private static final double DEPTH = SignCells.DEPTH;
-    /** A cell's outline, by the way it faces: a thin slab against the wall behind it. */
+    /**
+     * A cell's outline, by the way its front faces ({@link Lie#out}): a thin slab against what it lies on, a wall, a
+     * floor or a ceiling.
+     */
     private static final Map<Direction, VoxelShape> SHAPES = Map.of(
         Direction.NORTH, Block.box(0, 0, 16 - DEPTH, 16, 16, 16),
         Direction.SOUTH, Block.box(0, 0, 0, 16, 16, DEPTH),
         Direction.EAST, Block.box(0, 0, 0, DEPTH, 16, 16),
-        Direction.WEST, Block.box(16 - DEPTH, 0, 0, 16, 16, 16));
-    /** A free sign's cell's outline, by the way it faces: a slab through the block's middle, tubes on both sides. */
+        Direction.WEST, Block.box(16 - DEPTH, 0, 0, 16, 16, 16),
+        Direction.UP, Block.box(0, 0, 0, 16, DEPTH, 16),
+        Direction.DOWN, Block.box(0, 16 - DEPTH, 0, 16, 16, 16));
+    /** A free sign's cell's outline, by the way its front faces: a slab through the block's middle, tubes each side. */
     private static final Map<Direction, VoxelShape> FREE_SHAPES = Map.of(
         Direction.NORTH, Block.box(0, 0, 8 - DEPTH, 16, 16, 8 + DEPTH),
         Direction.SOUTH, Block.box(0, 0, 8 - DEPTH, 16, 16, 8 + DEPTH),
         Direction.EAST, Block.box(8 - DEPTH, 0, 0, 8 + DEPTH, 16, 16),
-        Direction.WEST, Block.box(8 - DEPTH, 0, 0, 8 + DEPTH, 16, 16));
+        Direction.WEST, Block.box(8 - DEPTH, 0, 0, 8 + DEPTH, 16, 16),
+        Direction.UP, Block.box(0, 8 - DEPTH, 0, 16, 8 + DEPTH, 16),
+        Direction.DOWN, Block.box(0, 8 - DEPTH, 0, 16, 8 + DEPTH, 16));
 
     protected SignBlock(Properties properties) {
         super(properties);
@@ -381,10 +388,13 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
         return design == null ? Signs.blankStack() : Signs.stackOf(design);
     }
 
-    /** A thin slab against its wall, or through the block's middle for a free sign ({@link Mount#twoSided}). */
+    /**
+     * A thin slab against its wall, floor or ceiling, or through the block's middle for a free sign ({@link
+     * Mount#twoSided}).
+     */
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return (mountAt(level, state, pos).twoSided() ? FREE_SHAPES : SHAPES).get(state.getValue(FACING));
+        return (mountAt(level, state, pos).twoSided() ? FREE_SHAPES : SHAPES).get(lieOf(state).out());
     }
 
     /** How a cell's sign is held, as its anchor says; on its wall where the anchor is not there or not loaded. */

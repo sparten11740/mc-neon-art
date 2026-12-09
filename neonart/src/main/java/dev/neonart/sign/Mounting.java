@@ -9,23 +9,38 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * How a sign placed on a block's face is held, and the way it faces: toward the player (docs/backlog/15-mounts.md). On
- * a block's side it hangs flat on the wall, or, looked at {@link #GLANCING} or more off straight, stands out from it on
- * a bracket, facing along the wall back toward the player; on top of a fence or wall it stands on a post, on top of
- * another block on a small base, and under a block it hangs on chains, each facing back along the player's look,
- * snapped to the four ways.
+ * How a sign placed on a block's face is held, the way it faces, toward the player, and the plane it lies in
+ * (docs/backlog/15-mounts.md). On a block's side it hangs flat on the wall, or, looked at {@link #GLANCING} or more off
+ * straight, stands out from it on a bracket, facing along the wall back toward the player; on top of a fence or wall it
+ * stands on a post, on top of another block on a small base, or, looked down at {@link #STEEP} or more, lies flat on
+ * it; under a block it hangs on chains, or, looked up at as steeply, lies flat under it; each facing back along the
+ * player's look, snapped to the four ways.
  */
-public record Mounting(Mount mount, Direction facing) {
+public record Mounting(Mount mount, Direction facing, Plane plane) {
     /** How far off straight at a wall a player looks at the least for a sign placed on it to stand out on a bracket. */
     public static final double GLANCING = Math.toRadians(60);
+    /**
+     * How steeply, from level, a player looks down at a block's top or up at its underside at the least for a sign
+     * placed there to lie flat on it.
+     */
+    public static final double STEEP = Math.toRadians(60);
+
+    /** A sign held by a mount, standing upright, facing a way. */
+    public Mounting(Mount mount, Direction facing) {
+        this(mount, facing, Plane.UPRIGHT);
+    }
 
     /** How a sign placed on a face, by a player looking the way given, is held; on a post where the block is one. */
     public static Mounting of(Direction face, Vec3 look, boolean post) {
+        if (face == Direction.UP && !post && steep(-look.y, look)) {
+            return new Mounting(Mount.WALL, backAlong(look), Plane.FLOOR);
+        }
         if (face == Direction.UP) {
             return new Mounting(post ? Mount.POST : Mount.BASE, backAlong(look));
         }
         if (face == Direction.DOWN) {
-            return new Mounting(Mount.HANGING, backAlong(look));
+            return steep(look.y, look) ? new Mounting(Mount.WALL, backAlong(look), Plane.CEILING)
+                : new Mounting(Mount.HANGING, backAlong(look));
         }
         double across = Math.hypot(look.x, look.z);
         double straight = across == 0 ? 1 : -(look.x * face.getStepX() + look.z * face.getStepZ()) / across;
@@ -38,9 +53,14 @@ public record Mounting(Mount mount, Direction facing) {
         return new Mounting(Lie.upright(facing).right() == face ? Mount.BRACKET_LEFT : Mount.BRACKET_RIGHT, facing);
     }
 
-    /** How the sign lies: upright, facing its way. */
+    /** How the sign lies: facing its way, on its plane. */
     public Lie lie() {
-        return Lie.upright(facing);
+        return new Lie(facing, plane);
+    }
+
+    // Whether a look runs at least as steeply as STEEP the way its part given does, up or down.
+    private static boolean steep(double toward, Vec3 look) {
+        return toward > 0 && toward >= look.length() * Math.sin(STEEP);
     }
 
     /**

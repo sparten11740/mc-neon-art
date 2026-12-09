@@ -2,15 +2,20 @@ package dev.neonart.gametest;
 
 import static dev.neonart.gametest.GameTestKit.check;
 
+import dev.neonart.sign.Lie;
 import dev.neonart.sign.Mounting;
+import dev.neonart.sign.Plane;
+import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
 import dev.neonart.sign.SignPlacing;
+import dev.neonart.sign.SignSpace;
 import dev.neonart.sign.rules.Mount;
 import dev.neonart.sign.rules.SignCells.Cell;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -21,9 +26,10 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * The mounts' GameTests (docs/backlog/15-mounts.md): the 2×2 sign used by the make-believe player, standing before the
- * site's middle, stands on a base, on a post or out on a bracket, or hangs on chains, as where it is used and the look
- * pick, facing back toward them, north, so its cells run west (to the viewer's right) and up from its anchor, which
- * saves the mount; and the block holding it going takes it down, dropping one.
+ * site's middle, stands on a base, on a post or out on a bracket, hangs on chains, or lies flat on a floor or under a
+ * ceiling, as where it is used and the look pick, facing back toward them, north, so its cells run west (to the
+ * viewer's right) and up from its anchor, which saves the mount; and the block holding it going takes it down, dropping
+ * one.
  */
 final class MountGameTests {
     /** Every test, by name. */
@@ -39,6 +45,10 @@ final class MountGameTests {
         tests.put("under two blocks a sign hangs on chains", MountGameTests::hangs);
         tests.put("along a wall a sign stands out on a bracket, as clicked", MountGameTests::onABracket);
         tests.put("the preview finds each cell that would not fit", MountGameTests::misfits);
+        tests.put("looked straight down at, a floor takes a sign lying on it", helper -> flat(helper, Plane.FLOOR));
+        tests.put("looked straight up at, a ceiling takes a sign lying under it",
+            helper -> flat(helper, Plane.CEILING));
+        tests.put("a block's top a step off, under sixty degrees down, takes a base", MountGameTests::notSteep);
         return tests;
     }
 
@@ -104,13 +114,55 @@ final class MountGameTests {
             + placing.misfits(helper.getLevel()));
     }
 
+    /**
+     * The 2×2 sign used on the top of the block under the player's feet, looked at straight down, lies on the floor;
+     * on the underside of the block over their head, looked at straight up, under the ceiling: facing north, back
+     * toward them, its cells running west and, along the floor or ceiling, up its design, each held by the block it
+     * lies on, its anchor saving the wall's mount; gone with one of those blocks.
+     */
+    private static void flat(GameTestHelper helper, Plane plane) {
+        Lie lie = new Lie(Direction.NORTH, plane);
+        BlockPos anchor = plane == Plane.FLOOR ? new BlockPos(4, 1, 1) : new BlockPos(4, 2, 1);
+        List<BlockPos> cells = Stream.of(new Cell(0, 0), new Cell(1, 0), new Cell(0, 1), new Cell(1, 1))
+            .map(cell -> SignSpace.cellPos(anchor, lie, cell)).toList();
+        Direction behind = lie.out().getOpposite();
+        cells.forEach(cell -> helper.setBlock(cell.relative(behind), Blocks.STONE.defaultBlockState()));
+        placed(helper, GameTestKit.player(helper, GameType.SURVIVAL), anchor.relative(behind), lie.out(), cells,
+            Mount.WALL);
+        List<Plane> planes = cells.stream().map(cell -> helper.getLevel().getBlockState(helper.absolutePos(cell))
+            .getValue(SignBlock.PLANE)).toList();
+        check(planes.stream().allMatch(plane::equals), "the cells lie " + planes + ", not " + plane);
+        helper.setBlock(cells.get(3).relative(behind), Blocks.AIR.defaultBlockState());
+        SignGameTests.checkTakenDown(helper, cells, 1);
+    }
+
+    /**
+     * The top of a block a step before the player, looked down at under sixty degrees from level, takes the sign on a
+     * base, upright, not lying flat.
+     */
+    private static void notSteep(GameTestHelper helper) {
+        BlockPos under = new BlockPos(4, 0, 2);
+        helper.setBlock(under, Blocks.STONE.defaultBlockState());
+        placed(helper, GameTestKit.player(helper, GameType.SURVIVAL), under, Direction.UP, cellsFrom(under.above()),
+            Mount.BASE);
+        Plane plane = helper.getLevel().getBlockState(helper.absolutePos(under.above())).getValue(SignBlock.PLANE);
+        check(plane == Plane.UPRIGHT, "the sign lies " + plane);
+    }
+
     // Uses the 2×2 sign on a face of a block, and fails unless it stands whole, facing north from the anchor given,
     // which saved the mount given.
     private static void placed(GameTestHelper helper, ServerPlayer player, BlockPos clicked, Direction face,
         BlockPos anchor, Mount mount) {
+        placed(helper, player, clicked, face, cellsFrom(anchor), mount);
+    }
+
+    // Uses the 2×2 sign on a face of a block, and fails unless its cells stand at the places given, the anchor first,
+    // facing north, the anchor having saved the mount given.
+    private static void placed(GameTestHelper helper, ServerPlayer player, BlockPos clicked, Direction face,
+        List<BlockPos> cells, Mount mount) {
         SignGameTests.hang(helper, player, SignGameTests.TWO_BY_TWO, clicked, face);
-        SignGameTests.checkHangs(helper, cellsFrom(anchor), Direction.NORTH);
-        Mount saved = helper.getLevel().getBlockEntity(helper.absolutePos(anchor)) instanceof SignBlockEntity sign
+        SignGameTests.checkHangs(helper, cells, Direction.NORTH);
+        Mount saved = helper.getLevel().getBlockEntity(helper.absolutePos(cells.get(0))) instanceof SignBlockEntity sign
             ? sign.mount() : null;
         check(saved == mount, "the anchor saved " + saved + ", not " + mount);
     }

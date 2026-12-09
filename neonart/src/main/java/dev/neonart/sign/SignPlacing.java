@@ -134,6 +134,15 @@ public final class SignPlacing {
         return level.isOutsideBuildHeight(cell) || !level.getWorldBorder().isWithinBounds(cell);
     }
 
+    // Why a cell held from behind would not fit: nothing solid behind it, a wall, a floor or a ceiling as it lies.
+    private Optional<Component> nothingBehind() {
+        return switch (lie.plane()) {
+            case UPRIGHT -> refused("no_wall");
+            case FLOOR -> refused("no_floor");
+            case CEILING -> refused("no_ceiling_over");
+        };
+    }
+
     // Why a cell would not fit where it goes, the world's edge aside: a block in its way, or nothing to hold it.
     private Optional<Component> fit(Level level, BlockPos cell, Cell placed) {
         BlockState there = level.getBlockState(cell);
@@ -146,7 +155,7 @@ public final class SignPlacing {
             return Optional.empty();
         }
         return switch (hold) {
-            case BEHIND -> refused("no_wall");
+            case BEHIND -> nothingBehind();
             case LEFT, RIGHT -> refused("no_bracket_wall");
             case ABOVE -> refused("no_ceiling");
             case BELOW -> refused("no_footing");

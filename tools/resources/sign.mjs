@@ -106,6 +106,11 @@ export function signResources(out) {
     [`${out.modId}.sign.refused.no_room`]: ["There's no room for the sign here", "Hier ist kein Platz für das Schild"],
     [`${out.modId}.sign.refused.no_wall`]: ["Every block of the sign needs a solid wall behind it",
       "Jeder Block des Schilds braucht eine feste Wand dahinter"],
+    [`${out.modId}.sign.refused.no_floor`]: ["A sign lying on a floor needs solid ground under every block of it",
+      "Ein liegendes Schild braucht unter jedem seiner Blöcke festen Boden"],
+    [`${out.modId}.sign.refused.no_ceiling_over`]: [
+      "A sign under a ceiling needs a solid ceiling over every block of it",
+      "Ein Schild unter der Decke braucht über jedem seiner Blöcke eine feste Decke"],
     [`${out.modId}.sign.refused.no_bracket_wall`]: ["A sign on a bracket needs a solid wall along its edge",
       "Ein Schild am Ausleger braucht eine feste Wand an seiner Kante"],
     [`${out.modId}.sign.refused.no_ceiling`]: ["A hanging sign needs a block above each of its top corners",
