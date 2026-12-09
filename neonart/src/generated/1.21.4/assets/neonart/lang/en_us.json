@@ -63,6 +63,7 @@
   "neonart.designer.hint.discard": "Press Escape again to throw away your changes",
   "neonart.designer.hint.draw": "Click to lay points, Shift for every pixel; right click or Enter finishes, Esc drops",
   "neonart.designer.hint.edit": "Click a tube to select it, drag its points, double-click one to bend it; Delete removes",
+  "neonart.designer.hint.edit.selected": "Drag its points, double-click one to bend it; pick a color to recolor it; Delete removes it",
   "neonart.designer.hint.shape": "Click to place the shape a block wide, or drag a box; Shift keeps proportions",
   "neonart.designer.hint.text": "Type a line on the right, then click where its top left goes; Shift for every pixel",
   "neonart.designer.hint.text.empty": "Nothing to set: type a line on the right, or make its letters larger",

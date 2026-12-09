@@ -65,6 +65,8 @@ export function designerResources(out) {
     [`${key}.cancel`]: "Cancel",
     [`${key}.hint.draw`]: "Click to lay points, Shift for every pixel; right click or Enter finishes, Esc drops",
     [`${key}.hint.edit`]: "Click a tube to select it, drag its points, double-click one to bend it; Delete removes",
+    [`${key}.hint.edit.selected`]:
+      "Drag its points, double-click one to bend it; pick a color to recolor it; Delete removes it",
     [`${key}.hint.shape`]: "Click to place the shape a block wide, or drag a box; Shift keeps proportions",
     [`${key}.hint.text`]: "Type a line on the right, then click where its top left goes; Shift for every pixel",
     [`${key}.hint.discard`]: "Press Escape again to throw away your changes",

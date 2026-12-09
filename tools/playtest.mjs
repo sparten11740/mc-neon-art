@@ -1272,6 +1272,9 @@ function checkShapes(node) {
     "the heart selected shows its handles while the mouse is on the stage, and brackets once it is at the palette",
     `at the palette ${bracketed.marked || "none"}, on the stage ${handled.marked || "none"} over tube `
       + `${handled.hoveredTube}`);
+  expect((handled.said ?? "").startsWith("Drag its points"),
+    "with a tube selected, Edit's hint says what can be done to it, not how to select one",
+    `the hint says "${handled.said}"`);
   expect(hovering.hoveredTube === 11 && hovering.selected === 0,
     "in Edit the tube a click would select is marked under the mouse before the click",
     `the heart's tip under the mouse marks tube ${hovering.hoveredTube}, tube ${hovering.selected} still selected`);

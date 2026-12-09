@@ -505,12 +505,19 @@ public final class DesignerScreen extends Screen {
         return label("hint." + tool.name());
     }
 
+    // The hint of the tool in hand: Edit's, once a tube is selected, of what can be done to it, not how to select one.
+    private static Component toolHint(Editor editor) {
+        boolean selected = editor.tool() == Tool.EDIT && editor.selected() != Editor.NONE;
+        return selected ? label("hint.edit.selected") : toolHint(editor.tool());
+    }
+
     // Every hint said under the grid but a shape's or a swatch's name, which the grid leaves room for: each tool's,
-    // why a line isn't set, each way, and Escape's asking.
+    // Edit's with a tube selected, why a line isn't set, each way, and Escape's asking.
     private static List<Component> hints() {
         return Stream.concat(Stream.concat(Arrays.stream(Tool.values()).map(DesignerScreen::toolHint),
             Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(DesignerScreen::refusal)),
-            Stream.concat(Stream.concat(Stream.of(label("hint.discard"), label("brought_back")), libraryHints()),
+            Stream.concat(Stream.concat(Stream.of(label("hint.discard"), label("brought_back"),
+                label("hint.edit.selected")), libraryHints()),
                 BillRow.hints())).toList();
     }
 
@@ -1118,7 +1125,7 @@ public final class DesignerScreen extends Screen {
         if (swatch != null) {
             return Component.translatable(KEY + "color." + swatch.name()).append(" " + Palette.hex(swatch.rgb()));
         }
-        return refusedAt(editor, letteringAt).map(DesignerScreen::refusal).orElseGet(() -> toolHint(editor.tool()));
+        return refusedAt(editor, letteringAt).map(DesignerScreen::refusal).orElseGet(() -> toolHint(editor));
     }
 
     // Why the line in hand isn't set where a click would set it, if it isn't: none with no line typed.
