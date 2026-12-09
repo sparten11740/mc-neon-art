@@ -1641,7 +1641,7 @@ function checkShapes(node) {
   must(node, `cursor ${shapeCell(node, "heart")}; wait 3t`);
   const named = designer(node);
   screenshot(node, "shapes-panel");
-  clickSwatch(node, sized, 10);
+  clickSwatch(node, sized, BLUE_SWATCH);
   clickButtons(node, "Bold");
   const restyled = designer(node);
   screenshot(node, "shapes-panel-blue");
@@ -2968,7 +2968,7 @@ const BOARD_SIGN = { width: 2, height: 1, backing: "board", tubes: [{ points: [[
 
 // The bill (docs/backlog/19-survival-bill.md), played in survival on a white wall: a blank sign opens the designer at
 // 2 × 1, billed nothing until drawn on; a 24-pixel tube drawn bills the copper ingot the player carries, two glass
-// panes, one carried, and a white dye, none carried, the hint naming the panes and how many more are needed; in
+// panes, one carried, and a pink dye, none carried, the hint naming the panes and how many more are needed; in
 // creative there is no bill, the title back in its place. A hung sign on a board, edited in survival with the board
 // turned off, gives back its two black concrete. A held sign in all 16 dye colors, cleared, gives back 17 kinds of
 // item, more than fit at the smallest screen: at GUI scales 1 to 4 the icons drawn, and the count of the rest, stay on
@@ -3011,7 +3011,7 @@ function billDrawn(node, x, y, row) {
   const creative = openDesigner(node, x, y, row);
   const [titleLeft, titleRight] = (creative.title ?? "0,0").split(",").map(Number);
   must(node, "key press escape; wait 5t");
-  expect(blank.bill === "" && drawn.bill === "copper_ingot=1 glass_pane=2/1 white_dye=1/1"
+  expect(blank.bill === "" && drawn.bill === "copper_ingot=1 glass_pane=2/1 pink_dye=1/1"
     && hovered.said === "2 × Glass Pane: one for each block of tube; 1 more needed",
     "in survival the designer bills a blank 2 × 1 sign nothing until drawn on, then a 24-pixel tube a copper ingot, "
       + "two glass panes and a dye, naming what is missing",
@@ -3173,11 +3173,11 @@ function payingHung(node, x, y, row) {
   clickButtons(node, "Done");
   const waited = designer(node);
   screenshot(node, "paying-waiting");
-  must(node, "server give @p minecraft:glass_pane 1; server give @p minecraft:white_dye 1; wait 5t");
+  must(node, "server give @p minecraft:glass_pane 1; server give @p minecraft:pink_dye 1; wait 5t");
   clickButtons(node, "Done");
   must(node, "wait 5t");
   const one = { held: held(node), blanks: carriedBy(node, SIGN) - 1, panes: carriedBy(node, "minecraft:glass_pane") };
-  expect(billed.bill === "glass_pane=1/1 white_dye=1/1" && waited.open === true
+  expect(billed.bill === "glass_pane=1/1 pink_dye=1/1" && waited.open === true
     && waited.said === "Gather what the bill shows in red, then press Done; closing keeps your drawing"
     && one.held.size === "1x1" && one.blanks === 2 && one.panes === 0,
     "Done on a 1 × 1 sign billing a pane and a dye the player lacks waits, saying why; given them, it takes them and "
@@ -3193,8 +3193,8 @@ function payingHung(node, x, y, row) {
   must(node, `server tp @p ${x + 0.5} ${y + 2} ${row + 12.5} 180 0; wait 40t`);
   screenshot(node, "paying-hung");
   const hung = [[x - 9, y + 1], [x - 5, y + 1], [x + 4, y + 2]].map(([at, up]) => placed(node, [at, up, row + 1]));
-  expect(three.bill === "copper_ingot=2 glass_pane=3 white_dye=1" && six.bill === "copper_ingot=23 glass_pane=6 "
-    + "white_dye=1" && three.left === 0 && six.left === 0 && hung.map((sign) => sign.size).join(" ") === "1x1 3x1 6x4",
+  expect(three.bill === "copper_ingot=2 glass_pane=3 pink_dye=1" && six.bill === "copper_ingot=23 glass_pane=6 "
+    + "pink_dye=1" && three.left === 0 && six.left === 0 && hung.map((sign) => sign.size).join(" ") === "1x1 3x1 6x4",
     "a 3 × 1 and a 6 × 4 sign take their bills from the inventory as Done saves them, and the three signs hang",
     `3 × 1 "${three.bill}", ${three.left} left; 6 × 4 "${six.bill}", ${six.left} left; hung `
       + hung.map((sign) => sign.size ?? "none").join(", "));
@@ -3204,7 +3204,7 @@ function payingHung(node, x, y, row) {
 // how many of its items are left.
 function paidAndHung(node, x, y, row, size, tube, items, [atX, atY]) {
   must(node, `select ${SIGN}; ${items.map((item) => `server give @p minecraft:${item}`).join("; ")}; `
-    + "server give @p minecraft:white_dye 1; wait 5t");
+    + "server give @p minecraft:pink_dye 1; wait 5t");
   openDesigner(node, x, y, row);
   sizeTo(node, "2 × 1", size);
   clickPixels(node, tube);
@@ -3212,7 +3212,7 @@ function paidAndHung(node, x, y, row, size, tube, items, [atX, atY]) {
   const bill = designer(node).bill;
   clickButtons(node, "Done");
   must(node, "wait 5t");
-  const left = ["copper_ingot", "glass_pane", "white_dye"].map((item) => carriedBy(node, `minecraft:${item}`))
+  const left = ["copper_ingot", "glass_pane", "pink_dye"].map((item) => carriedBy(node, `minecraft:${item}`))
     .reduce((sum, count) => sum + count, 0);
   standAt(node, atX, y, row);
   must(node, `use ${atX},${atY},${row}; wait 10t`);
@@ -3241,10 +3241,10 @@ function payingEdited(node, x, y, row) {
   clickButtons(node, "Done");
   must(node, "wait 5t");
   const back = { tubes: placed(node, [x - 5, y + 1, row + 1]).tubes, panes: carriedBy(node, "minecraft:glass_pane"),
-    dye: carriedBy(node, "minecraft:white_dye") };
+    dye: carriedBy(node, "minecraft:pink_dye") };
   // The bill is the whole design's: two 40-pixel tubes are 5 blocks of tube, against one's 3.
   expect(added === "glass_pane=2" && afterAdding.tubes === 2 && afterAdding.panes === 0 && cleared === "glass_pane=+5 "
-    + "white_dye=+1" && back.tubes === 0 && back.panes === 5 && back.dye === 1,
+    + "pink_dye=+1" && back.tubes === 0 && back.panes === 5 && back.dye === 1,
     "an edit adding a tube to a hung sign pays the glass it adds; clearing the sign gives back the glass and the dye",
     `added "${added}": ${afterAdding.tubes} tubes, ${afterAdding.panes} panes left; cleared "${cleared}": `
       + `${back.tubes} tubes, ${back.panes} panes and ${back.dye} dye back`);
@@ -3271,7 +3271,7 @@ function payingFree(node, x, y, row) {
   // Undone before Cancel: a drawing closed while Done waits on its bill would be kept for the next blank sign.
   clickButtons(node, "Undo", "Cancel");
   expect(creative.bill === "" && creative.tubes === 1 && free.bill === "" && free.tubes === 1
-    && rejoined.bill === "" && rejoined.tubes === 1 && billedAgain === "copper_ingot=1/1 glass_pane=1/1 white_dye=1/1",
+    && rejoined.bill === "" && rejoined.tubes === 1 && billedAgain === "copper_ingot=1/1 glass_pane=1/1 pink_dye=1/1",
     "in creative, and with the game rule neonart:free_signs on, the designer bills nothing and Done saves with "
       + "nothing carried, the world left and joined again too; the rule turned off, the bill is back",
     `creative: bill "${creative.bill}", ${creative.tubes} tube saved; rule on: bill "${free.bill}", `
@@ -3389,7 +3389,7 @@ function keptDying(node, x, y, row) {
 
 // In survival with nothing carried, a tube drawn on a blank sign: Done waits on the bill, one Escape closes the
 // designer, the drawing kept; a framed star opened in the same hand meanwhile leaves it kept; with a copper ingot, the
-// glass and a white dye, the blank sign opens on the drawing, and Done saves it.
+// glass and a pink dye, the blank sign opens on the drawing, and Done saves it.
 function keptWaiting(node, x, y, row) {
   send(node, "?server clear @p");
   must(node, `server gamemode survival @p; server give @p ${SIGN} 1; wait 5t; select 0`);
@@ -3404,7 +3404,7 @@ function keptWaiting(node, x, y, row) {
   const star = held(node);
   const other = openDesigner(node, x, y, row);
   clickButtons(node, "Cancel");
-  const bill = ["copper_ingot", "glass_pane", "white_dye"];
+  const bill = ["copper_ingot", "glass_pane", "pink_dye"];
   must(node, `${bill.map((item, at) => `server item replace entity @p container.${9 + at} with minecraft:${item} 8`)
     .join("; ")}; wait 5t; select 0`);
   const back = openDesigner(node, x, y, row);
