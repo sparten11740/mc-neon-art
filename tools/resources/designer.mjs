@@ -26,6 +26,11 @@ export function designerResources(out) {
   out.lang({
     [`${key}.title`]: "Neon Sign Designer",
     [`${key}.size`]: "%s × %s",
+    // A smaller size under the mouse in the size picker, and then picked, where tubes don't fit it.
+    [`${key}.size.drops.one`]: "%s × %s drops a tube that doesn't fit; Undo brings it back",
+    [`${key}.size.drops.many`]: "%s × %s drops %s tubes that don't fit; Undo brings them back",
+    [`${key}.size.dropped.one`]: "A tube didn't fit the new size; Undo brings it back",
+    [`${key}.size.dropped.many`]: "%s tubes didn't fit the new size; Undo brings them back",
     [`${key}.undo`]: "Undo",
     [`${key}.redo`]: "Redo",
     [`${key}.clear`]: "Clear",

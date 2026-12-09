@@ -1269,6 +1269,18 @@ function sizeTo(node, now, [across, up]) {
   return designer(node);
 }
 
+/**
+ * Opens the size picker from its button, labeled with the size now, and puts the mouse on a size: the designer read
+ * there, and the place, to click.
+ */
+function hoverSize(node, now, [across, up]) {
+  clickButtons(node, now);
+  const [left, top, cell] = designer(node).picker.split(",").map(Number);
+  const at = `${left + (across - 0.5) * cell},${top + (up - 0.5) * cell}`;
+  must(node, `cursor ${at}; wait 3t`);
+  return { shown: designer(node), at };
+}
+
 /** Types a line into the open designer's text field, clearing what it held first. */
 function typeLine(node, text) {
   return typeField(node, "Text", text);
@@ -1358,6 +1370,11 @@ function checkLettering(node) {
   screenshot(node, "lettering-refused");
   clickPixels(node, [[4, 16]]);
   const kept = designer(node);
+  const shrinking = hoverSize(node, "3 × 1", [1, 1]);
+  must(node, `click ${shrinking.at}; wait 3t`);
+  const shrunk = designer(node);
+  clickButtons(node, "Undo");
+  const regrown = designer(node);
   clickButtons(node, "-", "-");
   typeLine(node, "i");
   const fine = fineBetweenUnits(node);
@@ -1379,6 +1396,13 @@ function checkLettering(node) {
   "letters taller than the grid are refused, the hint saying why, and a click sets nothing",
   `${refused.letters} pixels high: the preview at ${refused.lettering || "none"}; the hint says "${refused.said}"; `
       + `${kept.tubes} tubes after the click`);
+  expect(shrinking.shown.said.startsWith("1 × 1 drops") && shrunk.tubes < 5 && shrunk.pixels === "16,16"
+    && shrunk.said.includes("didn't fit the new size; Undo brings") && regrown.tubes === 5
+    && regrown.pixels === "48,16",
+  "a smaller size under the mouse in the picker says what it drops, and once picked the hint says so and Undo "
+    + "brings the tubes back",
+  `under the mouse: "${shrinking.shown.said}"; picked: ${shrunk.pixels} pixels, ${shrunk.tubes} tubes, `
+    + `"${shrunk.said}"; after Undo ${regrown.pixels} with ${regrown.tubes}`);
   expect(fine.shown.lettering?.startsWith("21,13,") === true,
     "with Shift, a narrow line's preview snaps where a click would, the mouse between GUI units",
     `GUI scale ${fine.gui}, ${fine.scale} units a pixel: the preview at ${fine.shown.lettering || "none"} for the `

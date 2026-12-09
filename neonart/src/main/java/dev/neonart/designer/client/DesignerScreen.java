@@ -730,6 +730,26 @@ public final class DesignerScreen extends Screen {
         noticeUntil = now() + LibraryPanel.SAID_MILLIS;
     }
 
+    // A size picked: the design made that size, and where tubes didn't fit it and were dropped, the hint says so a
+    // while, and that Undo brings them back.
+    private void sized(SizePicker.Size size) {
+        Optional<Component> dropped = drops(size, "size.dropped", false);
+        edit(gestures.editor().resized(size.width(), size.height()));
+        dropped.ifPresent(this::tell);
+    }
+
+    // What making the design a size drops, said under a key: the tubes that don't lie wholly on its grid, one or how
+    // many, with the size where asked; none where every tube fits.
+    private Optional<Component> drops(SizePicker.Size size, String key, boolean naming) {
+        Design design = gestures.editor().design();
+        int dropped = design.tubes().size() - design.resized(size.width(), size.height()).tubes().size();
+        if (dropped == 0) {
+            return Optional.empty();
+        }
+        Object[] args = naming ? new Object[] {size.width(), size.height(), dropped} : new Object[] {dropped};
+        return Optional.of(Component.translatable(KEY + key + (dropped == 1 ? ".one" : ".many"), args));
+    }
+
     // Something refused, shown in the hint a while in the refusal's off-white.
     private void refuse(Component said) {
         tell(said);
@@ -998,12 +1018,16 @@ public final class DesignerScreen extends Screen {
         List<BillRow.Shown> billed = billed();
         int[] billSpan = billSpan();
         boolean asking = discard.asking(editor.design(), now());
-        Optional<Component> said = noticeNow().or(() -> shelf.flatMap(panel -> library.hint(panel, mouseX, mouseY)))
+        Optional<Component> dropping = picker == null ? Optional.empty()
+            : picker.sizeAt(mouseX, mouseY).flatMap(size -> drops(size, "size.drops", true));
+        Optional<Component> said = noticeNow().or(() -> dropping)
+            .or(() -> shelf.flatMap(panel -> library.hint(panel, mouseX, mouseY)))
             .or(() -> bill.hint(billed, billSpan[0], billSpan[1], BILL_TOP, mouseX, mouseY)).or(this::aboutUnderMouse)
             .or(this::namedUnderMouse);
         Component hint = asking ? label("hint.discard")
             : said.orElseGet(() -> hint(editor, hoveredShape, hovered, letteringAt));
-        boolean refusing = asking || noticeRefusing && noticeNow().isPresent()
+        boolean refusing = asking || noticeRefusing && noticeNow().isPresent() || noticeNow().isEmpty()
+            && dropping.isPresent()
             || said.isEmpty() && hoveredShape == null && hovered == null && refusedAt(editor, letteringAt).isPresent();
         hintSaid = hint.getString();
         List<FormattedCharSequence> lines = hintLines(hint);
@@ -1380,7 +1404,7 @@ public final class DesignerScreen extends Screen {
             return true;
         }
         if (picker != null) {
-            picker.sizeAt(x, y).ifPresent(size -> edit(gestures.editor().resized(size.width(), size.height())));
+            picker.sizeAt(x, y).ifPresent(this::sized);
             picker = null;
             return true;
         }
