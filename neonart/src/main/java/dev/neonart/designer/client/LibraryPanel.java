@@ -232,7 +232,7 @@ final class LibraryPanel {
         DesignerLayout.Box framed = picture.grown(1);
         Paint.fill(graphics, Chrome.rings(framed.x(), framed.y(), framed.right(), framed.bottom(), Chrome.INK,
             Chrome.RULE, Chrome.INK));
-        List<String> lines = Words.wrapped(entry.name(), panel.card() - 2, LibraryPicker.LINES, font::width);
+        List<String> lines = Words.wrapped(entry.name(), panel.nameRoom(), LibraryPicker.LINES, font::width);
         int middle = panel.cardLeft(index) + panel.card() / 2;
         int widest = 0;
         for (int line = 0; line < lines.size(); line++) {

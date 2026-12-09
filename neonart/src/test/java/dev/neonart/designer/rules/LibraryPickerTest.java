@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
  * The library panel's cards: as many columns as cards of the least width fit, sharing the room out from its left; a
  * picture as large as its card and two rows leave room for, down to the least, up to the largest, its design's
  * proportions kept, standing on its name's line; a click on a card finds its design, none between cards or past the
- * last; scrolled by rows, held to the rows there are.
+ * last; scrolled by rows, held to the rows there are; a name kept in from its card's sides.
  */
 class LibraryPickerTest {
     @Test
@@ -22,6 +22,7 @@ class LibraryPickerTest {
         assertEquals(100, roomy.left(), "from the room's left");
         assertTrue(500 - roomy.left() - roomy.width() < roomy.across(), "the room shared out");
         assertEquals(48, roomy.picture(), "the largest");
+        assertEquals(70, roomy.nameRoom(), "a name kept three in from each side");
         assertEquals(4, roomy.rowsShown(), "380 high, 80 a row and its gap");
         assertEquals(2, LibraryPicker.fit(100, 20, 260, 400, 48, 6, 0).across(), "160 across");
         LibraryPicker narrow = LibraryPicker.fit(0, 0, 40, 400, 48, 6, 0);

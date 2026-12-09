@@ -8,7 +8,8 @@ import java.util.OptionalInt;
  * across the room, from its left, the cards sharing out the room; scrolled by rows where they are more than the room
  * shows. A picture keeps its design's proportions within a square as large as its card leaves room for, and two rows
  * of cards where the room is that high, down to {@link #SMALLEST}, up to the largest given; standing on its name's
- * line, so the names of a row line up. From its top left corner, on the screen.
+ * line, so the names of a row line up, each name kept {@link #NAME_INSET} in from its card's sides so a row's names
+ * read apart. From its top left corner, on the screen.
  */
 public record LibraryPicker(int left, int top, int across, int card, int picture, int count, int scroll,
     int rowsShown) {
@@ -22,6 +23,8 @@ public record LibraryPicker(int left, int top, int across, int card, int picture
     public static final int NAME = 10;
     /** The lines a card's name takes at most. */
     public static final int LINES = 2;
+    /** How far a card's name keeps in from its card's sides. */
+    public static final int NAME_INSET = 3;
     /** The least a picture's square gives way to two rows of cards. */
     public static final int SMALLEST = 24;
     // The room between a picture's border and its name.
@@ -46,6 +49,11 @@ public record LibraryPicker(int left, int top, int across, int card, int picture
     public LibraryPicker scrolled(int rows) {
         return new LibraryPicker(left, top, across, card, picture, count, held(scroll + rows, count, across, rowsShown),
             rowsShown);
+    }
+
+    /** How wide a card's name is at most: its card less a keep at each side. */
+    public int nameRoom() {
+        return card - 2 * NAME_INSET;
     }
 
     /** How high a card is: its picture's square in its border, then its name's lines. */
