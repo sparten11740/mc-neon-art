@@ -76,11 +76,14 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     /**
      * The shape in hand filling a box dragged on the grid, in the next tube's look, its last tube selected, given the
      * editor as the drag began: the drag's first shape a change of its own, each after it amending that one, so the
-     * whole drag is undone at once. A box too small for any of the shape's strokes leaves the design as the drag found
-     * it; one the limits have no room for, as the last that had.
+     * whole drag is undone at once. The box is held the next tube's reach in from the grid's edges, so no tube is cut
+     * by one. A box too small for any of the shape's strokes leaves the design as the drag found it; one the limits
+     * have no room for, as the last that had.
      */
     public Editor shaped(Box box, Editor dragFrom) {
-        List<Tube> placed = Shapes.filled(shape, box, color, thickness).stream()
+        Design grid = dragFrom.design();
+        Box held = box.heldIn(grid.pixelsAcross(), grid.pixelsUp(), thickness.reach());
+        List<Tube> placed = Shapes.filled(shape, held, color, thickness).stream()
             .map(tube -> tube.withEffect(effect)).toList();
         if (placed.isEmpty()) {
             return dragFrom;

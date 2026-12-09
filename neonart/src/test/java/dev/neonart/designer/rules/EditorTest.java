@@ -277,8 +277,8 @@ class EditorTest {
             .holding(Shape.RECTANGLE);
         Editor editor = from.shaped(new Box(0, 32, 8, 24), from).shaped(new Box(0, 32, 16, 16), from);
         Tube rectangle = editor.design().tubes().get(1);
-        assertEquals(List.of(Point.sharp(0, 16), Point.sharp(16, 16), Point.sharp(16, 32), Point.sharp(0, 32)),
-            rectangle.points());
+        assertEquals(List.of(Point.sharp(1, 16), Point.sharp(16, 16), Point.sharp(16, 31), Point.sharp(1, 31)),
+            rectangle.points(), "the box held a bold tube's reach in from the grid's left and top");
         assertTrue(rectangle.closed());
         assertEquals(BLUE, rectangle.color());
         assertEquals(Thickness.BOLD, rectangle.thickness());

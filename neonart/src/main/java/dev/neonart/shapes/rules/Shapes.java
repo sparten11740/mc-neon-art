@@ -37,6 +37,24 @@ public final class Shapes {
         public int top() {
             return Math.max(fromY, toY);
         }
+
+        /**
+         * The box held an inset in from the edges of a grid so many pixels across and up, so no tube along its sides
+         * is cut by an edge: each corner kept that far in, across where the grid is wider than twice the inset, and up
+         * where it is higher; the box as it was where that would leave no room between its sides.
+         */
+        public Box heldIn(int across, int up, int inset) {
+            Box held = new Box(held(fromX, across, inset), held(fromY, up, inset), held(toX, across, inset),
+                held(toY, up, inset));
+            boolean squashed = held.fromX == held.toX && fromX != toX || held.fromY == held.toY && fromY != toY;
+            return squashed ? this : held;
+        }
+
+        // A place kept an inset in from 0 and from the most, where there is room for it.
+        private static int held(int at, int most, int inset) {
+            int margin = margin(most, inset);
+            return Math.max(margin, Math.min(most - margin, at));
+        }
     }
 
     /** The tubes a shape makes filling a box, in a color and thickness, steady: one for each stroke left in. */
@@ -45,11 +63,23 @@ public final class Shapes {
     }
 
     /**
-     * The box a drag from a corner toward a place makes at the shape's own proportions, as Shift keeps them: as wide as
-     * the drag went across, or as tall as it went up, whichever makes it larger, and no larger than the grid, so many
-     * pixels across and up, has room for that way from the corner.
+     * The box a drag from a corner toward a place makes at the shape's own proportions, as Shift keeps them, held an
+     * inset in from the grid's edges as {@link Box#heldIn} holds a box, the corner with it: as wide as the drag went
+     * across, or as tall as it went up, whichever makes it larger, and no larger than the grid, so many pixels across
+     * and up, has room for that way from the corner inside the inset.
      */
-    public static Box proportioned(Shape shape, int fromX, int fromY, int toX, int toY, int across, int up) {
+    public static Box proportioned(Shape shape, int fromX, int fromY, int toX, int toY, int across, int up,
+        int inset) {
+        int inX = margin(across, inset);
+        int inY = margin(up, inset);
+        int heldX = Math.max(inX, Math.min(across - inX, fromX));
+        int heldY = Math.max(inY, Math.min(up - inY, fromY));
+        return moved(proportioned(shape, heldX - inX, heldY - inY, toX - inX, toY - inY, across - 2 * inX,
+            up - 2 * inY), inX, inY);
+    }
+
+    // The box a drag makes at the shape's proportions on a grid with no inset, the corner on it.
+    private static Box proportioned(Shape shape, int fromX, int fromY, int toX, int toY, int across, int up) {
         double aspect = (double) shape.width() / shape.height();
         double roomAcross = toX < fromX ? fromX : across - fromX;
         double roomUp = toY < fromY ? fromY : up - fromY;
@@ -72,6 +102,17 @@ public final class Shapes {
         int left = (across - boxAcross) / 2;
         int bottom = (up - boxUp) / 2;
         return new Box(left, bottom + boxUp, left + boxAcross, bottom);
+    }
+
+    // The inset a grid so many pixels along keeps from its edges: all of it where the grid is wider than twice it, none
+    // where it is not.
+    private static int margin(int most, int inset) {
+        return most > 2 * inset ? inset : 0;
+    }
+
+    // A box moved so many pixels across and up, drawn the same way.
+    private static Box moved(Box box, int across, int up) {
+        return new Box(box.fromX() + across, box.fromY() + up, box.toX() + across, box.toY() + up);
     }
 
     // A key point's place in the box: scaled, snapped, then mirrored or turned over as the drag went.

@@ -171,7 +171,8 @@ public final class Gestures {
         Design design = editor.design();
         Point to = Editor.snapped(design, x, y, proportioned);
         return !proportioned ? new Box(boxFrom.x(), boxFrom.y(), to.x(), to.y()) : Shapes.proportioned(editor.shape(),
-            boxFrom.x(), boxFrom.y(), to.x(), to.y(), design.pixelsAcross(), design.pixelsUp());
+            boxFrom.x(), boxFrom.y(), to.x(), to.y(), design.pixelsAcross(), design.pixelsUp(),
+            editor.thickness().reach());
     }
 
     /** The mouse button let go: a drag under way ends. */

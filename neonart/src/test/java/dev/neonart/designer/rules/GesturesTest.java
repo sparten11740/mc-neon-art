@@ -162,8 +162,8 @@ class GesturesTest {
         assertTrue(gestures.editor().design().tubes().isEmpty(), "a press alone places nothing");
         gestures.drag(9, 7, false);
         gestures.drag(13.1, 2.9, false);
-        assertEquals(List.of(Point.sharp(0, 4), Point.sharp(12, 4), Point.sharp(12, 16), Point.sharp(0, 16)),
-            points(gestures));
+        assertEquals(List.of(Point.sharp(1, 4), Point.sharp(12, 4), Point.sharp(12, 15), Point.sharp(1, 15)),
+            points(gestures), "held a pixel in from the grid's left and top, so no tube is cut");
         gestures.release();
         assertFalse(gestures.isDragging());
         gestures.drag(32, 0, false);

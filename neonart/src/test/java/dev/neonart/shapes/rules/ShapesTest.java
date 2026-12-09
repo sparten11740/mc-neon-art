@@ -19,7 +19,8 @@ import org.junit.jupiter.api.Test;
  * fills a box edge to edge, the largest a sign has and one block, keeping every stroke; frames are closed loops; a
  * shape takes the look given; one that points a way is mirrored by a drag leftward, and a line or corner also turned
  * over by one upward, the rest standing upright; a stroke snapped to too few points is left out, symmetric shapes stay
- * symmetric once snapped, and Shift's box keeps a shape's proportions within the grid.
+ * symmetric once snapped, and Shift's box keeps a shape's proportions within the grid; a box is held a tube's reach
+ * in from the grid's edges.
  */
 class ShapesTest {
     private static final int PINK = 0xFF2D95;
@@ -55,7 +56,7 @@ class ShapesTest {
     @Test
     void everyShapeKeepsEveryStrokeInOneBlockAtItsOwnProportions() {
         for (Shape shape : Shape.values()) {
-            Box box = Shapes.proportioned(shape, 0, 16, 16, 0, 16, 16);
+            Box box = Shapes.proportioned(shape, 0, 16, 16, 0, 16, 16, 0);
             assertEquals(shape.strokes().size(), Shapes.filled(shape, box, PINK, Thickness.REGULAR).size(),
                 shape + " lost a stroke in " + box);
         }
@@ -125,6 +126,13 @@ class ShapesTest {
     }
 
     @Test
+    void aBoxIsHeldATubesReachInFromTheGridsEdges() {
+        assertEquals(new Box(1, 15, 31, 1), new Box(0, 16, 32, 0).heldIn(32, 16, 1), "edge to edge, a pixel in");
+        assertEquals(new Box(4, 12, 20, 4), new Box(4, 12, 20, 4).heldIn(32, 16, 1), "in already");
+        assertEquals(new Box(0, 1, 1, 0), new Box(0, 1, 1, 0).heldIn(32, 16, 1), "as it was where that leaves no room");
+    }
+
+    @Test
     void aStrokeSnappedToTooFewPointsIsLeftOut() {
         assertEquals(List.of(), Shapes.filled(Shape.RECTANGLE, new Box(4, 16, 4, 0), PINK, Thickness.REGULAR),
             "a rectangle of no width");
@@ -161,13 +169,23 @@ class ShapesTest {
 
     @Test
     void shiftsBoxKeepsTheShapesProportionsWithinTheGrid() {
-        assertEquals(new Box(0, 0, 12, 12), Shapes.proportioned(Shape.HEART, 0, 0, 12, 4, 128, 96),
+        assertEquals(new Box(0, 0, 12, 12), Shapes.proportioned(Shape.HEART, 0, 0, 12, 4, 128, 96, 0),
             "as wide as the drag went across");
-        assertEquals(new Box(64, 48, 36, 20), Shapes.proportioned(Shape.HEART, 64, 48, 60, 20, 128, 96),
+        assertEquals(new Box(64, 48, 36, 20), Shapes.proportioned(Shape.HEART, 64, 48, 60, 20, 128, 96, 0),
             "as tall as it went down, leftward");
-        assertEquals(new Box(0, 0, 30, 10), Shapes.proportioned(Shape.BANNER, 0, 0, 30, 4, 128, 96),
+        assertEquals(new Box(0, 0, 30, 10), Shapes.proportioned(Shape.BANNER, 0, 0, 30, 4, 128, 96, 0),
             "a banner three times as wide as high");
-        assertEquals(new Box(120, 0, 128, 8), Shapes.proportioned(Shape.HEART, 120, 0, 128, 40, 128, 96),
+        assertEquals(new Box(120, 0, 128, 8), Shapes.proportioned(Shape.HEART, 120, 0, 128, 40, 128, 96, 0),
             "no wider than the grid's room");
+    }
+
+    @Test
+    void shiftsBoxIsHeldInsideTheInsetCornerAndAllStillAtTheShapesProportions() {
+        assertEquals(new Box(1, 15, 15, 1), Shapes.proportioned(Shape.CIRCLE, 0, 16, 16, 0, 16, 16, 1),
+            "pressed on the corner, dragged past the other: round, a pixel in all round");
+        Box heart = Shapes.proportioned(Shape.HEART, 0, 16, 16, 0, 16, 16, 1);
+        assertEquals(heart, heart.heldIn(16, 16, 1), "the grid's inset leaves it as it is");
+        assertEquals(new Box(4, 4, 16, 16), Shapes.proportioned(Shape.HEART, 4, 4, 16, 8, 128, 96, 1),
+            "away from the edges, as with no inset");
     }
 }
