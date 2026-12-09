@@ -84,6 +84,17 @@ class DesignerLayoutTest {
     }
 
     @Test
+    void aHintCentersOnDonesLabelAndTheTraysEndLevel() {
+        DesignerLayout layout = DesignerLayout.fit(427, 240, ENGLISH, wrapping(ENGLISH_HINT));
+        assertEquals(2, layout.statusRows(), "English's longest hint wraps once");
+        assertEquals(layout.done().y() + (DesignerLayout.BUTTON - 9) / 2, layout.hintTop(1),
+            "a line level with Done's label");
+        assertEquals(layout.done().y(), layout.hintTop(2), "two lines as high as Done");
+        List<Box> trays = layout.trays();
+        assertEquals(trays.get(3).bottom(), trays.get(4).bottom(), "the rail's tray and the inspector's end level");
+    }
+
+    @Test
     void onAWideScreenTheRailShowsItsToolsNamesAndOnANarrowOneTheirIconsAlone() {
         DesignerLayout wide = DesignerLayout.fit(DesignerLayout.NAMED_RAIL, 360, GERMAN, wrapping(GERMAN_HINT));
         assertEquals(64, wide.tools().get(0).width(), "a tool's icon and name");

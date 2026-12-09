@@ -30,8 +30,8 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
     public static final int TRAY = 3;
     /** The gap between the groups of one tray. */
     public static final int SECTION = 4;
-    /** The step between the status line's rows. */
-    public static final int HINT = 12;
+    /** The step between the status line's rows: two of them as high as a button. */
+    public static final int HINT = 11;
     /** The smallest a palette's swatch is. */
     public static final int SMALLEST_SWATCH = 12;
     /** The largest a palette's swatch is. */
@@ -147,6 +147,15 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         return new DesignerLayout(size, board, redstone, undo, redo, library, List.copyOf(tools), clear, swatch,
             palette, chip, hex, strokes, effect, line, smaller, larger, room, name, save, shelf, status, rows, done,
             cancel, signs.right() + TRAY + PAD, history.x() - TRAY - PAD, trays);
+    }
+
+    /**
+     * The top of a hint of so many lines on the status line: centered on Done as a button's label is, and held within
+     * the status line where it has more rows than a button's height.
+     */
+    public int hintTop(int lines) {
+        int block = (lines - 1) * HINT + LINE;
+        return Math.max(status.y(), Math.min(done.y() + (BUTTON - block) / 2, status.bottom() - block));
     }
 
     /** A swatch's box in the palette, by its place in the palette's order. */

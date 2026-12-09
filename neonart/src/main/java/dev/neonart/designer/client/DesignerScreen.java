@@ -533,9 +533,9 @@ public final class DesignerScreen extends Screen {
         return boxes;
     }
 
-    // The top of a hint's first line, of so many: its last on the status line's last row.
+    // The top of a hint's first line, of so many: centered on Done, as the layout places it.
     private int hintTop(int lines) {
-        return layout.status().bottom() - font.lineHeight - (lines - 1) * DesignerLayout.HINT;
+        return layout.hintTop(lines);
     }
 
     // The bill of the design as Done would save it, for the player as they are now: nothing in creative, nor while
