@@ -28,8 +28,8 @@ import java.util.stream.IntStream;
 public final class Raster implements Picture {
     /** The texels to each of the grid's pixels, across and up. */
     public static final int SCALE = 4;
-    /** What stands behind the tubes where the design has no board: a dim wall. */
-    static final int WALL = 0xFF2B2B31;
+    /** What stands behind the tubes where the design has no board: a dim wall, the identity's brick. */
+    static final int WALL = 0xFF2E2326;
     // How closely a tube's curve is followed, in pixels: finer than a texel.
     private static final double TRACED = 0.1;
 

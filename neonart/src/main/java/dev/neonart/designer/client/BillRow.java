@@ -2,6 +2,7 @@ package dev.neonart.designer.client;
 
 import dev.neonart.NeonArt;
 import dev.neonart.design.rules.Design;
+import dev.neonart.designer.rules.Chrome;
 import dev.neonart.mc.Mc;
 import dev.neonart.survival.PlayerPurse;
 import dev.neonart.survival.rules.Bill;
@@ -100,7 +101,7 @@ final class BillRow {
         }
         if (fit < shown.size()) {
             String more = "+" + (shown.size() - fit);
-            graphics.drawString(font, more, left + fit * STEP, top + (ICON - font.lineHeight) / 2 + 1, 0xFFE0E0E0);
+            graphics.drawString(font, more, left + fit * STEP, top + (ICON - font.lineHeight) / 2 + 1, Chrome.TEXT);
         }
     }
 

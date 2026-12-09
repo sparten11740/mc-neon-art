@@ -3,6 +3,7 @@ package dev.neonart.designer.client;
 import dev.neonart.NeonArt;
 import dev.neonart.design.DesignLibrary;
 import dev.neonart.design.rules.Design;
+import dev.neonart.designer.rules.Chrome;
 import dev.neonart.designer.rules.LibraryIcons;
 import dev.neonart.designer.rules.LibraryPicker;
 import java.io.IOException;
@@ -31,11 +32,6 @@ final class LibraryPanel {
     private static final String KEY = NeonArt.MOD_ID + ".designer.library.";
     // The largest side of a cell, in the screen's units.
     private static final int CELL = 48;
-    private static final int FRAME = 0xFF101014;
-    private static final int NAME = 0xFFE6E6E6;
-    private static final int EXAMPLE = 0xFFA8A8B0;
-    private static final int PICKED = 0xC0FF6EC7;
-    private static final int ASKED = 0xFFFF5A5A;
     // The most room a name takes in the hint, in the screen's units, so a long one doesn't wrap the hint onto more
     // lines than the grid leaves room for.
     private static final int NAME_ROOM = 80;
@@ -205,16 +201,16 @@ final class LibraryPanel {
     }
 
     /**
-     * The panel drawn: each entry's picture in its cell, its name under it (an example's dimmer), the one under the
-     * mouse lit round, the one a right click asks about outlined red.
+     * The panel drawn, a popup: each entry's picture in its cell, its name under it (an example's muted), the one
+     * under the mouse ringed muted, the one a right click asks about dashed, as what is refused.
      */
     void draw(GuiGraphics graphics, Font font, LibraryPicker panel, int mouseX, int mouseY) {
         if (!painted) {
             icons.upload(LibraryIcons.of(entries.stream().map(Entry::design).toList()));
             painted = true;
         }
-        graphics.fill(panel.left() - 2, panel.top() - 2, panel.left() + panel.width() + 2,
-            panel.top() + panel.height() + 2, FRAME);
+        Paint.fill(graphics, Chrome.popup(panel.left() - 3, panel.top() - 3, panel.left() + panel.width() + 3,
+            panel.top() + panel.height() + 3));
         OptionalInt hovered = panel.entryAt(mouseX, mouseY);
         for (int index = 0; index < entries.size(); index++) {
             if (panel.shown(index)) {
@@ -223,7 +219,7 @@ final class LibraryPanel {
         }
     }
 
-    // An entry's picture and name in its cell, outlined where it is under the mouse or asked about.
+    // An entry's picture and name in its cell, ringed where it is under the mouse, dashed where it is asked about.
     private void drawEntry(GuiGraphics graphics, Font font, LibraryPicker panel, int index, boolean hovered) {
         Entry entry = entries.get(index);
         int x = panel.cellLeft(index);
@@ -231,13 +227,12 @@ final class LibraryPanel {
         int cell = panel.cell();
         icons.draw(graphics, x + 1, y + 1, cell - 2, cell - 2, LibraryIcons.u(index), LibraryIcons.v(index),
             LibraryIcons.SIDE, LibraryIcons.SIDE);
-        String name = clipped(font, entry.name(), cell - 2);
-        graphics.drawString(font, name, x + (cell - font.width(name)) / 2, y + cell + 1,
-            entry.example() ? EXAMPLE : NAME, false);
+        String name = Paint.fitted(font, entry.name(), cell - 2);
+        Paint.text(graphics, font, name, x + (cell - font.width(name)) / 2, y + cell + 1,
+            entry.example() ? Chrome.MUTED : Chrome.TEXT);
         boolean asked = entry.name().equals(asking) && !entry.example();
-        if (hovered || asked) {
-            DesignerScreen.outline(graphics, x, y, x + cell, y + cell, asked ? ASKED : PICKED);
-        }
+        Paint.fill(graphics, asked ? Chrome.dashed(x, y, x + cell, y + cell, Chrome.REFUSED)
+            : DesignerScreen.cellRings(x, y, cell, false, hovered));
     }
 
     /**
@@ -253,15 +248,7 @@ final class LibraryPanel {
 
     // A name as wide as the room a name has in the hint at most, cut short with an ellipsis where it is wider.
     private static String clipped(String name) {
-        return clipped(Minecraft.getInstance().font, name, NAME_ROOM);
-    }
-
-    // A name so wide at most, cut short with an ellipsis where it is wider.
-    private static String clipped(Font font, String name, int room) {
-        if (font.width(name) <= room) {
-            return name;
-        }
-        return font.plainSubstrByWidth(name, room - font.width("…")) + "…";
+        return Paint.fitted(Minecraft.getInstance().font, name, NAME_ROOM);
     }
 
     /** The pictures' texture let go, as the designer closes. */

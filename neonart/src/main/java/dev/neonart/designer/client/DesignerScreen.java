@@ -12,6 +12,7 @@ import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.designer.rules.Chrome;
 import dev.neonart.designer.rules.DiscardAsk;
 import dev.neonart.designer.rules.Editor;
 import dev.neonart.designer.rules.Editor.Tool;
@@ -34,11 +35,9 @@ import dev.neonart.net.DesignPackets.EditPlacedSign;
 import dev.neonart.shapes.rules.Shape;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -52,7 +51,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -104,19 +102,13 @@ public final class DesignerScreen extends Screen {
     private static final double REACH = 6;
     // The most characters a line typed for the text tool holds.
     private static final int LINE_LENGTH = 32;
-    // What the screen draws in, as ARGB.
-    private static final int FRAME = 0xFF101014;
-    private static final int BLOCK_LINE = 0x60FFFFFF;
-    private static final int SNAP_LINE = 0x1CFFFFFF;
-    private static final int TEXT = 0xFFE6E6E6;
-    private static final int HINT_TEXT = 0xFFA8A8B0;
-    private static final int CHOSEN = 0xFFFFFFFF;
-    private static final int POINT = 0xFFFFFFFF;
-    private static final int DRAWN_POINT = 0xFFFFD84D;
-    private static final int REFUSED = 0xFFFF5A5A;
-    private static final int PICKED = 0xC0FF6EC7;
-    private static final int PICKABLE = 0xC0303038;
-    private static final int UNPICKABLE = 0xC0141418;
+    // How far a tray reaches round the controls standing in it, and the stage round the canvas's bezel, in the
+    // screen's units.
+    private static final int TRAY = 3;
+    private static final int STAGE = 4;
+    // A field's height, and the side of the chip showing the color beside the hex field.
+    private static final int FIELD = 16;
+    private static final int CHIP = 16;
 
     // The designer open now, for the play tests' report; null while none is.
     private static DesignerScreen showing;
@@ -155,7 +147,7 @@ public final class DesignerScreen extends Screen {
         .map(example -> new LibraryPanel.Entry(label("example." + example.id()).getString(), example.design(), true))
         .toList());
     // The name to save the design under, typed.
-    private EditBox nameBox;
+    private NeonField nameBox;
     // What was last said of the library, and until when it shows in the hint; null while nothing is.
     @Nullable
     private Component notice;
@@ -165,9 +157,8 @@ public final class DesignerScreen extends Screen {
     private boolean enterHeld;
     // The hint's words as last drawn, for the play tests.
     private String hintSaid = "";
-    // The widget taking up each tool, which an outline marks while the tool is in hand.
-    private final Map<Tool, AbstractWidget> tools = new EnumMap<>(Tool.class);
-    private final Map<Thickness, Button> thicknesses = new EnumMap<>(Thickness.class);
+    // The trays the controls stand in, each as left, top, right, bottom.
+    private final List<int[]> trays = new ArrayList<>();
     // The widgets the size picker hid, to show again once it is off them, and only them.
     private final Set<AbstractWidget> covered = new HashSet<>();
     // The design the picture shows, uploaded; null until the first frame uploads it.
@@ -183,9 +174,9 @@ public final class DesignerScreen extends Screen {
     private final DiscardAsk discard = new DiscardAsk();
     // The left column's width: SIDE, or as wide as its widest label needs (sideWidth).
     private int side = SIDE;
-    private EditBox hex;
+    private NeonField hex;
     // The line typed for the text tool, and the buttons stepping its letters' height down and up.
-    private EditBox lineBox;
+    private NeonField lineBox;
     private Button smaller;
     private Button larger;
     // Where a click would set the line in hand and whether it fits there (x,y,fit), as last drawn, for the play tests.
@@ -348,8 +339,7 @@ public final class DesignerScreen extends Screen {
         showing = this;
         side = sideWidth();
         hintRows = hints().stream().mapToInt(hint -> hintLines(hint).size()).max().orElse(1);
-        tools.clear();
-        thicknesses.clear();
+        trays.clear();
         covered.clear();
         int top = PAD + BUTTON_HEIGHT + PAD;
         sizeButton = addRenderableWidget(button(sizeLabel(), this::togglePicker, PAD, PAD, side));
@@ -360,47 +350,50 @@ public final class DesignerScreen extends Screen {
         addRenderableWidget(button(label("clear"), () -> edit(gestures.editor().cleared()), edge + 88, PAD, 42));
         int y = top;
         for (Tool tool : List.of(Tool.DRAW, Tool.EDIT)) {
-            tools.put(tool, addRenderableWidget(button(label(tool.name()), () -> take(tool), PAD, y, side)));
+            addRenderableWidget(button(label(tool.name()), () -> take(tool), PAD, y, side)
+                .chosenWhile(() -> gestures.editor().tool() == tool));
             y += BUTTON_HEIGHT + GAP;
         }
         y += PAD;
         for (Thickness thickness : Thickness.values()) {
-            thicknesses.put(thickness, addRenderableWidget(button(label(thickness.name()),
-                () -> edit(gestures.editor().thickened(thickness)), PAD, y, side)));
+            addRenderableWidget(button(label(thickness.name()), () -> edit(gestures.editor().thickened(thickness)),
+                PAD, y, side).chosenWhile(() -> gestures.editor().thickness() == thickness));
             y += BUTTON_HEIGHT + GAP;
         }
-        boardButton = addRenderableWidget(button(boardLabel(), this::toggleBoard, PAD, y + PAD, side));
+        boardButton = addRenderableWidget(button(boardLabel(), this::toggleBoard, PAD, y + PAD, side)
+            .chosenWhile(() -> gestures.editor().design().backing() == Backing.BOARD));
         effectButton = addRenderableWidget(button(effectLabel(), this::nextEffect, PAD, y + PAD + BUTTON_HEIGHT + GAP,
             side));
         switchingButton = addRenderableWidget(button(switchingLabel(), this::nextSwitching, PAD,
             y + PAD + 2 * (BUTTON_HEIGHT + GAP), side));
         int paletteLeft = width - PAD - PALETTE;
         int hexTop = top + paletteRows() * (SWATCH + GAP) + PAD;
-        hex = addRenderableWidget(new EditBox(font, paletteLeft, hexTop, PALETTE, 16, label("hex")));
+        hex = addRenderableWidget(new NeonField(font, paletteLeft + CHIP + GAP, hexTop, PALETTE - CHIP - GAP, FIELD,
+            label("hex")));
         hex.setMaxLength(7);
         hex.setValue(Palette.hex(gestures.editor().color()));
         hex.setResponder(this::typedHex);
-        int shapesTop = hexTop + 16 + PAD;
-        tools.put(Tool.SHAPE, addRenderableWidget(button(label("shapes"), this::toggleShapes, paletteLeft, shapesTop,
-            PALETTE)));
+        int shapesTop = hexTop + FIELD + PAD;
+        addRenderableWidget(button(label("shapes"), this::toggleShapes, paletteLeft, shapesTop, PALETTE)
+            .chosenWhile(() -> gestures.editor().tool() == Tool.SHAPE));
         int lineTop = shapesTop + BUTTON_HEIGHT + GAP;
-        lineBox = addRenderableWidget(new EditBox(font, paletteLeft, lineTop, PALETTE, 16, label("text")));
+        lineBox = addRenderableWidget(new NeonField(font, paletteLeft, lineTop, PALETTE, FIELD, label("text"))
+            .litWhile(() -> gestures.editor().tool() == Tool.TEXT));
         lineBox.setMaxLength(LINE_LENGTH);
-        lineBox.setHint(label("text.hint"));
+        lineBox.hinted(label("text.hint"));
         lineBox.setValue(gestures.editor().line().text());
         lineBox.setResponder(this::typedLine);
-        tools.put(Tool.TEXT, lineBox);
-        int lettersTop = lineTop + 16 + GAP;
+        int lettersTop = lineTop + FIELD + GAP;
         smaller = addRenderableWidget(button(label("letters.smaller"), () -> stepLetters(-1), paletteLeft, lettersTop,
             BUTTON_HEIGHT));
         larger = addRenderableWidget(button(label("letters.larger"), () -> stepLetters(1),
             paletteLeft + PALETTE - BUTTON_HEIGHT, lettersTop, BUTTON_HEIGHT));
         // The library's name, Save and Open at the column's foot, Save and Open beside Done and Cancel.
         int libraryTop = height - PAD - BUTTON_HEIGHT;
-        nameBox = addRenderableWidget(new EditBox(font, paletteLeft, libraryTop - GAP - 16, PALETTE, 16,
+        nameBox = addRenderableWidget(new NeonField(font, paletteLeft, libraryTop - GAP - FIELD, PALETTE, FIELD,
             label("name")));
         nameBox.setMaxLength(DesignLibrary.LONGEST_NAME);
-        nameBox.setHint(label("name.hint"));
+        nameBox.hinted(label("name.hint"));
         int half = (PALETTE - GAP) / 2;
         addRenderableWidget(button(label("save"), this::saveDesign, paletteLeft, libraryTop, half));
         addRenderableWidget(button(label("open"), this::toggleLibrary, paletteLeft + PALETTE - half, libraryTop,
@@ -408,10 +401,20 @@ public final class DesignerScreen extends Screen {
         int bottom = height - PAD - BUTTON_HEIGHT;
         addRenderableWidget(button(label("done"), this::done, width / 2 - 72, bottom, 70));
         addRenderableWidget(button(label("cancel"), this::onClose, width / 2 + 2, bottom, 70));
+        trays.add(around(sizeButton.getX(), PAD, side, BUTTON_HEIGHT));
+        trays.add(around(edge, PAD, width - PAD - edge, BUTTON_HEIGHT));
+        trays.add(around(PAD, top, side, switchingButton.getY() + BUTTON_HEIGHT - top));
+        trays.add(around(paletteLeft, top, PALETTE, libraryTop + BUTTON_HEIGHT - top));
+        trays.add(around(width / 2 - 72, bottom, 144, BUTTON_HEIGHT));
     }
 
-    private static Button button(Component label, Runnable pressed, int x, int y, int width) {
-        return Button.builder(label, button -> pressed.run()).bounds(x, y, width, BUTTON_HEIGHT).build();
+    private static NeonButton button(Component label, Runnable pressed, int x, int y, int width) {
+        return new NeonButton(label, pressed, x, y, width, BUTTON_HEIGHT);
+    }
+
+    // A tray round controls taking a box, as left, top, right, bottom.
+    private static int[] around(int x, int y, int across, int up) {
+        return new int[] {x - TRAY, y - TRAY, x + across + TRAY, y + up + TRAY};
     }
 
     // A tool's hint, said under the grid.
@@ -564,10 +567,11 @@ public final class DesignerScreen extends Screen {
         return (Palette.SWATCHES.size() + SWATCHES_ACROSS - 1) / SWATCHES_ACROSS;
     }
 
-    /** Where the design's grid lies now: in the room between the columns, as large as fits. */
+    /** Where the design's grid lies now: on the stage between the columns, as large as fits within its bezel. */
     private Grid grid() {
         int[] room = room();
-        return Grid.fit(gestures.editor().design(), room[0], room[1], room[2] - room[0], room[3] - room[1]);
+        return Grid.fit(gestures.editor().design(), room[0] + STAGE, room[1] + STAGE, room[2] - room[0] - 2 * STAGE,
+            room[3] - room[1] - 2 * STAGE);
     }
 
     // The room between the columns, under the top row and over the hint, as left, top, right, bottom: the grid's, and
@@ -830,14 +834,11 @@ public final class DesignerScreen extends Screen {
         if (!hex.isFocused() && !Palette.hex(editor.color()).equalsIgnoreCase(hex.getValue())) {
             hex.setValue(Palette.hex(editor.color()));
         }
-        graphics.fill(grid.left() - 2, grid.top() - 2, grid.left() + grid.width() + 2, grid.top() + grid.height() + 2,
-            FRAME);
+        drawChrome(graphics, grid);
         texture.draw(graphics, grid.left(), grid.top(), grid.width(), grid.height());
         drawLines(graphics, grid);
         drawPoints(graphics, grid, editor, mouse[0], mouse[1]);
         drawLettering(graphics, grid, editor, letteringAt);
-        chosen(graphics, tools.get(editor.tool()));
-        chosen(graphics, thicknesses.get(editor.thickness()));
         drawLetters(graphics, editor);
         Swatch hovered = drawPalette(graphics, editor.color(), mouseX, mouseY);
         Optional<ShapePicker> shapes = shapesShown();
@@ -853,19 +854,29 @@ public final class DesignerScreen extends Screen {
         List<FormattedCharSequence> lines = hintLines(hint);
         List<int[]> boxes = hintBoxes(lines);
         for (int i = 0; i < lines.size(); i++) {
-            graphics.drawString(font, lines.get(i), boxes.get(i)[0], boxes.get(i)[1], HINT_TEXT, false);
+            Paint.text(graphics, font, lines.get(i), boxes.get(i)[0], boxes.get(i)[1], Chrome.MUTED);
         }
         int[] titleSpan = titleSpan();
         if (!billed.isEmpty()) {
             bill.draw(graphics, font, billed, billSpan[0], billSpan[1], BILL_TOP);
         } else if (titleSpan[1] > titleSpan[0]) {
-            graphics.drawString(font, title, titleSpan[0], PAD + 6, TEXT, false);
+            Paint.text(graphics, font, title.getString(), titleSpan[0], PAD + 6, Chrome.ACCENT);
         }
         if (picker != null) {
             drawPicker(graphics, mouseX, mouseY);
         }
         shapes.ifPresent(panel -> drawShapes(graphics, panel, editor, hoveredShape));
         shelf.ifPresent(panel -> library.draw(graphics, font, panel, mouseX, mouseY));
+    }
+
+    // The panel over the world, the trays the controls stand in, and the stage, the canvas's bezel on it.
+    private void drawChrome(GuiGraphics graphics, Grid grid) {
+        graphics.fill(0, 0, width, height, Chrome.BACKDROP);
+        trays.forEach(tray -> Paint.fill(graphics, Chrome.tray(tray[0], tray[1], tray[2], tray[3])));
+        int[] room = room();
+        Paint.fill(graphics, Chrome.tray(room[0], room[1], room[2], room[3]));
+        Paint.fill(graphics, Chrome.rings(grid.left() - 1, grid.top() - 1, grid.left() + grid.width() + 1,
+            grid.top() + grid.height() + 1, Chrome.INK, Chrome.RULE, Chrome.INK));
     }
 
     // The hint under the grid: the shape or the swatch under the mouse named, why the line in hand isn't set where the
@@ -912,8 +923,9 @@ public final class DesignerScreen extends Screen {
         return over ? Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), hasShift()) : null;
     }
 
-    // Where the line in hand would be set: its top left marked and the box its key points reach outlined, lit where
-    // it sets there and red where it is refused, the box kept within the grid's room, off the columns beside it.
+    // Where the line in hand would be set: its top left marked and the box its key points reach outlined, in spark
+    // where it sets there and dashed where it is refused, the box kept within the grid's room, off the columns beside
+    // it.
     private void drawLettering(GuiGraphics graphics, Grid grid, Editor editor, @Nullable Point at) {
         if (at == null) {
             letteringSaid = "";
@@ -921,20 +933,31 @@ public final class DesignerScreen extends Screen {
         }
         Fit fit = fitAt(editor, at);
         letteringSaid = at.x() + "," + at.y() + "," + fit.name().toLowerCase(Locale.ROOT);
-        int argb = fit == Fit.SET ? DRAWN_POINT : REFUSED;
-        int x = grid.screenX(at.x());
-        int y = grid.screenY(at.y());
-        outline(graphics, x - 3, y - 3, x + 3, y + 3, argb);
+        boolean set = fit == Fit.SET;
+        marker(graphics, grid.screenX(at.x()), grid.screenY(at.y()), set);
         int pad = grid.scale() + 1;
         int[] room = room();
         Lettering.bounds(editor.line().text(), editor.line().height(), at.x(), at.y())
-            .ifPresent(box -> outlineWithin(graphics, room, grid.screenX(box.left()) - pad,
-            grid.screenY(box.top()) - pad, grid.screenX(box.right()) + pad, grid.screenY(box.bottom()) + pad, argb));
+            .ifPresent(box -> outlineWithin(graphics, room, new int[] {grid.screenX(box.left()) - pad,
+            grid.screenY(box.top()) - pad, grid.screenX(box.right()) + pad, grid.screenY(box.bottom()) + pad}, set));
     }
 
-    // An outline kept within a box, as x0, y0, x1, y1: a side past it drawn along its edge.
-    private static void outlineWithin(GuiGraphics graphics, int[] box, int x0, int y0, int x1, int y1, int argb) {
-        outline(graphics, Math.max(box[0], x0), Math.max(box[1], y0), Math.min(box[2], x1), Math.min(box[3], y1), argb);
+    // Where a click lays a point or sets a line, centered on a place: a spark ring in ink, or a dashed one where it is
+    // refused.
+    private static void marker(GuiGraphics graphics, int x, int y, boolean taken) {
+        Paint.fill(graphics, taken ? Chrome.rings(x - 3, y - 3, x + 3, y + 3, Chrome.SPARK, Chrome.INK)
+            : Chrome.dashed(x - 4, y - 4, x + 4, y + 4, Chrome.REFUSED));
+    }
+
+    // An outline kept within a box, each as x0, y0, x1, y1, a side past it drawn along its edge: in spark, or dashed
+    // where it is refused.
+    private static void outlineWithin(GuiGraphics graphics, int[] box, int[] outline, boolean taken) {
+        int x0 = Math.max(box[0], outline[0]);
+        int y0 = Math.max(box[1], outline[1]);
+        int x1 = Math.min(box[2], outline[2]);
+        int y1 = Math.min(box[3], outline[3]);
+        Paint.fill(graphics, taken ? Chrome.ring(x0, y0, x1, y1, Chrome.SPARK, false)
+            : Chrome.dashed(x0, y0, x1, y1, Chrome.REFUSED));
     }
 
     // The line's letters' height, between the buttons stepping it, while they show.
@@ -944,29 +967,37 @@ public final class DesignerScreen extends Screen {
         }
         Component letters = Component.translatable(KEY + "letters", editor.line().height());
         int middle = (smaller.getX() + smaller.getWidth() + larger.getX()) / 2;
-        graphics.drawString(font, letters, middle - font.width(letters) / 2, smaller.getY() + 6, TEXT, false);
+        Paint.text(graphics, font, letters.getString(), middle - font.width(letters) / 2, smaller.getY() + 6,
+            Chrome.TEXT);
     }
 
     // The shapes panel over the grid: each shape's picture in the next tube's look, painted again where the look
-    // changed; the shape in hand outlined while the shape tool is, and the one under the mouse lit round.
+    // changed; the shape in hand ringed as a chosen swatch is while the shape tool is, the one under the mouse muted.
     private void drawShapes(GuiGraphics graphics, ShapePicker panel, Editor editor, @Nullable Shape hovered) {
         Look look = new Look(editor.color(), editor.thickness());
         if (!look.equals(iconsLook)) {
             icons.upload(ShapeIcons.of(look.color(), look.thickness()));
             iconsLook = look;
         }
-        graphics.fill(panel.left() - 2, panel.top() - 2, panel.left() + panel.width() + 2,
-            panel.top() + panel.height() + 2, FRAME);
+        Paint.fill(graphics, Chrome.popup(panel.left() - 3, panel.top() - 3, panel.left() + panel.width() + 3,
+            panel.top() + panel.height() + 3));
         Shape held = editor.tool() == Tool.SHAPE ? editor.shape() : null;
         for (Shape shape : Shape.values()) {
             int x = panel.cellLeft(shape);
             int y = panel.cellTop(shape);
             icons.draw(graphics, x + 1, y + 1, panel.cell() - 2, panel.cell() - 2, ShapeIcons.u(shape),
                 ShapeIcons.v(shape), ShapeIcons.SIDE, ShapeIcons.SIDE);
-            if (shape == hovered || shape == held) {
-                outline(graphics, x, y, x + panel.cell(), y + panel.cell(), shape == hovered ? PICKED : CHOSEN);
-            }
+            Paint.fill(graphics, cellRings(x, y, panel.cell(), shape == held, shape == hovered));
         }
+    }
+
+    // The rings round a picture's cell of a side at its top left: a chosen one's ink, spark and ink, inside the cell;
+    // muted round one under the mouse; none round the rest.
+    static List<Chrome.Fill> cellRings(int x, int y, int cell, boolean chosen, boolean hovered) {
+        if (chosen) {
+            return Chrome.rings(x + 2, y + 2, x + cell - 2, y + cell - 2, Chrome.INK, Chrome.SPARK, Chrome.INK);
+        }
+        return hovered ? Chrome.ring(x, y, x + cell, y + cell, Chrome.MUTED, false) : List.of();
     }
 
     // The blocks' edges, and every snapping line, over the picture.
@@ -975,55 +1006,78 @@ public final class DesignerScreen extends Screen {
         int right = grid.left() + grid.width();
         for (int x = 0; x <= grid.pixelsAcross(); x += Editor.SNAP) {
             int at = grid.screenX(x);
-            graphics.fill(at, grid.top(), at + 1, bottom, x % Limits.PIXELS == 0 ? BLOCK_LINE : SNAP_LINE);
+            graphics.fill(at, grid.top(), at + 1, bottom, line(x));
         }
         for (int y = 0; y <= grid.pixelsUp(); y += Editor.SNAP) {
             int at = grid.screenY(y);
-            graphics.fill(grid.left(), at, right, at + 1, y % Limits.PIXELS == 0 ? BLOCK_LINE : SNAP_LINE);
+            graphics.fill(grid.left(), at, right, at + 1, line(y));
         }
+    }
+
+    // The line at a pixel's edge: a block's, or a snapping line.
+    private static int line(int pixel) {
+        return pixel % Limits.PIXELS == 0 ? Chrome.BLOCK_LINE : Chrome.SNAP_LINE;
     }
 
     // The selected tube's points while editing, the drawn tube's while drawing and, there, where a click would lay one.
     private void drawPoints(GuiGraphics graphics, Grid grid, Editor editor, double mouseX, double mouseY) {
         if (editor.tool() == Tool.EDIT && editor.selected() != Editor.NONE) {
-            drawPoints(graphics, grid, editor.design().tubes().get(editor.selected()).points(), POINT);
+            drawPoints(graphics, grid, editor.design().tubes().get(editor.selected()).points(), Chrome.SPARK);
         }
         if (editor.tool() != Tool.DRAW) {
             return;
         }
-        drawPoints(graphics, grid, editor.drawing(), DRAWN_POINT);
+        drawPoints(graphics, grid, editor.drawing(), Chrome.LIGHT);
         if (grid.contains(mouseX, mouseY, REACH)) {
             Point next = Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), hasShift());
-            outline(graphics, grid.screenX(next.x()) - 3, grid.screenY(next.y()) - 3, grid.screenX(next.x()) + 3,
-                grid.screenY(next.y()) + 3, DRAWN_POINT);
+            marker(graphics, grid.screenX(next.x()), grid.screenY(next.y()), true);
         }
     }
 
-    // Points as small squares, a smooth one hollow.
+    // Points as small squares of a color in ink, a smooth one with an ink heart.
     private static void drawPoints(GuiGraphics graphics, Grid grid, List<Point> points, int argb) {
         for (Point point : points) {
             int x = grid.screenX(point.x());
             int y = grid.screenY(point.y());
+            graphics.fill(x - 3, y - 3, x + 3, y + 3, Chrome.INK);
             graphics.fill(x - 2, y - 2, x + 2, y + 2, argb);
             if (!point.sharp()) {
-                graphics.fill(x - 1, y - 1, x + 1, y + 1, FRAME);
+                graphics.fill(x - 1, y - 1, x + 1, y + 1, Chrome.INK);
             }
         }
     }
 
-    // The palette's swatches, the color chosen outlined; the one under the mouse, if any.
+    // The palette's swatches in ink, the color chosen ringed in ink, spark and ink, the one under the mouse muted
+    // round, and the chip beside the hex field in the color, custom or not; the swatch under the mouse, if any.
     private Swatch drawPalette(GuiGraphics graphics, int color, int mouseX, int mouseY) {
         Swatch hovered = null;
         for (int i = 0; i < Palette.SWATCHES.size(); i++) {
             Swatch swatch = Palette.SWATCHES.get(i);
             int[] box = swatchBox(i);
-            graphics.fill(box[0], box[1], box[2], box[3], 0xFF000000 | swatch.rgb());
-            if (swatch.rgb() == color) {
-                outline(graphics, box[0] - 1, box[1] - 1, box[2] + 1, box[3] + 1, CHOSEN);
-            }
-            hovered = inside(box, mouseX, mouseY) ? swatch : hovered;
+            boolean over = inside(box, mouseX, mouseY);
+            Paint.fill(graphics, swatch(box, swatch.rgb(), swatch.rgb() == color, over));
+            hovered = over ? swatch : hovered;
         }
+        int chip = hex.getX() - GAP - CHIP;
+        Paint.fill(graphics, swatch(new int[] {chip, hex.getY(), chip + CHIP, hex.getY() + CHIP}, color, false, false));
         return hovered;
+    }
+
+    // A swatch's fills in its box, as x0, y0, x1, y1: its color in ink, ringed in ink, spark and ink where it is
+    // chosen, muted round where it is under the mouse.
+    private static List<Chrome.Fill> swatch(int[] box, int rgb, boolean chosen, boolean hovered) {
+        List<Chrome.Fill> fills = new ArrayList<>();
+        fills.add(new Chrome.Fill(box[0], box[1], box[2], box[3], 0xFF000000 | rgb));
+        if (chosen) {
+            fills.addAll(Chrome.rings(box[0] + 1, box[1] + 1, box[2] - 1, box[3] - 1, Chrome.INK, Chrome.SPARK,
+                Chrome.INK));
+        } else {
+            fills.addAll(Chrome.ring(box[0], box[1], box[2], box[3], Chrome.INK, false));
+        }
+        if (hovered && !chosen) {
+            fills.addAll(Chrome.ring(box[0] - 1, box[1] - 1, box[2] + 1, box[3] + 1, Chrome.MUTED, false));
+        }
+        return fills;
     }
 
     // A swatch's box, as x0, y0, x1, y1.
@@ -1070,40 +1124,37 @@ public final class DesignerScreen extends Screen {
             && widget.getY() + widget.getHeight() > box[1];
     }
 
-    // The size picker over the grid: each cell a size, those up to the one under the mouse lit, those too large dim.
+    // The size picker over the grid, a popup: each cell a size, those up to the one under the mouse lit in the pool
+    // with a light rim, the rest a raised face lit along its top, those too large sunk in the ground.
     private void drawPicker(GuiGraphics graphics, int mouseX, int mouseY) {
         SizePicker.Size hovered = picker.sizeAt(mouseX, mouseY).orElse(null);
         int[] frame = pickerFrame();
-        graphics.fill(frame[0], frame[1], frame[2], frame[3], FRAME);
+        Paint.fill(graphics, Chrome.popup(frame[0], frame[1], frame[2], frame[3]));
         for (int row = 0; row < Limits.MAX_HEIGHT; row++) {
             for (int col = 0; col < Limits.MAX_WIDTH; col++) {
                 boolean lit = hovered != null && col < hovered.width() && row < hovered.height();
-                int argb = lit ? PICKED : Limits.sizeFits(col + 1, row + 1) ? PICKABLE : UNPICKABLE;
                 int x = picker.left() + col * PICKER_CELL;
                 int y = picker.top() + row * PICKER_CELL;
-                graphics.fill(x + 1, y + 1, x + PICKER_CELL - 1, y + PICKER_CELL - 1, argb);
+                Paint.fill(graphics, sizeCell(x + 1, y + 1, x + PICKER_CELL - 1, y + PICKER_CELL - 1, lit,
+                    Limits.sizeFits(col + 1, row + 1)));
             }
         }
         if (hovered != null) {
-            graphics.drawString(font, Component.translatable(KEY + "size", hovered.width(), hovered.height()),
-                picker.left(), picker.top() + picker.height() + 3, TEXT, false);
+            Paint.text(graphics, font, Component.translatable(KEY + "size", hovered.width(), hovered.height())
+                .getString(), picker.left(), picker.top() + picker.height() + 3, Chrome.TEXT);
         }
     }
 
-    // An outline round a widget, as the tool or thickness chosen, while the widget shows.
-    private static void chosen(GuiGraphics graphics, AbstractWidget widget) {
-        if (!widget.visible) {
-            return;
+    // A size picker's cell, from its top left up to its bottom right: lit, pickable or too large.
+    private static List<Chrome.Fill> sizeCell(int x0, int y0, int x1, int y1, boolean lit, boolean fits) {
+        if (lit) {
+            return Chrome.box(x0, y0, x1, y1, Chrome.LIGHT, Chrome.POOL);
         }
-        outline(graphics, widget.getX() - 1, widget.getY() - 1, widget.getX() + widget.getWidth() + 1,
-            widget.getY() + widget.getHeight() + 1, CHOSEN);
-    }
-
-    static void outline(GuiGraphics graphics, int x0, int y0, int x1, int y1, int argb) {
-        graphics.fill(x0, y0, x1, y0 + 1, argb);
-        graphics.fill(x0, y1 - 1, x1, y1, argb);
-        graphics.fill(x0, y0 + 1, x0 + 1, y1 - 1, argb);
-        graphics.fill(x1 - 1, y0 + 1, x1, y1 - 1, argb);
+        if (!fits) {
+            return List.of(new Chrome.Fill(x0, y0, x1, y1, Chrome.GROUND));
+        }
+        return List.of(new Chrome.Fill(x0, y0, x1, y1, Chrome.RAISED),
+            new Chrome.Fill(x0, y0, x1, y0 + 1, Chrome.RULE));
     }
 
     // A press the buttons and hex field did not take: the size picker's while it is open, closing it; a swatch's,
