@@ -36,7 +36,8 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * full brightness. Or, for the light renderer's question whether a light should count as several (countsAs), the sign's
  * own lights at a detail of its own: the finest, or its far one, each far light whole or stacked, as many copies at one
  * point as the finest lights' shares it stands for add up to (or half as many), each at its share, at full brightness
- * or at half; or its two or four lights a level or two nearer, each stacked so, the two at full brightness or at half.
+ * or at half; or its two or four lights a level or two nearer, each stacked so, the two at full brightness or at half;
+ * or each of those lights alone, counting as the copies it would stack (Luminel 1.0.0-alpha.5).
  * Laid between the signs and the light renderer, so the sign's detail goes on as it does but for what is cast; its halo
  * given way whole, as to its own light drawn whole. The sign is cast afresh as a layout is set or cleared. Client main
  * thread only.
@@ -48,8 +49,9 @@ final class LightTrials implements SignLights.Renderer {
     /**
      * A layout: how bright each of its lights is, how many block rows each stands in for (0 where they lie by the
      * tubes' height instead), whether each stands in for the sign's every cell, and where each lies, a fraction of
-     * the tubes' height up; or the detail of the sign's own lights it takes (0 for none) and how many copies of each
-     * it stacks, as a part of the finest lights' shares it stands for (0 for one copy).
+     * the tubes' height up; or the detail of the sign's own lights it takes (0 for none), how many copies of each it
+     * stacks, as a part of the finest lights' shares it stands for (0 for one copy), and whether each lies alone
+     * counting as that many instead.
      */
     enum Layout {
         MIDDLE(1, 0, false, false, 0.5F),
@@ -69,7 +71,13 @@ final class LightTrials implements SignLights.Renderer {
         FOUR_STACKED(4, 1, 1),
         STACKED_DIM(1, 1, 0.5F),
         TWO_STACKED_DIM(2, 1, 0.5F),
-        HALF_STACKED(1, 0.5F, 1);
+        HALF_STACKED(1, 0.5F, 1),
+        COUNTED(1, 1, 1, true),
+        TWO_COUNTED(2, 1, 1, true),
+        FOUR_COUNTED(4, 1, 1, true),
+        COUNTED_DIM(1, 1, 0.5F, true),
+        TWO_COUNTED_DIM(2, 1, 0.5F, true),
+        HALF_COUNTED(1, 0.5F, 1, true);
 
         private final float intensity;
         private final int rowsEach;
@@ -78,6 +86,7 @@ final class LightTrials implements SignLights.Renderer {
         private final float[] heights;
         private final int detail;
         private final float stacked;
+        private final boolean counted;
 
         Layout(float intensity, int rowsEach, boolean boxed, boolean upright, float... heights) {
             this.intensity = intensity;
@@ -87,9 +96,14 @@ final class LightTrials implements SignLights.Renderer {
             this.heights = heights;
             this.detail = 0;
             this.stacked = 0;
+            this.counted = false;
         }
 
         Layout(int detail, float stacked, float intensity) {
+            this(detail, stacked, intensity, false);
+        }
+
+        Layout(int detail, float stacked, float intensity, boolean counted) {
             this.intensity = intensity;
             this.rowsEach = 0;
             this.boxed = false;
@@ -97,6 +111,7 @@ final class LightTrials implements SignLights.Renderer {
             this.heights = new float[0];
             this.detail = detail;
             this.stacked = stacked;
+            this.counted = counted;
         }
 
         /** Every name a play test may write: the sign's own, then each layout's. */
@@ -209,7 +224,8 @@ final class LightTrials implements SignLights.Renderer {
      * A sign's own lights at a layout's detail, at its brightness, each repeated where the layout stacks them: as many
      * copies at one point as the finest level's shares add up to over its own level's, times the layout's part (all,
      * or half), rounded, at least one, the same for each; so, as a light lights by its share, the level's copies light
-     * as much as the finest lights, each light its own part. Each kept by its own key in turn.
+     * as much as the finest lights, each light its own part. Where the layout counts them instead, each lies once,
+     * counting as that many copies, unrounded. Each kept by its own key in turn.
      */
     private static List<Placed> ownLaidOut(SignBlockEntity sign, Layout layout) {
         List<Placed> level = SignLights.lightsAt(sign, layout.detail);
@@ -217,9 +233,14 @@ final class LightTrials implements SignLights.Renderer {
         double here = Math.max(1e-6, level.stream().mapToDouble(Placed::share).sum());
         List<Placed> laid = new ArrayList<>();
         for (Placed light : level) {
-            long copies = layout.stacked == 0 ? 1 : Math.max(1, Math.round(layout.stacked * finest / here));
-            for (long copy = 0; copy < copies; copy++) {
-                laid.add(light.withKey(laid.size()).withIntensity(light.intensity() * layout.intensity));
+            double times = layout.stacked == 0 ? 1 : layout.stacked * finest / here;
+            Placed lit = light.withIntensity(light.intensity() * layout.intensity);
+            if (layout.counted) {
+                laid.add(lit.withKey(laid.size()).withCountsAs((float) Math.max(1, times)));
+                continue;
+            }
+            for (long copy = 0; copy < Math.max(1, Math.round(times)); copy++) {
+                laid.add(lit.withKey(laid.size()));
             }
         }
         return laid;

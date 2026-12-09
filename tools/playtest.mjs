@@ -1913,9 +1913,11 @@ function checkBillboard(node) {
 // finest lights' shares it stands for add up to (n), its two lights a level nearer and its four two levels nearer, each
 // stacked so as to light as much together, and the finest lights again, for how far a reading strays with nothing
 // changed; then at half brightness, as a tube breathing at its middle, the finest lights, n copies, the two nearer
-// lights so stacked, and n/2 copies at full.
+// lights so stacked, and n/2 copies at full; and each stacked layout again with each light alone counting as its
+// copies (Luminel's countsAs, 1.0.0-alpha.5).
 const COPIES = ["dark", "finest", "far", "stacked", "two_stacked", "four_stacked", "again", "finest_dim",
-  "stacked_dim", "two_stacked_dim", "half_stacked"];
+  "stacked_dim", "two_stacked_dim", "half_stacked", "counted", "two_counted", "four_counted", "counted_dim",
+  "two_counted_dim", "half_counted"];
 // The distances the copies are read from: the billboard's, and 64 blocks, as a sign's detail follows the cap rather
 // than distance and so steps wherever a street of signs reaches the cap.
 const COPIES_FAR = [...FAR, 64];
@@ -1982,6 +1984,12 @@ function copiesLines(report) {
     `at half, against finest_dim: ${row("finest_dim", "stacked_dim")}, turned/round ${turned("stacked_dim")}; `
       + `${row("finest_dim", "two_stacked_dim")}, turned/round ${turned("two_stacked_dim")}; `
       + `${row("finest_dim", "half_stacked")}, turned/round ${turned("half_stacked")}`,
+    `counted, against finest, total (own): ${row("finest", "counted")}; ${row("finest", "two_counted")}; `
+      + `${row("finest", "four_counted")}; against the copies: ${row("stacked", "counted")}; `
+      + `${row("two_stacked", "two_counted")}; ${row("four_stacked", "four_counted")}`,
+    `counted at half, against finest_dim: ${row("finest_dim", "counted_dim")}, turned/round ${turned("counted_dim")}; `
+      + `${row("finest_dim", "two_counted_dim")}, turned/round ${turned("two_counted_dim")}; `
+      + `${row("finest_dim", "half_counted")}, turned/round ${turned("half_counted")}`,
   ];
 }
 
@@ -1991,9 +1999,10 @@ function copiesLines(report) {
 // times, n the finest lights' shares it stands for added up, and by its two lights a level nearer, each stacked so the
 // two light as much as the finest lights, each read near and from 8, 16, 32 and 64 blocks, the sign's face too; then at
 // half brightness, as a tube breathing at its middle, by its finest lights, by n copies and by n/2 copies at full, read
-// also on the block's face turned from the sign and on the wall round its corner. Kept as
-// build/playtest/<node>/copies.json with the screenshots, for the renderer to decide on; held where the dark sign casts
-// nothing, each far light stacks to its copies, and every part reads.
+// also on the block's face turned from the sign and on the wall round its corner; and each stacked layout again with
+// its lights laid once, each counting as its copies (Luminel's countsAs). Kept as build/playtest/<node>/copies.json
+// with the screenshots, for the renderer to decide on; held where the dark sign casts nothing, each far light stacks to
+// its copies, each counted layout lays one light for each of its level's, and every part reads.
 function checkCopies(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   must(node, "fly on");
@@ -2016,10 +2025,14 @@ function checkCopies(node) {
     && report.cast.again === report.cast.finest && copies(report, "stacked") >= 2
     && copies(report, "two_stacked") >= 2 && copies(report, "four_stacked") >= 4 && halved(report)
     && report.cast.stacked_dim === report.cast.stacked && report.cast.two_stacked_dim === report.cast.two_stacked
+    && report.cast.counted === report.cast.far && report.cast.half_counted === report.cast.far
+    && report.cast.counted_dim === report.cast.far && report.cast.two_counted - report.cast.dark <= 2
+    && report.cast.four_counted - report.cast.dark <= 4
+    && report.cast.two_counted_dim === report.cast.two_counted
     && COPIES.every((layout) => read(report.near[layout]) && read(report.side[layout])));
   expect(held, "with Luminel, a billboard switched off casts nothing; its far light stacks to as many copies as the "
-    + "shares it stands for, half as many at full, its two and four nearer lights to theirs, and every part of its "
-    + "street, its face and round its corner reads",
+    + "shares it stands for, half as many at full, its two and four nearer lights to theirs, each counted layout lays "
+    + "one light for each of the level's, and every part of its street, its face and round its corner reads",
     Object.entries(reports).map(([name, report]) => `${name}: ${COPIES.map((layout) => `${layout} `
       + `${report.cast[layout]}`).join(", ")} placed`).join("; "));
   Object.entries(reports).forEach(([name, report]) => copiesLines(report).forEach((line) => console.log(
