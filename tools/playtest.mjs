@@ -2918,7 +2918,8 @@ const CHECKS = {
   palette: { run: checkPalette, about: "the designer's fifteen colors, and a sign in each hung lit and dark" },
   "sign-copy": { run: checkSignCopy, about: "a blank sign sneak-used on a hung sign copies its design" },
   "sign-edit": { run: checkSignEdit, about: "a hung sign sneak-used opens the designer, recolored, saved on the wall" },
-  examples: { run: checkExamples, about: "each example design opened from the library and hung on a wall" },
+  templates: { run: checkTemplates,
+    about: "the library's tabs in English and German, and each template opened, lit and hung on a wall" },
   bill: { run: checkBill, about: "in survival the designer shows what Done would take, and what an edit gives back" },
   paying: { run: checkPaying, about: "a survival player crafts signs and pays for each as Done saves it" },
   "drawing-kept": { run: checkDrawingKept,
@@ -3463,9 +3464,9 @@ function checkLibrary(node) {
 }
 
 // The library check's saving, listing, opening and deleting, the designer open on a blank design. The name field and
-// Save show along the top of the library panel, Open opening and shutting it.
+// Save show under the library panel's tabs on Saved, which is picked first, and which Open opens on again after.
 function saveAndList(node, folder) {
-  clickButtons(node, "Open", "Save");
+  clickButtons(node, "Open", "Saved", "Save");
   const unnamed = designer(node);
   clickButtons(node, "Open");
   clickPixels(node, [[4, 8], [8, 12], [12, 8], [8, 4], [4, 8]]);
@@ -3564,71 +3565,164 @@ function saveAndList(node, folder) {
   clickButtons(node, "Cancel");
 }
 
-/** The examples that come with the mod, by the names the library lists them by, with their size. */
-const EXAMPLES = [["OPEN", 4, 2], ["Heart", 1, 1], ["Cocktail glass", 2, 2], ["Arrow", 2, 1], ["Shop frame", 4, 2],
-  ["Framed star", 3, 2]];
+/**
+ * The templates that come with the mod, by the names the library lists them by, with their size and the effects their
+ * tubes light with, each once, in order: shop fronts in a row over food, drink and decor.
+ */
+const TEMPLATES = [["Open", 4, 2, "chase steady"], ["Shop Frame", 4, 2, "steady"], ["Arrow", 3, 1, "chase"],
+  ["Cocktail", 2, 2, "blink steady"], ["Beer", 2, 2, "steady"], ["Coffee", 2, 2, "steady write_on"],
+  ["Pizza", 2, 2, "blink steady"], ["Heart", 2, 2, "pulse"], ["Moon and Stars", 2, 2, "flicker steady"],
+  ["Storm Cloud", 2, 2, "flicker steady"]];
 
-// The examples (docs/backlog/12-saved-designs.md), played at midnight on a white wall: for each, a blank sign used in
-// the air opens the designer, the example clicked in the library opens it, Done keeps it in the sign, and the sign is
-// hung, a block apart from the one before, its placed design the same as the one Done kept. Screenshotted together,
-// then taken down.
-function checkExamples(node) {
+// The templates (docs/backlog/12-saved-designs.md). First the library's tabs, in English and then German: Templates
+// lists every template and hides the name and Save, Saved shows them, and the panel opens on the tab last picked.
+// Then, at midnight on a black wall, for each template a blank sign used in the air opens the designer, the template
+// clicked under Templates opens it with its effects, Done keeps it in the sign, and the sign is hung, the shop fronts
+// in a row over the rest, each the same as Done kept. Screenshotted together twice, half a second apart, as blink
+// turns, then taken down.
+function checkTemplates(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 152;
-  const from = x - 12;
-  const width = EXAMPLES.reduce((sum, [, across]) => sum + across + 1, -1);
-  must(node, `server fill ${from - 1} ${y} ${row} ${from + width} ${y + 3} ${row} minecraft:white_concrete; `
+  checkTemplateTabs(node, x, y, row);
+  const rows = [TEMPLATES.slice(0, 3), TEMPLATES.slice(3)];
+  const widths = rows.map((templates) => templates.reduce((sum, [, across]) => sum + across + 1, -1));
+  const width = Math.max(...widths);
+  const from = x - Math.floor(width / 2);
+  must(node, `server fill ${from - 1} ${y} ${row} ${from + width} ${y + 6} ${row} minecraft:black_concrete; `
     + "server time set midnight; server weather clear");
   const lines = [];
-  let left = from;
   try {
-    for (const [name, across, up] of EXAMPLES) {
-      lines.push(hangExample(node, name, [across, up], [left, y + 1, row], x));
-      left += across + 1;
-    }
-    must(node, `server tp @p ${from + width / 2} ${y} ${row + 13.5} 180 0; wait 40t`);
-    screenshot(node, "examples-hung");
+    rows.forEach((templates, i) => {
+      let left = from + Math.floor((width - widths[i]) / 2);
+      const bottom = i === 0 ? y + 4 : y + 1;
+      for (const template of templates) {
+        lines.push(hangTemplate(node, template, [left, bottom, row], x, i === 0));
+        left += template[1] + 1;
+      }
+    });
+    must(node, `server tp @p ${from + width / 2} ${y} ${row + 13.5} 180 -8; wait 40t`);
+    screenshot(node, "templates-hung");
+    must(node, "wait 10t");
+    screenshot(node, "templates-hung-later");
   } finally {
-    takeDown(node, [[[from - 1, y, row], [from + width, y + 3, row + 1]]]);
+    takeDown(node, [[[from - 1, y, row], [from + width, y + 6, row + 1]]]);
   }
   expect(lines.every((line) => line.endsWith("same")),
-    "each example opens from the library, is kept by Done and hangs on the wall as it was opened",
+    "each template opens from the library with its effects, is kept by Done and hangs on the wall as it was opened",
     lines.join("; "));
 }
 
+// The library's tabs on a blank design, in English and then in German, screenshotted on each tab in each; the game's
+// language put back to English after.
+function checkTemplateTabs(node, x, y, row) {
+  const names = TEMPLATES.map(([name]) => `${name}*`).join("|");
+  const english = templateTabs(node, [x, y, row], "en_us");
+  const top = (report) => Number(report.libraryPanel.split(",")[1]);
+  expect(english.templates.libraryTab === "templates" && english.templates.library === names
+    && english.saved.libraryTab === "saved" && top(english.templates) < top(english.saved)
+    && english.reopened === "saved" && english.hovered === "Cocktail, a template: click to open a copy of it",
+    "Templates lists every template from under the tabs, Saved its designs under the name and Save, the panel opens on "
+      + "the tab last picked, and the hint says a template opens as a copy",
+    `templates: ${english.templates.libraryTab}, ${english.templates.library.split("|").length} listed from `
+      + `${top(english.templates)}; saved: ${english.saved.libraryTab} from ${top(english.saved)}; reopened on `
+      + `${english.reopened}; hovered: "${english.hovered}"`);
+  let german;
+  try {
+    must(node, "neonart:language de_de; wait 5s");
+    german = templateTabs(node, [x, y, row], "de_de");
+  } finally {
+    must(node, "neonart:language en_us; wait 5s");
+  }
+  expect(german.templates.libraryTab === "templates" && german.saved.libraryTab === "saved"
+    && german.hovered === "Cocktail, eine Vorlage: Klick öffnet eine Kopie",
+    "in German the tabs read Vorlagen and Gespeichert and the hint says a template opens as a copy",
+    `tabs ${german.templates.libraryTab}, ${german.saved.libraryTab}; hovered: "${german.hovered}"`);
+}
+
 /**
- * An example opened from the library of a designer a blank sign opens in the air, by its name; Done; the sign hung with
- * its anchor in front of a wall block. What came of it, in a line ending "same" where the hung design is the one the
- * library opened.
+ * The library opened on a blank design in a language, Templates and then Saved picked, each reported and screenshotted,
+ * Templates with its fourth template hovered, then the panel shut and opened again; what it showed, the tab it opened
+ * on again, and what the hint said of the hovered template.
  */
-function hangExample(node, name, [across, up], [left, bottom, row], x) {
+function templateTabs(node, [x, y, row], language) {
+  const words = JSON.parse(readFileSync(join(ROOT, "neonart", "src", "generated", "1.21.1", "assets", MOD_ID,
+    "lang", `${language}.json`), "utf8"));
+  const label = (key) => words[`${MOD_ID}.designer.${key}`];
+  send(node, "?server clear @p");
+  must(node, `server give @p ${SIGN} 1; wait 5t; select 0`);
+  openDesigner(node, x, y, row - 12);
+  clickButtons(node, label("open"), label("library.tab.templates"));
+  const templates = designer(node);
+  must(node, `cursor ${cellMiddle(templates, 3)}; wait 3t`);
+  const hovered = designer(node).said;
+  screenshot(node, `templates-tab-${language}`);
+  clickButtons(node, label("library.tab.saved"));
+  const saved = designer(node);
+  screenshot(node, `saved-tab-${language}`);
+  clickButtons(node, label("open"), label("open"));
+  const reopened = designer(node).libraryTab;
+  clickButtons(node, label("open"), label("cancel"));
+  return { templates, saved, reopened, hovered };
+}
+
+/**
+ * A template opened from the library of a designer a blank sign opens in the air, by its name, scrolled to where it
+ * isn't shown; Done; the sign hung with its anchor in front of a wall block, the player stood on a barrier where the
+ * sign hangs above their reach. What came of it, in a line ending "same" where the template opened with its effects
+ * and the hung design is the one the library opened.
+ */
+function hangTemplate(node, [name, across, up, effects], [left, bottom, row], x, raised) {
   send(node, "?server clear @p");
   must(node, `server give @p ${SIGN} 1; wait 5t; select 0`);
   const opened = openDesigner(node, x, bottom - 1, row - 12);
   if (opened.open !== true) {
     return `${name}: no designer`;
   }
-  clickButtons(node, "Open");
+  clickButtons(node, "Open", "Templates");
   const listed = designer(node);
   const index = listed.library.split("|").indexOf(`${name}*`);
   if (index < 0) {
     must(node, "key press escape; wait 3t; key press escape; wait 3t");
     return `${name}: not listed in ${listed.library}`;
   }
-  must(node, `click ${cellMiddle(listed, index)}; wait 3t`);
+  must(node, `click ${cellMiddle(scrolledTo(node, listed, index), index)}; wait 3t`);
   const shown = designer(node);
+  const lit = [...new Set(shown.effects.split(" "))].sort().join(" ");
   clickButtons(node, "Done");
   must(node, "wait 10t");
   const kept = held(node);
   const clickX = left + Math.floor((across - 1) / 2);
   const clickY = bottom + Math.floor((up - 1) / 2);
+  const stand = [clickX, bottom - 2, row + 3];
+  if (raised) {
+    must(node, `server setblock ${stand.join(" ")} minecraft:barrier`);
+  }
   must(node, `server tp @p ${clickX + 0.5} ${bottom - 1} ${row + 3.5} 180 0; wait 5t; use ${clickX},${clickY},${row}; `
     + "wait 10t");
+  if (raised) {
+    must(node, `server setblock ${stand.join(" ")} minecraft:air`);
+  }
   const hung = placed(node, [left, bottom, row + 1]);
   const same = hung.size === kept.size && hung.tubes === kept.tubes && hung.points === kept.points
-    && kept.size === `${across}x${up}` && shown.tubes === kept.tubes && kept.tubes > 0;
-  return `${name}: opened with ${shown.tubes} tubes, kept ${kept.size} with ${kept.tubes} (${kept.points} points), `
-    + `hung ${hung.size} with ${hung.tubes} (${hung.points} points)${same ? ", the same" : ""}`;
+    && kept.size === `${across}x${up}` && shown.tubes === kept.tubes && kept.tubes > 0 && lit === effects;
+  return `${name}: opened with ${shown.tubes} tubes lit ${lit}, kept ${kept.size} with ${kept.tubes} `
+    + `(${kept.points} points), hung ${hung.size} with ${hung.tubes} (${hung.points} points)`
+    + (same ? ", the same" : "");
+}
+
+/**
+ * The library panel scrolled by the wheel over its first card shown until a design's card, by its place among those
+ * listed, is in a row shown; the designer's report then.
+ */
+function scrolledTo(node, report, index) {
+  const [, , , scroll, shown, across] = report.libraryPanel.split(",").map(Number);
+  const row = Math.floor(index / across);
+  const up = row < scroll ? scroll - row : row >= scroll + shown ? scroll + shown - 1 - row : 0;
+  if (up === 0) {
+    return report;
+  }
+  must(node, `scroll ${up} ${cellMiddle(report, scroll * across)}; wait 3t`);
+  return designer(node);
 }
 
 /** The middle of a design's card in the library panel, by its place among those listed, as the report has it. */
