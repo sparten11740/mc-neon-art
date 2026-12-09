@@ -1355,6 +1355,14 @@ public final class DesignerScreen extends Screen {
             new Chrome.Fill(x0, y0, x1, y0 + 1, Chrome.RULE));
     }
 
+    // A mouse button let go: the left one ends a drag or places a shape clicked; the others, which start none, leave
+    // the left one's under way.
+    private void mouseLetGo(int button) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+            gestures.release();
+        }
+    }
+
     // A press the buttons and hex field did not take: the size picker's while it is open, closing it; a swatch's,
     // leaving the shapes panel open to show the shapes in the color; the shapes panel's while it is open, closing it;
     // or the grid's.
@@ -1451,6 +1459,9 @@ public final class DesignerScreen extends Screen {
             picker = null;
             panelsShut();
             return true;
+        }
+        if (escape && gestures.isDragging()) {
+            return keyGesture(Key.ESCAPE);
         }
         if (escape && !gestures.editor().isDrawing()) {
             // Nothing is thrown away while Done waits on the bill: closing keeps the drawing, so Escape asks nothing.
@@ -1559,7 +1570,7 @@ public final class DesignerScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        gestures.release();
+        mouseLetGo(event.button());
         return super.mouseReleased(event);
     }
 
@@ -1598,7 +1609,7 @@ public final class DesignerScreen extends Screen {
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        gestures.release();
+        mouseLetGo(button);
         return super.mouseReleased(mouseX, mouseY, button);
     }
 

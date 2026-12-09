@@ -1,6 +1,7 @@
 package dev.neonart.designer.rules;
 
 import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.designer.rules.Editor.Tool;
 import dev.neonart.designer.rules.Hits.PointHit;
@@ -83,6 +84,11 @@ public final class Gestures {
     // while neither is.
     private PointHit dragging;
     private Point boxFrom;
+    // Where the shape's corner was pressed, unsnapped, and whether the mouse has gone on from it since, half a snap or
+    // more or to another corner, so its release is no plain click.
+    private double pressedX;
+    private double pressedY;
+    private boolean boxDragged;
     private Editor dragFrom;
     // The point last clicked, and when, to tell a double click.
     private PointHit lastClicked;
@@ -98,10 +104,10 @@ public final class Gestures {
         return editor;
     }
 
-    /** The editor changed by something other than a gesture, a button say; a drag under way ends. */
+    /** The editor changed by something other than a gesture, a button say; a drag or a shape's press under way ends. */
     public void set(Editor changed) {
         editor = changed;
-        release();
+        ended();
     }
 
     /** Whether a point, or a shape's box, is being dragged. */
@@ -116,6 +122,9 @@ public final class Gestures {
     public void press(double x, double y, Button button, boolean fine, double reach, long now) {
         if (editor.tool() == Tool.SHAPE) {
             boxFrom = button == Button.LEFT ? Editor.snapped(editor.design(), x, y, fine) : null;
+            pressedX = x;
+            pressedY = y;
+            boxDragged = false;
             dragFrom = editor;
             return;
         }
@@ -153,7 +162,10 @@ public final class Gestures {
      */
     public void drag(double x, double y, boolean fine) {
         if (boxFrom != null) {
-            editor = editor.shaped(box(x, y, fine), dragFrom);
+            Box box = box(x, y, fine);
+            boxDragged |= box.toX() != boxFrom.x() || box.toY() != boxFrom.y()
+                || Math.max(Math.abs(x - pressedX), Math.abs(y - pressedY)) >= Editor.SNAP / 2.0;
+            editor = editor.shaped(box, dragFrom);
             return;
         }
         if (dragging == null) {
@@ -175,23 +187,40 @@ public final class Gestures {
             editor.thickness().reach());
     }
 
-    /** The mouse button let go: a drag under way ends. */
+    /**
+     * The mouse button let go: a drag under way ends. A plain click with a shape in hand, gone nowhere since its
+     * press, places the shape a block across or up, centered where it was pressed.
+     */
     public void release() {
+        if (boxFrom != null && !boxDragged) {
+            Design design = editor.design();
+            editor = editor.shaped(Shapes.around(editor.shape(), boxFrom.x(), boxFrom.y(), Limits.PIXELS,
+                design.pixelsAcross(), design.pixelsUp(), editor.thickness().reach()), dragFrom);
+        }
+        ended();
+    }
+
+    // A drag under way, or a shape's press, ends with nothing placed.
+    private void ended() {
         dragging = null;
         boxFrom = null;
     }
 
-    /** A key pressed; whether the designer took it, Escape not where no tube is being drawn, so the screen closes. */
+    /**
+     * A key pressed; whether the designer took it, Escape not where no tube is being drawn and nothing dragged, so the
+     * screen closes. Escape takes a drag under way back to where it began, and a shape's press places nothing.
+     */
     public boolean key(Key key) {
         Editor was = editor;
+        boolean wasDragging = isDragging();
         editor = switch (key) {
             case FINISH -> editor.finished();
-            case ESCAPE -> editor.dropped();
+            case ESCAPE -> wasDragging ? dragFrom : editor.dropped();
             case DELETE -> editor.tool() == Tool.EDIT ? editor.deleted() : editor;
             case UNDO -> editor.undone();
             case REDO -> editor.redone();
         };
-        release();
-        return key != Key.ESCAPE || was.isDrawing();
+        ended();
+        return key != Key.ESCAPE || was.isDrawing() || wasDragging;
     }
 }

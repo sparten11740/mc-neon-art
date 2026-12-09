@@ -172,6 +172,51 @@ class GesturesTest {
     }
 
     @Test
+    void aPlainClickPlacesTheShapeABlockAcrossCenteredWhereClickedAndAKeyPlacesNothing() {
+        Gestures gestures = new Gestures(Editor.of(Design.blank(2, 1)).holding(Shape.CIRCLE));
+        gestures.press(16.4, 7.6, Button.LEFT, false, REACH, 0);
+        gestures.drag(16.9, 8.2, false);
+        gestures.release();
+        List<Point> circle = points(gestures);
+        assertEquals(9, circle.stream().mapToInt(Point::x).min().orElseThrow(), "round, centered on 16");
+        assertEquals(23, circle.stream().mapToInt(Point::x).max().orElseThrow());
+        assertEquals(1, circle.stream().mapToInt(Point::y).min().orElseThrow(), "a pixel in from the foot");
+        assertEquals(15, circle.stream().mapToInt(Point::y).max().orElseThrow(), "and the top");
+        assertTrue(gestures.editor().undone().design().tubes().isEmpty(), "undone at once");
+        gestures.press(4, 8, Button.LEFT, false, REACH, 0);
+        gestures.key(Gestures.Key.UNDO);
+        gestures.release();
+        assertTrue(gestures.editor().design().tubes().isEmpty(), "a key while pressed ends it, placing nothing");
+    }
+
+    /** A shape's press ends with nothing placed by a button's edit, by Escape, or by a drag off the grid. */
+    @Test
+    void aShapesPressEndedOtherwiseThanByAPlainReleasePlacesNothing() {
+        Editor holding = Editor.of(Design.blank(2, 1)).holding(Shape.CIRCLE);
+        Gestures gestures = new Gestures(holding);
+        gestures.press(16, 8, Button.LEFT, false, REACH, 0);
+        Editor changed = holding.colored(0x2D6BFF);
+        gestures.set(changed);
+        assertEquals(changed, gestures.editor(), "a button's edit kept as it is, no shape over it");
+        gestures.release();
+        assertTrue(gestures.editor().design().tubes().isEmpty(), "and the release after places nothing");
+        gestures.press(16, 8, Button.LEFT, false, REACH, 0);
+        assertTrue(gestures.key(Key.ESCAPE), "Escape taken by the press");
+        gestures.release();
+        assertTrue(gestures.editor().design().tubes().isEmpty(), "Escape places nothing");
+        gestures.press(16, 8, Button.LEFT, false, REACH, 0);
+        gestures.drag(28, 2, false);
+        assertFalse(gestures.editor().design().tubes().isEmpty(), "a drag shows the shape");
+        assertTrue(gestures.key(Key.ESCAPE));
+        assertTrue(gestures.editor().design().tubes().isEmpty(), "Escape takes the drag back");
+        gestures.press(-0.3, 8, Button.LEFT, false, REACH, 0);
+        gestures.drag(-5, 8, false);
+        gestures.release();
+        assertTrue(gestures.editor().design().tubes().isEmpty(), "dragged off the grid from its edge, no click");
+        assertFalse(gestures.key(Key.ESCAPE), "with nothing pressed, Escape is the screen's");
+    }
+
+    @Test
     void shiftSnapsBothCornersToEveryPixelKeepingTheShapesProportionsAndARightPressPlacesNothing() {
         Gestures gestures = new Gestures(Editor.of(Design.blank(2, 1)).holding(Shape.HEART));
         gestures.press(1.2, 14.8, Button.LEFT, true, REACH, 0);

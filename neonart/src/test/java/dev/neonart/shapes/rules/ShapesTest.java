@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
  * shape takes the look given; one that points a way is mirrored by a drag leftward, and a line or corner also turned
  * over by one upward, the rest standing upright; a stroke snapped to too few points is left out, symmetric shapes stay
  * symmetric once snapped, and Shift's box keeps a shape's proportions within the grid; a box is held a tube's reach
- * in from the grid's edges.
+ * in from the grid's edges, and a click's box is a block across, centered on the grid.
  */
 class ShapesTest {
     private static final int PINK = 0xFF2D95;
@@ -130,6 +130,24 @@ class ShapesTest {
         assertEquals(new Box(1, 15, 31, 1), new Box(0, 16, 32, 0).heldIn(32, 16, 1), "edge to edge, a pixel in");
         assertEquals(new Box(4, 12, 20, 4), new Box(4, 12, 20, 4).heldIn(32, 16, 1), "in already");
         assertEquals(new Box(0, 1, 1, 0), new Box(0, 1, 1, 0).heldIn(32, 16, 1), "as it was where that leaves no room");
+    }
+
+    @Test
+    void aClicksBoxIsABlockAcrossAtTheShapesProportionsCenteredOnTheGrid() {
+        assertEquals(new Box(8, 16, 24, 0), Shapes.around(Shape.CIRCLE, 16, 8, 16, 32, 16, 0), "centered on the click");
+        assertEquals(new Box(0, 16, 16, 0), Shapes.around(Shape.CIRCLE, 2, 8, 16, 32, 16, 0), "moved back on the grid");
+        Box banner = Shapes.around(Shape.BANNER, 16, 8, 16, 32, 16, 0);
+        assertEquals(16, banner.right() - banner.left(), "a wide shape a block across");
+        assertTrue(banner.top() - banner.bottom() < 16, "and less up");
+    }
+
+    /** Held a tube's reach in, a click's circle stays round rather than losing a pixel only where an edge is near. */
+    @Test
+    void aClicksBoxKeepsTheShapesProportionsInsideTheInset() {
+        assertEquals(new Box(9, 15, 23, 1), Shapes.around(Shape.CIRCLE, 16, 8, 16, 32, 16, 1), "14 round, centered");
+        assertEquals(new Box(1, 15, 15, 1), Shapes.around(Shape.CIRCLE, 2, 8, 16, 32, 16, 1), "moved back inside");
+        Box held = Shapes.around(Shape.HEART, 16, 8, 16, 32, 16, 1);
+        assertEquals(held, held.heldIn(32, 16, 1), "the grid's inset leaves it as it is");
     }
 
     @Test

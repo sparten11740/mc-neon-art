@@ -1177,9 +1177,10 @@ function placeShapes(node, sized) {
 // look, and the mouse resting on the heart says its name in the hint; a swatch and Bold picked with it open leave it
 // open, its pictures painted again in the look. Every frame, then the heart, the star and the
 // arrow, picked from the panel and placed by dragging a box, each in a swatch of its own, the arrow dragged leftward
-// so it points left; the arrow undone in one step and redone. In Edit, the rectangle and the heart selected and
-// recolored blue. Done saves every tube into the sign, which then hangs on the wall. Screenshotted with the panel open,
-// in the first look and in blue and bold, with the shapes placed, and hung.
+// so it points left; the arrow undone in one step and redone. A plain click places the star a block across, centered
+// where clicked. In Edit, the rectangle and the heart selected and recolored blue. Done saves every tube into the sign,
+// which then hangs on the wall. Screenshotted with the panel open, in the first look and in blue and bold, with the
+// shapes placed, and hung.
 function checkShapes(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 88;
@@ -1226,6 +1227,17 @@ function checkShapes(node) {
       + "pointing the way it was dragged and undone in one step",
     `${missed.join("; ") || `all ${SHAPES_PLACED.length} placed, ${tubes} tubes`}; the arrow's tip at ${arrowTip} `
       + `(64 for the box's left); Undo leaves ${undone.tubes}`);
+  clickButtons(node, "Shapes");
+  must(node, `click ${shapeCell(node, "star")}; wait 3t`);
+  clickPixels(node, [[104, 24]]);
+  const clicked = designer(node);
+  const across = (clicked.shape ?? "").split(" ").filter((at) => /^\d+,\d+$/.test(at))
+    .map((at) => Number(at.split(",")[0]));
+  const [from, to] = [Math.min(...across), Math.max(...across)];
+  expect(clicked.tubes === tubes + 1 && clicked.holding === "star" && to - from <= 16 && to - from >= 12
+    && Math.abs((from + to) / 2 - 104) <= 1,
+  "a plain click places the star a block across, centered where clicked",
+  `${clicked.tubes - tubes} tube placed holding ${clicked.holding}, across ${from} to ${to} for a click at 104`);
   clickButtons(node, "Edit");
   clickPixels(node, [[0, 42]]);
   clickSwatch(node, sized, 10);
@@ -1238,7 +1250,7 @@ function checkShapes(node) {
   must(node, "wait 10t");
   const saved = held(node);
   const colors = (saved.colors ?? "").split(",");
-  expect(saved.tubes === tubes && heart.selected === 11 && colors[0] === "#2D6BFF" && colors[11] === "#2D6BFF"
+  expect(saved.tubes === tubes + 1 && heart.selected === 11 && colors[0] === "#2D6BFF" && colors[11] === "#2D6BFF"
     && new Set(colors).size >= 12,
   "in Edit the rectangle and the heart are selected and recolored blue, and Done saves every shape into the sign",
   `the sign carries ${saved.tubes} tubes in ${new Set(colors).size} colors, the first ${colors[0]}, the twelfth `

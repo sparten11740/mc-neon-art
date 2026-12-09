@@ -92,6 +92,28 @@ public final class Shapes {
     }
 
     /**
+     * The box a click places a shape in: at the shape's own proportions, its longer side so many pixels or as long as
+     * a grid so many pixels across and up allows inside an inset from its edges, as {@link Box#heldIn} holds a box,
+     * centered on the place clicked and moved by as little as keeps it inside; drawn from its top left, as a drag down
+     * and to the right would.
+     */
+    public static Box around(Shape shape, int x, int y, int size, int across, int up, int inset) {
+        int inX = margin(across, inset);
+        int inY = margin(up, inset);
+        return moved(around(shape, x - inX, y - inY, size, across - 2 * inX, up - 2 * inY), inX, inY);
+    }
+
+    // The box a click places a shape in on a grid with no inset.
+    private static Box around(Shape shape, int x, int y, int size, int across, int up) {
+        Box fit = centered(shape, Math.min(size, across), Math.min(size, up));
+        int wide = fit.right() - fit.left();
+        int high = fit.top() - fit.bottom();
+        int left = Math.max(0, Math.min(across - wide, x - wide / 2));
+        int bottom = Math.max(0, Math.min(up - high, y - high / 2));
+        return new Box(left, bottom + high, left + wide, bottom);
+    }
+
+    /**
      * The box a shape fills in a grid so many pixels across and up, as a picture of it does: at the shape's own
      * proportions, as large as fits, in the middle, a pixel nearer the bottom left where the room left is odd.
      */
