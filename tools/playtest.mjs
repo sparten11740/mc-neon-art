@@ -1564,6 +1564,21 @@ const BLINKING_BAR = {
 };
 
 /** What Neon Art's Blockpilot command says of how bright a hung sign's tubes are now, and its lights. */
+/**
+ * A sign's lights at each detail, from the glow report: for each, how many stretches, each light's count, and their
+ * shares times their counts added up.
+ */
+function levelsOf(report) {
+  return (report.levels ?? "").split(" ").filter(Boolean).map(levelOf);
+}
+
+/** One detail of a sign's lights, from the glow report's 8:1.00,1.00:2.00. */
+function levelOf(level) {
+  const [stretches, counts, standsFor] = level.split(":");
+  return { stretches: Number(stretches), counts: counts.split(",").filter(Boolean).map(Number),
+    standsFor: Number(standsFor) };
+}
+
 function glow(node, x, y, z) {
   const [report] = send(node, `?neonart:glow ${x},${y},${z}`);
   return report;
@@ -1627,6 +1642,25 @@ function checkSignDetail(node) {
   }
   screenshot(node, "sign-detail-left");
   must(node, "camera reset; server time set noon");
+  // At every detail a sign's lights count alike, as the lights they stand for: their shares times their counts add up
+  // to its finest lights' (one each), or they count one where their shares add up to more. What it casts now counts
+  // as its detail's lights do.
+  const counts = (each) => (each.counts ?? "").split(" ").filter(Boolean).map(Number);
+  const finest = (each) => levelsOf(each).find((level) => level.stretches === 8);
+  const standsIn = (each) => finest(each)?.counts.every((count) => count === 1) && levelsOf(each).every((level) =>
+    level.counts.every((count) => count === level.counts[0])
+    && (Math.abs(level.standsFor - finest(each).standsFor) <= 0.05
+      || level.standsFor > finest(each).standsFor && level.counts.every((count) => count === 1)));
+  const castAsLevel = (each) => counts(each).join() === levelsOf(each)
+    .find((level) => level.stretches === each.detail)?.counts.join();
+  const counted = street.some((each) => levelsOf(each).some((level) => level.counts[0] > 1));
+  const shown = levelsOf(street[0]).map((level) => `${level.stretches}: ${level.counts.length} lights each `
+    + `${level.counts[0] ?? "-"}, ${level.standsFor}`);
+  expect(street.every(standsIn) && street.every(castAsLevel) && counted,
+    "with Luminel, a sign's lights at every detail count as the lights they stand for, standing in as its finest do",
+    `a sign's details, its lights each counting so many, their shares times their counts: ${shown.join("; ")}; `
+      + `${street.filter(standsIn).length} of ${street.length} signs stand in alike at every detail, `
+      + `${street.filter(castAsLevel).length} cast as their detail counts`);
   expect(near.every((each) => each === 8) && far.some((each) => each < 8) && nearCapped === 0
     && frozen === stillFrozen && away === stillAway && heldAway >= heldBefore && left.every((each) => each === 8),
   "with Luminel, a wall of signs past the cap keeps its near signs whole and cuts its far ones, back to whole once "

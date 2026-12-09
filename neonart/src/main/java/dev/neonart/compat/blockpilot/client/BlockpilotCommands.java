@@ -19,6 +19,7 @@ import dev.neonart.effects.SignBuzz;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.light.SignLights;
 import dev.neonart.light.client.SignHalos;
+import dev.neonart.light.rules.SignDetail;
 import dev.neonart.shapes.rules.Shape;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
@@ -27,6 +28,7 @@ import dev.neonart.sign.client.SignDrawing;
 import dev.neonart.sign.client.SignMeshes;
 import dev.neonart.tube.rules.TubePath;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -164,6 +166,9 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("lights", "each light as last cast, effect:intensity, in order; none without a light renderer")
             .field("litFor", "the tick the lights as last cast were set for; -1 for none")
             .field("detail", "how many stretches the sign's lights are fitted to: 8, 4, 2 or 1; 0 for none")
+            .field("counts", "how many lights each light as last cast counts as, in order; none without a renderer")
+            .field("standsFor", "the shares of the lights as last cast, each times its count, added up")
+            .field("levels", "each detail's lights, stretches:counts:shares times counts, from 8 stretches to 1")
             .field("capped", "how many of the lights as last cast the light renderer left out for its cap")
             .field("buzzes", "how many buzzes this client has played, of any sign")
             .field("buzzNext", "the next tick the frames draw a buzz of this sign at, within four minutes; -1 "
@@ -320,6 +325,10 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         String lights = SignLights.castBy(sign).stream()
             .map(light -> named(light.effect()) + ":" + twoPlaces(light.intensity()))
             .collect(Collectors.joining(" "));
+        String counts = SignLights.castBy(sign).stream().map(light -> twoPlaces(light.countsAs()))
+            .collect(Collectors.joining(" "));
+        double standsFor = SignLights.castBy(sign).stream().mapToDouble(light -> light.share() * light.countsAs())
+            .sum();
         String effects = design.tubes().stream().map(tube -> named(tube.effect())).collect(Collectors.joining(" "));
         long next = -1;
         for (long ahead = tick + 1; on && ahead <= tick + BUZZ_AHEAD && next < 0; ahead++) {
@@ -327,7 +336,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         }
         return Result.ok(fields.put("on", on).put("effects", effects)
             .put("brightness", brightness.toString()).put("lights", lights)
-            .put("litFor", SignLights.litFor(sign)).put("detail", SignLights.detailOf(sign))
+            .put("litFor", SignLights.litFor(sign)).put("detail", SignLights.detailOf(sign)).put("counts", counts)
+            .put("standsFor", twoPlaces((float) standsFor)).put("levels", levels(sign))
             .put("capped", SignLights.cappedOf(sign)).put("buzzNext", next));
     }
 
@@ -336,7 +346,21 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         return effect.name().toLowerCase(Locale.ROOT);
     }
 
-    // A share, 0 to 1, to two places.
+    // A sign's lights at each detail, from the most stretches to one: how many stretches, each light's count, and their
+    // shares times their counts added up, as 8:1.00,1.00:2.00.
+    private static String levels(SignBlockEntity sign) {
+        StringBuilder levels = new StringBuilder();
+        for (int stretches = SignDetail.MOST; stretches >= 1; stretches /= 2) {
+            List<SignLights.Placed> lights = SignLights.lightsAt(sign, stretches);
+            String counts = lights.stream().map(light -> twoPlaces(light.countsAs())).collect(Collectors.joining(","));
+            double standsFor = lights.stream().mapToDouble(light -> light.share() * light.countsAs()).sum();
+            levels.append(levels.isEmpty() ? "" : " ").append(stretches).append(':').append(counts).append(':')
+                .append(twoPlaces((float) standsFor));
+        }
+        return levels.toString();
+    }
+
+    // A share, a count or a brightness, to two places.
     private static String twoPlaces(float share) {
         return String.format(Locale.ROOT, "%.2f", share);
     }
