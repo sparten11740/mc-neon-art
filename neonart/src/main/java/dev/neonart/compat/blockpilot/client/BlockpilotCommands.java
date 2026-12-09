@@ -26,6 +26,7 @@ import dev.neonart.sign.SignBlockEntity;
 import dev.neonart.sign.Signs;
 import dev.neonart.sign.client.SignDrawing;
 import dev.neonart.sign.client.SignMeshes;
+import dev.neonart.sign.client.SignPreview;
 import dev.neonart.tube.rules.TubePath;
 import java.util.Arrays;
 import java.util.List;
@@ -44,12 +45,13 @@ import net.minecraft.world.level.block.state.BlockState;
  * Neon Art's commands for Blockpilot, which plays the development client in the play tests: what the eye cannot tell
  * from a frame. {@code neonart:halos} says what the last frame wrote of the signs' halos over a light renderer's light,
  * so a play test can tell a halo giving way to its light from one stuck whole. {@code neonart:designer} says where the
- * open designer's grid and palette lie and what its editor holds, so a play test can click a design's pixels,
- * {@code neonart:shape} where a shape's cell lies in the open shapes panel, so it can pick one, and
- * {@code neonart:held} what design the sign in hand carries, as the server saved it, and {@code neonart:placed} the
- * design a hung sign holds, as the server sent it; {@code neonart:lights} lays a hung sign's light another way, for the
- * light renderer's billboard question ({@link LightTrials}). Run on the client thread, as the halos are written and the
- * screen drawn. Entered by {@link dev.neonart.compat.Compat}'s client table where Blockpilot is loaded.
+ * open designer's grid and palette lie and what its editor holds, so a play test can click a design's pixels, {@code
+ * neonart:shape} where a shape's cell lies in the open shapes panel, so it can pick one, and {@code neonart:held} what
+ * design the sign in hand carries, as the server saved it, and {@code neonart:placed} the design a hung sign holds, as
+ * the server sent it, and {@code neonart:preview} where the sign in hand would go; {@code neonart:lights} lays a hung
+ * sign's light another way, for the light renderer's billboard question ({@link LightTrials}). Run on the client
+ * thread, as the halos are written and the screen drawn. Entered by {@link dev.neonart.compat.Compat}'s client table
+ * where Blockpilot is loaded.
  */
 public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     // The placed query's argument: a block of a hung sign.
@@ -135,6 +137,14 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .help("where a shape's cell lies in the open designer's shapes panel, by its name, as heart or arc")
             .field("open", "whether the shapes panel is open")
             .field("at", "the middle of the shape's cell, x,y, GUI-scaled, while the panel is open"));
+        BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("preview", (context, args) -> preview())
+            .help("where the sign in hand would go, as its outline shows it in place of the block's")
+            .field("shown", "whether a sign's outline shows, held and aimed at a block's face in reach")
+            .field("anchor", "the block its anchor would take, x,y,z")
+            .field("facing", "the way it would face")
+            .field("mount", "how it would be held: wall, bracket_left, bracket_right, hanging, post or base")
+            .field("refusing", "its cells that would not fit, dashed, each col,row, split by spaces")
+            .field("drawn", "the frames that have drawn a preview since the client started"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("held", (context, args) -> held())
             .help("the design the Neon Sign in the main hand carries")
             .field("sign", "whether a Neon Sign is in the main hand")
@@ -255,6 +265,16 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     // The middle of a shape's cell in the shapes panel, x,y.
     private static String middle(ShapePicker panel, Shape shape) {
         return (panel.cellLeft(shape) + panel.cell() / 2) + "," + (panel.cellTop(shape) + panel.cell() / 2);
+    }
+
+    private static Result preview() {
+        Optional<SignPreview.Shown> shown = SignPreview.now(Minecraft.getInstance());
+        Fields fields = new Fields().put("shown", shown.isPresent()).put("drawn", SignPreview.framesDrawn());
+        shown.ifPresent(preview -> fields.put("anchor", preview.anchor().getX() + "," + preview.anchor().getY() + ","
+            + preview.anchor().getZ()).put("facing", preview.facing().getName()).put("mount", preview.mount().id())
+            .put("refusing", preview.refusing().stream().map(cell -> cell.col() + "," + cell.row())
+            .collect(Collectors.joining(" "))));
+        return Result.ok(fields);
     }
 
     private static Result held() {

@@ -477,6 +477,54 @@ function checkMounts(node) {
     + "facing the player, and falls with its support", told);
 }
 
+// The preview of where a held sign would go (F15), in place of the block's outline, at midnight, the arrow on a board
+// in hand: aimed at a wall's face straight on, a wall sign that fits, facing the player; along the wall, a bracket;
+// under a lone block, chains, the cell under nothing refusing; on a fence's top, a post. Every frame aimed draws it
+// (neonart:preview); holding no sign, there is none. Screenshotted for each, the hotbar shown, as the game draws block
+// outlines only with it.
+function checkPreview(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 176;
+  send(node, "?server time set midnight");
+  send(node, "?server clear @p");
+  must(node, `server gamemode creative @p; server weather clear; `
+    + `server fill ${x - 4} ${y} ${row - 1} ${x - 4} ${y + 3} ${row + 1} minecraft:stone; `
+    + `server setblock ${x + 2} ${y + 3} ${row} minecraft:stone; `
+    + `server setblock ${x + 6} ${y} ${row} minecraft:oak_fence; `
+    + `server give @p ${signOf(PINK_ARROW_BOARD)} 1; wait 5t; select 0; option hud on`);
+  const aimed = (name, [px, pz], [bx, by, bz], at) => {
+    const before = must(node, "neonart:preview").drawn;
+    must(node, `server tp @p ${px} ${y} ${pz}; wait 5t; face ${bx},${by},${bz} at ${at}; wait 10t`);
+    const seen = must(node, "neonart:preview");
+    screenshot(node, `preview-${name}`);
+    return { ...seen, drew: seen.drawn - before };
+  };
+  const seen = {
+    wall: aimed("wall", [x - 1.5, row + 0.5], [x - 4, y + 1, row], "0.99,0.5,0.5"),
+    bracket: aimed("bracket", [x - 2.7, row + 4.5], [x - 4, y + 1, row], "0.99,0.5,0.5"),
+    hanging: aimed("hanging", [x + 2.5, row + 3.5], [x + 2, y + 3, row], "0.5,0,0.5"),
+    post: aimed("post", [x + 6.5, row + 3.5], [x + 6, y, row], "0.5,1,0.5"),
+  };
+  send(node, "?server clear @p");
+  const empty = must(node, "wait 5t; neonart:preview");
+  must(node, "option hud off");
+  takeDown(node, [[[x - 5, y, row - 2], [x + 7, y + 4, row + 2]]]);
+  const wanted = {
+    wall: ["east", "wall", `${x - 3},${y + 1},${row}`, ""],
+    bracket: ["south", "bracket_left", `${x - 3},${y + 1},${row}`, ""],
+    hanging: ["south", "hanging", `${x + 2},${y + 2},${row}`, "1,0"],
+    post: ["south", "post", `${x + 6},${y + 1},${row}`, ""],
+  };
+  const right = Object.entries(wanted).every(([name, [facing, mount, anchor, refusing]]) => seen[name].shown
+    && seen[name].facing === facing && seen[name].mount === mount && seen[name].anchor === anchor
+    && (seen[name].refusing ?? "") === refusing && seen[name].drew > 0);
+  const told = Object.entries(seen).map(([name, s]) => `${name}: ${s.shown ? `${s.mount} facing ${s.facing} at `
+    + `${s.anchor}, refusing "${s.refusing ?? ""}", drawn ${s.drew} frames` : "none"}`).join("; ");
+  expect(right && empty.shown === false, "a held sign's outline shows where it would go, its mount and the cells that "
+    + "would not fit, drawn every frame aimed, and none without a sign", `${told}; empty-handed: `
+    + `${empty.shown ? "shown" : "none"}`);
+}
+
 // With Flan, a Fabric claim mod implementing the Common Protection API, a survival player's framed star hung from
 // outside another player's claim that its two right cells reach into is refused with "You can't build here" over the
 // hotbar and stays in hand, nothing of it placed, though the block clicked and the one in front of it lie outside, the
@@ -2533,6 +2581,7 @@ const CHECKS = {
   "sign-refused": { run: checkSignRefused, about: "a sign without a wall or room is refused, saying why" },
   "sign-taken-down": { run: checkSignTakenDown, about: "breaking a sign's block takes it down, dropping one" },
   mounts: { run: checkMounts, about: "a sign on a bracket, chains, a post and a base by the look, held by each" },
+  preview: { run: checkPreview, about: "a held sign's outline shows where it would go, its mount and its misfits" },
   claims: { run: checkClaims, needs: "flan",
     about: "with Flan, a sign reaching into a claim from outside is refused; one beside it hangs" },
   "sign-drawn": { run: checkSignDrawn, without: "luminel",
