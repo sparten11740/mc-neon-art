@@ -115,6 +115,11 @@ public final class Gestures {
         return dragging != null || boxFrom != null;
     }
 
+    /** The point being dragged, by its tube and its place there; none while none is, as while a shape's box is. */
+    public Optional<PointHit> draggedPoint() {
+        return Optional.ofNullable(dragging);
+    }
+
     /**
      * A mouse button pressed on the grid at a place in the design's pixels, finely snapped or not, a point or tube
      * found within a reach in pixels, at a time in milliseconds.

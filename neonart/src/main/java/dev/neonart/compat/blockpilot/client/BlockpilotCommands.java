@@ -126,7 +126,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("painted", "the tick of the game's clock the picture was painted at")
             .field("shownPoints", "how many points the picture shows, the tube being drawn reaching the mouse's")
             .field("hoveredTube", "the tube a click would select with Edit in hand under the mouse, -1 for none")
-            .field("marked", "how the tube selected shows: handles, brackets, or empty for none"));
+            .field("marked", "how the tube selected shows: the dragged point's handle alone (dragged), handles, "
+                + "brackets, or empty for none"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("shape", (context, args) -> shape(args.word(NAME)))
             .arg(NAME, ArgType.WORD)
             .help("where a shape's cell lies in the open designer's shapes panel, by its name, as heart or arc")

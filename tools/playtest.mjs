@@ -18,7 +18,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { answers, GameGone, launcher, must, REPLY_SECONDS, send, USE_DELAY } from "./blockpilot.mjs";
+import { answers, GameGone, launcher, must, mustAll, REPLY_SECONDS, send, USE_DELAY } from "./blockpilot.mjs";
 import {
   checkedIn, LOADED_ON, LOADER_NAMES, loaderOf, nodeDir, nodeProperties, nodes, ROOT, treeProperties,
 } from "./nodes.mjs";
@@ -195,7 +195,11 @@ const shotsKept = [];
 
 /** Keeps the frame the game draws next as a check's screenshot, build/playtest/<node>/<name>.png. */
 function screenshot(node, name) {
-  const { file } = must(node, "wait 5t; screenshot 1280");
+  keepShot(node, name, must(node, "wait 5t; screenshot 1280").file);
+}
+
+/** Keeps a screenshot Blockpilot took as build/playtest/<node>/<name>.png. */
+function keepShot(node, name, file) {
   const kept = join(SHOTS, node, `${name}.png`);
   mkdirSync(dirname(kept), { recursive: true });
   copyFileSync(file, kept);
@@ -1258,6 +1262,14 @@ function checkShapes(node) {
   // The mouse on the stage, on no tube: low in the empty bottom row (a pixel's y counts up from the grid's foot).
   const handled = hoverPixel(node, sized, [60, 8]);
   screenshot(node, "shapes-placed-handles");
+  // The heart's tip held and pulled down, read and shot while held, then taken back by Escape and let go, as it lies
+  // off the snap it would move to: in one script, as Blockpilot lets a held button go as the script that held it ends.
+  const pulled = mustAll(node, `cursor ${onGrid(sized, [38, 20]).join(",")}; wait 3t; mouse down left; wait 3t; `
+    + `cursor ${onGrid(sized, [38, 16]).join(",")}; wait 5t; neonart:designer; screenshot 1280; key press escape; `
+    + "wait 3t; mouse up left; wait 3t");
+  const pulling = pulled.find((reply) => "marked" in reply) ?? {};
+  keepShot(node, "shapes-dragging", pulled.find((reply) => reply.file)?.file);
+  const letGo = designer(node);
   // The heart in warm white, near its handles' spark, so only their outlines tell its smooth points; then blue again.
   clickSwatch(node, sized, 0);
   screenshot(node, "shapes-placed-warm");
@@ -1272,6 +1284,11 @@ function checkShapes(node) {
     "the heart selected shows its handles while the mouse is on the stage, and brackets once it is at the palette",
     `at the palette ${bracketed.marked || "none"}, on the stage ${handled.marked || "none"} over tube `
       + `${handled.hoveredTube}`);
+  expect(pulling.marked === "dragged" && pulling.hoveredTube === -1 && letGo.marked === "handles"
+    && letGo.shape === handled.shape,
+  "while a point of the heart is dragged only its handle shows, and every handle once Escape takes it back",
+  `dragging ${pulling.marked || "none"} over tube ${pulling.hoveredTube}, let go ${letGo.marked || "none"}, the points `
+      + `${letGo.shape === handled.shape ? "as before" : "moved"}`);
   expect((handled.said ?? "").startsWith("Drag its points"),
     "with a tube selected, Edit's hint says what can be done to it, not how to select one",
     `the hint says "${handled.said}"`);

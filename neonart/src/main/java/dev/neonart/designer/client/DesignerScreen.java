@@ -197,7 +197,7 @@ public final class DesignerScreen extends Screen {
     private String letteringSaid = "";
     // The tube a click would select with Edit in hand, under the mouse as last drawn; none else.
     private int hoveredTube = Editor.NONE;
-    // How the tube selected showed as last drawn: by its handles, by brackets, or empty for none.
+    // How the tube selected showed as last drawn: dragged, handles, brackets, or empty for none.
     private String marked = "";
 
     /**
@@ -253,8 +253,8 @@ public final class DesignerScreen extends Screen {
      * down (x,y,card,scroll,rows,across,stepX,stepY) while it is open, the bill in survival
      * ({@link BillRow#report}) and where its icons lie, the tick of the game's clock the picture was painted at, and
      * how many points the picture shows, the tube being drawn reaching where a click would lay its next, and the tube
-     * a click would select with Edit in hand under the mouse, -1 for none, and how the tube selected shows: by its
-     * handles, by brackets, or empty for none.
+     * a click would select with Edit in hand under the mouse, -1 for none, and how the tube selected shows: by the
+     * dragged point's handle alone (dragged), by its handles, by brackets, or empty for none.
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
@@ -1281,15 +1281,22 @@ public final class DesignerScreen extends Screen {
         }
     }
 
-    // The tube selected in Edit marked: by its handles while the mouse is on the stage with nothing over it, or while
-    // a drag is held, so they are there to grab; elsewhere, as at the inspector, by brackets that leave the whole tube
-    // showing. How it is marked: handles, brackets, or empty for none.
+    // The tube selected in Edit marked: while a point of it is dragged, by that point's handle alone, the rest of the
+    // tube showing as it is shaped; by its handles while the mouse is on the stage with nothing over it, so they are
+    // there to grab; elsewhere, as at the inspector, by brackets that leave the whole tube showing. How it is marked:
+    // dragged, handles, brackets, or empty for none.
     private String drawSelection(GuiGraphics graphics, Grid grid, Editor editor, double mouseX, double mouseY) {
         if (editor.tool() != Tool.EDIT || editor.selected() == Editor.NONE) {
             return "";
         }
+        Optional<Point> dragged = gestures.draggedPoint()
+            .map(hit -> editor.design().tubes().get(hit.tube()).points().get(hit.point()));
+        if (dragged.isPresent()) {
+            drawPoints(graphics, grid, List.of(dragged.get()), Chrome.SPARK);
+            return "dragged";
+        }
         Tube tube = editor.design().tubes().get(editor.selected());
-        if (gestures.isDragging() || (nothingOverStage() && inside(room(), mouseX, mouseY))) {
+        if (nothingOverStage() && inside(room(), mouseX, mouseY)) {
             drawPoints(graphics, grid, tube.points(), Chrome.SPARK);
             return "handles";
         }
@@ -1311,9 +1318,11 @@ public final class DesignerScreen extends Screen {
         return picker == null && menu == null && !shapesOpen && !library.isOpen();
     }
 
-    // The tube a click would select with Edit in hand, under the mouse while nothing lies over the grid; none else.
+    // The tube a click would select with Edit in hand, under the mouse while nothing lies over the grid and nothing
+    // is dragged; none else.
     private int editTubeAt(Grid grid, Editor editor, double mouseX, double mouseY) {
-        boolean over = editor.tool() == Tool.EDIT && nothingOverStage() && grid.contains(mouseX, mouseY, REACH);
+        boolean over = editor.tool() == Tool.EDIT && nothingOverStage() && !gestures.isDragging()
+            && grid.contains(mouseX, mouseY, REACH);
         return over ? Hits.selected(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), REACH / grid.scale())
             : Editor.NONE;
     }

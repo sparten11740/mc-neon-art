@@ -10,6 +10,7 @@ import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.rules.Editor.Tool;
 import dev.neonart.designer.rules.Gestures.Button;
 import dev.neonart.designer.rules.Gestures.Key;
+import dev.neonart.designer.rules.Hits.PointHit;
 import dev.neonart.shapes.rules.Shape;
 import java.util.List;
 import java.util.Optional;
@@ -17,10 +18,10 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The designer's mouse and keys on its editor: points laid snapped, finely with Shift, and a tube finished by a right
- * click; a point dragged and undone at once, merging into its neighbor ending the drag; a double click, and only one,
- * switching a point; a click selecting the tube nearest or none; a shape's box dragged from a snapped corner, Shift
- * snapping both corners to every pixel and keeping the shape's proportions, and undone at once; a line set with its top
- * left where clicked, snapped; and the keys, Escape taken only while drawing.
+ * click; a point dragged and undone at once, known while dragged, merging into its neighbor ending the drag; a double
+ * click, and only one, switching a point; a click selecting the tube nearest or none; a shape's box dragged from a
+ * snapped corner, Shift snapping both corners to every pixel and keeping the shape's proportions, and undone at once;
+ * a line set with its top left where clicked, snapped; and the keys, Escape taken only while drawing.
  */
 class GesturesTest {
     private static final double REACH = 1.5;
@@ -81,6 +82,21 @@ class GesturesTest {
         assertFalse(gestures.isDragging());
         gestures.drag(4, 12, false);
         assertEquals(List.of(Point.sharp(4, 4), Point.sharp(28, 4)), points(gestures), "moved no further");
+    }
+
+    @Test
+    void theDraggedPointIsKnownUntilItIsLetGoOrMerges() {
+        Gestures gestures = editing(drawn(4, 4, 16, 4, 28, 4));
+        assertEquals(Optional.empty(), gestures.draggedPoint());
+        gestures.press(16, 4, Button.LEFT, false, REACH, 1000);
+        assertEquals(Optional.of(new PointHit(0, 1)), gestures.draggedPoint());
+        gestures.drag(16, 8, false);
+        assertEquals(Optional.of(new PointHit(0, 1)), gestures.draggedPoint(), "still while it moves");
+        gestures.release();
+        assertEquals(Optional.empty(), gestures.draggedPoint(), "none once let go");
+        gestures.press(16, 8, Button.LEFT, false, REACH, 5000);
+        gestures.drag(28, 4, false);
+        assertEquals(Optional.empty(), gestures.draggedPoint(), "none once merged");
     }
 
     @Test
