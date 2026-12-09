@@ -51,7 +51,7 @@ Ruled by Identity on 2026-12-09. While a sign is held and aimed at a face in rea
 would go: the sign's edge and its block lines in the designer's block-line accent, thin, blended, depth-tested, at
 about the game's block outline alpha, and the mount's metal outlined too, as the mount is what a player can't guess.
 No ghost of the design, glow or pulse. Cells that refuse are dashed in REFUSED (dashes of 2/16 block), and then the
-rest of the outline is dashed too.
+rest of the outline is dashed too. Aimed at glass, the outline is the glass blocks whole, with no metal.
 
 ## Acceptance criteria
 
