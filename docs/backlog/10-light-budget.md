@@ -44,11 +44,11 @@ the player walks.
   So the board's other cells keep their warm game light and wash the pink out, or at 0.25 every cell is dimmed. One
   light per block row at full intensity matches the sign's own on a board of rows (0.4 luma), and comes within 13 on
   columns and lettering.
-- [ ] Below one light per block row, a sign's merged lights leave rows of cells to the game light, as the billboard
+- [x] Below one light per block row, a sign's merged lights leave rows of cells to the game light, as the billboard
   shows, so a 6×4 cut to 2 or 1 washes out. A light along the edge between two rows stands in for both but lights as
   one (the billboard's edges layout: the floor leans 34 red against 55, pop 9 to 13), so one per row is the floor.
-  Jan to choose: keep merging below it (each far sign keeps some color), or never merge a sign below its rows, which
-  leaves Luminel to drop the farthest signs' lights whole. Luminel 1.0.0-alpha.3 adds a light standing in for a box:
+  Jan chose on 2026-12-09 to keep merging below it, so each far sign keeps some color, and to accept the pop left.
+  Luminel 1.0.0-alpha.3 adds a light standing in for a box:
   the billboard's box1 and box2 give every light the sign's cells. That ends the wash: a rows board cut to one light
   reads 103 to 112% of its own (middle: 133 to 160%) and pops by 12 to 16 luma, half of middle's, though less red and
   dim under the awning (36%). Columns and lettering pop as before (about 24 and 15). A sign's merged lights now take
@@ -64,8 +64,9 @@ the player walks.
     against the finest, from where they lie, not how much they light; four hold under 2 on the street.
   - Two near parallel lights merge down their middle, held inside the sign, or between their farthest ends where the
     border would cut that short. So a rows board at two lights lies on the row edges, unboxed.
-  - Jan to choose, on Luminel's panel's advice: no single light on a board wider than 2 to 3 blocks, merged lights at
-    most about 2 blocks apart (upright tubes stop at four lights), and a hold against flapping at the cap's edge.
+  - Luminel's panel advised a limit on how far merged lights lie (measured: about 1 block from the farthest tube a
+    light stands for). Jan declined it on 2026-12-09: the pop is too small to keep lights for. The hold against
+    flapping is `SignDetail`'s doubling hold.
 
 ## Tests
 
