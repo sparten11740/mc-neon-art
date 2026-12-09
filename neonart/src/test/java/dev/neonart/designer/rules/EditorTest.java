@@ -380,15 +380,30 @@ class EditorTest {
         assertFalse(one.refusesReaching(along), "nothing refused while nothing is drawn");
     }
 
-    /** A point dragged so its tube would press into another stops where it last pressed into none. */
+    /**
+     * A point dragged so its tube would press into another stops where it last pressed into none, and says it was
+     * refused for pressing; a point dragged so its tube would be left too few points is refused, but not for that.
+     */
     @Test
     void aPointDraggedSoItsTubePressesIntoAnotherStopsWhereItLastDidNot() {
         Editor two = drawn(drawn(Editor.of(BLANK), 4, 16, 28, 16).finished(), 4, 24, 28, 24).finished();
         Editor editing = two.using(Tool.EDIT).selecting(1);
         Editor first = editing.moved(1, 0, Point.sharp(4, 17), editing);
         assertEquals(Point.sharp(4, 17), first.design().tubes().get(1).points().get(0), "a slant clear of the other");
+        assertFalse(editing.refusesMoving(1, 0, Point.sharp(4, 17), editing), "that move not refused");
         Editor second = first.moved(1, 1, Point.sharp(28, 17), editing);
         assertEquals(first.design(), second.design(), "the drag stopped short of running along it");
+        assertTrue(first.refusesMoving(1, 1, Point.sharp(28, 17), editing), "refused for pressing into the other");
+        assertFalse(first.refusesMoving(1, 1, Point.sharp(4, 17), editing), "onto its neighbor: too few points");
+    }
+
+    /** A shape's box whose glass would press into a tube already there is refused for that, one clear of it not. */
+    @Test
+    void aShapePressingIntoATubeIsRefusedForPressing() {
+        Editor holding = drawn(Editor.of(BLANK), 4, 16, 28, 16).finished().holding(Shape.RECTANGLE);
+        assertTrue(holding.refusesShaping(new Box(4, 17, 28, 28), holding), "its top a pixel under the tube");
+        assertSame(holding, holding.shaped(new Box(4, 17, 28, 28), holding), "and not placed");
+        assertFalse(holding.refusesShaping(new Box(4, 22, 28, 28), holding), "its top clear of the tube");
     }
 
     /** A design that already presses tubes together, as one saved before, can still be edited so as to press less. */

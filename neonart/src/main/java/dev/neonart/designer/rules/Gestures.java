@@ -89,6 +89,8 @@ public final class Gestures {
     private double pressedX;
     private double pressedY;
     private boolean boxDragged;
+    // Whether the drag under way last stopped for its glass pressing into a tube's.
+    private boolean pressing;
     private Editor dragFrom;
     // The point last clicked, and when, to tell a double click.
     private PointHit lastClicked;
@@ -166,21 +168,33 @@ public final class Gestures {
      * reaches there instead, snapped, or with Shift at the shape's proportions.
      */
     public void drag(double x, double y, boolean fine) {
+        Editor was = editor;
         if (boxFrom != null) {
             Box box = box(x, y, fine);
             boxDragged |= box.toX() != boxFrom.x() || box.toY() != boxFrom.y()
                 || Math.max(Math.abs(x - pressedX), Math.abs(y - pressedY)) >= Editor.SNAP / 2.0;
             editor = editor.shaped(box, dragFrom);
+            pressing = editor == was && was.refusesShaping(box, dragFrom);
             return;
         }
         if (dragging == null) {
             return;
         }
         int before = editor.design().tubes().get(dragging.tube()).points().size();
-        editor = editor.moved(dragging.tube(), dragging.point(), Editor.snapped(editor.design(), x, y, fine), dragFrom);
+        Point to = Editor.snapped(editor.design(), x, y, fine);
+        editor = editor.moved(dragging.tube(), dragging.point(), to, dragFrom);
+        pressing = editor == was && was.refusesMoving(dragging.tube(), dragging.point(), to, dragFrom);
         if (editor.design().tubes().get(dragging.tube()).points().size() != before) {
             dragging = null;
         }
+    }
+
+    /**
+     * Whether the drag under way stopped where it last was, for its glass pressing into a tube's: a point dragged on or
+     * a shape's box grown, so the designer can say why; not once the drag ends.
+     */
+    public boolean pressing() {
+        return pressing;
     }
 
     // The box from the corner pressed to a place: snapped, or with Shift at the shape's own proportions to the pixel.
@@ -209,6 +223,7 @@ public final class Gestures {
     private void ended() {
         dragging = null;
         boxFrom = null;
+        pressing = false;
     }
 
     /**

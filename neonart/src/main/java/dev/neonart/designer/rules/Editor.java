@@ -87,6 +87,19 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      * have no room for, or whose strokes would press into a tube already there, as the last that did not.
      */
     public Editor shaped(Box box, Editor dragFrom) {
+        return shaped(box, dragFrom, true);
+    }
+
+    /**
+     * Whether a shape's box is refused only for its glass pressing into a tube already there ({@link #shaped}), so the
+     * designer can say why the shape stopped growing.
+     */
+    public boolean refusesShaping(Box box, Editor dragFrom) {
+        return shaped(box, dragFrom, true) == this && shaped(box, dragFrom, false) != this;
+    }
+
+    // The shape's box placed, as shaped tells, minding where its glass would press, or not.
+    private Editor shaped(Box box, Editor dragFrom, boolean minding) {
         Design grid = dragFrom.design();
         Box held = box.heldIn(grid.pixelsAcross(), grid.pixelsUp(), thickness.reach());
         List<Tube> placed = Shapes.filled(shape, held, color, thickness).stream()
@@ -102,7 +115,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         List<Tube> tubes = new ArrayList<>(before.tubes());
         tubes.addAll(placed);
         Design changed = before.withTubes(tubes);
-        if (pressesInto(changed, before.tubes().size())) {
+        if (minding && pressesInto(changed, before.tubes().size())) {
             return this;
         }
         History next = history != dragFrom.history() ? history.amended(changed) : history.then(changed);
@@ -296,6 +309,19 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      * few points is not made.
      */
     public Editor moved(int tube, int point, Point to, Editor dragFrom) {
+        return moved(tube, point, to, dragFrom, true);
+    }
+
+    /**
+     * Whether a tube's point moved is refused only for the tube's glass pressing into more tubes than it did ({@link
+     * #moved}), so the designer can say why the drag stopped.
+     */
+    public boolean refusesMoving(int tube, int point, Point to, Editor dragFrom) {
+        return moved(tube, point, to, dragFrom, true) == this && moved(tube, point, to, dragFrom, false) != this;
+    }
+
+    // The point moved, as moved tells, minding where the tube's glass would press, or not.
+    private Editor moved(int tube, int point, Point to, Editor dragFrom, boolean minding) {
         Tube moving = design().tubes().get(tube);
         List<Point> points = new ArrayList<>(moving.points());
         points.set(point, points.get(point).movedTo(to.x(), to.y()));
@@ -304,7 +330,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
             return this;
         }
         Design changed = withTube(tube, moving.withPoints(kept));
-        if (pressesMore(changed, tube)) {
+        if (minding && pressesMore(changed, tube)) {
             return this;
         }
         // Every change makes a new history, so the drag has changed the design where this is not the one it began with.

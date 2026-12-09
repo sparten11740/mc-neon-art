@@ -1138,10 +1138,11 @@ public final class DesignerScreen extends Screen {
         return refused(editor, letteringAt).orElseGet(() -> toolHint(editor));
     }
 
-    // Why a click on the grid would do nothing, said: the tube being drawn not reaching where it would lay a point, its
-    // glass pressing into a tube's, or the line in hand not set where it would; none where a click would do its work.
+    // Why a click on the grid would do nothing, or a drag stopped, said: the tube being drawn not reaching where it
+    // would lay a point, or a point or shape dragged no further, for glass pressing into a tube's; or the line in hand
+    // not set where it would; none where a click would do its work.
     private Optional<Component> refused(Editor editor, @Nullable Point letteringAt) {
-        return drawRefused ? Optional.of(label("hint.draw.clashes"))
+        return drawRefused || gestures.pressing() ? Optional.of(label("hint.draw.clashes"))
             : refusedAt(editor, letteringAt).map(DesignerScreen::refusal);
     }
 

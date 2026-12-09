@@ -41,7 +41,11 @@ class GesturesTest {
     }
 
     private static List<Point> points(Gestures gestures) {
-        return gestures.editor().design().tubes().get(0).points();
+        return points(gestures, 0);
+    }
+
+    private static List<Point> points(Gestures gestures, int tube) {
+        return gestures.editor().design().tubes().get(tube).points();
     }
 
     @Test
@@ -168,6 +172,29 @@ class GesturesTest {
         assertEquals(Optional.of(Key.ESCAPE), Gestures.keyOf("escape", null, false, false));
         assertEquals(Optional.of(Key.DELETE), Gestures.keyOf("delete", null, true, false));
         assertEquals(Optional.of(Key.DELETE), Gestures.keyOf("backspace", null, false, true));
+    }
+
+    /**
+     * A point dragged on until its tube would run along another stops, and the gestures say it stopped for pressing,
+     * until the button is let go.
+     */
+    @Test
+    void aDragStoppedForPressingIntoATubeSaysSoUntilItEnds() {
+        Gestures gestures = new Gestures(Editor.of(Design.blank(2, 2).withTubes(List.of(
+            Tube.open(0xFF2D95, List.of(Point.sharp(4, 16), Point.sharp(28, 16))),
+            Tube.open(0x2D6BFF, List.of(Point.sharp(4, 24), Point.sharp(28, 24)))))).using(Tool.EDIT));
+        gestures.press(4, 24, Button.LEFT, false, REACH, 0);
+        gestures.drag(4, 17, true);
+        assertFalse(gestures.pressing(), "a slant clear of the other");
+        gestures.release();
+        gestures.press(28, 24, Button.LEFT, false, REACH, 1_000);
+        gestures.drag(28, 20, true);
+        assertFalse(gestures.pressing(), "still clear");
+        gestures.drag(28, 17, true);
+        assertTrue(gestures.pressing(), "stopped short of running along it");
+        assertEquals(Point.sharp(28, 20), points(gestures, 1).get(1), "where it last pressed into none");
+        gestures.release();
+        assertFalse(gestures.pressing(), "nothing said once the drag ends");
     }
 
     @Test
