@@ -40,6 +40,24 @@ class SignOutlineTest {
     }
 
     /**
+     * A sign inside glass: the glass blocks' whole depth outlined, block lines on both faces, no metal; a cell that
+     * would not fit dashed just outside both faces.
+     */
+    @Test
+    void aSignInsideGlassOutlinesTheGlassBlocksWhole() {
+        List<Line> lines = SignOutline.of(2, 1, Mount.GLASS, List.of());
+        assertEquals(12 + 2, lines.size(), "the blocks' edges and a block line on each face, no metal");
+        assertTrue(lines.contains(new Line(0, 0, 0, 2, 0, 0, SignOutline.LINE)), "the back edge on the blocks' back");
+        assertTrue(lines.contains(new Line(0, 1, 1, 2, 1, 1, SignOutline.LINE)), "the front edge on their front");
+        assertTrue(lines.contains(new Line(1, 0, 1, 1, 1, 1, SignOutline.LINE)), "the block line on the front");
+        assertTrue(lines.contains(new Line(1, 0, 0, 1, 1, 0, SignOutline.LINE)), "and on the back");
+        List<Line> refused = SignOutline.of(2, 1, Mount.GLASS, List.of(new Cell(0, 0))).stream()
+            .filter(line -> line.argb() == SignOutline.REFUSED).toList();
+        assertTrue(!refused.isEmpty() && refused.stream().allMatch(line -> line.z1() > 1 || line.z1() < 0),
+            "a refusing cell dashed outside both faces");
+    }
+
+    /**
      * A cell that would not fit: its square dashed in the refusal tone just before each face, and every line of the
      * outline dashed, none longer than the designer's dashes, two of which meet in a line's middle at most four
      * pixels long, where it is four more than a whole number of eight pixels long.

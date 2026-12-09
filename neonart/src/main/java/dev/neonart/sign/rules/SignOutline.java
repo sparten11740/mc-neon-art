@@ -10,8 +10,9 @@ import java.util.List;
 
 /**
  * The outline that shows where a held sign would go (docs/backlog/15-mounts.md, Preview), as lines in the sign's own
- * space, in blocks: x to its right, y up, z out from its wall. Its edge, a slab as deep as its cells' shape, and its
- * block lines across its face, both faces of a free sign, so its size reads in blocks; the edges of the metal its
+ * space, in blocks: x to its right, y up, z out from its wall. Its edge, a slab as deep as its cells' shape (inside
+ * glass, the glass blocks' whole depth), and its block lines across its face, both faces of a free sign, so its size
+ * reads in blocks; the edges of the metal its
  * mount holds it by ({@link MountParts}), as the mount is what a player can't guess; all in the designer's block-line
  * accent. Cells that would not fit are dashed in the designer's refusal tone, and then every other line is dashed
  * too, so the whole reads as won't place, dashes as {@link Chrome#dashes} lays them, in pixels. Unlit and never
@@ -44,9 +45,9 @@ public final class SignOutline {
 
     /** The outline of a sign of a size, held by a mount, where the cells given would not fit. */
     public static List<Line> of(int width, int height, Mount mount, Collection<Cell> refusing) {
-        float depth = (float) SignCells.DEPTH / 16;
-        float back = mount.twoSided() ? MIDDLE - depth : 0;
-        float front = mount.twoSided() ? MIDDLE + depth : depth;
+        float[] span = span(mount);
+        float back = span[0];
+        float front = span[1];
         List<Line> lines = new ArrayList<>(edges(new Box(0, 0, back, width, height, front, LINE)));
         lines.addAll(blockLines(width, height, front));
         if (mount.twoSided()) {
@@ -67,6 +68,17 @@ public final class SignOutline {
         }
         lines.addAll(refused);
         return lines.stream().flatMap(line -> dashed(line).stream()).toList();
+    }
+
+    // How deep the outline is, from its back to its front, in blocks out from where a wall would be: a slab on the wall
+    // for a sign hung there, one about the blocks' middle for a free sign, and the glass blocks' whole depth for one
+    // inside glass, where it takes the glass's place.
+    private static float[] span(Mount mount) {
+        float depth = (float) SignCells.DEPTH / 16;
+        if (mount == Mount.GLASS) {
+            return new float[] {0, 1};
+        }
+        return mount.twoSided() ? new float[] {MIDDLE - depth, MIDDLE + depth} : new float[] {0, depth};
     }
 
     /** A line laid in dashes of the designer's, from both its ends, in its pixels; a line under a pixel whole. */
