@@ -1,0 +1,190 @@
+package dev.neonart.designer.rules;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.IntUnaryOperator;
+
+/**
+ * Where the designer's controls lie on a screen, grouped by what they act on, in the screen's units: along the top the
+ * sign's own (its size, board and how it answers redstone), the title or bill, then undo and redo and the library;
+ * down the left a rail of the tools, Clear at its foot, away from Undo; down the right the tube's look (the palette,
+ * the hex color beside a chip of it, the thicknesses, the effect) and the text tool's line and letters; along the
+ * bottom the status line, then Done and Cancel; the stage for the canvas between. Each group stands in a tray, with a
+ * gap of the panel between trays. The palette's swatches are as large as the screen's height leaves room for, down to
+ * {@link #SMALLEST_SWATCH}, centered in the inspector, which is wide enough at least to show a hex color whole. The
+ * library panel opens on the stage, its name and Save along its top.
+ */
+public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box redo, Box library, List<Box> tools,
+    Box clear, int swatch, Box palette, Box chip, Box hex, List<Box> strokes, Box effect, Box line, Box smaller,
+    Box larger, Box room, Box name, Box save, Box shelf, Box status, int statusRows, Box done, Box cancel,
+    int titleFrom, int titleTo, List<Box> trays) {
+    /** The screen's edge kept clear. */
+    public static final int PAD = 6;
+    /** A button's height. */
+    public static final int BUTTON = 20;
+    /** A field's height. */
+    public static final int FIELD = 16;
+    /** The gap between the controls of a group. */
+    public static final int GAP = 2;
+    /** How far a tray reaches round the controls in it. */
+    public static final int TRAY = 3;
+    /** The gap between the groups of one tray. */
+    public static final int SECTION = 4;
+    /** The step between the status line's rows. */
+    public static final int HINT = 12;
+    /** The smallest a palette's swatch is. */
+    public static final int SMALLEST_SWATCH = 12;
+    /** The largest a palette's swatch is. */
+    public static final int LARGEST_SWATCH = 20;
+    /** The swatches to a row. */
+    public static final int SWATCHES_ACROSS = 4;
+    // The room between two trays: each one's reach and the panel's gap of two between.
+    private static final int APART = 2 * TRAY + 2;
+    // The font's line height, and the least a text button keeps round its label.
+    private static final int LINE = 9;
+    private static final int LABEL_ROOM = 10;
+    // The narrowest a text button at the foot is, and the size button.
+    private static final int FOOT_BUTTON = 56;
+    private static final int SIZE_BUTTON = 36;
+    // The letters' buttons' side, and the inspector's least width, which shows a hex color whole beside its chip.
+    private static final int SMALL = 16;
+    private static final int INSPECTOR = 70;
+    // The inspector's controls under the palette, as high as they stand: the hex, the thicknesses, the effect, the
+    // line and the letters, with the gaps between.
+    private static final int UNDER_PALETTE = SECTION + FIELD + SECTION + BUTTON + GAP + BUTTON + SECTION + FIELD + GAP
+        + SMALL;
+
+    /** A box on the screen, from its top left, so wide and high. */
+    public record Box(int x, int y, int width, int height) {
+        /** Its right edge, past its last unit. */
+        public int right() {
+            return x + width;
+        }
+
+        /** Its bottom edge, past its last unit. */
+        public int bottom() {
+            return y + height;
+        }
+
+        /** Whether it overlaps another. */
+        public boolean overlaps(Box other) {
+            return x < other.right() && other.x < right() && y < other.bottom() && other.y < bottom();
+        }
+
+        /** The box reaching so far round it on every side. */
+        public Box grown(int by) {
+            return new Box(x - by, y - by, width + 2 * by, height + 2 * by);
+        }
+    }
+
+    /**
+     * The widths a layout leaves room for, in the screen's units, in the player's language: the size button's widest
+     * label, Done's and Cancel's, Save's, and the rail's, as wide as a tool's icon or, where it has room, its icon and
+     * label.
+     */
+    public record Widths(int size, int done, int cancel, int save, int rail) {
+    }
+
+    /**
+     * The layout on a screen of a size, for labels so wide, the status line as many rows as its longest hint wraps to
+     * at a width.
+     */
+    public static DesignerLayout fit(int width, int height, Widths widths, IntUnaryOperator statusRows) {
+        int top = PAD;
+        Box size = new Box(PAD, top, Math.max(SIZE_BUTTON, widths.size() + LABEL_ROOM), BUTTON);
+        Box board = new Box(size.right() + GAP, top, BUTTON, BUTTON);
+        Box redstone = new Box(board.right() + GAP, top, BUTTON, BUTTON);
+        Box library = new Box(width - PAD - BUTTON, top, BUTTON, BUTTON);
+        Box redo = new Box(library.x() - APART - BUTTON, top, BUTTON, BUTTON);
+        Box undo = new Box(redo.x() - GAP - BUTTON, top, BUTTON, BUTTON);
+        int footTop = height - PAD - BUTTON;
+        int cancelWidth = Math.max(FOOT_BUTTON, widths.cancel() + LABEL_ROOM);
+        int doneWidth = Math.max(FOOT_BUTTON, widths.done() + LABEL_ROOM);
+        Box cancel = new Box(width - PAD - cancelWidth, footTop, cancelWidth, BUTTON);
+        Box done = new Box(cancel.x() - GAP - doneWidth, footTop, doneWidth, BUTTON);
+        int statusWidth = done.x() - APART - PAD;
+        int rows = Math.max(1, statusRows.applyAsInt(statusWidth));
+        int statusHeight = rows * HINT - (HINT - LINE);
+        Box status = new Box(PAD, Math.min(footTop + (BUTTON - LINE) / 2, height - PAD - statusHeight), statusWidth,
+            statusHeight);
+        int middleTop = top + BUTTON + APART;
+        // The inspector stands over Cancel, down to the foot's buttons; the rail and the stage over the status line.
+        int inspectorBottom = footTop - APART;
+        int middleBottom = Math.min(footTop, status.y()) - APART;
+        int swatch = swatch(inspectorBottom - middleTop);
+        int swatches = SWATCHES_ACROSS * swatch + (SWATCHES_ACROSS - 1) * GAP;
+        int across = Math.max(INSPECTOR, swatches);
+        int inspectorLeft = width - PAD - across;
+        Box palette = new Box(inspectorLeft + (across - swatches) / 2, middleTop, swatches, swatches);
+        Box chip = new Box(inspectorLeft, palette.bottom() + SECTION, FIELD, FIELD);
+        Box hex = new Box(chip.right() + GAP, chip.y(), across - FIELD - GAP, FIELD);
+        List<Box> strokes = row(inspectorLeft, hex.bottom() + SECTION, across, 3);
+        Box effect = new Box(inspectorLeft, strokes.get(0).bottom() + GAP, across, BUTTON);
+        Box line = new Box(inspectorLeft, effect.bottom() + SECTION, across, FIELD);
+        Box smaller = new Box(inspectorLeft, line.bottom() + GAP, SMALL, SMALL);
+        Box larger = new Box(inspectorLeft + across - SMALL, smaller.y(), SMALL, SMALL);
+        List<Box> tools = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            tools.add(new Box(PAD, middleTop + i * (BUTTON + GAP), widths.rail(), BUTTON));
+        }
+        Box clear = new Box(PAD, middleBottom - BUTTON, widths.rail(), BUTTON);
+        int roomLeft = PAD + widths.rail() + TRAY + 2;
+        Box room = new Box(roomLeft, middleTop - TRAY, inspectorLeft - TRAY - 2 - roomLeft,
+            middleBottom - middleTop + 2 * TRAY);
+        int saveWidth = Math.max(SIZE_BUTTON, widths.save() + LABEL_ROOM);
+        Box save = new Box(room.right() - SECTION - saveWidth, room.y() + SECTION, saveWidth, BUTTON);
+        Box name = new Box(room.x() + SECTION, save.y() + (BUTTON - FIELD) / 2, save.x() - GAP - room.x() - SECTION,
+            FIELD);
+        Box shelf = new Box(room.x(), save.bottom() + SECTION, room.width(), room.bottom() - save.bottom() - SECTION);
+        Box signs = span(size, redstone);
+        Box history = span(undo, redo);
+        Box inspector = new Box(inspectorLeft, middleTop, across, inspectorBottom - middleTop);
+        List<Box> trays = List.of(signs.grown(TRAY), history.grown(TRAY), library.grown(TRAY),
+            span(tools.get(0), clear).grown(TRAY), inspector.grown(TRAY), span(done, cancel).grown(TRAY));
+        return new DesignerLayout(size, board, redstone, undo, redo, library, List.copyOf(tools), clear, swatch,
+            palette, chip, hex, strokes, effect, line, smaller, larger, room, name, save, shelf, status, rows, done,
+            cancel, signs.right() + TRAY + PAD, history.x() - TRAY - PAD, trays);
+    }
+
+    /** A swatch's box in the palette, by its place in the palette's order. */
+    public Box swatchBox(int index) {
+        return new Box(palette.x() + index % SWATCHES_ACROSS * (swatch + GAP),
+            palette.y() + index / SWATCHES_ACROSS * (swatch + GAP), swatch, swatch);
+    }
+
+    /** Every box a control takes, for checking that none overlaps another or leaves the screen's edge. */
+    public List<Box> controls() {
+        List<Box> controls = new ArrayList<>(List.of(size, board, redstone, undo, redo, library, clear, chip, hex,
+            effect, line, smaller, larger, done, cancel));
+        controls.addAll(tools);
+        controls.addAll(strokes);
+        controls.add(palette);
+        return controls;
+    }
+
+    // The largest swatch the inspector's controls fit under in a height, down to the smallest.
+    private static int swatch(int height) {
+        for (int side = LARGEST_SWATCH; side > SMALLEST_SWATCH; side--) {
+            if (SWATCHES_ACROSS * side + (SWATCHES_ACROSS - 1) * GAP + UNDER_PALETTE <= height) {
+                return side;
+            }
+        }
+        return SMALLEST_SWATCH;
+    }
+
+    // A row of buttons sharing a width, the last taking what is left over.
+    private static List<Box> row(int x, int y, int width, int count) {
+        int each = (width - (count - 1) * GAP) / count;
+        List<Box> boxes = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            int left = x + i * (each + GAP);
+            boxes.add(new Box(left, y, i == count - 1 ? x + width - left : each, BUTTON));
+        }
+        return List.copyOf(boxes);
+    }
+
+    // The box spanning two, the first its top left and the second its bottom right.
+    private static Box span(Box first, Box last) {
+        return new Box(first.x(), first.y(), last.right() - first.x(), last.bottom() - first.y());
+    }
+}
