@@ -193,4 +193,19 @@ class RasterTest {
         assertEquals(raster.width() * raster.height(), raster.paint(BOTH.withBacking(Backing.BOARD)));
         assertEquals(64 * Raster.SCALE * 16 * Raster.SCALE, raster.paint(BOTH.resized(4, 1)));
     }
+
+    /**
+     * Where a tube crosses behind another, its glass is left out just beside the other's, as a bender blacks out a
+     * crossover, so the tube in front shows passing over it; away from the crossing it is painted whole.
+     */
+    @Test
+    void aTubeCrossingBehindAnotherIsLeftOutBesideIt() {
+        Design crossed = Design.blank(2, 1).withTubes(List.of(Tube.open(BLUE, List.of(Point.sharp(2, 8),
+            Point.sharp(30, 8))), Tube.open(PINK, List.of(Point.sharp(16, 2), Point.sharp(16, 14)))));
+        Raster raster = Raster.of(crossed);
+        int beside = at(raster, crossed, 16 + 0.75 + Raster.GAP / 2, 8);
+        int away = at(raster, crossed, 10, 8);
+        assertTrue((beside & 0xFF) < (away & 0xFF) / 2,
+            "the blue left out beside the pink: " + Integer.toHexString(beside) + ", " + Integer.toHexString(away));
+    }
 }

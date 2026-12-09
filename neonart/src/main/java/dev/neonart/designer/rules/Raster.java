@@ -5,6 +5,8 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.effects.rules.Effects;
+import dev.neonart.tube.rules.Crossings;
+import dev.neonart.tube.rules.Crossings.Crossing;
 import dev.neonart.tube.rules.TubeLook;
 import dev.neonart.tube.rules.TubePath;
 import java.util.ArrayList;
@@ -23,15 +25,20 @@ import java.util.stream.IntStream;
  * of its path those points shape, as they ran and as they run. A design of another size or backing is painted whole.
  * Each tube is painted as bright as its effect has it at the moment painted ({@link Effects}), as the world draws it,
  * its seed its place among the design's tubes; at a new moment, only the tubes that look otherwise then are painted
- * again.
+ * again. Where a tube crosses behind another ({@link Crossings}), its glass is left out within {@link #GAP} of the
+ * other's, as a bender blacks out a crossover, so the front tube shows passing over it.
  */
 public final class Raster implements Picture {
     /** The texels to each of the grid's pixels, across and up. */
     public static final int SCALE = 4;
     /** What stands behind the tubes where the design has no board: a dim wall, the identity's brick. */
     static final int WALL = 0xFF2E2326;
+    /** How far beyond the glass of a tube in front a tube crossing behind it is left out, in pixels. */
+    static final double GAP = 0.5;
     // How closely a tube's curve is followed, in pixels: finer than a texel.
     private static final double TRACED = 0.1;
+    // How far along a tube in front, either way from a crossing, its stretch is kept to leave the gap by, in pixels.
+    private static final double NEAR_CROSSING = 4;
 
     private Design design;
     private int width;
@@ -39,6 +46,9 @@ public final class Raster implements Picture {
     private int[] pixels;
     // The moment painted, in ticks of the game's clock.
     private double ticks;
+    // Where the design last found its crossings had them.
+    private Design crossed;
+    private Crossings crossings;
 
     private Raster(Design design) {
         paintWhole(design);
@@ -182,6 +192,10 @@ public final class Raster implements Picture {
         int[] bounds = {width, height, 0, 0};
         int written = 0;
         int behind = design.backing() == Backing.BOARD ? TubeLook.BOARD_COLOR : WALL;
+        if (crossed != design) {
+            crossings = Crossings.of(design);
+            crossed = design;
+        }
         for (int[] box : boxes) {
             written += mark(box, dirty, bounds, behind);
         }
@@ -270,12 +284,63 @@ public final class Raster implements Picture {
         float glass = tube.thickness().pixels() / 2;
         long seed = Effects.seed(0, index);
         float whole = Effects.at(tube.effect(), ticks, seed, 0, length);
+        List<Cut> cuts = cuts(index);
+        int up = design.pixelsUp();
         for (int i = 0; i < distance.length; i++) {
             int at = (box[1] + i / across) * width + box[0] + i % across;
             float brightness = shares == null ? whole : Effects.at(tube.effect(), ticks, seed, shares[i], length);
-            pixels[at] = dirty[at] && distance[i] < reach * reach
+            boolean shown = dirty[at] && distance[i] < reach * reach
+                && !cut(cuts, (box[0] + i % across + 0.5) / SCALE, up - (box[1] + i / across + 0.5) / SCALE);
+            pixels[at] = shown
                 ? lit(pixels[at], rgb, core, glass, offsets[2 * i], offsets[2 * i + 1], brightness) : pixels[at];
         }
+    }
+
+    /** A stretch of a tube in front of one crossing behind it, and how far from it the tube behind is left out. */
+    private record Cut(Piece piece, double reach) {
+    }
+
+    // The stretches of the tubes a tube crosses behind, near each crossing; none where it crosses itself, whose passes
+    // are painted as one.
+    private List<Cut> cuts(int index) {
+        List<Cut> cuts = new ArrayList<>();
+        for (Crossing crossing : crossings.under(index)) {
+            cuts.addAll(crossing.over() == index ? List.of() : cutsAt(crossing));
+        }
+        return cuts;
+    }
+
+    // The stretch of the tube in front at a crossing, within NEAR_CROSSING along it either way.
+    private List<Cut> cutsAt(Crossing crossing) {
+        Tube over = design.tubes().get(crossing.over());
+        float[] path = TubePath.sample(over, TRACED);
+        float[] along = TubePath.along(path, over.closed());
+        int samples = path.length / 2;
+        int pieces = over.closed() ? samples : samples - 1;
+        double reach = over.thickness().pixels() / 2 + GAP;
+        List<Cut> cuts = new ArrayList<>();
+        for (int i = 0; i < pieces; i++) {
+            int j = (i + 1) % samples;
+            boolean near = along[i + 1] >= crossing.overAlong() - NEAR_CROSSING
+                && along[i] <= crossing.overAlong() + NEAR_CROSSING;
+            cuts.addAll(!near ? List.of() : List.of(new Cut(new Piece(path[2 * i], path[2 * i + 1], path[2 * j],
+                path[2 * j + 1], 0, 0), reach)));
+        }
+        return cuts;
+    }
+
+    // Whether a place, in pixels, lies within a cut's reach of its stretch.
+    private static boolean cut(List<Cut> cuts, double x, double y) {
+        for (Cut cut : cuts) {
+            Piece piece = cut.piece();
+            double t = piece.nearest(x, y);
+            double ox = x - piece.ax() - t * (piece.bx() - piece.ax());
+            double oy = y - piece.ay() - t * (piece.by() - piece.ay());
+            if (ox * ox + oy * oy < cut.reach() * cut.reach()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
