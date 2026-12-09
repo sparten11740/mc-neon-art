@@ -46,7 +46,6 @@ import java.util.IntSummaryStatistics;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BooleanSupplier;
@@ -81,7 +80,7 @@ import net.minecraft.client.input.MouseButtonEvent;
  * blocks and snapping lines over it, each tube as bright as its effect has it by the game's clock, painted again at
  * each tick it looks otherwise; the size picker and undo, redo and clear along the top, and between them the title, or
  * in survival what Done would take ({@link BillRow}); the tools, thicknesses, backing, effect and how the sign answers
- * redstone down the left; the palette, a hex color, the shapes, the text tool's line, and a name with Save and Open
+ * redstone down the left; the palette, the shapes, the text tool's line, and a name with Save and Open
  * down the right, the shapes panel opening over the grid ({@link ShapePicker}, its pictures painted by {@link
  * ShapeIcons}), and the library of saved designs too ({@link LibraryPanel}); Done and Cancel at the bottom, with a hint
  * of what the tool does. The mouse and keys go through {@link Gestures}, the same on every version; only the screen's
@@ -199,7 +198,6 @@ public final class DesignerScreen extends Screen {
     private Button switchingButton;
     // Whether Escape closes now, or asks first, as something changed.
     private final DiscardAsk discard = new DiscardAsk();
-    private NeonField hex;
     // The line typed for the text tool, and the buttons stepping its letters' height down and up.
     private NeonField lineBox;
     private Button smaller;
@@ -252,7 +250,7 @@ public final class DesignerScreen extends Screen {
      * What a play test reads of the designer open now, the screen's units GUI-scaled: the screen's size, the grid's top
      * left corner and the units a pixel takes, the design's size in pixels, the first swatch's top left and the step to
      * the next, the tool, the design's tubes and points, the points of the tube being drawn, the tube selected and its
-     * points (x,y each, ~ after a smooth one), the color, the hex field's text, the thickness, backing and switching,
+     * points (x,y each, ~ after a smooth one), the color, the thickness, backing and switching,
      * the size picker's top left and cell (x,y,cell) while it is open, the hint's rows, widest line and top
      * (rows,widest,top), the title's span and the room for it between the buttons (left,right,from,to; the span 0,0
      * where it is left out), whether the size is fixed, as a placed sign's is, the shape in hand, the shapes panel's
@@ -270,7 +268,7 @@ public final class DesignerScreen extends Screen {
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
-        int selected, String selectedPoints, String color, String hex, String thickness, String backing,
+        int selected, String selectedPoints, String color, String thickness, String backing,
         String switching, String picker, String hint, String title, String room, boolean sizeFixed, String holding,
         String shapes, String said, String hidden, String crowded, String menu, String line, int letters,
         String lettering,
@@ -303,7 +301,7 @@ public final class DesignerScreen extends Screen {
         return Optional.of(new Report(showing.width, showing.height, grid.left(), grid.top(), grid.scale(),
             grid.pixelsAcross(), grid.pixelsUp(), swatch[0], swatch[1], showing.layout.swatch() + DesignerLayout.GAP,
             editor.tool().name().toLowerCase(Locale.ROOT), editor.design().tubes().size(), editor.design().pointCount(),
-            editor.drawing().size(), editor.selected(), points, Palette.hex(editor.color()), showing.hex.getValue(),
+            editor.drawing().size(), editor.selected(), points, Palette.hex(editor.color()),
             editor.thickness().name().toLowerCase(Locale.ROOT),
             editor.design().backing().name().toLowerCase(Locale.ROOT),
             editor.design().switching().name().toLowerCase(Locale.ROOT), picker == null ? ""
@@ -418,10 +416,6 @@ public final class DesignerScreen extends Screen {
             .chosenWhile(() -> !shapesOpen && gestures.editor().tool() == Tool.TEXT));
         addRenderableWidget(railButton(label("clear"), () -> edit(gestures.editor().cleared()), at.clear(),
             Icon.CLEAR));
-        hex = addRenderableWidget(field(at.hex(), label("hex")));
-        hex.setMaxLength(7);
-        hex.setValue(Palette.hex(gestures.editor().color()));
-        hex.setResponder(this::typedHex);
         List<Icon> strokes = List.of(Icon.THIN, Icon.REGULAR, Icon.BOLD);
         for (Thickness thickness : Thickness.values()) {
             addRenderableWidget(button(label(thickness.name()), () -> edit(gestures.editor().thickened(thickness)),
@@ -519,9 +513,13 @@ public final class DesignerScreen extends Screen {
     }
 
     // The hint of the tool in hand: Edit's, once a tube is selected, of what can be done to it, or to the several
-    // selected, not how to select one.
+    // selected, not how to select one; or, where the tube selected keeps a color off the palette, that a swatch picked
+    // changes it for good.
     private static Component toolHint(Editor editor) {
         boolean selected = editor.tool() == Tool.EDIT && editor.selected() != Editor.NONE;
+        if (selected && !Palette.has(editor.color())) {
+            return label("hint.edit.older");
+        }
         return !selected ? toolHint(editor.tool())
             : label(editor.chosen().size() > 1 ? "hint.edit.several" : "hint.edit.selected");
     }
@@ -532,7 +530,8 @@ public final class DesignerScreen extends Screen {
         return Stream.concat(Stream.concat(Arrays.stream(Tool.values()).map(DesignerScreen::toolHint),
             Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(DesignerScreen::refusal)),
             Stream.concat(Stream.concat(Stream.of(label("hint.discard"), label("brought_back"),
-                label("hint.edit.selected"), label("hint.edit.several"), label("hint.draw.clashes")), libraryHints()),
+                label("hint.edit.selected"), label("hint.edit.several"), label("hint.edit.older"),
+                label("hint.draw.clashes")), libraryHints()),
                 BillRow.hints())).toList();
     }
 
@@ -684,7 +683,7 @@ public final class DesignerScreen extends Screen {
             room[3] - STAGE, SHAPE_CELL)) : Optional.empty();
     }
 
-    // A change made by a button, the hex color or the size picker, rather than on the grid.
+    // A change made by a button, a swatch or the size picker, rather than on the grid.
     private void edit(Editor changed) {
         gestures.set(changed);
     }
@@ -900,16 +899,6 @@ public final class DesignerScreen extends Screen {
 
     private void color(int rgb) {
         edit(gestures.editor().colored(rgb));
-        if (!Palette.hex(rgb).equalsIgnoreCase(hex.getValue())) {
-            hex.setValue(Palette.hex(rgb));
-        }
-    }
-
-    private void typedHex(String typed) {
-        OptionalInt rgb = Palette.parseHex(typed);
-        if (rgb.isPresent() && rgb.getAsInt() != gestures.editor().color()) {
-            edit(gestures.editor().colored(rgb.getAsInt()));
-        }
     }
 
     // Done: a tube being drawn finished, as Enter would, and the design sent for the sign where it changed.
@@ -1041,9 +1030,6 @@ public final class DesignerScreen extends Screen {
         boardButton.setMessage(boardLabel());
         effectButton.setMessage(effectLabel());
         switchingButton.setMessage(switchingLabel());
-        if (!hex.isFocused() && !Palette.hex(editor.color()).equalsIgnoreCase(hex.getValue())) {
-            hex.setValue(Palette.hex(editor.color()));
-        }
         drawChrome(graphics, grid);
         texture.draw(graphics, grid.left(), grid.top(), grid.width(), grid.height());
         drawLines(graphics, grid);
@@ -1140,7 +1126,7 @@ public final class DesignerScreen extends Screen {
             return label("shape." + shape.name());
         }
         if (swatch != null) {
-            return Component.translatable(KEY + "color." + swatch.name()).append(" " + Palette.hex(swatch.rgb()));
+            return label("color." + swatch.name());
         }
         return refused(editor, letteringAt).orElseGet(() -> toolHint(editor));
     }
@@ -1394,7 +1380,7 @@ public final class DesignerScreen extends Screen {
     }
 
     // The palette's swatches in ink, the color chosen ringed in ink, spark and ink, the one under the mouse muted
-    // round, and the chip beside the hex field in the color, custom or not; the swatch under the mouse, if any.
+    // round; the swatch under the mouse, if any.
     private Swatch drawPalette(GuiGraphics graphics, int color, int mouseX, int mouseY) {
         Swatch hovered = null;
         for (int i = 0; i < Palette.SWATCHES.size(); i++) {
@@ -1404,7 +1390,6 @@ public final class DesignerScreen extends Screen {
             Paint.fill(graphics, swatch(box, swatch.rgb(), swatch.rgb() == color, over));
             hovered = over ? swatch : hovered;
         }
-        Paint.fill(graphics, swatch(corners(layout.chip()), color, false, false));
         return hovered;
     }
 
@@ -1528,7 +1513,7 @@ public final class DesignerScreen extends Screen {
         }
     }
 
-    // A press the buttons and hex field did not take: the size picker's while it is open, closing it; a swatch's,
+    // A press the buttons and fields did not take: the size picker's while it is open, closing it; a swatch's,
     // leaving the shapes panel open to show the shapes in the color; the shapes panel's while it is open, closing it;
     // or the grid's, with Shift, and the shortcut modifier, held or not.
     private boolean pressed(double x, double y, int button, boolean shift, boolean shortcut) {
@@ -1604,7 +1589,7 @@ public final class DesignerScreen extends Screen {
     }
 
     /**
-     * A key, unless the hex field or the line's field has the keyboard, by its code, the letter the keyboard's
+     * A key, unless the line's field or the name's has the keyboard, by its code, the letter the keyboard's
      * layout types on it, and the platform's shortcut modifier (Ctrl, a Mac's Cmd) and Shift ({@link Gestures#keyOf}):
      * whether the designer took it.
      */
@@ -1617,7 +1602,7 @@ public final class DesignerScreen extends Screen {
             }
             return true;
         }
-        if (hex.isFocused() || lineBox.isFocused() || nameBox.isFocused()) {
+        if (lineBox.isFocused() || nameBox.isFocused()) {
             return escape && leftField();
         }
         if (escape && (picker != null || shapesOpen || library.isOpen() || menu != null)) {
@@ -1673,13 +1658,12 @@ public final class DesignerScreen extends Screen {
         }
     }
 
-    // Escape in the hex or the line's field: the keyboard back from it, a half-typed line dropped, the hex showing the
-    // color again. Taken, so the designer stays open.
+    // Escape in the line's field or the name's: the keyboard back from it, a half-typed line dropped. Taken, so the
+    // designer stays open.
     private boolean leftField() {
         if (lineBox.isFocused()) {
             lineBox.setValue("");
         }
-        hex.setValue(Palette.hex(gestures.editor().color()));
         setFocused(null);
         return true;
     }

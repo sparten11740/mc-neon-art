@@ -73,18 +73,17 @@ class DesignerLayoutTest {
         assertEquals(DesignerLayout.LARGEST_SWATCH, DesignerLayout.fit(640, 360, ENGLISH, wrapping(ENGLISH_HINT))
             .swatch());
         DesignerLayout layout = DesignerLayout.fit(640, 360, ENGLISH, wrapping(ENGLISH_HINT));
-        Box last = layout.swatchBox(15);
-        assertEquals(layout.palette().right(), last.right(), "four to a row, the last against the palette's right");
-        DesignerLayout small = DesignerLayout.fit(320, 240, ENGLISH, wrapping(ENGLISH_HINT));
-        assertTrue(small.hex().width() - 8 >= 44, "the hex field shows #FFE6C4 whole within its inset: "
-            + small.hex().width());
-        assertEquals(small.palette().x() - small.chip().x(), small.hex().right() - small.palette().right(),
-            "the palette centered over the hex field's row");
-        assertEquals(layout.palette().bottom(), last.bottom(), "four rows");
+        Box last = layout.swatchBox(14);
+        assertEquals(layout.palette().right(), last.right(), "three to a row, the last against the palette's right");
+        assertEquals(layout.palette().bottom(), last.bottom(), "five rows");
+        assertEquals(layout.strokes().get(2).right() - layout.strokes().get(0).x(), layout.palette().width(),
+            "the largest swatches fill the inspector's column");
+        assertEquals(layout.palette().bottom() + DesignerLayout.SECTION, layout.strokes().get(0).y(),
+            "the thicknesses straight under the palette");
     }
 
     @Test
-    void aHintCentersOnDonesLabelTheTraysEndLevelAndThePaletteFillsItsColumn() {
+    void aHintCentersOnDonesLabelTheTraysEndLevelAndThePaletteCentersInItsColumn() {
         DesignerLayout layout = DesignerLayout.fit(427, 240, ENGLISH, wrapping(ENGLISH_HINT));
         assertEquals(2, layout.statusRows(), "English's longest hint wraps once");
         assertEquals(layout.done().y() + (DesignerLayout.BUTTON - 9) / 2, layout.hintTop(1),
@@ -93,8 +92,8 @@ class DesignerLayoutTest {
         List<Box> trays = layout.trays();
         assertEquals(trays.get(3).bottom(), trays.get(4).bottom(), "the rail's tray and the inspector's end level");
         assertEquals(16, layout.swatch());
-        assertEquals(layout.hex().right() - layout.chip().x(), layout.palette().width(),
-            "the palette its column's width");
+        assertEquals(layout.palette().x() - layout.strokes().get(0).x(),
+            layout.strokes().get(2).right() - layout.palette().right(), "the palette centered over its column");
     }
 
     @Test

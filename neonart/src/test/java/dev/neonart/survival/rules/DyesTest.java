@@ -15,16 +15,28 @@ import org.junit.jupiter.api.Test;
 class DyesTest {
     @Test
     void eachSwatchCostsTheTablesDye() {
-        Map<String, String> table = Map.ofEntries(Map.entry("warm_white", "white"), Map.entry("cool_white", "white"),
-            Map.entry("red", "red"), Map.entry("orange", "orange"), Map.entry("amber", "orange"),
-            Map.entry("yellow", "yellow"), Map.entry("lime", "lime"), Map.entry("green", "green"),
-            Map.entry("mint", "cyan"), Map.entry("ice_blue", "light_blue"), Map.entry("blue", "blue"),
-            Map.entry("violet", "purple"), Map.entry("purple", "purple"), Map.entry("pink", "pink"),
-            Map.entry("hot_pink", "magenta"), Map.entry("uv", "purple"));
+        Map<String, String> table = Map.ofEntries(Map.entry("warm_white", "white"), Map.entry("neon_red", "red"),
+            Map.entry("orange", "orange"), Map.entry("amber", "orange"), Map.entry("lemon", "yellow"),
+            Map.entry("lime", "lime"), Map.entry("green", "green"), Map.entry("turquoise", "cyan"),
+            Map.entry("cyan", "light_blue"), Map.entry("argon_blue", "blue"), Map.entry("blacklight", "purple"),
+            Map.entry("purple", "purple"), Map.entry("magenta", "magenta"), Map.entry("pink", "pink"),
+            Map.entry("rose", "red"));
         Map<String, String> costs = Palette.SWATCHES.stream().collect(Collectors.toMap(Swatch::name,
             swatch -> Dyes.of(swatch.rgb()).item()));
         assertEquals(table.keySet(), costs.keySet(), "every swatch in the table");
         table.forEach((swatch, dye) -> assertEquals("minecraft:" + dye + "_dye", costs.get(swatch), swatch));
+    }
+
+    /** A sign drawn in the first palette's swatches, as released, gives back the dyes it cost then. */
+    @Test
+    void theFirstPalettesSwatchesCostWhatTheyDid() {
+        Map<Integer, String> released = Map.ofEntries(Map.entry(0xFFE6C4, "white"), Map.entry(0xE6F2FF, "white"),
+            Map.entry(0xFF2A2A, "red"), Map.entry(0xFF7A1A, "orange"), Map.entry(0xFFE14D, "yellow"),
+            Map.entry(0xB6FF3B, "lime"), Map.entry(0x2DFF6A, "green"), Map.entry(0x5CFFC8, "cyan"),
+            Map.entry(0x8FE8FF, "light_blue"), Map.entry(0x2D6BFF, "blue"), Map.entry(0x8A4DFF, "purple"),
+            Map.entry(0xB23CFF, "purple"), Map.entry(0xFF6EC7, "pink"), Map.entry(0xFF2D95, "magenta"));
+        released.forEach((rgb, dye) -> assertEquals("minecraft:" + dye + "_dye", Dyes.of(rgb).item(),
+            Integer.toHexString(rgb)));
     }
 
     @Test

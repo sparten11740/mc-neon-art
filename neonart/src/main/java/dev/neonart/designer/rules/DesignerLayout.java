@@ -8,14 +8,14 @@ import java.util.function.IntUnaryOperator;
  * Where the designer's controls lie on a screen, grouped by what they act on, in the screen's units: along the top the
  * sign's own (its size, board and how it answers redstone), the title or bill, then undo and redo and the library;
  * down the left a rail of the tools, Clear at its foot, away from Undo; down the right the tube's look (the palette,
- * the hex color beside a chip of it, the thicknesses, the effect) and the text tool's line and letters; along the
- * bottom the status line, then Done and Cancel; the stage for the canvas between. Each group stands in a tray, with a
- * gap of the panel between trays. The palette's swatches are as large as the screen's height leaves room for, down to
- * {@link #SMALLEST_SWATCH}, centered in the inspector, which is wide enough at least to show a hex color whole. The
- * library panel opens on the stage, its name and Save along its top.
+ * the thicknesses, the effect) and the text tool's line and letters; along the bottom the status line, then Done and
+ * Cancel; the stage for the canvas between. Each group stands in a tray, with a gap of the panel between trays. The
+ * palette's fifteen swatches, {@link #SWATCHES_ACROSS} to a row, are as large as the screen's height leaves room for,
+ * down to {@link #SMALLEST_SWATCH}, centered in the inspector. The library panel opens on the stage, its name and Save
+ * along its top.
  */
 public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box redo, Box library, List<Box> tools,
-    Box clear, int swatch, Box palette, Box chip, Box hex, List<Box> strokes, Box effect, Box line, Box smaller,
+    Box clear, int swatch, Box palette, List<Box> strokes, Box effect, Box line, Box smaller,
     Box larger, Box room, Box name, Box save, Box shelf, Box status, int statusRows, Box done, Box cancel,
     int titleFrom, int titleTo, List<Box> trays) {
     /** The screen's edge kept clear. */
@@ -34,10 +34,12 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
     public static final int HINT = 11;
     /** The smallest a palette's swatch is. */
     public static final int SMALLEST_SWATCH = 12;
-    /** The largest a palette's swatch is. */
-    public static final int LARGEST_SWATCH = 20;
-    /** The swatches to a row. */
-    public static final int SWATCHES_ACROSS = 4;
+    /** The largest a palette's swatch is: three to a row as wide as the inspector's least width. */
+    public static final int LARGEST_SWATCH = 22;
+    /** The swatches to a row: three, so fifteen fill five rows, each as large as the inspector leaves room for. */
+    public static final int SWATCHES_ACROSS = 3;
+    /** The palette's rows. */
+    public static final int SWATCH_ROWS = (Palette.SWATCHES.size() + SWATCHES_ACROSS - 1) / SWATCHES_ACROSS;
     /** The least width of a screen whose rail shows its tools' names beside their icons. */
     public static final int NAMED_RAIL = 640;
     // The room between two trays: each one's reach and the panel's gap of two between.
@@ -48,13 +50,12 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
     // The narrowest a text button at the foot is, and the size button.
     private static final int FOOT_BUTTON = 56;
     private static final int SIZE_BUTTON = 36;
-    // The letters' buttons' side, and the inspector's least width, which shows a hex color whole beside its chip.
+    // The letters' buttons' side, and the inspector's least width, which shows the effect's and thicknesses' labels.
     private static final int SMALL = 16;
     private static final int INSPECTOR = 70;
-    // The inspector's controls under the palette, as high as they stand: the hex, the thicknesses, the effect, the
-    // line and the letters, with the gaps between.
-    private static final int UNDER_PALETTE = GAP + FIELD + SECTION + BUTTON + GAP + BUTTON + SECTION + FIELD + GAP
-        + SMALL;
+    // The inspector's controls under the palette, as high as they stand: the thicknesses, the effect, the line and the
+    // letters, with the gaps between.
+    private static final int UNDER_PALETTE = SECTION + BUTTON + GAP + BUTTON + SECTION + FIELD + GAP + SMALL;
 
     /** A box on the screen, from its top left, so wide and high. */
     public record Box(int x, int y, int width, int height) {
@@ -118,10 +119,9 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         int swatches = SWATCHES_ACROSS * swatch + (SWATCHES_ACROSS - 1) * GAP;
         int across = Math.max(INSPECTOR, swatches);
         int inspectorLeft = width - PAD - across;
-        Box palette = new Box(inspectorLeft + (across - swatches) / 2, middleTop, swatches, swatches);
-        Box chip = new Box(inspectorLeft, palette.bottom() + GAP, FIELD, FIELD);
-        Box hex = new Box(chip.right() + GAP, chip.y(), across - FIELD - GAP, FIELD);
-        List<Box> strokes = row(inspectorLeft, hex.bottom() + SECTION, across, 3);
+        Box palette = new Box(inspectorLeft + (across - swatches) / 2, middleTop, swatches,
+            SWATCH_ROWS * swatch + (SWATCH_ROWS - 1) * GAP);
+        List<Box> strokes = row(inspectorLeft, palette.bottom() + SECTION, across, 3);
         Box effect = new Box(inspectorLeft, strokes.get(0).bottom() + GAP, across, BUTTON);
         Box line = new Box(inspectorLeft, effect.bottom() + SECTION, across, FIELD);
         Box smaller = new Box(inspectorLeft, line.bottom() + GAP, SMALL, SMALL);
@@ -144,7 +144,7 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         List<Box> trays = List.of(signs.grown(TRAY), history.grown(TRAY), library.grown(TRAY),
             span(tools.get(0), clear).grown(TRAY), inspector.grown(TRAY), span(done, cancel).grown(TRAY));
         return new DesignerLayout(size, board, redstone, undo, redo, library, List.copyOf(tools), clear, swatch,
-            palette, chip, hex, strokes, effect, line, smaller, larger, room, name, save, shelf, status, rows, done,
+            palette, strokes, effect, line, smaller, larger, room, name, save, shelf, status, rows, done,
             cancel, signs.right() + TRAY + PAD, history.x() - TRAY - PAD, trays);
     }
 
@@ -165,8 +165,8 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
 
     /** Every box a control takes, for checking that none overlaps another or leaves the screen's edge. */
     public List<Box> controls() {
-        List<Box> controls = new ArrayList<>(List.of(size, board, redstone, undo, redo, library, clear, chip, hex,
-            effect, line, smaller, larger, done, cancel));
+        List<Box> controls = new ArrayList<>(List.of(size, board, redstone, undo, redo, library, clear, effect, line,
+            smaller, larger, done, cancel));
         controls.addAll(tools);
         controls.addAll(strokes);
         controls.add(palette);
@@ -176,7 +176,7 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
     // The largest swatch the inspector's controls fit under in a height, down to the smallest.
     private static int swatch(int height) {
         for (int side = LARGEST_SWATCH; side > SMALLEST_SWATCH; side--) {
-            if (SWATCHES_ACROSS * side + (SWATCHES_ACROSS - 1) * GAP + UNDER_PALETTE <= height) {
+            if (SWATCH_ROWS * side + (SWATCH_ROWS - 1) * GAP + UNDER_PALETTE <= height) {
                 return side;
             }
         }

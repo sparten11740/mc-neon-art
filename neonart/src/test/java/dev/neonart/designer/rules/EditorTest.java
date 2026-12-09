@@ -24,8 +24,8 @@ import org.junit.jupiter.api.Test;
 
 /** Each of the designer's actions, what it does to the design and the editor, and that it is undone and redone. */
 class EditorTest {
-    private static final int BLUE = 0x2D6BFF;
-    private static final int RED = 0xFF2A2A;
+    private static final int BLUE = 0x2E6BFF;
+    private static final int RED = 0xFF3A1A;
     private static final Design BLANK = Design.blank(2, 2);
 
     private static Editor drawn(Editor editor, int... xy) {
@@ -214,15 +214,33 @@ class EditorTest {
         assertEquals(1, recolored.selected());
     }
 
+    /**
+     * A tube kept in a color off the palette, as a sign saved before it was, is selected in that color, which a swatch
+     * picked changes; let go, the pen is pink again, and a color off the palette is never the next tube's.
+     */
+    @Test
+    void aTubeKeptInAnOlderColorHoldsItOnlyWhileSelected() {
+        Editor older = Editor.of(BLANK.withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 4), Point.sharp(28, 4)))))
+            .using(Tool.EDIT);
+        Editor held = older.selecting(0);
+        assertEquals(0xFF2D95, held.color(), "selected in its own color");
+        assertEquals(0xFF2D95, held.thickened(Thickness.BOLD).design().tubes().get(0).color(), "kept when restyled");
+        assertEquals(Palette.FIRST, held.selecting(Editor.NONE).color(), "let go, the pen pink");
+        assertEquals(Palette.FIRST, held.using(Tool.DRAW).color(), "and drawing");
+        assertEquals(Palette.FIRST, held.holding(Shape.CIRCLE).color(), "and placing a shape");
+        assertEquals(Palette.FIRST, older.colored(0xFF2D95).color(), "nor taken with none selected");
+        assertEquals(RED, held.colored(RED).design().tubes().get(0).color(), "a swatch picked recolors it");
+    }
+
     /** A design opened whole, as from the library, takes the place of the one in the designer, undone as one change. */
     @Test
     void aDesignTakenWholeIsUndoneAsOneChange() {
         Design opened = Design.blank(3, 2).withBacking(Backing.BOARD).withSwitching(Switching.OFF_WHILE_POWERED)
             .withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 4), Point.sharp(40, 28))));
-        Editor before = Editor.of(Design.blank(2, 1)).colored(0x2D6BFF);
+        Editor before = Editor.of(Design.blank(2, 1)).colored(BLUE);
         Editor after = before.replaced(opened);
         assertEquals(opened, after.design());
-        assertEquals(0x2D6BFF, after.color(), "the tube style in hand kept");
+        assertEquals(BLUE, after.color(), "the tube style in hand kept");
         assertEquals(Design.blank(2, 1), after.undone().design());
         assertEquals(opened, after.undone().redone().design());
     }

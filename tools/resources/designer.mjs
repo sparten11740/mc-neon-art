@@ -3,11 +3,11 @@
 import { inLanguages } from "./lang.mjs";
 
 const COLORS = {
-  warm_white: ["Warm white", "Warmweiß"], cool_white: ["Cool white", "Kaltweiß"], red: ["Red", "Rot"],
-  orange: ["Orange", "Orange"], amber: ["Amber", "Bernstein"], yellow: ["Yellow", "Gelb"], lime: ["Lime", "Hellgrün"],
-  green: ["Green", "Grün"], mint: ["Mint", "Mint"], ice_blue: ["Ice blue", "Eisblau"], blue: ["Blue", "Blau"],
-  violet: ["Violet", "Violett"], purple: ["Purple", "Lila"], pink: ["Pink", "Rosa"], hot_pink: ["Hot pink", "Pink"],
-  uv: ["UV", "UV"],
+  warm_white: ["Warm white", "Warmweiß"], neon_red: ["Neon red", "Neonrot"], orange: ["Orange", "Orange"],
+  amber: ["Amber", "Bernstein"], lemon: ["Lemon", "Zitronengelb"], lime: ["Lime", "Limettengrün"],
+  green: ["Green", "Grün"], turquoise: ["Turquoise", "Türkis"], cyan: ["Cyan", "Cyan"],
+  argon_blue: ["Argon blue", "Argonblau"], blacklight: ["Blacklight", "Schwarzlicht"], purple: ["Purple", "Lila"],
+  magenta: ["Magenta", "Magenta"], pink: ["Pink", "Pink"], rose: ["Rose", "Rosenrot"],
 };
 
 // The ready shapes' names, each named after its Shape in DesignerScreen's keys.
@@ -78,7 +78,6 @@ export function designerResources(out) {
       "Leuchtet nur mit Redstone-Signal"],
     [`${key}.switching.off_while_powered.about`]: ["Dark while redstone powers it, lit otherwise",
       "Mit Redstone-Signal dunkel, sonst leuchtet es"],
-    [`${key}.hex`]: ["Hex color", "Hex-Farbe"],
     [`${key}.done`]: ["Done", "Fertig"],
     [`${key}.cancel`]: ["Cancel", "Abbrechen"],
     [`${key}.hint.draw`]: ["Click to lay points, Shift for every pixel; right click or Enter finishes, Esc drops",
@@ -89,6 +88,8 @@ export function designerResources(out) {
     [`${key}.hint.edit.selected`]: [
       "Drag it or its points, double-click one to bend it; pick a color to recolor it; Delete removes it",
       "Ziehen verschiebt sie oder Punkte, Doppelklick biegt einen; Farbwahl färbt sie um; Entf löscht sie"],
+    [`${key}.hint.edit.older`]: ["This tube keeps an older color. Pick a swatch to change it",
+      "Diese Röhre behält eine ältere Farbe. Wähle ein Feld, um sie zu ändern"],
     [`${key}.hint.edit.several`]: [
       "Drag one to move them all, arrows nudge; a color, thickness or effect restyles all; Delete removes them",
       "Ziehen verschiebt alle, Pfeile rücken sie; Farbe, Stärke oder Effekt gilt für alle; Entf löscht sie"],

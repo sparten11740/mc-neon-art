@@ -23,14 +23,21 @@ public final class Dyes {
         dye("purple", 0x8932B8), dye("blue", 0x3C44AA), dye("brown", 0x835432), dye("green", 0x5E7C16),
         dye("red", 0xB02E26), dye("black", 0x1D1D21));
 
-    // The palette's swatches, by their colors, and the dye each costs: the two whites white, amber orange as the
-    // deeper of the two, mint cyan, hot pink the vivid magenta, and the violets purple.
-    private static final Map<Integer, String> SWATCHES = Map.ofEntries(Map.entry(0xFFE6C4, "white"),
-        Map.entry(0xE6F2FF, "white"), Map.entry(0xFF2A2A, "red"), Map.entry(0xFF7A1A, "orange"),
-        Map.entry(0xFFB000, "orange"), Map.entry(0xFFE14D, "yellow"), Map.entry(0xB6FF3B, "lime"),
+    // The palette's swatches, by their colors, and the dye each costs, as a dyer would match it: warm white white,
+    // amber orange as the deeper of the two, turquoise cyan and cyan light blue, rose red, pink pink, and blacklight
+    // purple. The first palette's swatches stay too, as released, so a sign drawn in one gives back what it cost: the
+    // two whites white, mint cyan, hot pink the vivid magenta, and the violets purple.
+    private static final Map<Integer, String> SWATCHES = Map.ofEntries(Map.entry(0xFFD8A8, "white"),
+        Map.entry(0xFF3A1A, "red"), Map.entry(0xFF7A10, "orange"), Map.entry(0xFFB000, "orange"),
+        Map.entry(0xFFE81A, "yellow"), Map.entry(0xA8FF1A, "lime"), Map.entry(0x1AFF5C, "green"),
+        Map.entry(0x00FFC4, "cyan"), Map.entry(0x1FE6FF, "light_blue"), Map.entry(0x2E6BFF, "blue"),
+        Map.entry(0x6A1BFF, "purple"), Map.entry(0xB13CFF, "purple"), Map.entry(0xFF2BD6, "magenta"),
+        Map.entry(0xFF5CB4, "pink"), Map.entry(0xFF2D6E, "red"),
+        Map.entry(0xFFE6C4, "white"), Map.entry(0xE6F2FF, "white"), Map.entry(0xFF2A2A, "red"),
+        Map.entry(0xFF7A1A, "orange"), Map.entry(0xFFE14D, "yellow"), Map.entry(0xB6FF3B, "lime"),
         Map.entry(0x2DFF6A, "green"), Map.entry(0x5CFFC8, "cyan"), Map.entry(0x8FE8FF, "light_blue"),
         Map.entry(0x2D6BFF, "blue"), Map.entry(0x8A4DFF, "purple"), Map.entry(0xB23CFF, "purple"),
-        Map.entry(0xFF6EC7, "pink"), Map.entry(0xFF2D95, "magenta"), Map.entry(0x6A1BFF, "purple"));
+        Map.entry(0xFF6EC7, "pink"), Map.entry(0xFF2D95, "magenta"));
 
     private Dyes() {
     }

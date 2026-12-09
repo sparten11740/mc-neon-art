@@ -134,7 +134,7 @@ class LangFilesTest {
             "neonart.designer.undo",
             "neonart.sign.refused.no_wall", "neonart.designer.draw", "neonart.designer.board.off",
             "neonart.designer.effect.write_on.about", "neonart.designer.library.hint.asking",
-            "neonart.designer.bill.dye", "neonart.designer.color.uv")), "keys read from the code: " + named);
+            "neonart.designer.bill.dye", "neonart.designer.color.rose")), "keys read from the code: " + named);
         for (String locale : List.of("en_us", "de_de")) {
             assertEquals(List.of(), missing(named, lang(locale)), "keys the code names that " + locale + ".json lacks");
         }

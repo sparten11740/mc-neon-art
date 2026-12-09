@@ -397,7 +397,7 @@ class GesturesTest {
         Editor holding = Editor.of(Design.blank(2, 1)).holding(Shape.CIRCLE);
         Gestures gestures = new Gestures(holding);
         gestures.press(16, 8, Button.LEFT, false, REACH, 0);
-        Editor changed = holding.colored(0x2D6BFF);
+        Editor changed = holding.colored(0x2E6BFF);
         gestures.set(changed);
         assertEquals(changed, gestures.editor(), "a button's edit kept as it is, no shape over it");
         gestures.release();

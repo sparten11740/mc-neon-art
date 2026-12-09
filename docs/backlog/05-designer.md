@@ -21,14 +21,16 @@ placed sign in F17:
   right click or Enter finishes the tube; Escape drops the tube being drawn.
 - **Edit**: click a tube to select it, the one a click would select marked under the mouse; drag its points, Escape
   taking a drag back; double-click a point to switch it between smooth and sharp; Delete removes the selected tube.
-- **Look**: a palette of neon colors (warm white, cool white, red, orange, amber, yellow, lime, green, mint, ice blue,
-  blue, violet, purple, pink, hot pink, UV) and any color by hex; thin, regular or bold; the backing on or off.
+- **Look**: fifteen strong neon colors and no other (warm white, neon red, orange, amber, lemon, lime, green,
+  turquoise, cyan, argon blue, blacklight, purple, magenta, pink, rose; asked by Jan and ruled by the Identity session
+  on 2026-12-09), three to a row; a design saved in another color keeps it, the hint saying so while its tube is
+  selected; thin, regular or bold; the backing on or off.
   Changing them changes the next tube drawn and, with Edit, the selected tube too; with Draw the tube just finished
   keeps its look, as a pen's next stroke does.
 - **Undo and redo** of every change; **Clear**; **Done** saves the design into the held item; **Cancel** leaves it
   as it was, and so does Escape, but where anything changed only when pressed again within 3 seconds, the hint
-  asking meanwhile (picked with Jan on 2026-12-08). Escape in the hex or the line's field leaves the field, a
-  half-typed line dropped.
+  asking meanwhile (picked with Jan on 2026-12-08). Escape in the line's field leaves the field, a half-typed line
+  dropped.
 
 ## Acceptance criteria
 
@@ -36,7 +38,7 @@ placed sign in F17:
 - [x] The grid with its blocks and pixels, tubes previewed with their glow, at every GUI scale.
 - [x] Size picker.
 - [x] Draw, close, finish, cancel a tube; select, drag points, toggle smooth, delete.
-- [x] Palette, hex color, thickness, backing.
+- [x] Palette, thickness, backing.
 - [x] Undo and redo; clear.
 - [x] Done sends the design to the server, which handles it on the server thread and checks it: the codec's limits
   (the largest design fits a packet, F02), still a Neon Sign in that hand, a design not the same as the item's, and a
@@ -65,7 +67,7 @@ placed sign in F17:
   item.
 - Played on all 10 nodes: `designer` (a loop and a zigzag drawn in two colors, undo, redo, Done, the sign hung;
   under `/tick freeze`, two edits of a held sign `Edits.APART` server ticks apart both saved) and `designer-edit`
-  (the size picker, Escape, dragging and bending a point, bold, a hex color, the board, a swatch after the hex field,
+  (the size picker, Escape, dragging and bending a point, bold, a swatch, the board, a tube carried and recolored,
   delete, clear, undo by its shortcut; nothing saved before Done; Cancel and Escape keep the sign, Escape asking
   first after a change and leaving the line's field; the grid, hint and title fit at GUI scales 1 to 4, every hint
   clear of the buttons, its texture let go).

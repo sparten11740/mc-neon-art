@@ -51,11 +51,16 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     /** The pixels a point snaps to every so many of, unless snapped finely, to every one. */
     public static final int SNAP = 4;
 
-    /** An editor as given, the tubes selected with the one selected kept in order, none where none is selected. */
+    /**
+     * An editor as given, the tubes selected with the one selected kept in order, none where none is selected. A color
+     * off the palette is held only while Edit has the tube kept in it selected: otherwise the pen is pink, {@link
+     * Palette#FIRST}, so no color the palette doesn't offer reaches a new tube.
+     */
     public Editor {
         drawing = List.copyOf(drawing);
         int first = selected;
         also = first == NONE ? List.of() : also.stream().filter(tube -> tube != first).distinct().sorted().toList();
+        color = Palette.has(color) || tool == Tool.EDIT && first != NONE ? color : Palette.FIRST;
     }
 
     /** An editor as given, no other tube selected with the one selected. */

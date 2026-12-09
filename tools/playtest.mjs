@@ -1259,14 +1259,14 @@ function checkDesignerSelect(node) {
 
 // The designer's other tools, played. A blank sign used on a wall opens it too; the size picker, the buttons it lies
 // over hidden while it is open, makes the design 4 × 2; a tube drawn, a second, and a third begun and dropped with
-// Escape. Editing: a point of the first dragged, then double-clicked smooth, the tube made bold and colored by its hex,
-// the board turned on, the second tube selected, carried whole by its glass, and deleted (after the hex field and then
-// a swatch were clicked), Clear, and the shortcut (Cmd+Z on a Mac, Ctrl+Z elsewhere) bringing the first back. Done
-// saves it as edited, nothing reaching the sign before, and the screen lets its texture go; Cancel, and Escape, leave
-// the sign as it was, Escape in the line's field only leaving it, the line dropped, and Escape after Clear asking
-// first, the hint saying so, and closing when pressed again. At GUI scales 1 to 4 the grid fits the screen beside its
-// columns and above the hint, which wraps between the columns, every hint clear of the buttons and fields, and the
-// title keeps clear of the buttons. Screenshotted with the size picker open, while editing, and at GUI scale 4.
+// Escape. Editing: a point of the first dragged, then double-clicked smooth, the tube made bold and colored green by
+// its swatch, the board turned on, the second tube selected, carried whole by its glass, recolored and deleted, Clear,
+// and the shortcut (Cmd+Z on a Mac, Ctrl+Z elsewhere) bringing the first back. Done saves it as edited, nothing
+// reaching the sign before, and the screen lets its texture go; Cancel, and Escape, leave the sign as it was, Escape in
+// the line's field only leaving it, the line dropped, and Escape after Clear asking first, the hint saying so, and
+// closing when pressed again. At GUI scales 1 to 4 the grid fits the screen beside its columns and above the hint,
+// which wraps between the columns, every hint clear of the buttons and fields, and the title keeps clear of the
+// buttons. Screenshotted with the size picker open, while editing, and at GUI scale 4.
 function checkDesignerEdit(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 64;
@@ -1305,21 +1305,17 @@ function checkDesignerEdit(node) {
   must(node, `click ${corner}; click ${corner}; wait 3t`);
   const bent = designer(node);
   clickButtons(node, "Bold");
-  const rows = must(node, "screen").rows ?? [];
-  const hex = rows.find((one) => one.label === "Hex color");
-  if (!hex) {
-    throw new Error(`no hex field among ${rows.map((one) => `${one.kind}:${one.label}`).join(", ")}`);
-  }
-  must(node, `click ${hex.key}; wait 2t; key press end; ${"key press backspace; ".repeat(7)}type #00FF88; wait 3t`);
+  // Green, the palette's seventh swatch: three to a row, the first of the third row.
+  const [paletteLeft, paletteTop] = bent.palette.split(",").map(Number);
+  must(node, `click ${paletteLeft + 4},${paletteTop + 2 * bent.step + 4}; wait 3t`);
   const typed = designer(node);
   clickButtons(node, "Board: off");
   clickPixels(node, [[16, 24]]);
   const second = designer(node);
   must(node, `drag left ${onGrid(second, [16, 24]).join(",")} ${onGrid(second, [20, 28]).join(",")} 10t; wait 3t`);
   const carried = designer(node);
-  // The hex field given the keyboard, then a swatch picked (warm white, the tube's own): Delete is the designer's.
-  const [paletteLeft, paletteTop] = second.palette.split(",").map(Number);
-  must(node, `click ${hex.key}; wait 2t; click ${paletteLeft + 8},${paletteTop + 8}; wait 3t`);
+  // A swatch picked (warm white, the first) recolors the second tube, and Delete then takes it.
+  must(node, `click ${paletteLeft + 4},${paletteTop + 4}; wait 3t`);
   must(node, "key press delete; wait 3t");
   const deleted = designer(node);
   screenshot(node, "designer-edit");
@@ -1328,16 +1324,16 @@ function checkDesignerEdit(node) {
   must(node, `key press ${SHORTCUT}+z; wait 3t`);
   const restored = designer(node);
   expect(sized.pixels === "64,32" && dropped.tubes === 2 && dropped.drawing === 0 && dropped.open
-    && dragged.shape === "8,8 28,4 40,16" && bent.shape === "8,8 28,4~ 40,16" && typed.color === "#00FF88"
-    && typed.thickness === "bold" && second.selected === 1 && second.hex === second.color
+    && dragged.shape === "8,8 28,4 40,16" && bent.shape === "8,8 28,4~ 40,16" && typed.color === "#1AFF5C"
+    && typed.thickness === "bold" && second.selected === 1
     && carried.shape === "12,28 28,28" && deleted.tubes === 1
     && cleared.tubes === 0
     && restored.tubes === 1 && restored.backing === "board",
-  "the size picker, Escape, a point dragged and bent, bold, a hex color, the board, a tube carried, delete, clear "
+  "the size picker, Escape, a point dragged and bent, bold, a swatch, the board, a tube carried, delete, clear "
     + "and the undo shortcut each work",
   `${sized.pixels} pixels; ${dropped.tubes} tubes, ${dropped.drawing} drawn after Escape; dragged ${dragged.shape}, `
-      + `bent ${bent.shape}; ${typed.thickness} in ${typed.color}; tube ${second.selected} selected, its color `
-      + `${second.color} in the hex field as ${second.hex}, carried to ${carried.shape}, `
+      + `bent ${bent.shape}; ${typed.thickness} in ${typed.color}; tube ${second.selected} selected, `
+      + `carried to ${carried.shape}, `
       + `${deleted.tubes} left deleted, ${cleared.tubes} cleared, ${restored.tubes} undone, ${restored.backing}`);
   // The keyboard: Tab moves the focus along the controls, the hint naming the icon button it is on, and Enter presses
   // that button, as the game's buttons take Enter, rather than finishing a tube; once more puts the board back.
@@ -1356,7 +1352,7 @@ function checkDesignerEdit(node) {
   const saved = held(node);
   const closed = designer(node);
   expect(before.sign === true && before.size === "blank" && saved.size === "4x2" && saved.tubes === 1
-    && saved.colors === "#00FF88" && saved.backing === "board" && closed.open === false && closed.textures === 0,
+    && saved.colors === "#1AFF5C" && saved.backing === "board" && closed.open === false && closed.textures === 0,
   "nothing reaches the sign before Done, which saves the design as edited; the designer lets its texture go",
   `before Done the sign was ${before.size}; after, it carries ${saved.size} with ${saved.tubes} tube in `
       + `${saved.colors} on ${saved.backing}; ${closed.textures} textures left`);
