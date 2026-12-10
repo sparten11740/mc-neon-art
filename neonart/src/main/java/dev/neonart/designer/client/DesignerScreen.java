@@ -572,20 +572,27 @@ public final class DesignerScreen extends Screen {
     }
 
     // Every hint said under the grid but a shape's or a swatch's name, which the grid leaves room for: each tool's,
-    // Edit's with a tube selected, why text typed isn't set, each way, typed or waiting, and Escape's and Done's
-    // asking.
+    // Edit's with a tube selected, why text typed isn't set, each way, typed or waiting, Escape's and Done's asking,
+    // and each font's raising the letters.
     private static List<Component> hints() {
         return Stream.concat(Stream.concat(Arrays.stream(Tool.values()).map(DesignerScreen::toolHint),
-            Stream.concat(Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(fit -> refusal(fit, Line.NONE)),
+            Stream.concat(Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(fit -> refusal(fit, Line.NONE,
+                false)),
                 Arrays.stream(Fit.values()).map(DesignerScreen::waitingHint))),
             Stream.concat(Stream.concat(Stream.of(label("hint.discard"), label("hint.done.unplaced"),
                 label("brought_back"),
                 label("hint.edit.selected"), label("hint.edit.several"), label("hint.edit.older"),
                 label("hint.draw.clashes"), Component.translatable(KEY + "size.at_most", Limits.MAX_AREA),
-                label("hint.text.off_grid.smallest"), Component.translatable(KEY + "font.raised", "W".repeat(12),
-                Lettering.HEIGHTS.get(Lettering.HEIGHTS.size() - 1))),
-                libraryHints()),
+                label("hint.text.off_grid.smallest"), label("hint.text.off_grid.tall"),
+                label("hint.text.off_grid.tall.smallest")), Stream.concat(raisings(), libraryHints())),
                 BillRow.hints())).toList();
+    }
+
+    // What picking each font says where it raises the letters to its smallest, for the room it may take.
+    private static Stream<Component> raisings() {
+        String shared = prefix(Arrays.stream(Lettering.Style.values()).map(style -> label("font." + style.name())));
+        return Arrays.stream(Lettering.Style.values()).map(style -> Component.translatable(KEY + "font.raised",
+            label("font." + style.name()).getString().substring(shared.length()), style.smallest()));
     }
 
     // Everything said of the library in the hint, of the widest name it shows, for the room it may take.
@@ -597,11 +604,16 @@ public final class DesignerScreen extends Screen {
             .map(said -> LibraryPanel.said(said, name, 8, 6, 8, 6));
     }
 
-    // Why the text typed on the board isn't set, said under the grid: where it is larger than the grid in a font
-    // already at its smallest, and that smallest is above the lettering's, saying so, and to pick another font.
-    private static Component refusal(Fit fit, Line line) {
-        if (fit == Fit.OFF_GRID && line.height() == line.style().smallest()
-            && line.style().smallest() > Lettering.HEIGHTS.get(0)) {
+    // Why the text typed on the board isn't set, said under the grid: off the grid, whether it is taller than the grid
+    // or a line runs off its side, and where that is in a font already at its smallest, above the lettering's,
+    // saying so, and to pick another font.
+    private static Component refusal(Fit fit, Line line, boolean tall) {
+        boolean smallest = line.height() == line.style().smallest()
+            && line.style().smallest() > Lettering.HEIGHTS.get(0);
+        if (fit == Fit.OFF_GRID && tall) {
+            return label(smallest ? "hint.text.off_grid.tall.smallest" : "hint.text.off_grid.tall");
+        }
+        if (fit == Fit.OFF_GRID && smallest) {
             return label("hint.text.off_grid.smallest");
         }
         return fit == Fit.PAST_LIMITS ? Component.translatable(KEY + "hint.text.past_limits", Limits.MAX_TUBES,
@@ -1278,7 +1290,8 @@ public final class DesignerScreen extends Screen {
     // the board not set where it stands, or waiting for the text tool; none where a click would do its work.
     private Optional<Component> refused(Editor editor) {
         return drawRefused || gestures.pressing() ? Optional.of(label("hint.draw.clashes"))
-            : refusedAt(editor).map(fit -> refusal(fit, editor.line())).or(() -> waiting(editor));
+            : refusedAt(editor).map(fit -> refusal(fit, editor.line(), editor.letteringTallerThanGrid()))
+                .or(() -> waiting(editor));
     }
 
     // Text typed on the board waiting for the text tool while another is in hand, said: why it wasn't placed, or that
