@@ -45,3 +45,6 @@ The work, feature by feature, is in [backlog/](backlog/README.md).
   build was tested on the jar in the local Maven repository; Luminel raises the alpha number if the API changes before
   it publishes. Any alpha may change the API, so Neon Art works with the alpha built against alone: each new one
   means raising `luminel_api_version`, and building and playing against it.
+- A design at the limits (64 tubes crossing each other some 80,000 times) paints its library picture in 1.8 s on the
+  render thread the first time it shows, and the editor's clash check costs about 0.13 s a tube while all of them are
+  dragged. Painting pictures off the render thread, and bounding that check, wait until a real design needs them.
