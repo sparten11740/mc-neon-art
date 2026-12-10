@@ -143,6 +143,29 @@ class LetteringTest {
             : Optional.of(String.format(Locale.ROOT, "%s %d %s %+.2f %+.2f", glyph, height, thickness, over, under));
     }
 
+    /**
+     * Lines stand their height and a third apart, top to top. A glyph typed after a line stands its glyphs' widths and
+     * gaps right of its left, where the line's own next glyph stands; a heart half typed adds nothing. A line is drawn
+     * whole wherever it stands, as it is set where it fits, and off the grid too.
+     */
+    @Test
+    void linesStandAThirdApartAndAGlyphTypedAfterOneStandsWhereItsNextWould() {
+        assertEquals(List.of(5, 16, 21, 128), List.of(4, 12, 16, 96).stream().map(Lettering::leading).toList());
+        assertEquals(0, Lettering.advance("", 12));
+        assertEquals(11, Lettering.advance("H", 12), "the H's 8 and a gap of 3");
+        assertEquals(Lettering.advance("A", 12), Lettering.advance("A<", 12), "a heart half typed");
+        for (int height : List.of(6, 8, 12, 16)) {
+            List<Tube> hi = Lettering.set(WIDE, "HI", height, 2, 16, PINK, Thickness.REGULAR);
+            assertEquals(2 + Lettering.advance("H", height), hi.get(hi.size() - 1).points().get(0).x(),
+                "the I at " + height);
+            assertEquals(hi, Lettering.drawn("HI", height, 2, 16, PINK, Thickness.REGULAR), "drawn as set");
+        }
+        assertEquals(List.of(), Lettering.set(WIDE, "OPEN BAR", 12, 0, 14, PINK, Thickness.REGULAR));
+        assertEquals(5 + 6, Lettering.drawn("OPEN BAR", 12, 0, 14, PINK, Thickness.REGULAR).size(),
+            "drawn past the grid: OPEN's five tubes and BAR's six");
+        assertEquals(List.of(), Lettering.drawn("I", 12, 2, 6, PINK, Thickness.REGULAR), "an I reaching under it");
+    }
+
     @Test
     void aHeightStepsThroughTheHeightsKeptWithinThem() {
         assertEquals(16, Lettering.stepped(12, 1));

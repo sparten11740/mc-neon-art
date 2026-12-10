@@ -39,6 +39,25 @@ public final class Lettering {
         return HEIGHTS.get(Math.clamp(at, 0, HEIGHTS.size() - 1));
     }
 
+    /** How far apart lines set at a height stand, top to top, in pixels: their height and a third of it between. */
+    public static int leading(int height) {
+        return height + Math.round(height / 3F);
+    }
+
+    /**
+     * How far right of a line's left a glyph typed after it would stand, set at a height, in pixels: no way for no
+     * line; for one, its glyphs' widths and the gap after each.
+     */
+    public static int advance(String line, int height) {
+        double scale = (double) height / TubeFont.CAP;
+        return TubeFont.glyphs(line).stream().mapToInt(glyph -> across(glyph.width(), scale) + gap(height)).sum();
+    }
+
+    /** The gap between glyphs set at a height, in pixels. */
+    public static int gap(int height) {
+        return pixels(TubeFont.GAP, (double) height / TubeFont.CAP);
+    }
+
     /** What setting a line on a design comes to. */
     public enum Fit {
         /** The line is set. */
@@ -90,7 +109,7 @@ public final class Lettering {
         int left = x;
         for (Glyph glyph : glyphs) {
             lefts.add(left);
-            left += across(glyph.width(), scale) + pixels(TubeFont.GAP, scale);
+            left += across(glyph.width(), scale) + gap(height);
         }
         return new Laid(glyphs, lefts, scale, y - height, y);
     }
@@ -173,6 +192,23 @@ public final class Lettering {
     }
 
     /**
+     * The tubes a line makes set at a height, its top left at x,y, in a look, whether it fits a design or not: they
+     * may reach past a grid's right or top and past a design's limits, but a glyph reaching below or left of the
+     * grid's corner, where no point is, is left out.
+     */
+    public static List<Tube> drawn(String line, int height, int x, int y, int color, Thickness thickness) {
+        Laid laid = laid(line, height, x, y);
+        List<Tube> tubes = new ArrayList<>();
+        for (int i = 0; i < laid.glyphs().size(); i++) {
+            int glyph = i;
+            boolean placed = laid.glyphs().get(i).strokes().stream().flatMap(stroke -> stroke.keys().stream())
+                .map(key -> laid.at(glyph, key)).allMatch(at -> at[0] >= 0 && at[1] >= 0);
+            tubes.addAll(placed ? glyphTubes(laid, glyph, color, thickness) : List.of());
+        }
+        return tubes;
+    }
+
+    /**
      * The tubes a line makes set at a height, its top left at x,y, on a design, in a look: none unless it fits there,
      * as {@link #fit} tells.
      */
@@ -190,10 +226,13 @@ public final class Lettering {
     private static List<Tube> tubes(Laid laid, int color, Thickness thickness) {
         List<Tube> tubes = new ArrayList<>();
         for (int i = 0; i < laid.glyphs().size(); i++) {
-            int glyph = i;
-            tubes.addAll(Strokes.placed(laid.glyphs().get(i).strokes(), key -> laid.place(glyph, key), color,
-                thickness));
+            tubes.addAll(glyphTubes(laid, i, color, thickness));
         }
         return tubes;
+    }
+
+    // A glyph's tubes in a line laid out, in a look.
+    private static List<Tube> glyphTubes(Laid laid, int glyph, int color, Thickness thickness) {
+        return Strokes.placed(laid.glyphs().get(glyph).strokes(), key -> laid.place(glyph, key), color, thickness);
     }
 }
