@@ -96,8 +96,8 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
      * Save's, the widest tool's name, which the rail shows beside its icon on a screen at least {@link #NAMED_RAIL}
      * wide, and elsewhere a button's side, the icon alone; the library's wider tab's; the widest effect's name,
      * shown beside its icon on the effect button; the widest font's name, beside its sample letter on the font
-     * button; and the board's word and the widest redstone mode's name, shown
-     * beside their icons on the top bar where the rail names its tools, so the bar keeps still as the mode changes.
+     * button; and the board's word and the widest redstone mode's name, shown beside their icons on the top bar where
+     * the rail names its tools, so the bar keeps still as the mode changes.
      */
     public record Widths(int size, int done, int cancel, int save, int rail, int tab, int effect, int font,
         int board, int mode) {

@@ -20,17 +20,18 @@ import java.util.Map;
 /**
  * A single-line font, as the generator converts one (tools/resources/fonts.mjs) into assets/neonart/lettering: each
  * glyph its advance and its strokes, the points a pen passes, in units with the capitals {@link #cap} high, y up from
- * the baseline. Set at a height, its strokes are scaled to it, welded where one ends where the next starts (a script's
- * letters join so, into one tube a word), simplified to the fewest points that keep within {@link #TOLERANCE} of the
- * font's own, each point snapped to a whole pixel, and kept sharp only at its ends and where it turns more than
- * {@link #CORNER} degrees, so the tube's own bend draws its curves.
+ * the baseline. Set at a height, its strokes are scaled to it, each welded onto a run of its word where one of its
+ * ends meets one of the run's (a script's letters join so, into as few tubes as its pen lifts allow), simplified to
+ * the fewest points that keep within {@link #TOLERANCE} of the font's own, each point snapped to a whole pixel, and
+ * kept sharp only at its ends and where it turns more than {@link #CORNER} degrees, so the tube's own bend draws its
+ * curves.
  */
 public final class StrokeFont {
     /** How far a simplified stroke may stray from the font's own, in pixels. */
     public static final double TOLERANCE = 0.4;
     /** How far a point turns, in degrees, past which it is a corner rather than a bend. */
     public static final double CORNER = 60;
-    // How close a stroke's start comes to where the last ended, in pixels, for the two to be welded into one tube.
+    // How close one of a stroke's ends comes to one of a run's, in pixels, for the two to be welded into one tube.
     private static final double WELD = 1;
     // Where the converted fonts lie among the mod's resources.
     private static final String FOLDER = "/assets/neonart/lettering/";
@@ -133,9 +134,9 @@ public final class StrokeFont {
 
     /**
      * A line's runs of points set at a height, its capitals' top at y and its left at x, its pen starting its {@link
-     * #indent} right of that: its glyphs' strokes
-     * scaled, each welded onto a run of its word that one of its ends meets ({@link #weld}), each run simplified,
-     * snapped and its corners found, and a run holding more points than a tube split at the join nearest its middle.
+     * #indent} right of that: its glyphs' strokes scaled, each welded onto a run of its word that one of its ends
+     * meets ({@link #weld}), each run simplified, snapped and its corners found, and a run holding more points than a
+     * tube split at the join nearest its middle.
      * A character the font does not draw moves the pen on as a space does, and ends the word. The places may lie off
      * the grid, for a line that would.
      */
