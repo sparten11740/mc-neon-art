@@ -222,15 +222,11 @@ final class LibraryPanel {
         }
     }
 
-    /**
-     * What the hint says over the panel: of the entry under the mouse, or over Saved with nothing saved, of how to
-     * save; none elsewhere.
-     */
+    /** What the hint says over the panel: of the entry under the mouse; none elsewhere. */
     Optional<Component> hint(LibraryPicker panel, double x, double y) {
         Optional<Entry> hovered = entryAt(panel, x, y);
         if (hovered.isEmpty()) {
-            return tab == Tab.TEMPLATES || !saved.isEmpty() || !panel.contains(x, y) ? Optional.empty()
-                : Optional.of(Component.translatable(KEY + "empty"));
+            return Optional.empty();
         }
         Entry entry = hovered.get();
         String about = entry.template() ? "template" : entry.name().equals(asking) ? "asking" : "saved";
@@ -238,11 +234,20 @@ final class LibraryPanel {
     }
 
     /**
+     * What the hint says while the panel is open and nothing else has anything to say: how its tab is used, and that
+     * the folder takes the player back to the sign.
+     */
+    Component resting() {
+        return tab == Tab.TEMPLATES ? Component.translatable(KEY + "hint.tab.templates")
+            : Component.translatable(KEY + "hint.tab.saved");
+    }
+
+    /**
      * The panel drawn over the stage's popup: each entry's card, its picture in a border as the canvas's over its name,
      * content in the text's color, a template's as a saved one's; the one under the mouse ringed muted, the one a right
      * click asks about dashed, as what is refused; while it scrolls, its track in the rule's color and its thumb muted,
-     * the text's color under the mouse: neither pink, which tells a state. Saved with nothing saved says how to save in
-     * its middle, muted.
+     * the text's color under the mouse: neither pink, which tells a state. Saved with nothing saved says so in its
+     * middle, muted, where designs will stand.
      */
     void draw(GuiGraphics graphics, Font font, LibraryPicker panel, int mouseX, int mouseY) {
         if (tab == Tab.SAVED && saved.isEmpty()) {

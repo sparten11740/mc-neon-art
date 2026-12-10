@@ -560,7 +560,8 @@ public final class DesignerScreen extends Screen {
     private static Stream<Component> libraryHints() {
         String name = "W".repeat(DesignLibrary.LONGEST_NAME);
         return Stream.of("saved", "replace", "replaced", "not_saved", "no_name", "no_library", "deleted", "not_deleted",
-            "template_kept", "empty", "hint.template", "hint.saved", "hint.asking", "opened", "wrong_size")
+            "template_kept", "hint.template", "hint.saved", "hint.asking", "hint.tab.templates", "hint.tab.saved",
+            "opened", "wrong_size")
             .map(said -> LibraryPanel.said(said, name, 8, 6, 8, 6));
     }
 
@@ -1093,8 +1094,8 @@ public final class DesignerScreen extends Screen {
             .or(() -> shelf.flatMap(panel -> library.hint(panel, mouseX, mouseY)))
             .or(() -> bill.hint(billed, billSpan[0], billSpan[1], BILL_TOP, mouseX, mouseY)).or(this::aboutUnderMouse)
             .or(this::namedUnderMouse);
-        Component hint = asking ? label("hint.discard")
-            : said.orElseGet(() -> hint(editor, hoveredShape, hovered, letteringAt));
+        Component hint = asking ? label("hint.discard") : said.orElseGet(() -> shelf.isPresent() ? library.resting()
+            : hint(editor, hoveredShape, hovered, letteringAt));
         boolean refusing = asking || noticeRefusing && noticeNow().isPresent() || noticeNow().isEmpty()
             && dropping.isPresent()
             || said.isEmpty() && hoveredShape == null && hovered == null && refused(editor, letteringAt).isPresent();
