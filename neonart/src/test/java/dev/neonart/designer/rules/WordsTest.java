@@ -35,4 +35,14 @@ class WordsTest {
         assertEquals(List.of("Joe's", "Bar and…"), Words.wrapped("Joe's Bar and Grill", 48, 2, SIX));
         assertEquals(List.of("Joe's Ba…"), Words.wrapped("Joe's Bar and Grill", 54, 1, SIX), "one line at most");
     }
+
+    /** The words a set of texts begins with are whole words and the space after them, never part of a word. */
+    @Test
+    void theWordsTextsBeginWithAreWholeWords() {
+        assertEquals("Effect: ", Words.shared(List.of("Effect: Steady", "Effect: Blink", "Effect: Pulse")));
+        assertEquals("Font: ", Words.shared(List.of("Font: Script", "Font: Stencil")), "not the S they share");
+        assertEquals("Schrift: ", Words.shared(List.of("Schrift: Blockschrift", "Schrift: Schreibschrift")));
+        assertEquals("", Words.shared(List.of("Steady", "Stencil")), "no whole word shared");
+        assertEquals("", Words.shared(List.of()));
+    }
 }

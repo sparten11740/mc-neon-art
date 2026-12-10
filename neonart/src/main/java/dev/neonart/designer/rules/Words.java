@@ -46,6 +46,27 @@ public final class Words {
         return lines;
     }
 
+    /**
+     * The whole words every text of a set begins with, with the space after them: "Effect: " for "Effect: Steady" and
+     * "Effect: Blink", and "Font: " for "Font: Script" and "Font: Stencil", never part of a word; nothing where the
+     * texts share no first word, or for none.
+     */
+    public static String shared(List<String> texts) {
+        if (texts.isEmpty()) {
+            return "";
+        }
+        String first = texts.get(0);
+        int alike = first.length();
+        for (String other : texts) {
+            int length = 0;
+            while (length < Math.min(alike, other.length()) && first.charAt(length) == other.charAt(length)) {
+                length++;
+            }
+            alike = length;
+        }
+        return first.substring(0, first.lastIndexOf(' ', Math.max(0, alike - 1)) + 1);
+    }
+
     // Where the first line of a text ends: the whole where it fits, else at the last space before the room's end, or
     // at the room's end within a word wider than the room; never before its first letter.
     private static int lineEnd(String rest, int room, ToIntFunction<String> width) {

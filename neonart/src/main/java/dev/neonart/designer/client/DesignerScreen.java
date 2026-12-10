@@ -36,6 +36,7 @@ import dev.neonart.designer.rules.ShapeIcons;
 import dev.neonart.designer.rules.ShapePicker;
 import dev.neonart.designer.rules.SizePicker;
 import dev.neonart.designer.rules.Typing;
+import dev.neonart.designer.rules.Words;
 import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.lettering.rules.Lettering.Fit;
 import dev.neonart.lettering.rules.Lettering.Line;
@@ -533,25 +534,10 @@ public final class DesignerScreen extends Screen {
         }
     }
 
-    // What every label of a set begins with ("Effect: " for the effects in English), which a button showing one of
-    // them leaves out beside its icon; nothing in a language whose labels share no beginning.
+    // The words every label of a set begins with ("Effect: " for the effects in English), which a button showing one
+    // of them leaves out beside its icon ({@link Words#shared}).
     private static String prefix(Stream<Component> set) {
-        List<String> labels = set.map(Component::getString).toList();
-        String first = labels.get(0);
-        int shared = first.length();
-        for (String other : labels) {
-            shared = Math.min(shared, commonLength(first, other));
-        }
-        return first.substring(0, shared);
-    }
-
-    // How many characters two words begin with alike.
-    private static int commonLength(String one, String other) {
-        int length = 0;
-        while (length < Math.min(one.length(), other.length()) && one.charAt(length) == other.charAt(length)) {
-            length++;
-        }
-        return length;
+        return Words.shared(set.map(Component::getString).toList());
     }
 
     // A tool's hint, said under the grid: Edit's naming the shortcut modifier.
@@ -799,7 +785,7 @@ public final class DesignerScreen extends Screen {
     // board takes the new height at once.
     private void stepLetters(int steps) {
         panelsShut();
-        Lettering.Line line = gestures.editor().line();
+        Line line = gestures.editor().line();
         edit(gestures.editor().lettersHigh(Lettering.stepped(line.style(), line.height(), steps)));
     }
 
@@ -916,7 +902,7 @@ public final class DesignerScreen extends Screen {
     private void pickFont(Lettering.Style style) {
         Editor changed = gestures.editor().inStyle(style);
         picked(changed);
-        Lettering.Line line = changed.line();
+        Line line = changed.line();
         if (line.height() > line.asked()) {
             tell(Component.translatable(KEY + "font.raised", fontWords(style), line.height()));
         }
