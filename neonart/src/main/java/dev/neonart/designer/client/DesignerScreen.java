@@ -258,23 +258,23 @@ public final class DesignerScreen extends Screen {
      * (rows,widest,top), the title's span and the room for it between the buttons (left,right,from,to; the span 0,0
      * where it is left out), whether the size is fixed, as a placed sign's is, the shape in hand, the shapes panel's
      * top left and cell (x,y,cell) while it is open, the hint's words as last drawn, the widgets hidden, as the size
-     * picker hides those it lies over, by their labels, the line typed for the text tool and its letters' height, where
-     * a click would set it and whether it fits there (x,y,fit) while the mouse is over the grid with the tool, the next
-     * tube's effect, each tube's effect in order, the library panel's designs by name (a template's marked *) and its
-     * top left, a card's width, rows scrolled and shown, cards to a row and the steps from card to card across and
-     * down (x,y,card,scroll,rows,across,stepX,stepY) and its tab while it is open, the bill in survival
-     * ({@link BillRow#report}) and where its icons lie, the tick of the game's clock the picture was painted at, and
-     * how many points the picture shows, the tube being drawn reaching where a click would lay its next, and the tube
-     * a click would select with Edit in hand under the mouse, -1 for none, how the tube selected shows: by the
-     * dragged point's handle alone (dragged), carried, by its handles, by brackets, or empty for none; and every tube
-     * selected, in order, as 0,2.
+     * picker hides those it lies over, by their labels, the widgets shown, by theirs, the line typed for the text tool
+     * and its letters' height, where a click would set it and whether it fits there (x,y,fit) while the mouse is over
+     * the grid with the tool, the next tube's effect, each tube's effect in order, the library panel's designs by name
+     * (a template's marked *) and its top left, a card's width, rows scrolled and shown, cards to a row and the steps
+     * from card to card across and down (x,y,card,scroll,rows,across,stepX,stepY) and its tab while it is open, the
+     * bill in survival ({@link BillRow#report}) and where its icons lie, the tick of the game's clock the picture was
+     * painted at, and how many points the picture shows, the tube being drawn reaching where a click would lay its
+     * next, and the tube a click would select with Edit in hand under the mouse, -1 for none, how the tube selected
+     * shows: by the dragged point's handle alone (dragged), carried, by its handles, by brackets, or empty for none;
+     * and every tube selected, in order, as 0,2.
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
         int selected, String selectedPoints, String color, String thickness, String backing,
         String switching, String picker, String hint, String title, String room, boolean sizeFixed, String holding,
-        String shapes, String said, String hidden, String crowded, String menu, String line, int letters,
-        String lettering,
+        String shapes, String said, String hidden, String widgets, String crowded, String menu, String line,
+        int letters, String lettering,
         String effect, String effects, String library, String libraryPanel, String libraryTab, String bill,
         String billAt,
         long painted, int shownPoints, int hoveredTube, String marked, String chosen) {
@@ -313,8 +313,8 @@ public final class DesignerScreen extends Screen {
             showing.titleReport(), showing.roomReport(), showing.sizeFixed,
             editor.shape().name().toLowerCase(Locale.ROOT),
             showing.shapesShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.cell()).orElse(""),
-            showing.hintSaid, showing.hiddenReport(), showing.crowdedReport(), showing.menuReport(),
-            editor.line().text(),
+            showing.hintSaid, showing.hiddenReport(), showing.widgetsReport(), showing.crowdedReport(),
+            showing.menuReport(), editor.line().text(),
             editor.line().height(),
             showing.letteringSaid, editor.effect().name().toLowerCase(Locale.ROOT), editor.design().tubes().stream()
                 .map(tube -> tube.effect().name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(" ")),
@@ -622,6 +622,12 @@ public final class DesignerScreen extends Screen {
     private String hiddenReport() {
         return children().stream().filter(covered::contains)
             .map(child -> ((AbstractWidget) child).getMessage().getString()).collect(Collectors.joining(","));
+    }
+
+    // The labels of the widgets shown, in order, for the play tests to see which hide.
+    private String widgetsReport() {
+        return children().stream().filter(child -> child instanceof AbstractWidget widget && widget.visible)
+            .map(child -> ((AbstractWidget) child).getMessage().getString()).collect(Collectors.joining("|"));
     }
 
     // The labels of the widgets shown that any hint's lines would be drawn over, for the play tests: none where every

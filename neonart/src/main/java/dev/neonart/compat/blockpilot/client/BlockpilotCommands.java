@@ -112,6 +112,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("shapes", "the shapes panel's top left and cell, x,y,cell, while it is open")
             .field("said", "the hint's words as last drawn: the tool's, a swatch's or a shape's under the mouse")
             .field("hidden", "the labels of the widgets hidden, as the size picker hides those it lies over")
+            .field("widgets", "the labels of the widgets shown, in order, split by |")
             .field("crowded", "the labels of the widgets shown that any hint's lines would be drawn over")
             .field("menu", "the open menu's options by their words, the one holding marked *, split by |; nothing "
                 + "while none is open")
@@ -269,7 +270,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("title", report.title()).put("room", report.room()).put("fixed", report.sizeFixed())
             .put("holding", report.holding())
             .put("shapes", report.shapes()).put("said", report.said()).put("hidden", report.hidden())
-            .put("crowded", report.crowded()).put("menu", report.menu())
+            .put("widgets", report.widgets()).put("crowded", report.crowded()).put("menu", report.menu())
             .put("line", report.line()).put("letters", report.letters()).put("lettering", report.lettering())
             .put("effect", report.effect()).put("effects", report.effects()).put("library", report.library())
             .put("libraryPanel", report.libraryPanel()).put("libraryTab", report.libraryTab())
