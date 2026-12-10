@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 class LetteringTest {
     private static final int PINK = 0xFF2D95;
     private static final Design WIDE = Design.blank(3, 1);
+    private static final String GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789&!?.,'\"-+#@$%:/()*\u2665";
 
     @Test
     void aLineLandsWithItsTopLeftWherePutAtItsHeight() {
@@ -74,6 +75,22 @@ class LetteringTest {
         assertEquals(List.of(Point.sharp(35, 2), Point.sharp(35, 16), Point.sharp(43, 0), Point.sharp(43, 14)),
             open.get(4).points(), "the N's four corners, three past the E's eight, its pointed two overshooting");
         assertTrue(open.get(0).closed(), "the O a loop");
+    }
+
+    /**
+     * Every glyph keeps each of its strokes at every height from 6 to 40 pixels, a dot as a dot: no two points of a
+     * stroke snap onto one pixel and leave it too short to set.
+     */
+    @Test
+    void everyGlyphKeepsEachStrokeAtEveryHeight() {
+        Design room = Design.blank(6, 4);
+        List<String> lost = new ArrayList<>();
+        for (int height : Lettering.HEIGHTS.stream().filter(height -> height >= 6 && height <= 40).toList()) {
+            GLYPHS.codePoints().filter(glyph -> Lettering.set(room, Character.toString(glyph), height, 2, 10 + height,
+                PINK, Thickness.REGULAR).size() != TubeFont.glyph(glyph).orElseThrow().strokes().size())
+                .mapToObj(glyph -> Character.toString(glyph) + " " + height).forEach(lost::add);
+        }
+        assertEquals(List.of(), lost);
     }
 
     /**
@@ -199,7 +216,7 @@ class LetteringTest {
     // The glyphs whose tubes clash, set so high in a thickness, each named with the height and thickness.
     private static List<String> clashingAt(int height, Thickness thickness) {
         Design room = Design.blank(6, 4);
-        return "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789&!?.,'\"-+#@$%:/()*\u2665".codePoints()
+        return GLYPHS.codePoints()
             .mapToObj(Character::toString)
             .filter(glyph -> !Crossings.of(room.withTubes(Lettering.set(room, glyph, height, 2, 62, PINK, thickness)))
                 .clashes().isEmpty())

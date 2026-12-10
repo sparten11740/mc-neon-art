@@ -70,12 +70,16 @@ public final class Lettering {
 
     /** A line laid out: each glyph with its left, in pixels; the pixels a grid step takes; the baseline and top. */
     private record Laid(List<Glyph> glyphs, List<Integer> lefts, double scale, int baseline, int top) {
-        // A glyph's key point's place, x and y, snapped: off the grid where the line reaches past it.
+        // A glyph's key point's place, x and y, snapped: off the grid where the line reaches past it. A point between
+        // the lines stays off them where a pixel lies between: snapped onto a line, a dot's two points would fall on
+        // one pixel, and a curve's point beside its peak would bend it past the line.
         int[] at(int glyph, Key key) {
             Glyph shape = glyphs.get(glyph);
             int left = lefts.get(glyph);
+            int y = Strokes.scaled(key.y(), TubeFont.CAP, baseline, top);
+            boolean between = key.y() > 0 && key.y() < TubeFont.CAP && top - baseline >= 2;
             return new int[] {Strokes.scaled(key.x(), shape.width(), left, left + across(shape.width(), scale)),
-                Strokes.scaled(key.y(), TubeFont.CAP, baseline, top)};
+                between ? Math.clamp(y, baseline + 1, top - 1) : y};
         }
 
         Point place(int glyph, Key key) {
