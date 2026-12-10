@@ -37,8 +37,9 @@ class TubeMeshTest {
             Point.sharp(28, 8)))));
         assertEquals(2 + 2, mesh.layer(Layer.SOLID).count(), "the core's two faces and a cap each end");
         assertEquals(3 + 2 * 2, mesh.layer(Layer.GLASS).count(), "the glass's three faces and two caps each end");
-        assertEquals(4 + 2 * 3, mesh.layer(Layer.GLOW).count(), "the glow, two strips each side, and three each end");
-        assertEquals(21, mesh.quads());
+        assertEquals(2 * 5 + 2 * 4 * 5, mesh.layer(Layer.GLOW).count(),
+            "the glow, five strips each side, and a fan of four pieces through each of its five rings each end");
+        assertEquals(61, mesh.quads());
     }
 
     /**
@@ -404,7 +405,7 @@ class TubeMeshTest {
     void aMeshsBytesAreItsQuadsAsHeld() {
         TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),
             Point.sharp(28, 8)))));
-        assertEquals(21 * 84 + 7 * 4 * Integer.BYTES + 4, mesh.bytes(), "its glass's unlit colors too");
+        assertEquals(61 * 84 + 7 * 4 * Integer.BYTES + 4, mesh.bytes(), "its glass's unlit colors too");
     }
 
     /** A design's budget is 1,024 quads a block, 16,384 at most: a 1×1 a sixteenth of a 6×4. */
@@ -414,6 +415,68 @@ class TubeMeshTest {
         assertEquals(4_096, TubeMesh.budget(Design.blank(2, 2)));
         assertEquals(TubeMesh.MOST_QUADS, TubeMesh.budget(Design.blank(6, 4)));
         assertEquals(TubeMesh.MOST_QUADS, TubeMesh.budget(Design.blank(8, 3)));
+    }
+
+    /**
+     * A tube's glow fades to nothing at its reach, round its ends as along its sides: its corners that far out from its
+     * axis clear, and only those, so no edge shows where it stops.
+     */
+    @Test
+    void aTubesGlowFadesToNothingAtItsReach() {
+        TubeMesh mesh = TubeMesh.of(Design.blank(4, 2).withTube(Tube.open(PINK, List.of(Point.sharp(16, 16),
+            Point.sharp(48, 16)))));
+        Quads glow = mesh.layer(Layer.GLOW);
+        float reach = (Thickness.REGULAR.pixels() / 2 + TubeLook.GLOW) / Limits.PIXELS;
+        int clear = 0;
+        for (int corner = 0; corner < 4 * glow.count(); corner++) {
+            float x = glow.corners()[3 * corner];
+            float y = glow.corners()[3 * corner + 1];
+            double out = Math.hypot(x - Math.max(1, Math.min(3, x)), y - 1);
+            boolean far = Math.abs(out - reach) < 1e-4;
+            clear += far ? 1 : 0;
+            assertEquals(far, glow.colors()[corner] >>> 24 == 0, "corner " + corner + ", " + out + " blocks out");
+        }
+        assertTrue(clear > 0);
+    }
+
+    /**
+     * Inside a ring tighter than its glow's reach, the glow's rings are drawn in to fit short of its middle, so it
+     * still fades to nothing there rather than stop at an edge: its corners nearest the middle clear.
+     */
+    @Test
+    void insideATightRingItsGlowStillFadesToNothing() {
+        Tube ring = new Tube(List.of(Point.smooth(4, 8), Point.smooth(8, 12), Point.smooth(12, 8), Point.smooth(8, 4)),
+            true, PINK, Thickness.REGULAR, Effect.STEADY);
+        Quads glow = TubeMesh.of(Design.blank(1, 1).withTube(ring)).layer(Layer.GLOW);
+        double[] out = new double[4 * glow.count()];
+        for (int corner = 0; corner < out.length; corner++) {
+            out[corner] = Math.hypot(glow.corners()[3 * corner] - 0.5, glow.corners()[3 * corner + 1] - 0.5);
+        }
+        double nearest = Arrays.stream(out).min().orElseThrow();
+        for (int corner = 0; corner < out.length; corner++) {
+            assertTrue(out[corner] > nearest + 1e-4 || glow.colors()[corner] >>> 24 == 0, "corner " + corner);
+        }
+    }
+
+    /**
+     * A design whose glow through its most rings passes its budget at its finest sampling is drawn through fewer there
+     * before it is sampled coarser: three smooth rings in a block, as finely sampled, their glow three strips a side
+     * of five.
+     */
+    @Test
+    void aCrowdedDesignsGlowFadesThroughFewerRingsBeforeItsCurvesCoarsen() {
+        List<Tube> tubes = new ArrayList<>();
+        for (int radius = 7; radius > 4; radius--) {
+            tubes.add(new Tube(List.of(Point.smooth(8 - radius, 8), Point.smooth(8, 8 + radius),
+                Point.smooth(8 + radius, 8), Point.smooth(8, 8 - radius)), true, PINK, Thickness.THIN, Effect.STEADY));
+        }
+        Design rings = Design.blank(1, 1).withTubes(tubes);
+        TubeMesh finest = TubeMesh.of(rings, Integer.MAX_VALUE);
+        TubeMesh mesh = TubeMesh.of(rings);
+        assertTrue(finest.quads() > TubeMesh.budget(rings), finest.quads() + " quads at its finest");
+        assertTrue(mesh.quads() <= TubeMesh.budget(rings), mesh.quads() + " quads");
+        assertEquals(finest.layer(Layer.GLASS).count(), mesh.layer(Layer.GLASS).count(), "as finely sampled");
+        assertEquals(finest.layer(Layer.GLOW).count() * 3 / 5, mesh.layer(Layer.GLOW).count());
     }
 
     /** A single block of smooth curves, which its finest sampling draws in more than 1,024 quads, is held to them. */

@@ -377,14 +377,13 @@ public final class Raster implements Picture {
     /**
      * A texel's color with a tube painted over it, so far right and up of the nearest place on the tube's curve, in
      * pixels, as bright as its effect has it there, in the order the world draws it: its glow over what is behind,
-     * whole under the glass and fading out to its reach, faded by the brightness; its core, and its glass over it,
-     * round as {@link TubeLook#glass} shades it where it faces there, lit or unlit as bright as it is, both dulled by
-     * it ({@link TubeLook#dimmed}). Each edge is softened across a texel.
+     * whole under the glass and fading out beyond it ({@link TubeLook#glow}), faded by the brightness; its core, and
+     * its glass over it, round as {@link TubeLook#glass} shades it where it faces there, lit or unlit as bright as it
+     * is, both dulled by it ({@link TubeLook#dimmed}). Each edge is softened across a texel.
      */
     static int lit(int behind, int rgb, int core, float glass, double right, double up, float brightness) {
         double distance = Math.hypot(right, up);
-        double glowing = distance <= glass ? 1 : Math.max(0, 1 - (distance - glass) / TubeLook.GLOW);
-        int out = over(behind, rgb, TubeLook.GLOW_ALPHA / 255.0 * glowing * brightness);
+        int out = over(behind, rgb, TubeLook.glow((float) (distance - glass)) * brightness);
         if (distance >= glass + 0.5 / SCALE) {
             return out;
         }

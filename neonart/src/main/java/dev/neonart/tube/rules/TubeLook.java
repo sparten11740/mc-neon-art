@@ -3,20 +3,19 @@ package dev.neonart.tube.rules;
 /**
  * How a tube looks, alike wherever it is shown, built into a mesh in the world ({@link TubeMesh}) or painted in the
  * designer: a bright core, a little whiter than the tube's color, inside glass of that color, round as a tube is, and a
- * glow of it fading out round the glass; the dark board behind. Lit, the glass is lit from inside ({@link #lit}): the
- * gas fills it, nearly white down its middle, its color deepest at its rims. Unlit it is coated glass lit from outside
- * ({@link #glass}), see-through, denser at its rims and shining. A tube dimmed by its effect turns from the one to the
- * other ({@link #mixed}), dulls its glass and core toward {@link #UNLIT} and fades its glow out.
+ * glow of it round the glass, a tight bright halo inside a wide faint one ({@link #glow}); the dark board behind. Lit,
+ * the glass is lit from inside ({@link #lit}): the gas fills it, nearly white down its middle, its color at its rims.
+ * Unlit it is coated glass lit from outside ({@link #glass}), see-through, denser at its rims and shining. A tube
+ * dimmed by its effect turns from the one to the other ({@link #mixed}), dulls its glass and core toward
+ * {@link #UNLIT} and fades its glow out.
  */
 public final class TubeLook {
-    /** How far the glow reaches beyond the glass, in pixels. */
-    public static final float GLOW = 3F;
+    /** How far the glow reaches beyond the glass, in pixels: about half a block, its wide halo faded to nothing. */
+    public static final float GLOW = 9F;
     /** The core's radius as a share of the glass's. */
     public static final float CORE = 0.4F;
     /** How opaque the glass is, of 255. */
     public static final int GLASS_ALPHA = 0xA0;
-    /** How opaque the glow is where it starts, under the glass, of 255; it fades to nothing at its reach. */
-    public static final int GLOW_ALPHA = 0x48;
     /** The board's color, as ARGB. */
     public static final int BOARD_COLOR = 0xFF15141A;
     /** How bright an unlit tube's glass and core still look, as a share of lit: dull glass, the color of its coat. */
@@ -32,6 +31,14 @@ public final class TubeLook {
     private static final float HALF_X = -0.2244F;
     private static final float HALF_Y = 0.3927F;
     private static final float HALF_Z = 0.8919F;
+    // How opaque the glow's tight halo is where it starts, under the glass, from 0 to 1, and how far out it falls to
+    // about a third of that, in pixels: about the tube's width.
+    private static final float TIGHT = 0.5F;
+    private static final float TIGHT_FALL = 0.9F;
+    // How opaque the glow's wide halo is where it starts, and how far out it falls to about a third of that, in pixels:
+    // a quarter of a block, so it washes faintly over the wall round the sign as real neon's light does.
+    private static final float WIDE = 0.22F;
+    private static final float WIDE_FALL = 4.5F;
     // How tight the shine is: the higher, the smaller.
     private static final int SHINE = 24;
     // How far toward white the glass is where it shines most.
@@ -51,6 +58,21 @@ public final class TubeLook {
     private static final float LIT_SHINE_WHITE = 0.22F;
 
     private TubeLook() {
+    }
+
+    /**
+     * How opaque a lit tube's glow is at a distance beyond its glass, in pixels, from 0 to 1, whole under the glass: a
+     * tight bright halo about the tube's width, falling off fast, and a wide faint one, falling off softly, so a tube
+     * reads as neon's light rather than a colored line; none from {@link #GLOW} out.
+     */
+    public static float glow(float beyond) {
+        float out = Math.max(0, beyond);
+        return out >= GLOW ? 0 : tight(out) + WIDE * (float) Math.exp(-square(out / WIDE_FALL));
+    }
+
+    // The tight halo at a distance beyond the glass, in pixels, from 0 to 1.
+    private static float tight(float beyond) {
+        return TIGHT * (float) Math.exp(-beyond / TIGHT_FALL);
     }
 
     /** The core's color, as RGB, for a tube's color as RGB. */
@@ -124,6 +146,10 @@ public final class TubeLook {
     /** A color, as ARGB, its alpha scaled by a strength from 0 to 1: a glow at a brightness, or a halo at its share. */
     public static int faded(int argb, float strength) {
         return Math.round((argb >>> 24) * Math.max(0, Math.min(1, strength))) << 24 | argb & 0xFFFFFF;
+    }
+
+    private static float square(float value) {
+        return value * value;
     }
 
     // How far toward its rim glass facing a way out of the sign lies, eased: none where it faces straight out.

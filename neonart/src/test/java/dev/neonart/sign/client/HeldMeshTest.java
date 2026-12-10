@@ -13,6 +13,7 @@ import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.tube.rules.TubeMesh;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -27,6 +28,22 @@ class HeldMeshTest {
         List<Point> points = List.of(Point.smooth(2, 2), Point.smooth(16, 30), Point.smooth(32, 2),
             Point.smooth(48, 30), Point.smooth(62, 2));
         return Design.blank(4, 2).withTube(new Tube(points, false, PINK, Thickness.BOLD, Effect.STEADY));
+    }
+
+    /**
+     * Eight straight zigzags crowding one block, turning less than a right angle, so sharp at every sampling: their
+     * glow through its fewest rings already, as its most would pass a block's budget.
+     */
+    private static Design crowded() {
+        List<Tube> tubes = new ArrayList<>();
+        for (int row = 0; row < 8; row++) {
+            List<Point> points = new ArrayList<>();
+            for (int x = 0; x <= 16; x += 2) {
+                points.add(Point.sharp(x, 2 * row + x / 2 % 2));
+            }
+            tubes.add(Tube.open(PINK, points));
+        }
+        return Design.blank(1, 1).withTubes(tubes);
     }
 
     /** Its fine bytes are none until its fine mesh lands, then that mesh's own. */
@@ -82,19 +99,19 @@ class HeldMeshTest {
     }
 
     /**
-     * Straight tubes, which sample no coarser, are held fine once their coarse mesh lands no smaller, weighed by their
-     * bytes, and never built coarse again.
+     * Tubes drawn as coarsely as they can be already, sampled no coarser and their glow through its fewest rings, are
+     * held fine once their coarse mesh lands no smaller, weighed by their bytes, and never built coarse again.
      */
     @Test
     void aDesignThatDoesNotThinIsHeldFine() {
         Later later = new Later();
         HeldMesh held = new HeldMesh(later);
-        held.drawn(BAR, 1);
+        held.drawn(crowded(), 1);
         later.runAll();
         held.budgeted();
         held.hold(true);
         later.runAll();
-        assertEquals(TubeMesh.of(BAR).bytes(), held.budgeted().fineBytes());
+        assertEquals(TubeMesh.of(crowded()).bytes(), held.budgeted().fineBytes());
         assertFalse(held.coarse(), "held fine, as the fine one it is");
         held.hold(true);
         assertFalse(held.coarse(), "never built coarse again");

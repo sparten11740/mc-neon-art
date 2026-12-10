@@ -37,6 +37,11 @@ public final class TubeMesh {
      * through each other, flat.
      */
     public static final int MOST_CROSSOVERS = 64;
+    /**
+     * How far past its grid a design's quads may reach, in blocks: the boldest tube's glow, from a tube along the
+     * grid's edge.
+     */
+    public static final float REACH = (TubeLook.GLOW + Thickness.BOLD.pixels() / 2) / Limits.PIXELS;
     /** The tube a quad of the board is of: none. */
     public static final int NO_TUBE = -1;
     // How far the glow lies in front of what it lies on, in pixels, so neither flickers through the other.
@@ -60,8 +65,15 @@ public final class TubeMesh {
     // The glass's faces round the front half of the tube, and the core's.
     private static final int GLASS_FACES = 3;
     private static final int CORE_FACES = 2;
-    private static final int GLOW_FACES = 4;
-    private static final int CAP_QUADS = 2 + 1 + 3;
+    // How far out from the glass each of the glow's rings lies, in pixels, out to its reach: it fades evenly from one
+    // to the next, as opaque at each as its look has it there ({@link TubeLook#glow}), and to nothing at the last, so
+    // no edge shows. Each side of a tube, its glow is a strip under the glass and one between each two rings. A design
+    // whose sampling does not fit its budget with the first is drawn with the fewer before it is sampled coarser.
+    private static final float[][] RINGS = {{0, 1, 2.5F, 5, TubeLook.GLOW}, {0, 2.5F, TubeLook.GLOW}};
+    // The pieces an open tube's glow is carried round its end in, a half turn: a quarter of one each.
+    private static final int END_STEPS = 4;
+    // The quads an open tube's end takes besides its glow: its glass, a fan of two, and its core.
+    private static final int CAP_QUADS = 2 + 1;
 
     /** What a quad is drawn as: the board, lit as any surface; a core, solid; or see-through over what is behind it. */
     public enum Layer {
@@ -120,12 +132,13 @@ public final class TubeMesh {
         List<Crossing> crossings = Crossings.of(design).crossings();
         int kept = Math.min(crossings.size(), MOST_CROSSOVERS);
         List<List<Crossovers.Bend>> bends = Crossovers.of(design, crossings.subList(0, kept), glowAt);
-        float[][] paths = fitted(design, budget, bends);
-        while (kept > 0 && quadsFor(design, paths) > budget) {
+        Fit fit = fitted(design, budget, bends);
+        while (kept > 0 && fit.quads(design) > budget) {
             kept /= 2;
             bends = Crossovers.of(design, crossings.subList(0, kept), glowAt);
-            paths = fitted(design, budget, bends);
+            fit = fitted(design, budget, bends);
         }
+        float[][] paths = fit.paths();
         Builder board = new Builder();
         Builder solid = new Builder();
         Builder glass = new Builder();
@@ -147,7 +160,7 @@ public final class TubeMesh {
             for (int sample = 0; sample < axes.length; sample++) {
                 axes[sample] += AXIS;
             }
-            tube(design.tubes().get(i), new Line(paths[i], along, axes), glowAt, solid, glass, glow);
+            tube(design.tubes().get(i), new Line(paths[i], along, axes), fit.rings(), glowAt, solid, glass, glow);
         }
         return new TubeMesh(board.build(design), solid.build(design), glass.build(design), glow.build(design),
             design.tubes().stream().map(Tube::effect).toList(), lengths);
@@ -202,16 +215,44 @@ public final class TubeMesh {
         return board.count() + solid.count() + glass.count() + glow.count();
     }
 
-    // Each tube's path, sampled as finely as keeps the design within a budget, or at the coarsest where none does.
-    private static float[][] fitted(Design design, int budget, List<List<Crossovers.Bend>> bends) {
-        float[][] paths = null;
+    /** Each tube's path as sampled, and the rings its glow fades through. */
+    private record Fit(float[][] paths, float[] rings) {
+        // The quads the design's tubes are drawn with along these paths, and its board.
+        int quads(Design design) {
+            int quads = design.backing() == Backing.BOARD ? boardQuads(design.width(), design.height()) : 0;
+            int lineQuads = GLASS_FACES + CORE_FACES + 2 * rings.length;
+            int endQuads = CAP_QUADS + END_STEPS * rings.length;
+            for (int i = 0; i < paths.length; i++) {
+                boolean closed = design.tubes().get(i).closed();
+                int samples = paths[i].length / 2;
+                quads += (closed ? samples : samples - 1) * lineQuads + (closed ? 0 : 2 * endQuads);
+            }
+            return quads;
+        }
+    }
+
+    /**
+     * Each tube's path, sampled as finely as keeps the design within a budget, its glow through as many rings as keep
+     * it there at that sampling; at the coarsest, through the fewest, where none does.
+     */
+    private static Fit fitted(Design design, int budget, List<List<Crossovers.Bend>> bends) {
+        Fit fit = null;
         for (double tolerance : TOLERANCES) {
-            paths = paths(design, tolerance, bends);
-            if (quadsFor(design, paths) <= budget) {
+            fit = ringed(design, budget, paths(design, tolerance, bends));
+            if (fit.quads(design) <= budget) {
                 break;
             }
         }
-        return paths;
+        return fit;
+    }
+
+    // A design's paths, its glow through as many rings as keep it within a budget, or through the fewest.
+    private static Fit ringed(Design design, int budget, float[][] paths) {
+        Fit fit = new Fit(paths, RINGS[0]);
+        for (int fewer = 1; fewer < RINGS.length && fit.quads(design) > budget; fewer++) {
+            fit = new Fit(paths, RINGS[fewer]);
+        }
+        return fit;
     }
 
     /**
@@ -266,18 +307,6 @@ public final class TubeMesh {
         return Arrays.copyOf(held, size);
     }
 
-    // The quads the design's tubes are drawn with along these paths, and its board.
-    private static int quadsFor(Design design, float[][] paths) {
-        int quads = design.backing() == Backing.BOARD ? boardQuads(design.width(), design.height()) : 0;
-        for (int i = 0; i < paths.length; i++) {
-            boolean closed = design.tubes().get(i).closed();
-            int samples = paths[i].length / 2;
-            quads += (closed ? samples : samples - 1) * (GLASS_FACES + CORE_FACES + GLOW_FACES);
-            quads += closed ? 0 : 2 * CAP_QUADS;
-        }
-        return quads;
-    }
-
     // How many quads a board of a size is: its face's cells and its edges' lengths, a quad each.
     private static int boardQuads(int width, int height) {
         return width * height + 2 * (width + height);
@@ -305,7 +334,8 @@ public final class TubeMesh {
 
     // One tube along its path: its glass, its core and its glow, each line by line, and its ends where it is open;
     // each corner as far along it as the sample it stands at, as a share of its length.
-    private static void tube(Tube tube, Line line, float glowAt, Builder solid, Builder glass, Builder glow) {
+    private static void tube(Tube tube, Line line, float[] rings, float glowAt, Builder solid, Builder glass,
+        Builder glow) {
         float[] path = line.path();
         float[] along = line.along();
         float[] axes = line.axes();
@@ -318,8 +348,7 @@ public final class TubeMesh {
         Looks glassLooks = new Looks((x, y, z) -> TubeLook.lit(color, x, y, z),
             (x, y, z) -> TubeLook.glass(color, x, y, z));
         Looks coreLooks = Looks.alike((x, y, z) -> core);
-        int glowInner = TubeLook.GLOW_ALPHA << 24 | color;
-        int glowOuter = color;
+        int[] glows = glows(color, rings);
         float[][] joins = new float[samples][];
         for (int i = 0; i < samples; i++) {
             joins[i] = join(path, i, closed);
@@ -332,19 +361,19 @@ public final class TubeMesh {
             float[] span = {along[i], along[i + 1]};
             ring(glass, path, axes, i, j, joins, glassRadius, GLASS_FACES, glassLooks, span);
             ring(solid, corePath, axes, i, j, joins, coreRadius, CORE_FACES, coreLooks, span);
-            band(glow, path, i, j, joins, glassRadius, glowAt, glowInner, glowOuter, span);
+            band(glow, path, i, j, joins, glassRadius, glowAt, rings, glows, span);
         }
         if (!closed) {
             for (Builder layer : List.of(solid, glass, glow)) {
                 layer.at(0);
             }
-            end(path, corePath, axes[0], 0, joins[0], -1, glassRadius, coreRadius, glowAt, glassLooks, core, glowInner,
-                glowOuter, solid, glass, glow);
+            end(path, corePath, axes[0], 0, joins[0], -1, glassRadius, coreRadius, glowAt, glassLooks, core,
+                new Glows(rings, glows), solid, glass, glow);
             for (Builder layer : List.of(solid, glass, glow)) {
                 layer.at(1);
             }
             end(path, corePath, axes[samples - 1], samples - 1, joins[samples - 1], 1, glassRadius, coreRadius,
-                glowAt, glassLooks, core, glowInner, glowOuter, solid, glass, glow);
+                glowAt, glassLooks, core, new Glows(rings, glows), solid, glass, glow);
         }
     }
 
@@ -476,28 +505,61 @@ public final class TubeMesh {
         return block(path[2 * i] + join[0] * across, path[2 * i + 1] + join[1] * across, axis + out);
     }
 
+    // A tube's glow at each of its rings, as ARGB in its color: as opaque as its look has it there, none at the last.
+    private static int[] glows(int color, float[] rings) {
+        int[] glows = new int[rings.length];
+        for (int ring = 0; ring < glows.length - 1; ring++) {
+            glows[ring] = Math.round(0xFF * TubeLook.glow(rings[ring])) << 24 | color;
+        }
+        glows[glows.length - 1] = color;
+        return glows;
+    }
+
     /**
      * The glow each side of a tube between two samples, on the wall or the board: from under the tube's axis out to the
-     * glass's edge at full strength, so no wall shows between the glass and its glow seen from aside, the glass
-     * standing off the wall, then fading out over {@link TubeLook#GLOW}. On the inside of a bend tighter than that, it
-     * reaches no further out than the bend's radius, so it never folds back over itself.
+     * glass's edge whole, so no wall shows between the glass and its glow seen from aside, the glass standing off the
+     * wall, then fading out ring by ring ({@link #placed}), in its colors at each.
      */
     private static void band(Builder to, float[] path, int i, int j, float[][] joins, float radius, float at,
-        int inner, int outer, float[] span) {
+        float[] rings, int[] glows, float[] span) {
         float[] axisI = beside(path, i, joins[i], 0, at);
         float[] axisJ = beside(path, j, joins[j], 0, at);
         for (int side = -1; side <= 1; side += 2) {
-            float edgeAtI = held(radius * joins[i][2], joins[i], side);
-            float edgeAtJ = held(radius * joins[j][2], joins[j], side);
-            float far = radius + TubeLook.GLOW;
-            float farAtI = Math.max(edgeAtI, held(far * Math.min(joins[i][2], OUTER_MITER), joins[i], side));
-            float farAtJ = Math.max(edgeAtJ, held(far * Math.min(joins[j][2], OUTER_MITER), joins[j], side));
-            float[] edgeI = beside(path, i, joins[i], side * edgeAtI, at);
-            float[] edgeJ = beside(path, j, joins[j], side * edgeAtJ, at);
-            strip(to, side, axisI, axisJ, edgeI, edgeJ, new int[] {inner, inner}, span);
-            strip(to, side, edgeI, edgeJ, beside(path, i, joins[i], side * farAtI, at),
-                beside(path, j, joins[j], side * farAtJ, at), new int[] {inner, outer}, span);
+            float[] placesI = placed(rings, joins[i], radius, side);
+            float[] placesJ = placed(rings, joins[j], radius, side);
+            float[] nearI = axisI;
+            float[] nearJ = axisJ;
+            for (int ring = 0; ring < rings.length; ring++) {
+                float[] farI = beside(path, i, joins[i], side * placesI[ring], at);
+                float[] farJ = beside(path, j, joins[j], side * placesJ[ring], at);
+                strip(to, side, nearI, nearJ, farI, farJ, new int[] {glows[Math.max(0, ring - 1)], glows[ring]}, span);
+                nearI = farI;
+                nearJ = farJ;
+            }
         }
+    }
+
+    /**
+     * How far out from a join's axis on one of its sides each of a glow's rings lies, in pixels, the first at its
+     * glass's edge, out along its miter; the rest out along it no further than {@link #OUTER_MITER}. On the side it
+     * bends toward, all are held short of the bend's middle ({@link #held}), the rings past the edge drawn in toward it
+     * to fit there, so on the inside of a tight bend the glow still fades to nothing rather than fold back over itself
+     * or stop short at an edge.
+     */
+    private static float[] placed(float[] rings, float[] join, float radius, int side) {
+        float edge = held(radius * join[2], join, side);
+        float miter = Math.min(join[2], OUTER_MITER);
+        float[] places = new float[rings.length];
+        for (int ring = 0; ring < places.length; ring++) {
+            places[ring] = Math.max(edge, (radius + rings[ring]) * miter);
+        }
+        float reach = places[places.length - 1] - edge;
+        float room = Math.max(edge, held(places[places.length - 1], join, side)) - edge;
+        float drawnIn = reach > room ? room / reach : 1;
+        for (int ring = 0; ring < places.length; ring++) {
+            places[ring] = edge + (places[ring] - edge) * drawnIn;
+        }
+        return places;
     }
 
     /**
@@ -543,11 +605,10 @@ public final class TubeMesh {
 
     /**
      * An open tube's end at a sample, facing a way along it (-1 back past its first sample, 1 on past its last): its
-     * glass and its core closed off flat, and its glow carried round the end.
+     * glass and its core closed off flat, and its glow carried round the end ({@link #endGlow}).
      */
     private static void end(float[] path, float[] corePath, float axis, int i, float[] join, int facing,
-        float glassRadius,
-        float coreRadius, float glowAt, Looks glassLooks, int core, int glowInner, int glowOuter, Builder solid,
+        float glassRadius, float coreRadius, float glowAt, Looks glassLooks, int core, Glows glows, Builder solid,
         Builder glass, Builder glow) {
         float[] flatJoin = {join[0], join[1], 1, join[3], join[4]};
         float[] middle = block(path[2 * i], path[2 * i + 1], axis);
@@ -567,33 +628,47 @@ public final class TubeMesh {
             glass.quad(corners(at[fan[0]], at[fan[1]], at[fan[2]], at[fan[3]]), picked(lit, fan), picked(unlit, fan));
         }
         solid.quad(facing > 0 ? corners(coreMiddle, c0, c1, c2) : corners(coreMiddle, c2, c1, c0), core);
-        float x = path[2 * i];
-        float y = path[2 * i + 1];
-        float nx = join[0];
-        float ny = join[1];
+        endGlow(glow, block(path[2 * i], path[2 * i + 1], glowAt), join, facing, glassRadius, glows);
+    }
+
+    /** The rings a tube's glow fades through, in pixels out from its glass, and its color at each, as ARGB. */
+    private record Glows(float[] rings, int[] colors) {
+    }
+
+    /**
+     * An open tube's glow carried round its end, facing a way along it, on the wall or the board: whole over a half
+     * disc as wide as its glass beyond its flat end, then fading out ring by ring as along its sides, each ring a fan
+     * of {@link #END_STEPS} pieces round from one side to the other, meeting the strips along its sides there.
+     */
+    private static void endGlow(Builder glow, float[] middle, float[] join, int facing, float radius, Glows glows) {
         float ax = join[3] * facing;
         float ay = join[4] * facing;
-        float reach = TubeLook.GLOW;
-        float far = glassRadius + reach;
-        float[] innerLeft = block(x + nx * glassRadius, y + ny * glassRadius, glowAt);
-        float[] innerRight = block(x - nx * glassRadius, y - ny * glassRadius, glowAt);
-        float[] outerLeft = block(x + nx * far, y + ny * far, glowAt);
-        float[] outerRight = block(x - nx * far, y - ny * far, glowAt);
-        float[] beyondLeft = block(x + nx * glassRadius + ax * reach, y + ny * glassRadius + ay * reach, glowAt);
-        float[] beyondRight = block(x - nx * glassRadius + ax * reach, y - ny * glassRadius + ay * reach, glowAt);
-        float[] cornerLeft = block(x + nx * far + ax * reach, y + ny * far + ay * reach, glowAt);
-        float[] cornerRight = block(x - nx * far + ax * reach, y - ny * far + ay * reach, glowAt);
-        int[] fade = {glowInner, glowInner, glowOuter, glowOuter};
-        int[] corner = {glowInner, glowOuter, glowOuter, glowOuter};
-        if (facing > 0) {
-            glow.quad(corners(innerLeft, innerRight, beyondRight, beyondLeft), fade);
-            glow.quad(corners(innerLeft, beyondLeft, cornerLeft, outerLeft), corner);
-            glow.quad(corners(innerRight, outerRight, cornerRight, beyondRight), corner);
-        } else {
-            glow.quad(corners(innerRight, innerLeft, beyondLeft, beyondRight), fade);
-            glow.quad(corners(innerLeft, outerLeft, cornerLeft, beyondLeft), corner);
-            glow.quad(corners(innerRight, beyondRight, cornerRight, outerRight), corner);
+        float[][] before = fan(middle, ax, ay, 0);
+        int[] colors = glows.colors();
+        int near = colors[0];
+        for (int ring = 0; ring < colors.length; ring++) {
+            float[][] after = fan(middle, ax, ay, radius + glows.rings()[ring]);
+            int far = colors[ring];
+            for (int step = 0; step < END_STEPS; step++) {
+                glow.quad(corners(before[step], after[step], after[step + 1], before[step + 1]),
+                    new int[] {near, far, far, near});
+            }
+            near = far;
+            before = after;
         }
+    }
+
+    // The places round a half turn at a distance from an end's middle, out the way it faces, counterclockwise seen off
+    // the wall from its right side to its left: END_STEPS pieces' corners.
+    private static float[][] fan(float[] middle, float ax, float ay, float distance) {
+        float[][] fan = new float[END_STEPS + 1][];
+        for (int step = 0; step <= END_STEPS; step++) {
+            double turn = Math.PI * step / END_STEPS - Math.PI / 2;
+            float x = (float) (ax * Math.cos(turn) - ay * Math.sin(turn)) * distance / Limits.PIXELS;
+            float y = (float) (ax * Math.sin(turn) + ay * Math.cos(turn)) * distance / Limits.PIXELS;
+            fan[step] = new float[] {middle[0] + x, middle[1] + y, middle[2]};
+        }
+        return fan;
     }
 
     // The colors of an end's glass, closed off flat: where it faces out from its middle, then round its edge from one
@@ -688,15 +763,14 @@ public final class TubeMesh {
         }
 
         /**
-         * The quads gathered, each corner held within a design's grid grown by the reach of the boldest tube's glow,
-         * which only a hairpin turn's join passes.
+         * The quads gathered, each corner held within a design's grid grown by {@link #REACH}, which only a hairpin
+         * turn's join passes.
          */
         Quads build(Design design) {
-            float margin = (TubeLook.GLOW + Thickness.BOLD.pixels() / 2) / Limits.PIXELS;
             float[] held = Arrays.copyOf(corners, 12 * quads);
             for (int i = 0; i < held.length; i += 3) {
-                held[i] = Math.max(-margin, Math.min(design.width() + margin, held[i]));
-                held[i + 1] = Math.max(-margin, Math.min(design.height() + margin, held[i + 1]));
+                held[i] = Math.max(-REACH, Math.min(design.width() + REACH, held[i]));
+                held[i + 1] = Math.max(-REACH, Math.min(design.height() + REACH, held[i + 1]));
             }
             int[] lit = Arrays.copyOf(colors, 4 * quads);
             int[] dark = Arrays.copyOf(unlit, 4 * quads);

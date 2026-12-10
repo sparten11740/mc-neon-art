@@ -421,8 +421,9 @@ public final class SignDrawing {
     }
 
     /**
-     * The box round every block a sign covers, for a loader that culls its renderer by one: its anchor's block alone
-     * where it carries no design.
+     * The box round every block a sign covers, for a loader that culls its renderer by one, grown by as far as its
+     * glow reaches past them ({@link TubeMesh#REACH}), so its glow does not go as its blocks leave the screen: its
+     * anchor's block alone where it carries no design.
      */
     public static AABB bounds(SignBlockEntity sign) {
         BlockPos anchor = sign.getBlockPos();
@@ -432,6 +433,6 @@ public final class SignDrawing {
         }
         BlockPos far = SignBlock.cellPos(anchor, SignBlock.lieOf(sign.getBlockState()),
             new Cell(design.width() - 1, design.height() - 1));
-        return new AABB(anchor).minmax(new AABB(far));
+        return new AABB(anchor).minmax(new AABB(far)).inflate(TubeMesh.REACH);
     }
 }

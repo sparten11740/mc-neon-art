@@ -24,8 +24,9 @@ class RasterTest {
     private static final int PINK = 0xFF2D95;
     private static final int BLUE = 0x2D6BFF;
     private static final Tube LEFT = Tube.open(PINK, List.of(Point.sharp(2, 8), Point.sharp(10, 8)));
-    private static final Tube RIGHT = Tube.open(PINK, List.of(Point.sharp(22, 8), Point.sharp(30, 8)));
-    private static final Design BOTH = Design.blank(2, 1).withTubes(List.of(LEFT, RIGHT));
+    private static final Tube RIGHT = Tube.open(PINK, List.of(Point.sharp(38, 8), Point.sharp(46, 8)));
+    // Far enough apart that neither's glow reaches the other's.
+    private static final Design BOTH = Design.blank(3, 2).withTubes(List.of(LEFT, RIGHT));
 
     // The texel nearest a place on the grid, in pixels, as ARGB.
     private static int at(Raster raster, Design design, double x, double y) {
@@ -45,7 +46,7 @@ class RasterTest {
      */
     @Test
     void aTubeIsPaintedAsBrightAsItsEffectHasItAtTheMomentPainted() {
-        Design blinking = Design.blank(2, 1).withTubes(List.of(LEFT.withEffect(Effect.BLINK), RIGHT));
+        Design blinking = Design.blank(3, 2).withTubes(List.of(LEFT.withEffect(Effect.BLINK), RIGHT));
         Raster raster = Raster.of(blinking);
         int[] on = raster.pixels().clone();
         int lit = at(raster, blinking, 6, 8);
@@ -55,7 +56,7 @@ class RasterTest {
         assertTrue(luma(at(raster, blinking, 6, 8)) < 0.5 * luma(lit), "its core dull");
         assertTrue(luma(at(raster, blinking, 6, 10.5)) < luma(glow), "its glow gone");
         assertEquals(Raster.WALL, at(raster, blinking, 6, 10.5), "the wall behind it");
-        assertEquals(on[at(raster.width(), blinking, 26, 8)], raster.pixels()[at(raster.width(), blinking, 26, 8)],
+        assertEquals(on[at(raster.width(), blinking, 42, 8)], raster.pixels()[at(raster.width(), blinking, 42, 8)],
             "the steady tube as it was");
         raster.at(2 * Effects.BLINK);
         assertArrayEquals(on, raster.pixels(), "on again, as it was");
@@ -75,14 +76,15 @@ class RasterTest {
     @Test
     void aTubeIsPaintedBrightWithItsGlowAroundItOnTheWall() {
         Raster raster = Raster.of(BOTH);
-        assertEquals(32 * Raster.SCALE, raster.width());
-        assertEquals(16 * Raster.SCALE, raster.height());
+        assertEquals(48 * Raster.SCALE, raster.width());
+        assertEquals(32 * Raster.SCALE, raster.height());
         int middle = at(raster, BOTH, 6, 8);
         assertTrue(luma(middle) > luma(PINK), "the core, through the glass, brighter than the tube's color");
         int glow = at(raster, BOTH, 6, 10);
         assertTrue(luma(glow) > luma(Raster.WALL) && (glow >> 16 & 0xFF) > (glow & 0xFF), "pink glow on the wall");
-        assertEquals(Raster.WALL, at(raster, BOTH, 6, 13), "the wall, past the glow's reach");
-        assertEquals(Raster.WALL, at(raster, BOTH, 16, 8), "between the tubes");
+        double past = 8 + 0.75 + TubeLook.GLOW + 0.5;
+        assertEquals(Raster.WALL, at(raster, BOTH, 6, past), "the wall, past the glow's reach");
+        assertEquals(Raster.WALL, at(raster, BOTH, 24, 8), "between the tubes");
     }
 
     @Test
@@ -97,7 +99,7 @@ class RasterTest {
     @Test
     void theBoardStandsBehindWhereTheDesignHasOne() {
         Design backed = BOTH.withBacking(Backing.BOARD);
-        assertEquals(TubeLook.BOARD_COLOR, at(Raster.of(backed), backed, 16, 8));
+        assertEquals(TubeLook.BOARD_COLOR, at(Raster.of(backed), backed, 24, 8));
     }
 
     /** One tube recolored: only its box painted again, the other tube's texels untouched, as if painted whole. */
@@ -190,9 +192,9 @@ class RasterTest {
     @Test
     void theSameDesignWritesNothingAndAnotherSizeOrBackingAll() {
         Raster raster = Raster.of(BOTH);
-        assertEquals(0, raster.paint(Design.blank(2, 1).withTubes(List.of(LEFT, RIGHT))));
+        assertEquals(0, raster.paint(Design.blank(3, 2).withTubes(List.of(LEFT, RIGHT))));
         assertEquals(raster.width() * raster.height(), raster.paint(BOTH.withBacking(Backing.BOARD)));
-        assertEquals(64 * Raster.SCALE * 16 * Raster.SCALE, raster.paint(BOTH.resized(4, 1)));
+        assertEquals(64 * Raster.SCALE * 32 * Raster.SCALE, raster.paint(BOTH.resized(4, 2)));
     }
 
     /**
@@ -226,7 +228,10 @@ class RasterTest {
         assertTrue(arc > luma(PINK) && point < luma(PINK), "the arc " + arc + ", the corner's point " + point);
     }
 
-    /** A tube crossing itself is left out on its earlier pass beside its later, as one tube crossing another is. */
+    /**
+     * A tube crossing itself is left out on its earlier pass beside its later, as one tube crossing another is: its
+     * glass gone there, only its later pass's glow, deep in its color, not its lit glass, toward white.
+     */
     @Test
     void aTubeCrossingItselfIsLeftOutOnItsEarlierPassBesideItsLater() {
         Design hourglass = Design.blank(1, 1).withTube(Tube.open(BLUE, List.of(Point.sharp(2, 2), Point.sharp(14, 14),
@@ -235,7 +240,7 @@ class RasterTest {
         double out = (0.75 + Raster.GAP / 2) / Math.sqrt(2);
         int beside = at(raster, hourglass, 8 + out, 8 + out);
         int away = at(raster, hourglass, 5, 5);
-        assertTrue((beside & 0xFF) < (away & 0xFF) / 2,
+        assertTrue((beside >> 16 & 0xFF) < (away >> 16 & 0xFF) / 2,
             "the earlier pass left out beside the later: " + Integer.toHexString(beside) + ", "
                 + Integer.toHexString(away));
     }
