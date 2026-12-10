@@ -183,6 +183,38 @@ class StrokeFontTest {
         }
     }
 
+    /**
+     * A stroke welded before a run's start, drawn toward it or away from it, moves the run's joins on by its points, so
+     * a run then too long for a tube is cut at the join nearest its middle: a zigzag of 100 points with one of 60
+     * drawn after it, ending where it starts, splits into the 60 and the 100; with the 100 drawn as 30 and 70, into
+     * the 60 and 30 together and the 70, cut where the 30 meets the 70.
+     */
+    @Test
+    void aStrokeWeldedBeforeARunsStartMovesItsJoinsOn() {
+        String before = zigzag(410, 60, 1);
+        String away = String.join(", ", List.of(before.split(", ")).reversed());
+        for (String stroke : List.of(before, away)) {
+            List<Placed> runs = font("\"z\": {\"advance\": 3000, \"strokes\": [[" + zigzag(1000, 100, 0) + "], ["
+                + stroke + "]]}").placed("z", 100, 0, 100);
+            assertEquals(List.of(60, 100), sizes(runs), "cut where the two meet");
+            assertEquals(new Spot(1000, 0, true), runs.get(0).spots().get(59), "the first piece ends there");
+            assertEquals(new Spot(1000, 0, true), runs.get(1).spots().get(0), "the second starts there");
+        }
+        List<Placed> runs = font("\"z\": {\"advance\": 3000, \"strokes\": [[" + zigzag(1000, 30, 0) + "], ["
+            + zigzag(1290, 70, 1) + "], [" + before + "]]}").placed("z", 100, 0, 100);
+        assertEquals(List.of(89, 70), sizes(runs), "the 30's join with the 70 moved on by the 60's points");
+        assertEquals(new Spot(1290, 100, true), runs.get(1).spots().get(0), "cut where the 30 meets the 70");
+    }
+
+    // A zigzag's points from x, so many 10 apart, each at 0 or 100 up, the first at 100 times first.
+    private static String zigzag(int x, int points, int first) {
+        StringBuilder zigzag = new StringBuilder();
+        for (int i = 0; i < points; i++) {
+            zigzag.append(i == 0 ? "" : ", ").append(x + i * 10).append(",").append((i + first) % 2 * 100);
+        }
+        return zigzag.toString();
+    }
+
     /** A character past the Basic Multilingual Plane, one the font does not draw, moves the pen on as a space. */
     @Test
     void aCharacterPastThePlaneIsASpace() {
