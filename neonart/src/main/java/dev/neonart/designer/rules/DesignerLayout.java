@@ -13,10 +13,11 @@ import java.util.function.IntUnaryOperator;
  * palette's fifteen swatches, {@link #SWATCHES_ACROSS} to a row, are as large as the screen's height leaves room for,
  * down to {@link #SMALLEST_SWATCH}, centered in the inspector. The library panel opens on the stage: its Templates and
  * Saved tabs along its top, the templates' shelf under them; and on Saved, the name and Save under the tabs, the saved
- * designs' shelf under those.
+ * designs' shelf under those. Where the inspector's column has room, its tube's controls and its text's stand as two
+ * groups, each under a label, apart.
  */
 public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box redo, Box library, List<Box> tools,
-    Box clear, int swatch, Box palette, List<Box> strokes, Box effect, Box line, Box smaller,
+    Box clear, int swatch, Box palette, List<Box> strokes, Box effect, List<Box> groups, Box line, Box smaller,
     Box larger, Box room, Box templates, Box saved, Box templateShelf, Box name, Box save, Box shelf, Box status,
     int statusRows, Box done, Box cancel,
     int titleFrom, int titleTo, List<Box> trays) {
@@ -59,6 +60,11 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
     // close enough to read as its button.
     private static final int NAME_ACROSS = 160;
     private static final int BESIDE_NAME = 4;
+    // A group's label in the inspector and the gap under it; how far the text's group stands under the tube's.
+    private static final int LABEL_ROW = LINE + GAP;
+    private static final int BETWEEN_GROUPS = 10;
+    // What labeling the groups adds to the inspector's height: a label over each, the wider gap between them.
+    private static final int GROUPING = 2 * LABEL_ROW + BETWEEN_GROUPS - SECTION;
     // The inspector's controls under the palette, as high as they stand: the thicknesses, the effect, the line and the
     // letters' buttons, with the gaps between.
     private static final int UNDER_PALETTE = SECTION + BUTTON + GAP + BUTTON + SECTION + FIELD + GAP + BUTTON;
@@ -123,17 +129,23 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         // The inspector stands over Cancel, down to the foot's buttons; the rail and the stage over the status line.
         int inspectorBottom = footTop - APART;
         int middleBottom = Math.min(footTop, status.y()) - APART;
-        int swatch = swatch(inspectorBottom - middleTop);
+        // The groups labeled where the column holds their labels with the smallest swatches; otherwise not, so the
+        // swatches keep their room.
+        boolean grouped = palette(SMALLEST_SWATCH) + UNDER_PALETTE + GROUPING <= inspectorBottom - middleTop;
+        int swatch = swatch(inspectorBottom - middleTop - (grouped ? GROUPING : 0));
         int swatches = SWATCHES_ACROSS * swatch + (SWATCHES_ACROSS - 1) * GAP;
         int widest = Math.max(Math.max(INSPECTOR, ButtonFace.width(true, widths.effect())), swatches);
         // A unit wider where the palette would leave an odd unit over, so it stands in the column's middle exactly.
         int across = widest + (widest - swatches) % 2;
         int inspectorLeft = width - PAD - across;
-        Box palette = new Box(inspectorLeft + (across - swatches) / 2, middleTop, swatches,
-            SWATCH_ROWS * swatch + (SWATCH_ROWS - 1) * GAP);
+        Box palette = new Box(inspectorLeft + (across - swatches) / 2, middleTop + (grouped ? LABEL_ROW : 0),
+            swatches, palette(swatch));
         List<Box> strokes = row(inspectorLeft, palette.bottom() + SECTION, across, 3);
         Box effect = new Box(inspectorLeft, strokes.get(0).bottom() + GAP, across, BUTTON);
-        Box line = new Box(inspectorLeft, effect.bottom() + SECTION, across, FIELD);
+        Box textLabel = new Box(inspectorLeft, effect.bottom() + BETWEEN_GROUPS, across, LINE);
+        List<Box> groups = grouped ? List.of(new Box(inspectorLeft, middleTop, across, LINE), textLabel) : List.of();
+        Box line = new Box(inspectorLeft, grouped ? textLabel.y() + LABEL_ROW : effect.bottom() + SECTION, across,
+            FIELD);
         Box smaller = new Box(inspectorLeft, line.bottom() + GAP, BUTTON, BUTTON);
         Box larger = new Box(inspectorLeft + across - BUTTON, smaller.y(), BUTTON, BUTTON);
         List<Box> tools = new ArrayList<>();
@@ -160,8 +172,8 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         List<Box> trays = List.of(signs.grown(TRAY), history.grown(TRAY), library.grown(TRAY),
             span(tools.get(0), clear).grown(TRAY), inspector.grown(TRAY), span(done, cancel).grown(TRAY));
         return new DesignerLayout(size, board, redstone, undo, redo, library, List.copyOf(tools), clear, swatch,
-            palette, strokes, effect, line, smaller, larger, room, templates, saved, templateShelf, name, save, shelf,
-            status, rows, done, cancel, signs.right() + TRAY + PAD, history.x() - TRAY - PAD, trays);
+            palette, strokes, effect, groups, line, smaller, larger, room, templates, saved, templateShelf, name, save,
+            shelf, status, rows, done, cancel, signs.right() + TRAY + PAD, history.x() - TRAY - PAD, trays);
     }
 
     /**
@@ -189,10 +201,15 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         return controls;
     }
 
+    // How high the palette stands with swatches so large.
+    private static int palette(int swatch) {
+        return SWATCH_ROWS * swatch + (SWATCH_ROWS - 1) * GAP;
+    }
+
     // The largest swatch the inspector's controls fit under in a height, down to the smallest.
     private static int swatch(int height) {
         for (int side = LARGEST_SWATCH; side > SMALLEST_SWATCH; side--) {
-            if (SWATCH_ROWS * side + (SWATCH_ROWS - 1) * GAP + UNDER_PALETTE <= height) {
+            if (palette(side) + UNDER_PALETTE <= height) {
                 return side;
             }
         }

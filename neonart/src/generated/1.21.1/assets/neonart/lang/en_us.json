@@ -52,6 +52,8 @@
   "neonart.designer.effect.steady.about": "Lit all the time",
   "neonart.designer.effect.write_on": "Effect: Write-on",
   "neonart.designer.effect.write_on.about": "Lights from its start to its end, holds, then starts again",
+  "neonart.designer.group.text": "Text",
+  "neonart.designer.group.tube": "Tube",
   "neonart.designer.hint.discard": "Press Escape again to throw away your changes",
   "neonart.designer.hint.draw": "Click to lay points, Shift for every pixel; right click or Enter finishes, Esc drops",
   "neonart.designer.hint.draw.clashes": "Too close along another tube: tubes may cross, but not run side by side",

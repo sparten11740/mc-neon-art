@@ -52,6 +52,8 @@
   "neonart.designer.effect.steady.about": "Leuchtet ständig",
   "neonart.designer.effect.write_on": "Effekt: Schreiben",
   "neonart.designer.effect.write_on.about": "Leuchtet von Anfang bis Ende auf, hält, dann wieder von vorn",
+  "neonart.designer.group.text": "Text",
+  "neonart.designer.group.tube": "Röhre",
   "neonart.designer.hint.discard": "Drücke erneut Esc, um deine Änderungen zu verwerfen",
   "neonart.designer.hint.draw": "Klick setzt Punkte, mit Umschalt jedes Pixel; Rechtsklick oder Enter beendet, Esc verwirft",
   "neonart.designer.hint.draw.clashes": "Zu dicht an einer anderen Röhre: Röhren dürfen sich kreuzen, aber nicht nebeneinander verlaufen",

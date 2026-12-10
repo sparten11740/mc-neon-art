@@ -85,6 +85,26 @@ class DesignerLayoutTest {
             "the thicknesses straight under the palette");
     }
 
+    /**
+     * The inspector's tube's and text's groups labeled and 10 units apart where the column holds that with the
+     * smallest swatches, at 640 by 360; at 427 by 240 it doesn't, and the swatches keep their room, unlabeled.
+     */
+    @Test
+    void theInspectorsGroupsAreLabeledWhereTheColumnHasRoom() {
+        DesignerLayout roomy = DesignerLayout.fit(640, 360, ENGLISH, wrapping(ENGLISH_HINT));
+        List<Box> groups = roomy.groups();
+        assertEquals(2, groups.size(), "Tube and Text");
+        assertEquals(List.of(groups.get(0).bottom() + 2, roomy.effect().bottom() + 10, groups.get(1).bottom() + 2),
+            List.of(roomy.palette().y(), groups.get(1).y(), roomy.line().y()),
+            "the palette under Tube, Text 10 under the effect, the line under Text");
+        assertEquals(roomy.strokes().get(0).x(), groups.get(0).x(), "the labels at the column's left");
+        groups.forEach(group -> assertTrue(roomy.controls().stream().noneMatch(group::overlaps), group + " clear"));
+        assertEquals(DesignerLayout.LARGEST_SWATCH, roomy.swatch(), "the largest swatches still");
+        DesignerLayout tight = DesignerLayout.fit(427, 240, ENGLISH, wrapping(ENGLISH_HINT));
+        assertEquals(List.of(), tight.groups(), "no room for labels");
+        assertEquals(tight.effect().bottom() + DesignerLayout.SECTION, tight.line().y(), "the line under the effect");
+    }
+
     @Test
     void aHintCentersOnDonesLabelTheTraysEndLevelAndThePaletteCentersInItsColumn() {
         DesignerLayout layout = DesignerLayout.fit(427, 240, ENGLISH, wrapping(ENGLISH_HINT));

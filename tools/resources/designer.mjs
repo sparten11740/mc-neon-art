@@ -131,6 +131,8 @@ export function designerResources(out) {
       + "deinem Schild."],
     [`${key}.library.hint.tab.saved`]: ["Type a name and press Save. Click the folder again to go back to your sign.",
       "Gib einen Namen ein und drück Speichern. Ein Klick auf den Ordner bringt dich zurück zu deinem Schild."],
+    [`${key}.group.tube`]: ["Tube", "Röhre"],
+    [`${key}.group.text`]: ["Text", "Text"],
     [`${key}.library.tab.templates`]: ["Templates", "Vorlagen"],
     [`${key}.library.tab.saved`]: ["Saved", "Gespeichert"],
     [`${key}.library.opened`]: ["Opened %s", "%s geöffnet"],
