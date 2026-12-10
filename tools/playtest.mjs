@@ -1623,6 +1623,7 @@ function checkPalette(node) {
 
 // The palette's swatches to a row, as DesignerLayout lays them, and those the checks pick by their place in it.
 const SWATCHES_ACROSS = 3;
+const RED_SWATCH = 1;
 const GREEN_SWATCH = 6;
 const CYAN_SWATCH = 8;
 const BLUE_SWATCH = 9;
@@ -1853,29 +1854,33 @@ function fineBetweenUnits(node) {
   return { gui: 0, scale: 0, shown: {} };
 }
 
-// The text tool (F07, F21), at midnight on a white wall: a blank Neon Sign used in the air opens the designer, made
-// 3 × 1 by the size picker. The rail's Text takes up the text tool; the mouse over the grid marks where a click puts
-// a caret, a pixel in from the grid's top so no tube is cut, and a click puts it there. "opn" is typed on the board,
-// then "_e" before its last letter, the "_" kept out as the Tube style hasn't it, so the board shows OPEN, set where it
-// stands, but nothing is set until Escape sets it whole, undone in one step. At 20 pixels high, taller than the grid,
-// what is typed shows red, the hint saying why: Escape keeps it, a second throws it away. With Shift held, the caret's
-// mark snaps where a click would, the mouse a quarter of a GUI unit past a pixel's middle. A second sign, made 3 × 2,
+// The text tool (F07, F21), at midnight on a white wall, at GUI scale 2: a blank Neon Sign used in the air opens the
+// designer, made 3 × 1 by the size picker, the next tube neon red. The rail's Text takes up the text tool; the mouse
+// over the grid marks where a click puts a caret, a pixel in from the grid's top so no tube is cut, and a click puts it
+// there. "opn" is typed on the board, then "_e" before its last letter, the "_" kept out as the Tube style hasn't it,
+// so the board shows OPEN lit, but nothing is set until Escape sets it whole, undone in one step. At 20 pixels high,
+// taller than the grid, what is typed shows unlit, the hint saying why. Taking up Draw leaves it waiting, unlit, the
+// hint saying it wasn't placed, and Done asks before saving without it. Back with Text, Escape keeps it, a second
+// throws it away. With Shift held, the caret's mark snaps where a click would, the mouse a quarter of a GUI unit past
+// a pixel's middle. A second sign, made 3 × 2,
 // takes JOE'S typed at 16 pixels, red as it is wider than the grid, the - button restyling it live to 10 so it fits;
 // a click lower sets it and puts the caret there, and BAR and a heart typed at 8 are set by Escape. Then A, Enter and
 // B type two lines, which the shortcut's Z throws away, the history left be. Done saves each, and both hang on the
-// wall, lit. Screenshotted typing, refused, red, the two lines, and hung.
+// wall, lit. Screenshotted typing, refused, waiting, red, the two lines, and hung.
 function checkLettering(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 112;
   must(node, `server fill ${x - 8} ${y} ${row} ${x + 8} ${y + 5} ${row} minecraft:white_concrete; `
     + "server time set midnight; server weather clear");
   send(node, "?server clear @p");
-  must(node, `server give @p ${SIGN} 1; server item replace entity @p hotbar.1 with ${SIGN}; wait 5t; select 0`);
+  must(node, `server give @p ${SIGN} 1; server item replace entity @p hotbar.1 with ${SIGN}; wait 5t; select 0; `
+    + "option guiScale 2; wait 5t");
   if (openDesigner(node, x, y, row).open !== true) {
     expect(false, "a blank Neon Sign used in the air opens the designer", "not open");
     return;
   }
   const sized = sizeTo(node, "2 × 1", [3, 1]);
+  clickSwatch(node, sized, RED_SWATCH);
   clickButtons(node, "Text");
   const hovering = hoverPixel(node, sized, [4, 16]);
   clickPixels(node, [[4, 16]]);
@@ -1893,6 +1898,12 @@ function checkLettering(node) {
   must(node, "type a; wait 3t");
   const refused = designer(node);
   screenshot(node, "lettering-refused");
+  clickButtons(node, "Draw");
+  const waiting = designer(node);
+  screenshot(node, "lettering-waiting");
+  clickButtons(node, "Done");
+  const asked = designer(node);
+  clickButtons(node, "Text");
   must(node, "key press escape; wait 3t");
   const kept = designer(node);
   must(node, "key press escape; wait 3t");
@@ -1926,6 +1937,13 @@ function checkLettering(node) {
   `${refused.letters} pixels high: ${refused.lettering || "none"}; the hint says "${refused.said}"; after Escape `
       + `typing at ${kept.typing || "none"} with ${kept.tubes} tubes; after another ${dropped.typing || "none"}, `
       + `${dropped.tubes} tubes`);
+  expect(waiting.tool === "draw" && waiting.typing === "" && waiting.lettering === "4,16,off_grid"
+    && waiting.said.startsWith("Text not placed: larger than the grid") && asked.open === true
+    && asked.said.startsWith("The text isn't placed. Press Done again") && asked.tubes === 5,
+  "taking up Draw leaves refused text waiting, the hint saying it wasn't placed, and Done asks before saving "
+      + "without it",
+  `${waiting.tool} tool, waiting at ${waiting.lettering || "none"}, typing ${waiting.typing || "none"}, the hint `
+      + `"${waiting.said}"; after Done ${asked.open ? "open" : "closed"}, "${asked.said}", ${asked.tubes} tubes`);
   expect(shrinking.shown.said.startsWith("1 × 1 drops") && shrunk.tubes < 5 && shrunk.pixels === "16,16"
     && shrunk.said.includes("didn't fit the new size; Undo brings") && regrown.tubes === 5
     && regrown.pixels === "48,16",
