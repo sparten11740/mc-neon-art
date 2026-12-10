@@ -21,8 +21,9 @@ import java.util.Optional;
  * them, so a glyph comes out the same, and as symmetric as it is drawn, wherever it stands; the glyphs are spaced by
  * their widths and a gap, in whole pixels. Only a glyph's points on the line's top or baseline land on them, and no
  * corner on them is pointed, so every glyph stands between the lines, its glass reaching them as an E's does. The
- * Script style bends a single-line script font ({@link StrokeFont}), its letters joined into a tube a word. A line is
- * set whole or not at all: one reaching past the grid, or past a design's limits, is refused.
+ * Script style bends a single-line script font ({@link StrokeFont}), its strokes welded into one tube wherever they
+ * meet, as a word's letters join. A line is set whole or not at all: one reaching past the grid, or past a design's
+ * limits, is refused.
  */
 public final class Lettering {
     /** The heights a line is set at, in pixels: from 4 to a whole block and on to the most a sign is high. */
@@ -44,7 +45,7 @@ public final class Lettering {
     public enum Style {
         /** Rounded single-line capitals, as a neon bender bends them ({@link TubeFont}). */
         TUBE,
-        /** Joined-up script from a single-line font, Hershey Script, one tube for a word ({@link StrokeFont}). */
+        /** Joined-up script from a single-line font, Hershey Script, welded where it joins ({@link StrokeFont}). */
         SCRIPT;
 
         /** The smallest height, in pixels, a line in the style is set at: below it its strokes crowd. */

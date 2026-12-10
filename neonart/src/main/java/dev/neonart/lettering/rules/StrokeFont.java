@@ -106,28 +106,31 @@ public final class StrokeFont {
 
     /**
      * A line's runs of points set at a height, its capitals' top at y and its pen starting at x: its glyphs' strokes
-     * scaled, those that meet welded into one run, each run simplified, snapped and its corners found, and a run
-     * holding more points than a tube split at the join nearest its middle. A character the font does not draw moves
-     * the pen on as a space does. The places may lie off the grid, for a line that would.
+     * scaled, each welded onto a run of its word that one of its ends meets ({@link #weld}), each run simplified,
+     * snapped and its corners found, and a run holding more points than a tube split at the join nearest its middle.
+     * A character the font does not draw moves the pen on as a space does, and ends the word. The places may lie off
+     * the grid, for a line that would.
      */
     List<Placed> placed(String line, int height, int x, int y) {
         double scale = height / (double) cap;
         int baseline = y - height;
         List<Run> runs = new ArrayList<>();
+        int word = 0;
         int pen = 0;
         for (int codePoint : line.codePoints().toArray()) {
             Glyph glyph = glyphs.get(codePoint);
-            if (glyph == null) {
-                pen += space;
+            if (glyph == null || glyph.strokes().isEmpty()) {
+                pen += glyph == null ? space : glyph.advance();
+                word = runs.size();
                 continue;
             }
             for (int[] stroke : glyph.strokes()) {
-                weld(runs, scaled(stroke, x + pen * scale, baseline, scale));
+                weld(runs, word, scaled(stroke, x + pen * scale, baseline, scale));
             }
             pen += glyph.advance();
         }
         List<Placed> placed = new ArrayList<>();
-        runs.forEach(run -> run.split(placed));
+        runs.forEach(run -> run.split(placed, true));
         return placed;
     }
 
@@ -140,15 +143,19 @@ public final class StrokeFont {
         return points;
     }
 
-    // Adds a stroke to the runs: welded onto the last where it starts where that ended, else a run of its own.
-    private static void weld(List<Run> runs, List<double[]> stroke) {
-        Run last = runs.isEmpty() ? null : runs.get(runs.size() - 1);
-        if (last != null && distance(last.points.get(last.points.size() - 1), stroke.get(0)) <= WELD) {
-            last.joins.add(last.points.size() - 1);
-            last.points.addAll(stroke.subList(1, stroke.size()));
-        } else {
-            runs.add(new Run(new ArrayList<>(stroke), new ArrayList<>()));
+    /**
+     * Adds a stroke to the runs: welded onto the latest open run of its word, from a place in the runs on, that one of
+     * its ends meets at one of the run's, turned round where that takes it; else a run of its own. So a letter's exit
+     * runs on into the next one's entry whatever order the font draws their strokes in: an i's dot drawn before its
+     * stem, a t's bar after it.
+     */
+    private static void weld(List<Run> runs, int word, List<double[]> stroke) {
+        for (int i = runs.size() - 1; i >= word; i--) {
+            if (runs.get(i).welded(stroke)) {
+                return;
+            }
         }
+        runs.add(new Run(new ArrayList<>(stroke), new ArrayList<>()));
     }
 
     private static double distance(double[] one, double[] other) {
@@ -162,21 +169,50 @@ public final class StrokeFont {
             return points.size() > 3 && distance(points.get(0), points.get(points.size() - 1)) <= WELD;
         }
 
-        // The run placed: split at its joins while it holds more points than a tube, each piece made spots.
-        void split(List<Placed> placed) {
-            boolean closed = closed();
+        // Whether a stroke was welded on, at the run's end or its start, turned round where that takes it: never onto
+        // a run closed on itself.
+        boolean welded(List<double[]> stroke) {
+            if (closed()) {
+                return false;
+            }
+            double[] start = points.get(0);
+            double[] end = points.get(points.size() - 1);
+            double[] first = stroke.get(0);
+            double[] last = stroke.get(stroke.size() - 1);
+            if (distance(end, first) <= WELD || distance(end, last) <= WELD) {
+                List<double[]> on = distance(end, first) <= WELD ? stroke : stroke.reversed();
+                joins.add(points.size() - 1);
+                points.addAll(on.subList(1, on.size()));
+                return true;
+            }
+            if (distance(start, last) <= WELD || distance(start, first) <= WELD) {
+                List<double[]> before = distance(start, last) <= WELD ? stroke : stroke.reversed();
+                int shift = before.size() - 1;
+                joins.replaceAll(join -> join + shift);
+                joins.add(0, shift);
+                points.addAll(0, before.subList(0, shift));
+                return true;
+            }
+            return false;
+        }
+
+        // The run placed, as a loop where it closes on itself and may, as a whole run does and a piece of one doesn't:
+        // split at its joins while it holds more points than a tube, each piece made spots; a loop too long for a tube
+        // opened and split as a run is.
+        void split(List<Placed> placed, boolean mayClose) {
+            boolean closed = mayClose && closed();
             List<Spot> spots = spots(closed ? points.subList(0, points.size() - 1) : points, closed);
-            if (closed || spots.size() <= Limits.MAX_TUBE_POINTS) {
+            if (spots.size() <= Limits.MAX_TUBE_POINTS) {
                 placed.add(new Placed(spots, closed));
                 return;
             }
             int middle = points.size() / 2;
-            int cut = joins.stream().min((one, other) -> Math.abs(one - middle) - Math.abs(other - middle))
-                .orElse(middle);
+            int cut = joins.stream().filter(join -> join > 0 && join < points.size() - 1)
+                .min((one, other) -> Math.abs(one - middle) - Math.abs(other - middle)).orElse(middle);
             new Run(new ArrayList<>(points.subList(0, cut + 1)), joins.stream().filter(join -> join < cut).toList())
-                .split(placed);
+                .split(placed, false);
             new Run(new ArrayList<>(points.subList(cut, points.size())), joins.stream().filter(join -> join > cut)
-                .map(join -> join - cut).toList()).split(placed);
+                .map(join -> join - cut).toList()).split(placed, false);
         }
     }
 
