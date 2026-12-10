@@ -1,6 +1,7 @@
 package dev.neonart.lettering.rules;
 
 import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
@@ -14,19 +15,47 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * A line of text set in the {@link TubeFont} at a height, as tubes on a design's grid: its capitals so many pixels
- * high, the line's top left at a place. Each glyph is a whole number of pixels wide (an even one where it is on the
- * font's grid), its key points scaled between its edges as {@link Strokes#scaled} snaps them, so a glyph comes out the
- * same, and as symmetric as it is drawn, wherever it stands; the glyphs are spaced by their widths and a gap, in whole
- * pixels. Only a glyph's points on the line's top or baseline land on them, and no corner on them is pointed, so every
- * glyph stands between the lines, its glass reaching them as an E's does. A line is set whole or not at all: one
- * reaching past the grid, or past a design's limits, is refused.
+ * A line of text set in a {@link Style} at a height, as tubes on a design's grid: its capitals so many pixels high, the
+ * line's top left at a place. In the Tube style ({@link TubeFont}), each glyph is a whole number of pixels wide (an
+ * even one where it is on the font's grid), its key points scaled between its edges as {@link Strokes#scaled} snaps
+ * them, so a glyph comes out the same, and as symmetric as it is drawn, wherever it stands; the glyphs are spaced by
+ * their widths and a gap, in whole pixels. Only a glyph's points on the line's top or baseline land on them, and no
+ * corner on them is pointed, so every glyph stands between the lines, its glass reaching them as an E's does. The
+ * Script style bends a single-line script font ({@link StrokeFont}), its letters joined into a tube a word. A line is
+ * set whole or not at all: one reaching past the grid, or past a design's limits, is refused.
  */
 public final class Lettering {
     /** The heights a line is set at, in pixels: from 4 to a whole block and on to the most a sign is high. */
     public static final List<Integer> HEIGHTS = List.of(4, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96);
 
+    // The smallest height a Script line is set at, in pixels: Hershey Script still reads there, two blocks' lettering
+    // at a block and a half.
+    private static final int SCRIPT_SMALLEST = 24;
+
     private Lettering() {
+    }
+
+    /** The Script style's font, read once a line is first set in it. */
+    private static final class Script {
+        static final StrokeFont FONT = StrokeFont.load("script");
+    }
+
+    /** A style a line is set in. */
+    public enum Style {
+        /** Rounded single-line capitals, as a neon bender bends them ({@link TubeFont}). */
+        TUBE,
+        /** Joined-up script from a single-line font, Hershey Script, one tube for a word ({@link StrokeFont}). */
+        SCRIPT;
+
+        /** The smallest height, in pixels, a line in the style is set at: below it its strokes crowd. */
+        public int smallest() {
+            return this == SCRIPT ? SCRIPT_SMALLEST : HEIGHTS.get(0);
+        }
+    }
+
+    /** As {@link #stepped(int, int)}, kept at or above a style's smallest height. */
+    public static int stepped(Style style, int height, int steps) {
+        return Math.max(style.smallest(), stepped(height, steps));
     }
 
     /**
@@ -82,6 +111,29 @@ public final class Lettering {
     public record Bounds(int left, int bottom, int right, int top) {
     }
 
+    /**
+     * A run of a line's points placed, open or closed into a loop: a tube once its repeats are gone. Its places may lie
+     * off the grid, below or left of it, for a line that would, until the line is found to fit.
+     */
+    record Placed(List<Spot> spots, boolean closed) {
+        Placed {
+            spots = List.copyOf(spots);
+        }
+
+        /** The run's points, on the grid. */
+        List<Point> points() {
+            return spots.stream().map(Spot::point).toList();
+        }
+    }
+
+    /** A place a key point lands on, in pixels, which may lie off the grid; a sharp corner or a smooth bend. */
+    record Spot(int x, int y, boolean sharp) {
+        /** The point it is, on the grid. */
+        Point point() {
+            return new Point(x, y, sharp);
+        }
+    }
+
     /** A line laid out: each glyph with its left, in pixels; the pixels a grid step takes; the baseline and top. */
     private record Laid(List<Glyph> glyphs, List<Integer> lefts, double scale, int baseline, int top) {
         // A glyph's key point's place, x and y, snapped: off the grid where the line reaches past it. A point between
@@ -96,9 +148,9 @@ public final class Lettering {
                 between ? Math.clamp(y, baseline + 1, top - 1) : y};
         }
 
-        Point place(int glyph, Key key) {
+        Spot spot(int glyph, Key key) {
             int[] at = at(glyph, key);
-            return new Point(at[0], at[1], key.sharp());
+            return new Spot(at[0], at[1], key.sharp());
         }
     }
 
@@ -130,24 +182,39 @@ public final class Lettering {
      * a blank one. It may reach off the grid, below or left of it, for a line that would.
      */
     public static Optional<Bounds> bounds(String line, int height, int x, int y) {
-        List<int[]> keys = keys(laid(line, height, x, y));
+        return bounds(Style.TUBE, line, height, x, y);
+    }
+
+    /** As {@link #bounds(String, int, int, int)}, in a style. */
+    public static Optional<Bounds> bounds(Style style, String line, int height, int x, int y) {
+        return box(placed(style, line, height, x, y));
+    }
+
+    // The box placed points reach; none for none.
+    private static Optional<Bounds> box(List<Placed> placed) {
+        List<Spot> keys = placed.stream().flatMap(run -> run.spots().stream()).toList();
         if (keys.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(new Bounds(keys.stream().mapToInt(at -> at[0]).min().orElseThrow(),
-            keys.stream().mapToInt(at -> at[1]).min().orElseThrow(), keys.stream().mapToInt(at -> at[0]).max()
-            .orElseThrow(), keys.stream().mapToInt(at -> at[1]).max().orElseThrow()));
+        return Optional.of(new Bounds(keys.stream().mapToInt(Spot::x).min().orElseThrow(),
+            keys.stream().mapToInt(Spot::y).min().orElseThrow(), keys.stream().mapToInt(Spot::x).max().orElseThrow(),
+            keys.stream().mapToInt(Spot::y).max().orElseThrow()));
     }
 
-    // Every key point of a line laid out, placed, as x and y.
-    private static List<int[]> keys(Laid laid) {
-        List<int[]> keys = new ArrayList<>();
+    // A line's points placed in a style, its top left at x,y.
+    private static List<Placed> placed(Style style, String line, int height, int x, int y) {
+        return style == Style.SCRIPT ? Script.FONT.placed(line, height, x, y) : placed(laid(line, height, x, y));
+    }
+
+    // A line laid out in the Tube style, each glyph's strokes placed.
+    private static List<Placed> placed(Laid laid) {
+        List<Placed> placed = new ArrayList<>();
         for (int i = 0; i < laid.glyphs().size(); i++) {
             int glyph = i;
-            laid.glyphs().get(i).strokes().stream().flatMap(stroke -> stroke.keys().stream())
-                .map(key -> laid.at(glyph, key)).forEach(keys::add);
+            laid.glyphs().get(i).strokes().forEach(stroke -> placed.add(new Placed(stroke.keys().stream()
+                .map(key -> laid.spot(glyph, key)).toList(), stroke.closed())));
         }
-        return keys;
+        return placed;
     }
 
     /**
@@ -157,7 +224,12 @@ public final class Lettering {
      * or one longer than the grid. As x and y, never below 0.
      */
     public static Point held(Design design, String line, int height, Point at, int inset) {
-        Optional<Bounds> box = bounds(line, height, at.x(), at.y());
+        return held(Style.TUBE, design, line, height, at, inset);
+    }
+
+    /** As {@link #held(Design, String, int, Point, int)}, in a style. */
+    public static Point held(Style style, Design design, String line, int height, Point at, int inset) {
+        Optional<Bounds> box = bounds(style, line, height, at.x(), at.y());
         if (box.isEmpty()) {
             return at;
         }
@@ -178,11 +250,17 @@ public final class Lettering {
 
     /** What setting a line at a height, its top left at x,y, on a design comes to. */
     public static Fit fit(Design design, String line, int height, int x, int y) {
-        Optional<Bounds> box = bounds(line, height, x, y);
+        return fit(Style.TUBE, design, line, height, x, y);
+    }
+
+    /** As {@link #fit(Design, String, int, int, int)}, in a style. */
+    public static Fit fit(Style style, Design design, String line, int height, int x, int y) {
+        List<Placed> placed = placed(style, line, height, x, y);
+        Optional<Bounds> box = box(placed);
         if (box.isPresent() && !within(box.get(), design)) {
             return Fit.OFF_GRID;
         }
-        List<Tube> tubes = box.isEmpty() ? List.of() : tubes(laid(line, height, x, y), 0, Thickness.REGULAR);
+        List<Tube> tubes = tubes(placed, 0, Thickness.REGULAR);
         if (tubes.isEmpty()) {
             return Fit.EMPTY;
         }
@@ -213,8 +291,14 @@ public final class Lettering {
      * as {@link #fit} tells.
      */
     public static List<Tube> set(Design design, String line, int height, int x, int y, int color, Thickness thickness) {
-        return fit(design, line, height, x, y) == Fit.SET
-            ? tubes(laid(line, height, x, y), color, thickness) : List.of();
+        return set(Style.TUBE, design, line, height, x, y, color, thickness);
+    }
+
+    /** As {@link #set(Design, String, int, int, int, int, Thickness)}, in a style. */
+    public static List<Tube> set(Style style, Design design, String line, int height, int x, int y, int color,
+        Thickness thickness) {
+        return fit(style, design, line, height, x, y) == Fit.SET
+            ? tubes(placed(style, line, height, x, y), color, thickness) : List.of();
     }
 
     private static boolean within(Bounds box, Design design) {
@@ -222,17 +306,24 @@ public final class Lettering {
             && box.top() <= design.pixelsUp();
     }
 
-    // A line's tubes, a few for each glyph, in a look.
-    private static List<Tube> tubes(Laid laid, int color, Thickness thickness) {
+    // A line's tubes in a look, one for each run of points placed, its repeats gone, but a run too short for a tube:
+    // none for a line reaching off the grid.
+    private static List<Tube> tubes(List<Placed> placed, int color, Thickness thickness) {
         List<Tube> tubes = new ArrayList<>();
-        for (int i = 0; i < laid.glyphs().size(); i++) {
-            tubes.addAll(glyphTubes(laid, i, color, thickness));
+        boolean off = placed.stream().flatMap(run -> run.spots().stream())
+            .anyMatch(spot -> spot.x() < 0 || spot.y() < 0);
+        for (Placed run : off ? List.<Placed>of() : placed) {
+            List<Point> points = Tube.withoutRepeats(run.points(), run.closed());
+            if (points.size() >= (run.closed() ? Limits.MIN_LOOP_POINTS : Limits.MIN_TUBE_POINTS)) {
+                tubes.add(new Tube(points, run.closed(), color, thickness, Effect.STEADY));
+            }
         }
         return tubes;
     }
 
     // A glyph's tubes in a line laid out, in a look.
     private static List<Tube> glyphTubes(Laid laid, int glyph, int color, Thickness thickness) {
-        return Strokes.placed(laid.glyphs().get(glyph).strokes(), key -> laid.place(glyph, key), color, thickness);
+        return Strokes.placed(laid.glyphs().get(glyph).strokes(), key -> laid.spot(glyph, key).point(), color,
+            thickness);
     }
 }
