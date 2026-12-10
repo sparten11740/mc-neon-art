@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 /** The quads a design is drawn as: how many, where they lie, which way they face, and within the budget. */
 class TubeMeshTest {
     private static final int PINK = 0xFF2D95;
+    private static final int BLUE = 0x2D6BFF;
     private static final float PX = 1F / Limits.PIXELS;
 
     /**
@@ -525,22 +526,50 @@ class TubeMeshTest {
         return Design.blank(1, 1).withTubes(tubes);
     }
 
+    /**
+     * Tubes lit alike in one color, steady, blinking or pulsing, glow as one: in as many cells as steady ones. Tubes
+     * each lit their own way, flickering, glow apart, as do tubes blinking in two colors.
+     */
+    @Test
+    void tubesLitAlikeInOneColorGlowAsOneAndOthersApart() {
+        int steady = glowCells(Effect.STEADY, PINK);
+        assertEquals(steady, glowCells(Effect.BLINK, PINK), "blinking");
+        assertEquals(steady, glowCells(Effect.PULSE, PINK), "pulsing");
+        assertTrue(glowCells(Effect.FLICKER, PINK) > steady * 3 / 2, "flickering, apart");
+        assertTrue(glowCells(Effect.BLINK, BLUE) > steady * 3 / 2, "blinking pink and blue, apart");
+    }
+
+    // The glow's cells of two tubes 4 pixels apart, lit with an effect, the first pink and the second in a color.
+    private static int glowCells(Effect effect, int color) {
+        Tube low = new Tube(List.of(Point.sharp(4, 6), Point.sharp(28, 6)), false, PINK, Thickness.REGULAR, effect);
+        Tube high = new Tube(List.of(Point.sharp(4, 10), Point.sharp(28, 10)), false, color, Thickness.REGULAR, effect);
+        return TubeMesh.of(Design.blank(2, 1).withTube(low).withTube(high)).layer(Layer.GLOW).count();
+    }
+
+    /** The most quads a design can take stay within its budget, its tubes all steady, all blinking or all pulsing. */
     @Test
     void theMostQuadsADesignCanTakeStayWithinTheBudget() {
+        for (Effect effect : List.of(Effect.STEADY, Effect.BLINK, Effect.PULSE)) {
+            Design zigzags = zigzags(effect);
+            assertEquals(Limits.MAX_POINTS, zigzags.pointCount());
+            TubeMesh mesh = TubeMesh.of(zigzags);
+            assertTrue(mesh.quads() <= TubeMesh.budget(zigzags), effect + ": " + mesh.quads() + " quads");
+            assertTrue(mesh.quads() > 7 * (Limits.MAX_POINTS - Limits.MAX_TUBES), mesh.quads() + " quads, too few");
+            assertWithinSign(zigzags, mesh, Crossovers.MOST_OUT);
+        }
+    }
+
+    // The most points a design holds, as bold tubes lit with an effect, zigzagging across an 8×3 board.
+    private static Design zigzags(Effect effect) {
         List<Tube> tubes = new ArrayList<>();
         for (int tube = 0; tube < Limits.MAX_TUBES; tube++) {
             List<Point> points = new ArrayList<>();
             for (int i = 0; i < Limits.MAX_POINTS / Limits.MAX_TUBES; i++) {
                 points.add(Point.smooth(i % 2 == 0 ? 1 : 127, 2 + (i / 2 * 7 + tube) % 44));
             }
-            tubes.add(new Tube(points, false, PINK, Thickness.BOLD, Effect.STEADY));
+            tubes.add(new Tube(points, false, PINK, Thickness.BOLD, effect));
         }
-        Design zigzags = Design.blank(8, 3).withBacking(Backing.BOARD).withTubes(tubes);
-        assertEquals(Limits.MAX_POINTS, zigzags.pointCount());
-        TubeMesh mesh = TubeMesh.of(zigzags);
-        assertTrue(mesh.quads() <= TubeMesh.budget(zigzags), mesh.quads() + " quads");
-        assertTrue(mesh.quads() > 7 * (Limits.MAX_POINTS - Limits.MAX_TUBES), mesh.quads() + " quads, too few");
-        assertWithinSign(zigzags, mesh, Crossovers.MOST_OUT);
+        return Design.blank(8, 3).withBacking(Backing.BOARD).withTubes(tubes);
     }
 
     /** Every glow quad faces off the wall, by both its triangles; one held to no width is left out. */

@@ -269,8 +269,9 @@ public final class TubeMesh {
 
     /**
      * A design's glow on the wall or its board, its light summed at points a spacing apart ({@link GlowField#WHOLE}):
-     * one grid of them for the tubes lit steady in each color, whose light adds up as one, and one for each tube whose
-     * light changes, so a frame lights each as bright as it is. For each grid: how opaque its glow is at each point
+     * one grid of them for the tubes lit alike in each color and effect, steady, blinking or pulsing ({@link
+     * Effects#uniform}), whose light adds up as one, and one for each other tube, whose light is its own, so a frame
+     * lights each as bright as it is. For each grid: how opaque its glow is at each point
      * ({@link GlowField#opacity}), as 0 to 255, how far along its tube the nearest part of it lies there, its tube (the
      * first of them) and its color; and how many cells between points any glow shows in, all grids' together.
      */
@@ -306,15 +307,16 @@ public final class TubeMesh {
                 groups.stream().mapToInt(group -> tubes.get(group.getFirst()).color() & 0xFFFFFF).toArray(), cells);
         }
 
-        // The design's tubes in groups glowing as one: those lit steady in each color, and each other alone, in the
-        // order of their first.
+        // The design's tubes in groups glowing as one: those lit alike in each color and effect, and each other alone,
+        // in the order of their first.
         private static List<List<Integer>> groups(List<Tube> tubes) {
-            Map<Integer, List<Integer>> steady = new HashMap<>();
+            Map<List<Integer>, List<Integer>> alike = new HashMap<>();
             List<List<Integer>> groups = new ArrayList<>();
             for (int i = 0; i < tubes.size(); i++) {
                 Tube tube = tubes.get(i);
-                List<Integer> group = tube.effect() == Effect.STEADY
-                    ? steady.computeIfAbsent(tube.color() & 0xFFFFFF, color -> new ArrayList<>()) : new ArrayList<>();
+                List<Integer> group = Effects.uniform(tube.effect()) ? alike.computeIfAbsent(
+                    List.of(tube.color() & 0xFFFFFF, tube.effect().ordinal()), key -> new ArrayList<>())
+                    : new ArrayList<>();
                 if (group.isEmpty()) {
                     groups.add(group);
                 }
