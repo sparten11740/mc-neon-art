@@ -19,10 +19,12 @@ public final class GlowField {
     /** Its tight halo alone, as the designer's canvas paints it, so its grid and the points near a tube stay clear. */
     public static final GlowField TIGHT = new GlowField(beyond -> TubeLook.tightGlow((float) beyond),
         TubeLook.TIGHT_GLOW);
-    // How far apart a tube's path is sampled as its light is summed, in pixels.
-    private static final float STEP = 0.2F;
     // How finely the light a point of a tube casts is tabled, out from it, in pixels.
     private static final float TABLE_STEP = 0.02F;
+    // How finely the light a straight piece of tube casts is tabled, out from its line and along it, in pixels; and in
+    // how many steps each step of it is summed.
+    private static final float SWEPT_STEP = 0.05F;
+    private static final int SWEPT_SUBSTEPS = 5;
     // How opaque a glow is where its light adds up to as much, and the most it ever is, from 0 to 1: a tube's own glow
     // stays below the knee but right at its glass, so only where light adds up does it ease off.
     private static final float KNEE = 0.45F;
@@ -31,6 +33,7 @@ public final class GlowField {
     private final DoubleUnaryOperator profile;
     private final float reach;
     private final Map<Float, float[]> kernels = new ConcurrentHashMap<>();
+    private final Map<Float, Swept> swepts = new ConcurrentHashMap<>();
 
     private GlowField(DoubleUnaryOperator profile, float reach) {
         this.profile = profile;
@@ -91,29 +94,20 @@ public final class GlowField {
     }
 
     /**
-     * Adds the light a tube casts, along its path in pixels, of a glass's radius, to a grid's points; and, given how
-     * far along the tube each of its samples lies (one more than its pieces), notes at each point how far along the
-     * tube its nearest part lies, where that is nearer than any part noted there before.
+     * Adds the light a tube casts, along its path in pixels, of a glass's radius, to a grid's points, each straight
+     * piece's light summed along it exactly ({@link Swept}); and, given how far along the tube each of its samples lies
+     * (one more than its pieces), notes at each point how far along the tube its nearest part lies, where that is
+     * nearer than any part noted there before.
      */
     public void add(float[] path, boolean closed, float glass, Grid grid, @Nullable float[] along,
         @Nullable Nearest nearest) {
-        float[] kernel = kernels.computeIfAbsent(glass, this::kernel);
-        float most = reach(glass);
+        Swept swept = swepts.computeIfAbsent(glass, this::swept);
         int samples = path.length / 2;
         int pieces = closed ? samples : samples - 1;
         for (int i = 0; i < pieces; i++) {
             int j = (i + 1) % samples;
-            float ax = path[2 * i];
-            float ay = path[2 * i + 1];
-            float dx = path[2 * j] - ax;
-            float dy = path[2 * j + 1] - ay;
-            float length = (float) Math.hypot(dx, dy);
-            int steps = Math.max(1, (int) Math.ceil(length / STEP));
-            for (int step = 0; step < steps; step++) {
-                float t = (step + 0.5F) / steps;
-                float share = along == null ? 0 : along[i] + (along[i + 1] - along[i]) * t;
-                cast(grid, kernel, most, ax + dx * t, ay + dy * t, length / steps, nearest, share);
-            }
+            swept.cast(grid, new float[] {path[2 * i], path[2 * i + 1], path[2 * j], path[2 * j + 1],
+                along == null ? 0 : along[i], along == null ? 0 : along[i + 1]}, nearest);
         }
     }
 
@@ -130,33 +124,110 @@ public final class GlowField {
         }
     }
 
-    // Adds the light a short piece of a tube, of a length, casts round its middle, to the grid's points it reaches.
-    private static void cast(Grid grid, float[] kernel, float most, float x, float y, float length,
-        @Nullable Nearest nearest, float share) {
-        int i0 = Math.max(0, (int) Math.ceil((x - most - grid.left()) / grid.step()));
-        int i1 = Math.min(grid.across() - 1, (int) Math.floor((x + most - grid.left()) / grid.step()));
-        int j0 = Math.max(0, (int) Math.ceil((y - most - grid.bottom()) / grid.step()));
-        int j1 = Math.min(grid.up() - 1, (int) Math.floor((y + most - grid.bottom()) / grid.step()));
-        for (int j = j0; j <= j1; j++) {
-            castRow(grid, kernel, j, i0, i1, x, y, length, nearest, share);
+    /**
+     * The light a straight piece of a tube of one glass's radius casts at a point beside it, so far out from the
+     * piece's line, summed along the line from the point's foot on it so far, as {@link #kernel} casts it from each
+     * place: tabled every {@link #SWEPT_STEP} pixels both ways, out to the tube's reach, past which no more adds up.
+     * A piece's light at a point is that summed to its far end less that summed to its near end, so however long the
+     * piece, its light is as exact as the table, and costs as much as the points in its reach.
+     */
+    private record Swept(float[] table, int size, float most) {
+        // The light summed along a piece's line from a point's foot so far, back along it for less than none, at a
+        // distance out from it.
+        float summed(float out, float far) {
+            if (out >= most) {
+                return 0;
+            }
+            float i = out / SWEPT_STEP;
+            float j = Math.min(Math.abs(far), most) / SWEPT_STEP;
+            int i0 = Math.min((int) i, size - 2);
+            int j0 = Math.min((int) j, size - 2);
+            float fi = i - i0;
+            float fj = j - j0;
+            float lower = table[i0 * size + j0] * (1 - fj) + table[i0 * size + j0 + 1] * fj;
+            float upper = table[(i0 + 1) * size + j0] * (1 - fj) + table[(i0 + 1) * size + j0 + 1] * fj;
+            return Math.signum(far) * (lower * (1 - fi) + upper * fi);
         }
-    }
 
-    // Adds the light a short piece of a tube casts to one row of a grid's points, from one across to another.
-    private static void castRow(Grid grid, float[] kernel, int j, int i0, int i1, float x, float y, float length,
-        @Nullable Nearest nearest, float share) {
-        float[] light = grid.light();
-        float oy = grid.bottom() + j * grid.step() - y;
-        for (int i = i0; i <= i1; i++) {
-            float ox = grid.left() + i * grid.step() - x;
-            float squared = ox * ox + oy * oy;
-            int at = j * grid.across() + i;
-            light[at] += length * tabled(kernel, (float) Math.sqrt(squared));
+        // Adds the light a piece casts to the grid's points in its reach, the piece from x0,y0 to x1,y1 and from one
+        // share along its tube to another, and notes how far along the tube the nearest part lies at each.
+        void cast(Grid grid, float[] piece, @Nullable Nearest nearest) {
+            float length = (float) Math.hypot(piece[2] - piece[0], piece[3] - piece[1]);
+            if (length == 0) {
+                return;
+            }
+            int j0 = Math.max(0, (int) Math.ceil((Math.min(piece[1], piece[3]) - most - grid.bottom()) / grid.step()));
+            int j1 = Math.min(grid.up() - 1,
+                (int) Math.floor((Math.max(piece[1], piece[3]) + most - grid.bottom()) / grid.step()));
+            for (int j = j0; j <= j1; j++) {
+                castRow(grid, piece, length, j, nearest);
+            }
+        }
+
+        // Adds the light a piece of a length casts to one row of a grid's points: those beside the part of it within
+        // reach of the row.
+        private void castRow(Grid grid, float[] piece, float length, int j, @Nullable Nearest nearest) {
+            float y = grid.bottom() + j * grid.step();
+            float dx = piece[2] - piece[0];
+            float dy = piece[3] - piece[1];
+            float one = dy == 0 ? 0 : (y - most - piece[1]) / dy;
+            float other = dy == 0 ? 1 : (y + most - piece[1]) / dy;
+            float from = Math.max(0, Math.min(one, other));
+            float to = Math.min(1, Math.max(one, other));
+            if (from > to || dy == 0 && Math.abs(piece[1] - y) > most) {
+                return;
+            }
+            float left = Math.min(piece[0] + dx * from, piece[0] + dx * to) - most;
+            float right = Math.max(piece[0] + dx * from, piece[0] + dx * to) + most;
+            int i0 = Math.max(0, (int) Math.ceil((left - grid.left()) / grid.step()));
+            int i1 = Math.min(grid.across() - 1, (int) Math.floor((right - grid.left()) / grid.step()));
+            float ux = dx / length;
+            float uy = dy / length;
+            float py = y - piece[1];
+            for (int i = i0; i <= i1; i++) {
+                float px = grid.left() + i * grid.step() - piece[0];
+                float s = px * ux + py * uy;
+                float out = Math.abs(px * uy - py * ux);
+                int at = j * grid.across() + i;
+                grid.light()[at] += summed(out, length - s) - summed(out, -s);
+                float t = Math.max(0, Math.min(length, s));
+                noted(nearest, at, (px - ux * t) * (px - ux * t) + (py - uy * t) * (py - uy * t),
+                    piece[4] + (piece[5] - piece[4]) * t / length);
+            }
+        }
+
+        // Notes at a point how far along its tube a part lies, so near it in pixels squared, where that is nearer than
+        // any part noted there before; nothing where nothing is noted.
+        private static void noted(@Nullable Nearest nearest, int at, float squared, float share) {
             if (nearest != null && squared < nearest.distance()[at]) {
                 nearest.distance()[at] = squared;
                 nearest.share()[at] = share;
             }
         }
+    }
+
+    // The light a straight piece of tube of a glass's radius casts, tabled as Swept keeps it.
+    private Swept swept(float glass) {
+        float[] kernel = kernels.computeIfAbsent(glass, this::kernel);
+        float most = reach(glass);
+        int size = (int) Math.ceil(most / SWEPT_STEP) + 2;
+        float[] table = new float[size * size];
+        for (int i = 0; i < size; i++) {
+            System.arraycopy(sweptRow(kernel, i * SWEPT_STEP, size), 0, table, i * size, size);
+        }
+        return new Swept(table, size, most);
+    }
+
+    // The light a straight line of tube casts at a distance out from it, summed along it from the foot so many steps.
+    private static float[] sweptRow(float[] kernel, float out, int size) {
+        float[] row = new float[size];
+        float substep = SWEPT_STEP / SWEPT_SUBSTEPS;
+        double sum = 0;
+        for (int k = 0; k < (size - 1) * SWEPT_SUBSTEPS; k++) {
+            sum += tabled(kernel, (float) Math.hypot(out, (k + 0.5) * substep)) * substep;
+            row[k / SWEPT_SUBSTEPS + 1] = (float) sum;
+        }
+        return row;
     }
 
     // The light a point of a tube casts at a distance from it, for each pixel of the tube's length, from its table.
