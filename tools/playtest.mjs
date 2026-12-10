@@ -3582,8 +3582,8 @@ const TEMPLATES = [["Open", 4, 2, "chase steady"], ["Shop Frame", 4, 2, "steady"
 // lists every template and hides the name and Save, Saved shows them, and the panel opens on the tab last picked.
 // Then, at midnight on a black wall, for each template a blank sign used in the air opens the designer, the template
 // clicked under Templates opens it with its effects, Done keeps it in the sign, and the sign is hung, the shop fronts
-// in a row over the rest, each the same as Done kept. Screenshotted together twice, half a second apart, as blink
-// turns, then taken down.
+// in a row over the rest, each the same as Done kept, lit with the same effects. Screenshotted together with the ticks
+// frozen, the cocktail's straw stepped on and then off, then taken down.
 function checkTemplates(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 152;
@@ -3595,25 +3595,36 @@ function checkTemplates(node) {
   must(node, `server fill ${from - 1} ${y} ${row} ${from + width} ${y + 6} ${row} minecraft:black_concrete; `
     + "server time set midnight; server weather clear");
   const lines = [];
+  const signs = {};
+  let on;
+  let off;
   try {
     rows.forEach((templates, i) => {
       let left = from + Math.floor((width - widths[i]) / 2);
       const bottom = i === 0 ? y + 4 : y + 1;
       for (const template of templates) {
         lines.push(hangTemplate(node, template, [left, bottom, row], x, i === 0));
+        signs[template[0]] = [left, bottom, row + 1];
         left += template[1] + 1;
       }
     });
-    must(node, `server tp @p ${from + width / 2} ${y} ${row + 13.5} 180 -8; wait 40t`);
+    must(node, `server tp @p ${from + width / 2} ${y} ${row + 13.5} 180 -8; wait 40t; server tick freeze`);
+    on = stepToPhase(node, signs.Cocktail, 2 * BLINK, 2);
     screenshot(node, "templates-hung");
-    must(node, "wait 10t");
+    off = stepToPhase(node, signs.Cocktail, 2 * BLINK, BLINK + 2);
     screenshot(node, "templates-hung-later");
   } finally {
+    send(node, "?server tick unfreeze");
     takeDown(node, [[[from - 1, y, row], [from + width, y + 6, row + 1]]]);
   }
   expect(lines.every((line) => line.endsWith("same")),
-    "each template opens from the library with its effects, is kept by Done and hangs on the wall as it was opened",
+    "each template opens from the library with its effects, is kept by Done and hangs on the wall as it was opened, "
+      + "lit with the same effects",
     lines.join("; "));
+  const straw = (report) => report.brightness.split(" ").at(-1);
+  expect(straw(on) === "1.00" && straw(off) === "0.00",
+    "the hung cocktail's straw is lit and then out as its blink turns",
+    `tick ${on.tick}: ${on.brightness}; tick ${off.tick}: ${off.brightness}`);
 }
 
 // The library's tabs on a blank design, in English and then in German, screenshotted on each tab in each; the game's
@@ -3683,7 +3694,7 @@ function templateTabs(node, [x, y, row], language) {
  * A template opened from the library of a designer a blank sign opens in the air, by its name, scrolled to where it
  * isn't shown; Done; the sign hung with its anchor in front of a wall block, the player stood on a barrier where the
  * sign hangs above their reach. What came of it, in a line ending "same" where the template opened with its effects
- * and the hung design is the one the library opened.
+ * and the hung design is the one the library opened, each tube lit with the effect it opened with.
  */
 function hangTemplate(node, [name, across, up, effects], [left, bottom, row], x, raised) {
   send(node, "?server clear @p");
@@ -3717,11 +3728,13 @@ function hangTemplate(node, [name, across, up, effects], [left, bottom, row], x,
     must(node, `server setblock ${stand.join(" ")} minecraft:air`);
   }
   const hung = placed(node, [left, bottom, row + 1]);
+  const glowing = glow(node, left, bottom, row + 1).effects;
   const same = hung.size === kept.size && hung.tubes === kept.tubes && hung.points === kept.points
-    && kept.size === `${across}x${up}` && shown.tubes === kept.tubes && kept.tubes > 0 && lit === effects;
+    && kept.size === `${across}x${up}` && shown.tubes === kept.tubes && kept.tubes > 0 && lit === effects
+    && glowing === shown.effects;
   return `${name}: opened with ${shown.tubes} tubes lit ${lit}, kept ${kept.size} with ${kept.tubes} `
     + `(${kept.points} points), hung ${hung.size} with ${hung.tubes} (${hung.points} points)`
-    + (same ? ", the same" : "");
+    + (glowing === shown.effects ? "" : ` lit ${glowing}`) + (same ? ", the same" : "");
 }
 
 /**
