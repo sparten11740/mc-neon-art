@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.Switching;
 import dev.neonart.designer.rules.ChromeIcons.Icon;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -49,15 +50,24 @@ class ChromeIconsTest {
 
     /**
      * What each icon draws, its glyph and its shadow, measured on the picture: as many clear rows of its cell above it
-     * as below, and as many columns left as right, so centered in a button it stands in the middle exactly.
+     * as below, so centered in a button it stands in the middle exactly; as many columns left as right, or, where its
+     * ink is an even number of units wide and the units can't split evenly, one more on its right.
      */
     @Test
     void everyIconsInkStandsInItsCellsMiddle() {
         for (Icon icon : Icon.values()) {
             int[] ink = ink(ChromeIcons.u(icon));
             assertEquals(ink[1], ChromeIcons.CELL - 1 - ink[3], icon + "'s rows clear above it and below");
-            assertEquals(ink[0], ChromeIcons.CELL - 1 - ink[2], icon + "'s columns clear left of it and right");
+            int over = (ChromeIcons.CELL - (ink[2] - ink[0] + 1)) % 2;
+            assertEquals(ink[0] + over, ChromeIcons.CELL - 1 - ink[2], icon + "'s columns clear left of it and right");
         }
+    }
+
+    /** Each way of answering redstone shows a torch of its own. */
+    @Test
+    void eachRedstoneModeHasItsOwnTorch() {
+        assertEquals(Switching.values().length,
+            Arrays.stream(Switching.values()).map(ChromeIcons::of).distinct().count());
     }
 
     // The first and last columns and rows of a cell, from its left, that the idle row's picture draws in: x0, y0, x1,

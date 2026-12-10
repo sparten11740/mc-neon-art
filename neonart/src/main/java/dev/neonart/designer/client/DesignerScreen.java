@@ -403,7 +403,7 @@ public final class DesignerScreen extends Screen {
             .icon(Icon.BOARD, chromeIcons).onWhile(() -> gestures.editor().design().backing() == Backing.BOARD),
             at.board(), () -> label("board").getString()));
         switchingButton = addRenderableWidget(worded(button(switchingLabel(), this::switchingMenu, at.redstone())
-            .icon(Icon.REDSTONE, chromeIcons)
+            .icon(() -> ChromeIcons.of(gestures.editor().design().switching()), chromeIcons)
             .onWhile(() -> gestures.editor().design().switching() != Switching.ALWAYS_ON), at.redstone(),
             () -> switchingLabel().getString()));
         undoButton = addRenderableWidget(button(label("undo"), () -> keyGesture(Key.UNDO), at.undo())
@@ -872,7 +872,8 @@ public final class DesignerScreen extends Screen {
     // The ways of answering redstone in a menu under the redstone button, the design's selected: a pick sets it.
     private void switchingMenu() {
         toggleMenu(switchingButton, Arrays.stream(Switching.values()).map(switching -> new Option(
-            label("switching." + switching.name()), label("switching." + switching.name()).getString(), null,
+            label("switching." + switching.name()), label("switching." + switching.name()).getString(),
+            ChromeIcons.of(switching),
             label("switching." + switching.name() + ".about"), () -> picked(gestures.editor().switched(switching)),
             () -> gestures.editor().design().switching() == switching)).toList(), true);
     }

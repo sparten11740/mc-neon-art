@@ -1,6 +1,7 @@
 package dev.neonart.designer.rules;
 
 import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.Switching;
 import java.util.List;
 
 /**
@@ -66,8 +67,15 @@ public final class ChromeIcons implements Picture {
             "........."),
         LARGER(".........", ".........", "....X....", "....X....", "..XXXXX..", "....X....", "....X....", ".........",
             "........."),
-        REDSTONE(".X.....X.", "...XXX...", "X..XXX..X", "...XXX...", "....X....", "....X....", "....X....", "....X....",
-            "....X...."),
+        // The ways of answering redstone, each a torch: lit; lit with a spark beside its foot, as it follows the
+        // signal; dark with that spark, as it goes out on one. The dark one stands a unit up and right, its ink as near
+        // its cell's middle as a mark an even number of units wide can.
+        ALWAYS_ON(".X.....X.", "...XXX...", "X..XXX..X", "...XXX...", "....X....", "....X....", "....X....",
+            "....X....", "....X...."),
+        ON_WHILE_POWERED(".X.....X.", "...XXX...", "X..XXX..X", "...XXX...", "....X....", "....X....", ".X..X....",
+            "XXX.X....", ".X..X...."),
+        OFF_WHILE_POWERED("....XXX..", "....X.X..", "....XXX..", ".....X...", ".....X...", ".....X...", "..X..X...",
+            ".XXX.X...", "..X..X..."),
         LIBRARY(".........", "XXXX.....", "X...X....", "X....XXXX", "X.......X", "X.......X", "X.......X", "XXXXXXXXX",
             "........."),
         SAVE("....X....", "....X....", "....X....", "..X.X.X..", "...XXX...", "....X....", "X.......X", "X.......X",
@@ -107,6 +115,15 @@ public final class ChromeIcons implements Picture {
             case PULSE -> Icon.PULSE;
             case CHASE -> Icon.CHASE;
             case WRITE_ON -> Icon.WRITE_ON;
+        };
+    }
+
+    /** The torch showing how a sign answers redstone. */
+    public static Icon of(Switching switching) {
+        return switch (switching) {
+            case ALWAYS_ON -> Icon.ALWAYS_ON;
+            case ON_WHILE_POWERED -> Icon.ON_WHILE_POWERED;
+            case OFF_WHILE_POWERED -> Icon.OFF_WHILE_POWERED;
         };
     }
 
