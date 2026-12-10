@@ -80,7 +80,7 @@ function gate(commit, base) {
     return false;
   }
   const checked = check("lint", "node", "tools/lint.mjs")
-    && check("the tools' own tests", "node", "--test", "tools/*.test.mjs")
+    && check("the tools' own tests", "node", "--test", "tools/*.test.mjs", "tools/resources/*.test.mjs")
     && check("every node's build and GameTests", "./gradlew", "build", "--console=plain")
     && check("the jars", "node", "tools/audit.mjs")
     && (!bootFor(commit, base) || check("every jar's boot", "node", "tools/boot.mjs"));
