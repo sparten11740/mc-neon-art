@@ -26,7 +26,8 @@ import java.util.stream.IntStream;
  * Each tube is painted as bright as its effect has it at the moment painted ({@link Effects}), as the world draws it,
  * its seed its place among the design's tubes; at a new moment, only the tubes that look otherwise then are painted
  * again. Where a tube crosses behind another ({@link Crossings}), its glass is left out within {@link #GAP} of the
- * other's, as a bender blacks out a crossover, so the front tube shows passing over it.
+ * other's, as a bender blacks out a crossover, so the front tube shows passing over it. The designer's canvas paints
+ * each tube's glow its tight halo alone ({@link #canvas}), so its grid and the points near a tube stay clear.
  */
 public final class Raster implements Picture {
     /** The texels to each of the grid's pixels, across and up. */
@@ -40,6 +41,8 @@ public final class Raster implements Picture {
     // How far along a tube in front, either way from a crossing, its stretch is kept to leave the gap by, in pixels.
     private static final double NEAR_CROSSING = 4;
 
+    // Whether each tube's glow is painted its tight halo alone.
+    private final boolean tight;
     private Design design;
     private int width;
     private int height;
@@ -50,13 +53,22 @@ public final class Raster implements Picture {
     private Design crossed;
     private Crossings crossings;
 
-    private Raster(Design design) {
+    private Raster(Design design, boolean tight) {
+        this.tight = tight;
         paintWhole(design);
     }
 
-    /** A design's picture, painted whole. */
+    /** A design's picture, painted whole, each tube's glow whole, as a sign hangs. */
     public static Raster of(Design design) {
-        return new Raster(design);
+        return new Raster(design, false);
+    }
+
+    /**
+     * A design's picture for the designer's canvas, painted whole, each tube's glow its tight halo alone
+     * ({@link TubeLook#tightGlow}).
+     */
+    public static Raster canvas(Design design) {
+        return new Raster(design, true);
     }
 
     /** The picture's width in texels. */
@@ -255,8 +267,8 @@ public final class Raster implements Picture {
             (int) Math.ceil((up - lowest + reach) * SCALE) + 1}, new int[] {0, 0, width, height});
     }
 
-    private static double reach(Tube tube) {
-        return tube.thickness().pixels() / 2 + TubeLook.GLOW;
+    private double reach(Tube tube) {
+        return tube.thickness().pixels() / 2 + (tight ? TubeLook.TIGHT_GLOW : TubeLook.GLOW);
     }
 
     // Paints a tube, at its place among the design's, over the marked texels within a box, from each texel's distance
@@ -285,8 +297,7 @@ public final class Raster implements Picture {
                 skipped(behind, along[i], along[i + 1])));
         }
         int rgb = tube.color() & 0xFFFFFF;
-        int core = TubeLook.core(rgb);
-        float glass = tube.thickness().pixels() / 2;
+        Look look = new Look(rgb, TubeLook.core(rgb), tube.thickness().pixels() / 2, tight);
         long seed = Effects.seed(0, index);
         float whole = Effects.at(tube.effect(), ticks, seed, 0, length);
         List<Cut> cuts = cuts(index);
@@ -297,7 +308,7 @@ public final class Raster implements Picture {
             boolean shown = dirty[at] && distance[i] < reach * reach
                 && !cut(cuts, (box[0] + i % across + 0.5) / SCALE, up - (box[1] + i / across + 0.5) / SCALE);
             pixels[at] = shown
-                ? lit(pixels[at], rgb, core, glass, offsets[2 * i], offsets[2 * i + 1], brightness) : pixels[at];
+                ? lit(pixels[at], look, offsets[2 * i], offsets[2 * i + 1], brightness) : pixels[at];
         }
     }
 
@@ -377,22 +388,32 @@ public final class Raster implements Picture {
     /**
      * A texel's color with a tube painted over it, so far right and up of the nearest place on the tube's curve, in
      * pixels, as bright as its effect has it there, in the order the world draws it: its glow over what is behind,
-     * whole under the glass and fading out beyond it ({@link TubeLook#glow}), faded by the brightness; its core, and
-     * its glass over it, round as {@link TubeLook#glass} shades it where it faces there, lit or unlit as bright as it
-     * is, both dulled by it ({@link TubeLook#dimmed}). Each edge is softened across a texel.
+     * whole under the glass and fading out beyond it ({@link TubeLook#glow}, or its tight halo alone), faded by the
+     * brightness; its core, and its glass over it, round as {@link TubeLook#glass} shades it where it faces there, lit
+     * or unlit as bright as it is, both dulled by it ({@link TubeLook#dimmed}). Each edge is softened across a texel.
      */
-    static int lit(int behind, int rgb, int core, float glass, double right, double up, float brightness) {
+    static int lit(int behind, Look look, double right, double up, float brightness) {
+        int rgb = look.rgb();
+        float glass = look.glass();
         double distance = Math.hypot(right, up);
-        int out = over(behind, rgb, TubeLook.glow((float) (distance - glass)) * brightness);
+        float beyond = (float) (distance - glass);
+        int out = over(behind, rgb, (look.tight() ? TubeLook.tightGlow(beyond) : TubeLook.glow(beyond)) * brightness);
         if (distance >= glass + 0.5 / SCALE) {
             return out;
         }
-        out = over(out, TubeLook.dimmed(core, brightness), covered(glass * TubeLook.CORE, distance));
+        out = over(out, TubeLook.dimmed(look.core(), brightness), covered(glass * TubeLook.CORE, distance));
         double across = Math.min(1, distance / glass);
         double sideways = distance == 0 ? 0 : across / distance;
         int shaded = TubeLook.glass(rgb, (float) (right * sideways), (float) (up * sideways),
             (float) Math.sqrt(1 - across * across), brightness);
         return over(out, TubeLook.dimmed(shaded, brightness), (shaded >>> 24) / 255.0 * covered(glass, distance));
+    }
+
+    /**
+     * A tube as painted: its color and its core's, as RGB, its glass's radius, in pixels, and whether its glow is its
+     * tight halo alone.
+     */
+    record Look(int rgb, int core, float glass, boolean tight) {
     }
 
     // How much of a texel a disc's edge covers, at a distance from its middle, softened across a texel.

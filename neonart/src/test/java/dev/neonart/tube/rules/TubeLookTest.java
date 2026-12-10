@@ -79,7 +79,8 @@ class TubeLookTest {
 
     /**
      * A lit tube's glow is whole under its glass and fades beyond it: its tight halo falling off fast within a tube's
-     * width, its wide one still there a quarter block out, to nothing at its reach with no step to see.
+     * width, its wide one still there a quarter block out, to nothing at its reach with no step to see; its tight halo
+     * alone, the designer's canvas's, fading out sooner.
      */
     @Test
     void theGlowFadesFromATightHaloThroughAWideFaintOneToNothing() {
@@ -93,5 +94,8 @@ class TubeLookTest {
         assertTrue(TubeLook.glow(4) > 0.1F, "the wide halo a quarter block out");
         assertTrue(TubeLook.glow(TubeLook.GLOW - 0.01F) * 0xFF < 1.5F, "no step where it ends");
         assertEquals(0, TubeLook.glow(TubeLook.GLOW));
+        assertTrue(TubeLook.tightGlow(2) < TubeLook.glow(2) / 2, "the tight halo alone");
+        assertTrue(TubeLook.tightGlow(TubeLook.TIGHT_GLOW - 0.01F) * 0xFF < 1.5F, "no step where it ends");
+        assertEquals(0, TubeLook.tightGlow(TubeLook.TIGHT_GLOW));
     }
 }

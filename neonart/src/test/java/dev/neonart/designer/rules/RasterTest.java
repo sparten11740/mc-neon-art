@@ -96,6 +96,22 @@ class RasterTest {
         assertTrue(near > mid && mid > far && far > luma(Raster.WALL), near + " > " + mid + " > " + far);
     }
 
+    /**
+     * The designer's canvas paints each tube's glow its tight halo alone: near the glass, fainter than a picture's a
+     * little out, then the wall where a picture's wide halo still glows.
+     */
+    @Test
+    void theCanvasPaintsTheGlowsTightHaloAlone() {
+        Raster picture = Raster.of(BOTH);
+        Raster canvas = Raster.canvas(BOTH);
+        double past = 8 + 0.75 + TubeLook.TIGHT_GLOW + 0.5;
+        assertTrue(luma(at(canvas, BOTH, 6, 9.25)) > luma(Raster.WALL), "the tight halo");
+        double within = 8 + 0.75 + 3;
+        assertTrue(luma(at(canvas, BOTH, 6, within)) + 5 < luma(at(picture, BOTH, 6, within)), "fainter there");
+        assertEquals(Raster.WALL, at(canvas, BOTH, 6, past), "the wall past it");
+        assertTrue(luma(at(picture, BOTH, 6, past)) > luma(Raster.WALL), "a picture's wide halo there");
+    }
+
     @Test
     void theBoardStandsBehindWhereTheDesignHasOne() {
         Design backed = BOTH.withBacking(Backing.BOARD);

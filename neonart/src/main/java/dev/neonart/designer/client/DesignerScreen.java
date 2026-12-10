@@ -229,7 +229,7 @@ public final class DesignerScreen extends Screen {
         this.server = server;
         Editor editor = Editor.of(opened);
         gestures = new Gestures(opened.tubes().isEmpty() ? editor : editor.using(Tool.EDIT));
-        raster = Raster.of(opened);
+        raster = Raster.canvas(opened);
         Optional<Design> back = RefusedDrawing.back(sign, opened, sizeFixed);
         broughtBack = back.isPresent();
         if (broughtBack) {

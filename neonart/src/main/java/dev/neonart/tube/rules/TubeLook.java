@@ -12,6 +12,8 @@ package dev.neonart.tube.rules;
 public final class TubeLook {
     /** How far the glow reaches beyond the glass, in pixels: about half a block, its wide halo faded to nothing. */
     public static final float GLOW = 9F;
+    /** How far the glow's tight halo alone reaches beyond the glass, in pixels, faded to nothing. */
+    public static final float TIGHT_GLOW = 4.5F;
     /** The core's radius as a share of the glass's. */
     public static final float CORE = 0.4F;
     /** How opaque the glass is, of 255. */
@@ -70,7 +72,16 @@ public final class TubeLook {
         return out >= GLOW ? 0 : tight(out) + WIDE * (float) Math.exp(-square(out / WIDE_FALL));
     }
 
-    // The tight halo at a distance beyond the glass, in pixels, from 0 to 1.
+    /**
+     * How opaque a lit tube's tight halo alone is at a distance beyond its glass, in pixels, from 0 to 1: the glow the
+     * designer's canvas paints, so its grid and the points near a tube stay clear; none from {@link #TIGHT_GLOW} out.
+     */
+    public static float tightGlow(float beyond) {
+        float out = Math.max(0, beyond);
+        return out >= TIGHT_GLOW ? 0 : tight(out);
+    }
+
+    // The tight halo at a distance beyond the glass, in pixels, from 0 to 1, reaching on without end.
     private static float tight(float beyond) {
         return TIGHT * (float) Math.exp(-beyond / TIGHT_FALL);
     }
