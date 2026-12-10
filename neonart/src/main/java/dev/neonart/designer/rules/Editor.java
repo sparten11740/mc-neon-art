@@ -196,8 +196,9 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      * Where the text typed on the board has its first line's top left, asked for at a point, worked out afresh from
      * the point, the text and its look: moved across by as little as keeps that corner the next tube's reach in from
      * the grid's sides, and up or down by as little as keeps all of it within the grid, that reach in from its top and
-     * bottom: each line's capitals, and the key points of what is typed, its descenders and its marks above the
-     * capitals among them. Text taller than the grid hangs from its top.
+     * bottom: the key points of what is typed, its descenders and its marks above the capitals among them, with each
+     * line's capitals, a new line not yet typed on too, where they fit the grid; else those down to the last line typed
+     * on; else what is typed alone. Text taller than the grid hangs from its top.
      */
     public Point letteringPlace(Point at) {
         Design design = design();
@@ -209,32 +210,40 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     }
 
     /**
-     * Which way the text typed on the board doesn't fit the grid, for text that doesn't: a line alone reaching further
-     * up and down than the grid, the lines together, or else, as no place moves text across, a line running off its
-     * side.
+     * Which way the text typed on the board doesn't fit the grid, for text that doesn't, by the key points typed: a
+     * line's alone reaching further up and down than the grid, the lines' together, or else, as a place moves what is
+     * typed onto the grid wherever its key points fit and never across, a line running off its side.
      */
     public OffGrid letteringOffGrid() {
         int most = design().pixelsUp();
         boolean letters = Typing.of(line.text()).lines().stream().filter(one -> !one.isBlank())
-            .anyMatch(one -> tall(writing(one).letteringSpan(Point.sharp(0, 0))) > most);
-        return letters ? OffGrid.LETTERS : tall(letteringSpan(Point.sharp(0, 0))) > most ? OffGrid.LINES : OffGrid.SIDE;
+            .anyMatch(one -> writing(one).letteringBox(Point.sharp(0, 0)).filter(box -> tall(box) > most).isPresent());
+        boolean lines = letteringBox(Point.sharp(0, 0)).filter(box -> tall(box) > most).isPresent();
+        return letters ? OffGrid.LETTERS : lines ? OffGrid.LINES : OffGrid.SIDE;
     }
 
-    // How tall a span from low to high is.
-    private static int tall(int[] span) {
-        return span[1] - span[0];
+    // How tall a box is.
+    private static int tall(Lettering.Bounds box) {
+        return box.top() - box.bottom();
     }
 
-    // How low and how high the text typed reaches, its first line's top left at a point: the capitals of each line down
-    // to the last with anything typed, so a new line not yet typed on takes no room, and the key points typed.
+    // How low and how high the text typed reaches as kept on the grid, its first line's top left at a point: the key
+    // points typed, with every line's capitals where they fit the grid, a new line not yet typed on among them; else
+    // with those down to the last line typed on; else the key points alone; the first line's capitals for nothing.
     private int[] letteringSpan(Point at) {
         List<String> lines = Typing.of(line.text()).lines();
         int last = IntStream.range(0, lines.size()).filter(row -> !lines.get(row).isBlank()).max().orElse(0);
         Optional<Lettering.Bounds> box = letteringBox(at);
-        int low = lineTop(at, last) - line.height();
-        int high = at.y();
-        return box.map(reached -> new int[] {Math.min(low, reached.bottom()), Math.max(high, reached.top())})
-            .orElse(new int[] {low, high});
+        for (int row : List.of(lines.size() - 1, last)) {
+            int low = lineTop(at, row) - line.height();
+            int[] span = box.map(reached -> new int[] {Math.min(low, reached.bottom()),
+                Math.max(at.y(), reached.top())}).orElse(new int[] {low, at.y()});
+            if (span[1] - span[0] <= design().pixelsUp()) {
+                return span;
+            }
+        }
+        return box.map(reached -> new int[] {reached.bottom(), reached.top()})
+            .orElse(new int[] {lineTop(at, last) - line.height(), at.y()});
     }
 
     // How far a span from low to high moves up or down to lie an inset in from 0 and the most: by as little as brings

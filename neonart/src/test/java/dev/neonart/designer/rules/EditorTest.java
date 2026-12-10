@@ -412,22 +412,38 @@ class EditorTest {
     }
 
     /**
-     * A new line not yet typed on takes no room, so Enter after a line on a sign one block high leaves it where it
-     * was, rather than lifting it onto the grid's top edge; lines that fit only without the next tube's reach in from
-     * the edges keep onto the grid.
+     * A new line not yet typed on takes room where there is room for it, so its caret shows on the grid, and none where
+     * there isn't: Enter after a line on a sign one block high leaves it where it was, rather than lifting it onto the
+     * grid's top edge. Lines that fit only without the next tube's reach in from the edges keep onto the grid.
      */
     @Test
-    void aNewLineNotYetTypedOnTakesNoRoom() {
+    void aNewLineNotYetTypedOnTakesRoomOnlyWhereThereIsSome() {
         Editor open = Editor.of(Design.blank(2, 1)).writing("OPEN");
         Point click = Point.sharp(4, 16);
         assertEquals(Point.sharp(4, 15), open.letteringPlace(click), "a pixel under the top");
         assertEquals(Point.sharp(4, 15), open.writing("OPEN\n").letteringPlace(click), "Enter leaves it there");
         Editor two = Editor.of(Design.blank(4, 2)).writing("HI\nYO");
-        assertEquals(two.letteringPlace(click), two.writing("HI\nYO\n").letteringPlace(click));
+        assertEquals(two.letteringPlace(click), two.writing("HI\nYO\n").letteringPlace(click), "no room for a third");
+        assertEquals(Point.sharp(4, 29), two.writing("HI\n").letteringPlace(Point.sharp(4, 14)),
+            "lifted for the second line's caret");
         Editor tall = Editor.of(Design.blank(2, 3)).lettersHigh(20).writing("A\nB");
         assertEquals(Point.sharp(2, 47), tall.letteringPlace(Point.sharp(2, 20)),
             "47 pixels of lines in 48, lifted onto the grid alone");
         assertEquals(Point.sharp(2, 48), tall.letteringPlace(Point.sharp(2, 48)), "and kept there at its top");
+    }
+
+    /**
+     * What is typed is kept on the grid where its capitals can't be: Script's gy has no capitals and fits a sign two
+     * blocks high by its loops alone, and dashes 20 pixels high fit one block high; ten of them are too wide, not too
+     * tall.
+     */
+    @Test
+    void whatIsTypedKeepsOnTheGridWhereItsCapitalsCant() {
+        Editor gy = Editor.of(Design.blank(4, 2)).writing("gy").inStyle(Style.SCRIPT);
+        assertEquals(Fit.SET, gy.letteringFit(gy.letteringPlace(Point.sharp(2, 0))));
+        Editor dashes = Editor.of(Design.blank(3, 1)).lettersHigh(20).writing("--");
+        assertEquals(Fit.SET, dashes.letteringFit(dashes.letteringPlace(Point.sharp(2, 8))));
+        assertEquals(Editor.OffGrid.SIDE, dashes.writing("----------").letteringOffGrid());
     }
 
     /**
