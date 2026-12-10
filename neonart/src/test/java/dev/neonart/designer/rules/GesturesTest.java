@@ -558,8 +558,9 @@ class GesturesTest {
     }
 
     /**
-     * An Escape refused for text that doesn't set counts no more once a button changes it: letters made small enough
-     * to fit are set by the next Escape, not thrown away.
+     * An Escape refused for text that doesn't set counts no more once a button changes it: letters made taller still
+     * refuse the next Escape again, and once made small enough to fit, the next Escape sets them, not throwing them
+     * away.
      */
     @Test
     void anEscapeRefusedCountsNoMoreOnceAButtonChangesTheText() {
@@ -569,6 +570,9 @@ class GesturesTest {
         gestures.type("A");
         assertTrue(gestures.key(Key.ESCAPE), "refused: 20 pixels in 16");
         assertEquals("A", gestures.typing().text(), "kept");
+        gestures.set(gestures.editor().lettersHigh(24));
+        assertTrue(gestures.key(Key.ESCAPE), "refused again: 24 pixels in 16");
+        assertEquals("A", gestures.typing().text(), "kept again");
         gestures.set(gestures.editor().lettersHigh(10));
         assertTrue(gestures.key(Key.ESCAPE));
         assertFalse(gestures.editor().design().tubes().isEmpty(), "set, at 10 pixels");
