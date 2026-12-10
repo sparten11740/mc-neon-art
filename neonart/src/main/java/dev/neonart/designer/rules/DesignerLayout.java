@@ -96,10 +96,12 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
      * The labels' widths a layout leaves room for, in the screen's units, in the player's language, each button as
      * wide as its face shows them ({@link ButtonFace#width}): the size button's widest label, Done's and Cancel's,
      * Save's, the widest tool's name, which the rail shows beside its icon on a screen at least {@link #NAMED_RAIL}
-     * wide, and elsewhere a button's side, the icon alone; the library's wider tab's; and the widest effect's name,
-     * shown beside its icon on the effect button.
+     * wide, and elsewhere a button's side, the icon alone; the library's wider tab's; the widest effect's name,
+     * shown beside its icon on the effect button; and the board's word and the widest redstone mode's name, shown
+     * beside their icons on the top bar where the rail names its tools, so the bar keeps still as the mode changes.
      */
-    public record Widths(int size, int done, int cancel, int save, int rail, int tab, int effect) {
+    public record Widths(int size, int done, int cancel, int save, int rail, int tab, int effect, int board,
+        int mode) {
     }
 
     /**
@@ -108,10 +110,12 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
      */
     public static DesignerLayout fit(int width, int height, Widths widths, IntUnaryOperator statusRows) {
         int top = PAD;
-        int rail = width >= NAMED_RAIL ? ButtonFace.width(true, widths.rail()) : BUTTON;
+        boolean named = width >= NAMED_RAIL;
+        int rail = named ? ButtonFace.width(true, widths.rail()) : BUTTON;
         Box size = new Box(PAD, top, Math.max(SIZE_BUTTON, ButtonFace.width(false, widths.size())), BUTTON);
-        Box board = new Box(size.right() + GAP, top, BUTTON, BUTTON);
-        Box redstone = new Box(board.right() + GAP, top, BUTTON, BUTTON);
+        Box board = new Box(size.right() + GAP, top, named ? ButtonFace.width(true, widths.board()) : BUTTON, BUTTON);
+        Box redstone = new Box(board.right() + GAP, top, named ? ButtonFace.width(true, widths.mode()) : BUTTON,
+            BUTTON);
         Box library = new Box(width - PAD - BUTTON, top, BUTTON, BUTTON);
         Box redo = new Box(library.x() - APART - BUTTON, top, BUTTON, BUTTON);
         Box undo = new Box(redo.x() - GAP - BUTTON, top, BUTTON, BUTTON);

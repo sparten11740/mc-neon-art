@@ -52,6 +52,7 @@ import java.util.TreeSet;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -398,11 +399,13 @@ public final class DesignerScreen extends Screen {
         DesignerLayout at = layout;
         sizeButton = addRenderableWidget(button(sizeLabel(), this::togglePicker, at.size()));
         sizeButton.active = !sizeFixed;
-        boardButton = addRenderableWidget(button(boardLabel(), this::toggleBoard, at.board())
-            .icon(Icon.BOARD, chromeIcons).onWhile(() -> gestures.editor().design().backing() == Backing.BOARD));
-        switchingButton = addRenderableWidget(button(switchingLabel(), this::switchingMenu, at.redstone())
+        boardButton = addRenderableWidget(worded(button(boardLabel(), this::toggleBoard, at.board())
+            .icon(Icon.BOARD, chromeIcons).onWhile(() -> gestures.editor().design().backing() == Backing.BOARD),
+            at.board(), () -> label("board").getString()));
+        switchingButton = addRenderableWidget(worded(button(switchingLabel(), this::switchingMenu, at.redstone())
             .icon(Icon.REDSTONE, chromeIcons)
-            .onWhile(() -> gestures.editor().design().switching() != Switching.ALWAYS_ON));
+            .onWhile(() -> gestures.editor().design().switching() != Switching.ALWAYS_ON), at.redstone(),
+            () -> switchingLabel().getString()));
         undoButton = addRenderableWidget(button(label("undo"), () -> keyGesture(Key.UNDO), at.undo())
             .icon(Icon.UNDO, chromeIcons));
         redoButton = addRenderableWidget(button(label("redo"), () -> keyGesture(Key.REDO), at.redo())
@@ -463,8 +466,12 @@ public final class DesignerScreen extends Screen {
 
     // A button of the rail: its icon, and its name beside it where the layout gave the rail room for names.
     private NeonButton railButton(Component label, Runnable pressed, Box box, Icon icon) {
-        NeonButton button = button(label, pressed, box).icon(icon, chromeIcons);
-        return box.width() > DesignerLayout.BUTTON ? button.showing(label::getString) : button;
+        return worded(button(label, pressed, box).icon(icon, chromeIcons), box, label::getString);
+    }
+
+    // A button with an icon showing words beside it where the layout gave it their room, the icon alone elsewhere.
+    private static NeonButton worded(NeonButton button, Box box, Supplier<String> words) {
+        return box.width() > DesignerLayout.BUTTON ? button.showing(words) : button;
     }
 
     private NeonField field(Box box, Component label) {
@@ -479,8 +486,11 @@ public final class DesignerScreen extends Screen {
             label("clear")).mapToInt(font::width).max().orElse(0);
         int tab = Math.max(font.width(label("library.tab.templates")), font.width(label("library.tab.saved")));
         int effect = Arrays.stream(Effect.values()).mapToInt(each -> font.width(effectWords(each))).max().orElse(0);
+        int mode = Arrays.stream(Switching.values())
+            .mapToInt(switching -> font.width(label("switching." + switching.name()))).max().orElse(0);
         DesignerLayout.Widths widths = new DesignerLayout.Widths(sizeWidth, font.width(label("done")),
-            font.width(label("cancel")), font.width(label("save")), named, tab, effect);
+            font.width(label("cancel")), font.width(label("save")), named, tab, effect, font.width(label("board")),
+            mode);
         List<Component> hints = hints();
         return DesignerLayout.fit(width, height, widths,
             across -> hints.stream().mapToInt(hint -> font.split(hint, across).size()).max().orElse(1));

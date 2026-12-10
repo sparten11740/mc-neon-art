@@ -16,6 +16,7 @@
   "neonart.designer.bill.lacking": "%s; %s more needed",
   "neonart.designer.bill.redstone": "%s × %s: one for each tube with an effect",
   "neonart.designer.bill.waiting": "Gather what the bill shows in red, then press Done; closing keeps your drawing",
+  "neonart.designer.board": "Board",
   "neonart.designer.board.off": "Board: off",
   "neonart.designer.board.on": "Board: on",
   "neonart.designer.bold": "Bold",

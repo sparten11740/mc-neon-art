@@ -54,6 +54,7 @@ export function designerResources(out) {
     [`${key}.thin`]: ["Thin", "Dünn"],
     [`${key}.regular`]: ["Regular", "Normal"],
     [`${key}.bold`]: ["Bold", "Dick"],
+    [`${key}.board`]: ["Board", "Platte"],
     [`${key}.board.on`]: ["Board: on", "Platte: an"],
     [`${key}.board.off`]: ["Board: off", "Platte: aus"],
     [`${key}.effect.steady`]: ["Effect: Steady", "Effekt: Dauerlicht"],
