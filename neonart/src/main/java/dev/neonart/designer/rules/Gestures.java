@@ -17,8 +17,9 @@ import javax.annotation.Nullable;
  * on a point selects its tube and starts dragging it, a second click on it soon after switches it between smooth and
  * sharp, and a press elsewhere selects the tube nearest, or none, and a drag from it carries the tube whole. With the
  * shape tool, a drag from a corner, snapped, fills the box it makes with the shape in hand, Shift snapping both corners
- * to every pixel and keeping the shape's proportions. With the text tool, a click sets the line in hand with its top
- * left there, snapped, finely with Shift. Enter finishes a tube, Escape drops one, Delete takes the selected tube away
+ * to every pixel and keeping the shape's proportions. With the text tool, a click puts a caret on the board, snapped,
+ * finely with Shift, and what is typed then shows there ({@link TypingKey}), set as one change by a click elsewhere,
+ * another tool, or Escape. Enter finishes a tube, Escape drops one, Delete takes the selected tube away
  * while editing (drawing, the selection is not shown), the arrows move it, and undo and redo step through the history.
  * Double clicks are told here, by the time between presses, as not every version's screen tells them.
  */
@@ -56,6 +57,44 @@ public final class Gestures {
         UP,
         /** The down arrow, as the left. */
         DOWN
+    }
+
+    /** A key that edits text typed on the board, or moves its caret. */
+    public enum TypingKey {
+        /** Backspace: takes away the character before the caret. */
+        BACKSPACE,
+        /** Delete: takes away the character after it. */
+        DELETE,
+        /** The left arrow: moves the caret a character left. */
+        LEFT,
+        /** The right arrow, as the left. */
+        RIGHT,
+        /** The up arrow: moves the caret a line up. */
+        UP,
+        /** The down arrow, as the up. */
+        DOWN,
+        /** Home: moves the caret to its line's start. */
+        HOME,
+        /** End: moves it to its line's end. */
+        END,
+        /** Enter: starts a new line at the caret. */
+        NEW_LINE
+    }
+
+    /** The typing key a press is, by the name the screen gives it, or none. */
+    public static Optional<TypingKey> typingKeyOf(String name) {
+        return Optional.ofNullable(switch (name) {
+            case "backspace" -> TypingKey.BACKSPACE;
+            case "delete" -> TypingKey.DELETE;
+            case "left" -> TypingKey.LEFT;
+            case "right" -> TypingKey.RIGHT;
+            case "up" -> TypingKey.UP;
+            case "down" -> TypingKey.DOWN;
+            case "home" -> TypingKey.HOME;
+            case "end" -> TypingKey.END;
+            case "enter" -> TypingKey.NEW_LINE;
+            default -> null;
+        });
     }
 
     /**
@@ -119,6 +158,11 @@ public final class Gestures {
     // The point last clicked, and when, to tell a double click.
     private PointHit lastClicked;
     private long lastClickedAt;
+    // Where text typed on the board has its first line's top left, null while none is typed, the caret's place in it,
+    // and whether an Escape was refused since it last changed, as it didn't set.
+    private Point typingAt;
+    private int caret;
+    private boolean escapeRefused;
 
     /** Gestures on an editor. */
     public Gestures(Editor editor) {
@@ -130,10 +174,103 @@ public final class Gestures {
         return editor;
     }
 
-    /** The editor changed by something other than a gesture, a button say; a drag or a shape's press under way ends. */
+    /**
+     * The editor changed by something other than a gesture, a button say; a drag or a shape's press under way ends.
+     * Another tool taken up sets what was typed on the board; where it doesn't set, it is kept for the text tool.
+     */
     public void set(Editor changed) {
+        boolean leaving = isTyping() && changed.tool() != Tool.TEXT;
         editor = changed;
+        if (leaving && (typing().isBlank() || placed())) {
+            stopTyping();
+        }
         ended();
+    }
+
+    /** Whether text is being typed on the board: the text tool in hand, a caret put there. */
+    public boolean isTyping() {
+        return typingAt != null && editor.tool() == Tool.TEXT;
+    }
+
+    /** Where the text typed on the board has its first line's top left, while it is being typed. */
+    public Optional<Point> typingAt() {
+        return isTyping() ? Optional.of(typingAt) : Optional.empty();
+    }
+
+    /** The text typed on the board, the editor's line, and where its caret is. */
+    public Typing typing() {
+        String text = editor.line().text();
+        return new Typing(text, Math.min(caret, text.length()));
+    }
+
+    /** Characters typed: whether typing on the board took them, as it does only while text is being typed. */
+    public boolean type(String characters) {
+        return isTyping() && typed(typing().typed(characters));
+    }
+
+    /** A typing key pressed: whether typing on the board took it, as it does only while text is being typed. */
+    public boolean typingKey(TypingKey key) {
+        if (!isTyping()) {
+            return false;
+        }
+        Typing now = typing();
+        return typed(switch (key) {
+            case BACKSPACE -> now.backspaced();
+            case DELETE -> now.deleted();
+            case LEFT -> now.left();
+            case RIGHT -> now.right();
+            case UP -> now.up();
+            case DOWN -> now.down();
+            case HOME -> now.home();
+            case END -> now.end();
+            case NEW_LINE -> now.newLine();
+        });
+    }
+
+    // The text typed on the board changed: taken.
+    private boolean typed(Typing next) {
+        editor = editor.writing(next.text());
+        caret = next.caret();
+        escapeRefused = false;
+        return true;
+    }
+
+    // Whether the text typed on the board is set, as one change; it doesn't where it doesn't fit.
+    private boolean placed() {
+        Editor set = editor.lettered(typingAt);
+        if (set == editor) {
+            return false;
+        }
+        editor = set;
+        return true;
+    }
+
+    // Typing on the board over: nothing typed, no caret.
+    private void stopTyping() {
+        editor = editor.writing("");
+        typingAt = null;
+        caret = 0;
+        escapeRefused = false;
+    }
+
+    // A click on the board with the text tool: what was typed set, and a caret put where clicked, as far in as keeps a
+    // line within the grid, for more; where what was typed doesn't set, it is kept, its caret where it was.
+    private void clickedToType(Point at) {
+        if (typingAt != null && !typing().isBlank() && !placed()) {
+            return;
+        }
+        stopTyping();
+        typingAt = editor.letteringPlace(at);
+    }
+
+    // Escape while typing on the board: what was typed set, and typing over. Where it doesn't set it is kept, and the
+    // next Escape throws it away; so does one with nothing typed.
+    private void escapedTyping() {
+        if (typing().isBlank() || escapeRefused || placed()) {
+            stopTyping();
+            return;
+        }
+        escapeRefused = true;
     }
 
     /** Whether a point, a whole tube, a shape's box, or a box boxing tubes in, is being dragged. */
@@ -184,7 +321,9 @@ public final class Gestures {
             return;
         }
         if (editor.tool() == Tool.TEXT) {
-            editor = button == Button.LEFT ? editor.lettered(Editor.snapped(editor.design(), x, y, fine)) : editor;
+            if (button == Button.LEFT) {
+                clickedToType(Editor.snapped(editor.design(), x, y, fine));
+            }
             return;
         }
         if (editor.tool() == Tool.DRAW) {
@@ -316,7 +455,8 @@ public final class Gestures {
      * A key pressed; whether the designer took it, Escape not where no tube is being drawn and nothing dragged, so the
      * screen closes, an arrow not unless a tube is selected in Edit, so it moves the focus as the game's arrows do, nor
      * select all outside Edit.
-     * Escape takes a drag under way back to where it began, and a shape's press places nothing.
+     * Escape takes a drag under way back to where it began, and a shape's press places nothing. While text is typed on
+     * the board, every key is taken: Escape sets it, undo throws it away, and the rest wait.
      */
     public boolean key(Key key) {
         return key(key, false);
@@ -327,6 +467,10 @@ public final class Gestures {
      * or with Shift a pixel, as a carry of its own, so each is undone alone, and not into a tube or off the grid.
      */
     public boolean key(Key key, boolean fine) {
+        if (isTyping()) {
+            typingGesture(key);
+            return true;
+        }
         Editor was = editor;
         boolean wasDragging = isDragging();
         boolean nudging = was.tool() == Tool.EDIT && was.selected() != Editor.NONE;
@@ -346,6 +490,16 @@ public final class Gestures {
             case ALL -> was.tool() == Tool.EDIT;
             default -> true;
         };
+    }
+
+    // A key's gesture while text is typed on the board: Escape sets it, undo throws it away and leaves the history be,
+    // and the other keys' gestures wait while the typing keys take theirs.
+    private void typingGesture(Key key) {
+        if (key == Key.ESCAPE) {
+            escapedTyping();
+        } else if (key == Key.UNDO) {
+            stopTyping();
+        }
     }
 
     // The selected tube carried a step the way an arrow points, up as the design's pixels count.

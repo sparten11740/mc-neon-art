@@ -71,8 +71,8 @@ class DesignerLayoutTest {
 
     @Test
     void theSwatchesAreAsLargeAsTheHeightLeavesRoomFor() {
-        assertEquals(15, DesignerLayout.fit(320, 240, ENGLISH, wrapping(ENGLISH_HINT)).swatch(),
-            "a unit under the 16 a lower row of the letters' buttons left");
+        assertEquals(14, DesignerLayout.fit(320, 220, ENGLISH, wrapping(ENGLISH_HINT)).swatch(),
+            "two units under the 16, the screen too low for more");
         assertEquals(DesignerLayout.LARGEST_SWATCH, DesignerLayout.fit(640, 360, ENGLISH, wrapping(ENGLISH_HINT))
             .swatch());
         DesignerLayout layout = DesignerLayout.fit(640, 360, ENGLISH, wrapping(ENGLISH_HINT));
@@ -87,7 +87,7 @@ class DesignerLayoutTest {
 
     /**
      * The inspector's tube's and text's groups labeled and 10 units apart where the column holds that with the
-     * smallest swatches, at 640 by 360; at 427 by 240 it doesn't, and the swatches keep their room, unlabeled.
+     * smallest swatches, at 640 by 360; at 427 by 230 it doesn't, and the swatches keep their room, unlabeled.
      */
     @Test
     void theInspectorsGroupsAreLabeledWhereTheColumnHasRoom() {
@@ -95,14 +95,15 @@ class DesignerLayoutTest {
         List<Box> groups = roomy.groups();
         assertEquals(2, groups.size(), "Tube and Text");
         assertEquals(List.of(groups.get(0).bottom() + 2, roomy.effect().bottom() + 10, groups.get(1).bottom() + 2),
-            List.of(roomy.palette().y(), groups.get(1).y(), roomy.line().y()),
-            "the palette under Tube, Text 10 under the effect, the line under Text");
+            List.of(roomy.palette().y(), groups.get(1).y(), roomy.smaller().y()),
+            "the palette under Tube, Text 10 under the effect, the letters' buttons under Text");
         assertEquals(roomy.strokes().get(0).x(), groups.get(0).x(), "the labels at the column's left");
         groups.forEach(group -> assertTrue(roomy.controls().stream().noneMatch(group::overlaps), group + " clear"));
         assertEquals(DesignerLayout.LARGEST_SWATCH, roomy.swatch(), "the largest swatches still");
-        DesignerLayout tight = DesignerLayout.fit(427, 240, ENGLISH, wrapping(ENGLISH_HINT));
+        DesignerLayout tight = DesignerLayout.fit(427, 230, ENGLISH, wrapping(ENGLISH_HINT));
         assertEquals(List.of(), tight.groups(), "no room for labels");
-        assertEquals(tight.effect().bottom() + DesignerLayout.SECTION, tight.line().y(), "the line under the effect");
+        assertEquals(tight.effect().bottom() + DesignerLayout.SECTION, tight.smaller().y(),
+            "the letters' buttons under the effect");
     }
 
     /**
@@ -132,7 +133,7 @@ class DesignerLayoutTest {
         assertEquals(layout.done().y(), layout.hintTop(2), "two lines as high as Done");
         List<Box> trays = layout.trays();
         assertEquals(trays.get(3).bottom(), trays.get(4).bottom(), "the rail's tray and the inspector's end level");
-        assertEquals(15, layout.swatch());
+        assertEquals(13, layout.swatch(), "smaller, leaving room for the groups' labels");
         assertEquals(layout.palette().x() - layout.strokes().get(0).x(),
             layout.strokes().get(2).right() - layout.palette().right(), "the palette centered over its column");
     }

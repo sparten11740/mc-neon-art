@@ -348,12 +348,13 @@ class EditorTest {
     }
 
     @Test
-    void writingTakesUpTheTextToolWithTheLineAndItsHeightKept() {
-        Editor editor = drawn(Editor.of(BLANK), 4, 4, 28, 4).writing("bar").lettersHigh(8);
+    void aHeightTakesUpTheTextToolAndTheTextTypedAndItsHeightAreKept() {
+        Editor editor = drawn(Editor.of(BLANK), 4, 4, 28, 4).lettersHigh(8).writing("bar");
         assertEquals(Tool.TEXT, editor.tool());
         assertEquals(new Lettering.Line("bar", 8), editor.line());
         assertFalse(editor.isDrawing());
         assertEquals(1, editor.design().tubes().size(), "the tube drawn, finished");
+        assertEquals(Tool.DRAW, Editor.of(BLANK).writing("open").tool(), "typing takes up no tool");
         assertEquals(new Lettering.Line("open", 8), editor.writing("open").using(Tool.DRAW).line(), "kept for later");
         assertEquals(new Lettering.Line("", 12), Editor.of(BLANK).line(), "none at first, 12 high");
         assertSame(editor, editor.lettersHigh(7), "a height between the steps");
@@ -377,12 +378,42 @@ class EditorTest {
     void aLineClickedAtAnEdgeIsSetHalfATubeInAndOneTooLargeLeavesTheEditorAsItWas() {
         Editor low = Editor.of(BLANK).writing("HI").thickened(Thickness.BOLD);
         assertEquals(Point.sharp(1, 13), low.letteringPlace(Point.sharp(0, 8)), "lifted off the foot, in off the left");
-        assertEquals(List.of(Point.sharp(1, 1), Point.sharp(1, 13)), low.lettered(Point.sharp(0, 8)).design().tubes()
-            .get(0).points(), "set there: the H's left stroke a pixel in, up from its foot a pixel up");
+        Point held = low.letteringPlace(Point.sharp(0, 8));
+        assertEquals(List.of(Point.sharp(1, 1), Point.sharp(1, 13)), low.lettered(held).design().tubes().get(0)
+            .points(), "set there: the H's left stroke a pixel in, up from its foot a pixel up");
+        assertSame(low, low.lettered(Point.sharp(0, 8)), "set where asked, it would reach off the grid");
         Editor writing = Editor.of(BLANK).writing("OPEN BAR");
         assertSame(writing, writing.lettered(Point.sharp(0, 24)), "wider than the grid");
         Editor blank = Editor.of(BLANK).writing("  ");
         assertSame(blank, blank.lettered(Point.sharp(0, 24)), "nothing typed but spaces");
+    }
+
+    /**
+     * Text typed over lines is set as one change, each line its height and a third below the one above, a blank line
+     * between taking its room; one line that doesn't fit refuses the whole text, saying why. While typed, the board
+     * shows it steady; refused, those of its tubes on the grid in a color telling so.
+     */
+    @Test
+    void linesTypedAreSetTogetherAndShownSteadyOrRefusedInAColor() {
+        Editor typing = Editor.of(BLANK).animated(Effect.BLINK).lettersHigh(8).writing("I\n\nI");
+        Editor set = typing.lettered(Point.sharp(4, 30));
+        assertEquals(List.of(List.of(Point.sharp(4, 22), Point.sharp(4, 30)), List.of(Point.sharp(4, 0),
+            Point.sharp(4, 8))), set.design().tubes().stream().map(Tube::points).toList(), "an I a line, 11 apart");
+        assertTrue(set.design().tubes().stream().allMatch(tube -> tube.effect() == Effect.BLINK), "in the effect");
+        assertEquals(BLANK, set.undone().design(), "one change");
+        assertEquals(Fit.SET, typing.letteringFit(Point.sharp(4, 30)));
+        Design shown = typing.typingShown(Point.sharp(4, 30), RED);
+        assertEquals(2, shown.tubes().size());
+        assertTrue(shown.tubes().stream().allMatch(tube -> tube.effect() == Effect.STEADY
+            && tube.color() == typing.color()), "shown steady, in the next tube's color");
+        Point low = Point.sharp(4, 20);
+        assertEquals(Fit.OFF_GRID, typing.letteringFit(low), "the last line under the grid");
+        assertSame(typing, typing.lettered(low));
+        Design refused = typing.typingShown(low, RED);
+        assertEquals(List.of(List.of(Point.sharp(4, 12), Point.sharp(4, 20))), refused.tubes().stream()
+            .map(Tube::points).toList(), "the first line's I, the last's off the grid left out");
+        assertTrue(refused.tubes().stream().allMatch(tube -> tube.color() == RED));
+        assertEquals(Fit.EMPTY, Editor.of(BLANK).writing(" \n ").letteringFit(Point.sharp(4, 30)));
     }
 
     /**

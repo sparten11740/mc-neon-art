@@ -116,10 +116,13 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("crowded", "the labels of the widgets shown that any hint's lines would be drawn over")
             .field("menu", "the open menu's options by their words, the one holding marked *, split by |; nothing "
                 + "while none is open")
-            .field("line", "the line typed for the text tool")
-            .field("letters", "the line's letters' height, in pixels")
-            .field("lettering", "where a click would set the line, x,y, and whether it fits there: set, empty, "
-                + "off_grid or past_limits; nothing unless the mouse is over the grid with the text tool")
+            .field("line", "the text typed on the board for the text tool, lines split by a line break")
+            .field("letters", "the letters' height, in pixels")
+            .field("lettering", "where the text typed on the board stands, x,y, and whether it sets there: set, "
+                + "empty, off_grid, past_limits or clashes; else where a click would put a caret, x,y,caret, while "
+                + "the mouse is over the grid with the text tool; else nothing")
+            .field("typing", "where the text typed on the board stands and its caret's line and column, "
+                + "x,y,row,column, while it is typed; nothing else")
             .field("effect", "steady, flicker, blink, pulse, chase or write_on, of the next tube")
             .field("effects", "each tube's effect, in order")
             .field("library", "the designs the library panel lists, by name, in order, a template's marked *, "
@@ -272,6 +275,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("shapes", report.shapes()).put("said", report.said()).put("hidden", report.hidden())
             .put("widgets", report.widgets()).put("crowded", report.crowded()).put("menu", report.menu())
             .put("line", report.line()).put("letters", report.letters()).put("lettering", report.lettering())
+            .put("typing", report.typing())
             .put("effect", report.effect()).put("effects", report.effects()).put("library", report.library())
             .put("libraryPanel", report.libraryPanel()).put("libraryTab", report.libraryTab())
             .put("bill", report.bill())

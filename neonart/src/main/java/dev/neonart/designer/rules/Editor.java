@@ -18,6 +18,7 @@ import dev.neonart.tube.rules.Crossings;
 import java.util.ArrayList;
 import java.util.IntSummaryStatistics;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
 
@@ -149,16 +150,15 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
             color, thickness, effect);
     }
 
-    /** The text tool taken up, as {@link #using} takes it, with a line typed. */
+    /** The text typed for the text tool replaced, lines parted by a line break; the tool and all else kept. */
     public Editor writing(String text) {
-        Editor next = using(Tool.TEXT);
-        return new Editor(next.history, next.tool, next.shape, new Line(text, line.height()), next.drawing,
-            next.selected, next.also, next.color, next.thickness, next.effect);
+        return new Editor(history, tool, shape, new Line(text, line.height()), drawing, selected, also, color,
+            thickness, effect);
     }
 
     /**
-     * The text tool taken up, as {@link #using} takes it, with the line's letters so many pixels high: one of
-     * {@link Lettering#HEIGHTS}, any other height leaving the editor as it was.
+     * The text tool taken up, as {@link #using} takes it, with the letters so many pixels high: one of {@link
+     * Lettering#HEIGHTS}, any other height leaving the editor as it was.
      */
     public Editor lettersHigh(int height) {
         if (!Lettering.HEIGHTS.contains(height)) {
@@ -170,28 +170,31 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     }
 
     /**
-     * Where the line in hand goes for a click at a point, its top left: moved by as little as keeps its tubes within
-     * the grid, the next tube's reach in from its edges, as {@link Lettering#held} tells.
+     * Where a click puts the top left of text typed on the board: the point moved by as little as keeps a line of the
+     * letters' height within the grid, the next tube's reach in from its edges, or onto the grid where it is lower.
      */
     public Point letteringPlace(Point at) {
-        return Lettering.held(design(), line.text(), line.height(), at, thickness.reach());
+        Design design = design();
+        int inset = thickness.reach();
+        int left = Math.min(inset, design.pixelsAcross());
+        int foot = Math.min(line.height() + inset, design.pixelsUp());
+        return new Point(Math.clamp(at.x(), left, Math.max(left, design.pixelsAcross() - inset)),
+            Math.clamp(at.y(), foot, Math.max(foot, design.pixelsUp() - inset)), at.sharp());
     }
 
     /**
-     * The line in hand set for a click at a point, its top left where {@link #letteringPlace} puts it, in the next
-     * tube's look, its last tube selected: one change. A line that doesn't fit there, as {@link Lettering#fit} tells,
-     * leaves the editor as it was.
+     * The text typed set, its first line's top left at a point and each next line {@link Lettering#leading} below, in
+     * the next tube's look, its last tube selected: one change. Text that doesn't fit there, as {@link #letteringFit}
+     * tells, leaves the editor as it was.
      */
     public Editor lettered(Point at) {
         Design before = design();
-        Point place = letteringPlace(at);
-        List<Tube> set = Lettering.set(before, line.text(), line.height(), place.x(), place.y(), color, thickness)
-            .stream().map(tube -> tube.withEffect(effect)).toList();
-        if (set.isEmpty()) {
+        Setting setting = setting(at, effect);
+        if (setting.fit() != Fit.SET) {
             return this;
         }
         List<Tube> tubes = new ArrayList<>(before.tubes());
-        tubes.addAll(set);
+        tubes.addAll(setting.tubes());
         Design changed = before.withTubes(tubes);
         if (pressesInto(changed, before.tubes().size())) {
             return this;
@@ -201,12 +204,84 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     }
 
     /**
-     * Whether the line in hand sets with its top left at a point, as {@link #lettered} sets it there, or why not: as
-     * {@link Lettering#fit} tells, or because its glass would press into a tube already there.
+     * Whether the text typed sets with its first line's top left at a point, as {@link #lettered} sets it there, or
+     * why not: the first line refused, as {@link Lettering#fit} tells, the lines above it counted in the limits;
+     * nothing to set where every line is blank; or its glass would press into a tube already there.
      */
     public Fit letteringFit(Point at) {
-        Fit fit = Lettering.fit(design(), line.text(), line.height(), at.x(), at.y());
+        Fit fit = setting(at, effect).fit();
         return fit == Fit.SET && lettered(at) == this ? Fit.CLASHES : fit;
+    }
+
+    /**
+     * The design as the board shows it while text is typed with its first line's top left at a point: with the text
+     * set as {@link #lettered} sets it, but steady, as an effect starts only once it is; where it doesn't set there,
+     * with those of its tubes that lie on the grid, so far as the limits allow, in a color telling so.
+     */
+    public Design typingShown(Point at, int refused) {
+        Design before = design();
+        Setting setting = setting(at, Effect.STEADY);
+        List<Tube> tubes = new ArrayList<>(before.tubes());
+        tubes.addAll(setting.tubes());
+        if (setting.fit() == Fit.SET && !pressesInto(before.withTubes(tubes), before.tubes().size())) {
+            return before.withTubes(tubes);
+        }
+        Design shown = before;
+        List<String> lines = Typing.of(line.text()).lines();
+        for (int i = 0; i < lines.size(); i++) {
+            for (Tube tube : Lettering.drawn(lines.get(i), line.height(), at.x(), lineTop(at, i), refused, thickness)) {
+                boolean on = tube.fitsWithin(shown.pixelsAcross(), shown.pixelsUp()) && shown.hasRoomFor(tube);
+                shown = on ? shown.withTube(tube) : shown;
+            }
+        }
+        return shown;
+    }
+
+    /**
+     * The box the key points of the text typed reach, its first line's top left at a point: none for nothing typed but
+     * spaces. It may reach off the grid.
+     */
+    public Optional<Lettering.Bounds> letteringBox(Point at) {
+        List<String> lines = Typing.of(line.text()).lines();
+        return IntStream.range(0, lines.size())
+            .mapToObj(row -> Lettering.bounds(lines.get(row), line.height(), at.x(), lineTop(at, row)))
+            .flatMap(Optional::stream)
+            .reduce((one, other) -> new Lettering.Bounds(Math.min(one.left(), other.left()), Math.min(one.bottom(),
+                other.bottom()), Math.max(one.right(), other.right()), Math.max(one.top(), other.top())));
+    }
+
+    // What setting the text typed comes to, its first line's top left at a point, in an effect: the first refusal of a
+    // line not blank, each counted in the limits after the lines above it, with no tubes; or set, with every line's
+    // tubes; or empty, with none, where every line is blank.
+    private Setting setting(Point at, Effect in) {
+        Design onto = design();
+        List<Tube> set = new ArrayList<>();
+        List<String> lines = Typing.of(line.text()).lines();
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).isBlank()) {
+                continue;
+            }
+            Fit fit = Lettering.fit(onto, lines.get(i), line.height(), at.x(), lineTop(at, i));
+            if (fit != Fit.SET) {
+                return new Setting(fit, List.of());
+            }
+            List<Tube> one = Lettering.set(onto, lines.get(i), line.height(), at.x(), lineTop(at, i), color,
+                thickness).stream().map(tube -> tube.withEffect(in)).toList();
+            set.addAll(one);
+            List<Tube> more = new ArrayList<>(onto.tubes());
+            more.addAll(one);
+            onto = onto.withTubes(more);
+        }
+        return new Setting(set.isEmpty() ? Fit.EMPTY : Fit.SET, set);
+    }
+
+    // Where a line of the text typed has its top, counted from the first, whose top left is at a point.
+    private int lineTop(Point at, int row) {
+        return at.y() - row * Lettering.leading(line.height());
+    }
+
+    /** What setting the text typed comes to, and its tubes where it sets. */
+    private record Setting(Fit fit, List<Tube> tubes) {
     }
 
     /** The design held now. */

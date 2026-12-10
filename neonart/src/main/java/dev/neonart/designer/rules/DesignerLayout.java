@@ -8,7 +8,7 @@ import java.util.function.IntUnaryOperator;
  * Where the designer's controls lie on a screen, grouped by what they act on, in the screen's units: along the top the
  * sign's own (its size, board and how it answers redstone), the title or bill, then undo and redo and the library;
  * down the left a rail of the tools, Clear at its foot, away from Undo; down the right the tube's look (the palette,
- * the thicknesses, the effect) and the text tool's line and letters; along the bottom the status line, then Done and
+ * the thicknesses, the effect) and the text tool's letters; along the bottom the status line, then Done and
  * Cancel; the stage for the canvas between. Each group stands in a tray, with a gap of the panel between trays. The
  * palette's fifteen swatches, {@link #SWATCHES_ACROSS} to a row, are as large as the screen's height leaves room for,
  * down to {@link #SMALLEST_SWATCH}, centered in the inspector. The library panel opens on the stage: its Templates and
@@ -17,7 +17,7 @@ import java.util.function.IntUnaryOperator;
  * groups, each under a label, apart.
  */
 public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box redo, Box library, List<Box> tools,
-    Box clear, int swatch, Box palette, List<Box> strokes, Box effect, List<Box> groups, Box line, Box smaller,
+    Box clear, int swatch, Box palette, List<Box> strokes, Box effect, List<Box> groups, Box smaller,
     Box larger, Box room, Box templates, Box saved, Box templateShelf, Box name, Box save, Box shelf, Box status,
     int statusRows, Box done, Box cancel,
     int titleFrom, int titleTo, List<Box> trays) {
@@ -25,8 +25,6 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
     public static final int PAD = 6;
     /** A button's height. */
     public static final int BUTTON = 20;
-    /** A field's height. */
-    public static final int FIELD = 16;
     /** The gap between the controls of a group. */
     public static final int GAP = 2;
     /** How far a tray reaches round the controls in it. */
@@ -65,9 +63,9 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
     private static final int BETWEEN_GROUPS = 10;
     // What labeling the groups adds to the inspector's height: a label over each, the wider gap between them.
     private static final int GROUPING = 2 * LABEL_ROW + BETWEEN_GROUPS - SECTION;
-    // The inspector's controls under the palette, as high as they stand: the thicknesses, the effect, the line and the
-    // letters' buttons, with the gaps between.
-    private static final int UNDER_PALETTE = SECTION + BUTTON + GAP + BUTTON + SECTION + FIELD + GAP + BUTTON;
+    // The inspector's controls under the palette, as high as they stand: the thicknesses, the effect and the letters'
+    // buttons, with the gaps between.
+    private static final int UNDER_PALETTE = SECTION + BUTTON + GAP + BUTTON + SECTION + BUTTON;
 
     /** A box on the screen, from its top left, so wide and high. */
     public record Box(int x, int y, int width, int height) {
@@ -148,9 +146,8 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         Box effect = new Box(inspectorLeft, strokes.get(0).bottom() + GAP, across, BUTTON);
         Box textLabel = new Box(inspectorLeft, effect.bottom() + BETWEEN_GROUPS, across, LINE);
         List<Box> groups = grouped ? List.of(new Box(inspectorLeft, middleTop, across, LINE), textLabel) : List.of();
-        Box line = new Box(inspectorLeft, grouped ? textLabel.y() + LABEL_ROW : effect.bottom() + SECTION, across,
-            FIELD);
-        Box smaller = new Box(inspectorLeft, line.bottom() + GAP, BUTTON, BUTTON);
+        Box smaller = new Box(inspectorLeft, grouped ? textLabel.y() + LABEL_ROW : effect.bottom() + SECTION, BUTTON,
+            BUTTON);
         Box larger = new Box(inspectorLeft + across - BUTTON, smaller.y(), BUTTON, BUTTON);
         List<Box> tools = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
@@ -176,7 +173,7 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         List<Box> trays = List.of(signs.grown(TRAY), history.grown(TRAY), library.grown(TRAY),
             span(tools.get(0), clear).grown(TRAY), inspector.grown(TRAY), span(done, cancel).grown(TRAY));
         return new DesignerLayout(size, board, redstone, undo, redo, library, List.copyOf(tools), clear, swatch,
-            palette, strokes, effect, groups, line, smaller, larger, room, templates, saved, templateShelf, name, save,
+            palette, strokes, effect, groups, smaller, larger, room, templates, saved, templateShelf, name, save,
             shelf, status, rows, done, cancel, signs.right() + TRAY + PAD, history.x() - TRAY - PAD, trays);
     }
 
@@ -197,7 +194,7 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
 
     /** Every box a control takes, for checking that none overlaps another or leaves the screen's edge. */
     public List<Box> controls() {
-        List<Box> controls = new ArrayList<>(List.of(size, board, redstone, undo, redo, library, clear, effect, line,
+        List<Box> controls = new ArrayList<>(List.of(size, board, redstone, undo, redo, library, clear, effect,
             smaller, larger, done, cancel));
         controls.addAll(tools);
         controls.addAll(strokes);

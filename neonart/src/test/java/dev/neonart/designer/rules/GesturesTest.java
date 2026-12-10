@@ -10,6 +10,7 @@ import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.rules.Editor.Tool;
 import dev.neonart.designer.rules.Gestures.Button;
 import dev.neonart.designer.rules.Gestures.Key;
+import dev.neonart.designer.rules.Gestures.TypingKey;
 import dev.neonart.designer.rules.Hits.PointHit;
 import dev.neonart.shapes.rules.Shape;
 import java.util.Arrays;
@@ -434,15 +435,76 @@ class GesturesTest {
         assertEquals(1, gestures.editor().design().tubes().size());
     }
 
+    /**
+     * With the text tool, a click puts a caret on the board, snapped, finely with Shift; what is typed then is set by a
+     * click elsewhere, as one change, which puts the caret there; a right press does nothing.
+     */
     @Test
-    void aLineIsSetWithItsTopLeftWhereClickedSnappedAndARightPressSetsNothing() {
-        Gestures gestures = new Gestures(Editor.of(Design.blank(2, 1)).writing("I").lettersHigh(8));
+    void aClickPutsACaretOnTheBoardAndAClickElsewhereSetsWhatWasTyped() {
+        Gestures gestures = new Gestures(Editor.of(Design.blank(2, 1)).lettersHigh(8));
         gestures.press(5.2, 13.4, Button.RIGHT, false, REACH, 0);
-        assertTrue(gestures.editor().design().tubes().isEmpty());
+        assertFalse(gestures.isTyping());
         gestures.press(5.2, 13.4, Button.LEFT, false, REACH, 0);
-        assertEquals(List.of(Point.sharp(4, 4), Point.sharp(4, 12)), points(gestures), "from 4,12, snapped, down");
+        assertEquals(Optional.of(Point.sharp(4, 12)), gestures.typingAt(), "snapped");
+        assertTrue(gestures.type("i"));
+        assertEquals(new Typing("i", 1), gestures.typing());
+        assertTrue(gestures.editor().design().tubes().isEmpty(), "not set while typed");
         gestures.press(9.4, 14.6, Button.LEFT, true, REACH, 0);
-        assertEquals(List.of(Point.sharp(9, 7), Point.sharp(9, 15)),
-            gestures.editor().design().tubes().get(1).points(), "with Shift, from the pixel clicked");
+        assertEquals(List.of(Point.sharp(4, 4), Point.sharp(4, 12)), points(gestures), "set from 4,12, down");
+        assertEquals(Optional.of(Point.sharp(9, 15)), gestures.typingAt(), "the caret next where clicked, with Shift");
+        assertEquals(Typing.NONE, gestures.typing(), "nothing typed there yet");
+        gestures.type("i");
+        gestures.press(20, 12, Button.LEFT, false, REACH, 0);
+        assertEquals(1, gestures.editor().undone().design().tubes().size(), "the second I a change of its own");
+    }
+
+    /**
+     * Typing keys edit what is typed and move its caret; Enter starts a new line. Escape sets it and ends typing; where
+     * it doesn't fit, the first Escape keeps it and the next throws it away. Undo throws the typing away, leaving the
+     * history be. Another tool sets it, or keeps it for the text tool where it doesn't fit. With no caret on the board,
+     * typing takes nothing.
+     */
+    @Test
+    void typingKeysEditEscapeSetsUndoThrowsAwayAndAnotherToolSets() {
+        Gestures gestures = new Gestures(Editor.of(Design.blank(3, 2)).lettersHigh(8));
+        assertFalse(gestures.type("a"));
+        assertFalse(gestures.typingKey(TypingKey.LEFT));
+        gestures.press(4, 28, Button.LEFT, false, REACH, 0);
+        gestures.type("ab");
+        gestures.typingKey(TypingKey.LEFT);
+        gestures.typingKey(TypingKey.NEW_LINE);
+        assertEquals(new Typing("a\nb", 2), gestures.typing());
+        gestures.typingKey(TypingKey.BACKSPACE);
+        gestures.typingKey(TypingKey.END);
+        assertEquals(new Typing("ab", 2), gestures.typing());
+        assertTrue(gestures.key(Key.ESCAPE));
+        assertFalse(gestures.isTyping());
+        assertEquals(4, gestures.editor().design().tubes().size(), "A and B, two tubes each");
+        assertEquals("", gestures.editor().line().text());
+        assertFalse(gestures.key(Key.ESCAPE), "the next Escape the designer's own");
+        gestures.press(4, 12, Button.LEFT, false, REACH, 0);
+        gestures.type("open bar signs");
+        assertTrue(gestures.key(Key.ESCAPE));
+        assertTrue(gestures.isTyping(), "kept, as it doesn't fit");
+        assertTrue(gestures.key(Key.ESCAPE));
+        assertFalse(gestures.isTyping(), "thrown away");
+        assertEquals(4, gestures.editor().design().tubes().size());
+        gestures.press(4, 12, Button.LEFT, false, REACH, 0);
+        gestures.type("c");
+        assertTrue(gestures.key(Key.UNDO));
+        assertFalse(gestures.isTyping());
+        assertEquals(4, gestures.editor().design().tubes().size(), "the history left be");
+        gestures.press(32, 12, Button.LEFT, false, REACH, 0);
+        gestures.type("i");
+        gestures.set(gestures.editor().using(Tool.DRAW));
+        assertEquals(5, gestures.editor().design().tubes().size(), "set by another tool");
+        gestures.set(gestures.editor().lettersHigh(8));
+        gestures.press(4, 12, Button.LEFT, false, REACH, 0);
+        gestures.type("open bar signs");
+        gestures.set(gestures.editor().using(Tool.DRAW));
+        assertFalse(gestures.isTyping());
+        assertEquals("open bar signs", gestures.editor().line().text(), "kept, as it doesn't fit");
+        gestures.set(gestures.editor().lettersHigh(8));
+        assertTrue(gestures.isTyping(), "and back with the text tool");
     }
 }
