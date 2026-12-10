@@ -204,12 +204,13 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         return span[1] - span[0] > design().pixelsUp();
     }
 
-    // How low and how high the text typed reaches, its first line's top left at a point: each line's capitals, and the
-    // key points of what is typed.
+    // How low and how high the text typed reaches, its first line's top left at a point: the capitals of each line down
+    // to the last with anything typed, so a new line not yet typed on takes no room, and the key points typed.
     private int[] letteringSpan(Point at) {
-        int rows = Typing.of(line.text()).lines().size();
+        List<String> lines = Typing.of(line.text()).lines();
+        int last = IntStream.range(0, lines.size()).filter(row -> !lines.get(row).isBlank()).max().orElse(0);
         Optional<Lettering.Bounds> box = letteringBox(at);
-        int low = lineTop(at, rows - 1) - line.height();
+        int low = lineTop(at, last) - line.height();
         int high = at.y();
         return box.map(reached -> new int[] {Math.min(low, reached.bottom()), Math.max(high, reached.top())})
             .orElse(new int[] {low, high});

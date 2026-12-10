@@ -413,6 +413,25 @@ class EditorTest {
     }
 
     /**
+     * A new line not yet typed on takes no room, so Enter after a line on a sign one block high leaves it where it
+     * was, rather than lifting it onto the grid's top edge; lines that fit only without the next tube's reach in from
+     * the edges keep onto the grid.
+     */
+    @Test
+    void aNewLineNotYetTypedOnTakesNoRoom() {
+        Editor open = Editor.of(Design.blank(2, 1)).writing("OPEN");
+        Point click = Point.sharp(4, 16);
+        assertEquals(Point.sharp(4, 15), open.letteringPlace(click), "a pixel under the top");
+        assertEquals(Point.sharp(4, 15), open.writing("OPEN\n").letteringPlace(click), "Enter leaves it there");
+        Editor two = Editor.of(Design.blank(4, 2)).writing("HI\nYO");
+        assertEquals(two.letteringPlace(click), two.writing("HI\nYO\n").letteringPlace(click));
+        Editor tall = Editor.of(Design.blank(2, 3)).lettersHigh(20).writing("A\nB");
+        assertEquals(Point.sharp(2, 47), tall.letteringPlace(Point.sharp(2, 20)),
+            "47 pixels of lines in 48, lifted onto the grid alone");
+        assertEquals(Point.sharp(2, 48), tall.letteringPlace(Point.sharp(2, 48)), "and kept there at its top");
+    }
+
+    /**
      * Script's letters without descenders sit low on a sign two blocks high, where a line with one is taller than the
      * grid and hangs from its top; a bracket reaching above the capitals is kept on the grid.
      */
