@@ -86,15 +86,18 @@ final class LibraryPanel {
         return open;
     }
 
-    /** Opened, read afresh, on the tab last picked, or as its contents choose before one is; or shut. */
+    /**
+     * Opened, read afresh, on the tab last picked, or as its contents choose before one is, scrolled as it was left
+     * where that tab is the one it showed; or shut.
+     */
     void toggle() {
         open = !open;
         asking = null;
         replacing = null;
+        turning = 0;
         if (open) {
             read();
-            tab = picked != null ? picked : saved.isEmpty() ? Tab.TEMPLATES : Tab.SAVED;
-            scroll = 0;
+            turnTo(picked != null ? picked : saved.isEmpty() ? Tab.TEMPLATES : Tab.SAVED);
         }
     }
 
@@ -106,13 +109,7 @@ final class LibraryPanel {
     /** A tab picked: shown from its top, and opened on again while the game runs. */
     void show(Tab picking) {
         picked = picking;
-        if (tab != picking) {
-            tab = picking;
-            scroll = 0;
-            turning = 0;
-            asking = null;
-            painted = false;
-        }
+        turnTo(picking);
     }
 
     void close() {
@@ -322,6 +319,17 @@ final class LibraryPanel {
     void release() {
         icons.release();
         painted = false;
+    }
+
+    // A tab shown, from its top where it is another than the one shown.
+    private void turnTo(Tab showing) {
+        if (tab != showing) {
+            tab = showing;
+            scroll = 0;
+            turning = 0;
+            asking = null;
+            painted = false;
+        }
     }
 
     // The library's designs read afresh; the pictures painted again on the next frame.
