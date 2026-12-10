@@ -44,8 +44,9 @@ public final class TubeMesh {
     // How far short of its glass an open tube's core ends, in pixels: a cap in the plane of the glass's cap in front of
     // it would fight it for depth, the glass flickering between tinting the core and not.
     private static final float CORE_SHORT = 0.05F;
-    // How far a join's corners may reach out along its miter, as a share of the radius: past it, at a tight corner, the
-    // tube narrows a little where it turns, as a bent glass tube does, and its glow reaches no further off its sign.
+    // How far a join's corners may reach out along its miter, as a share of the radius. Sharp corners are bent round
+    // arcs first, so only a turn nearly straight back, or a design sampled at its coarsest, comes past it: the tube
+    // narrows there, and its glow reaches no further off its sign.
     private static final float MOST_MITER = 2F;
     // How far the glow's outer edge reaches out along a join's miter, as a share of its distance: less than the glass,
     // so a sharp tip's glow rounds off rather than reaching out past it in a spike.
@@ -214,8 +215,9 @@ public final class TubeMesh {
     }
 
     /**
-     * Each tube's path, sampled to a tolerance and held to the grid, its long lines cut where its light varies along
-     * it, short of the coarsest sampling, with samples put in where it bends at a crossing.
+     * Each tube's path, sampled to a tolerance and held to the grid, short of the coarsest sampling its sharp corners
+     * bent round arcs of its radius and its long lines cut where its light varies along it, with samples put in where
+     * it bends at a crossing.
      */
     private static float[][] paths(Design design, double tolerance, List<List<Crossovers.Bend>> bends) {
         float[][] paths = new float[design.tubes().size()][];
@@ -223,6 +225,9 @@ public final class TubeMesh {
             Tube each = design.tubes().get(tube);
             float[] held = heldToGrid(TubePath.sample(each, tolerance), each.closed(), design.pixelsAcross(),
                 design.pixelsUp());
+            if (tolerance < Double.MAX_VALUE) {
+                held = TubePath.rounded(held, each.closed(), each.thickness().pixels() / 2);
+            }
             if (Effects.alongTube(each.effect()) && tolerance < Double.MAX_VALUE) {
                 held = TubePath.cut(held, each.closed(), ALONG_STEP);
             }

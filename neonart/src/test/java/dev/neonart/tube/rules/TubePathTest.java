@@ -33,6 +33,42 @@ class TubePathTest {
         assertArrayEquals(new float[] {0, 0, 6, 0, 6, 6, 3, 3}, TubePath.cut(new float[] {0, 0, 6, 0, 6, 6}, true, 6));
     }
 
+    /**
+     * A corner sharper than a right angle, as an N's, is bent round an arc of the radius, tangent to its lines and in
+     * lines turning by 30 degrees at most; the path's ends stay where they were.
+     */
+    @Test
+    void aCornerSharperThanARightAngleIsBentRoundAnArc() {
+        float[] round = TubePath.rounded(new float[] {4, 4, 4, 28, 16, 4}, false, 1);
+        double reach = Math.tan((Math.PI - Math.atan2(12, 24)) / 2);
+        assertArrayEquals(new float[] {4, 4, 4, (float) (28 - reach)}, Arrays.copyOf(round, 4), 1e-4F);
+        assertArrayEquals(new float[] {16, 4}, Arrays.copyOfRange(round, round.length - 2, round.length));
+        for (int i = 2; i < round.length - 2; i += 2) {
+            assertEquals(1, Math.hypot(round[i] - 5, round[i + 1] - (28 - reach)), 1e-3, "sample " + i / 2);
+        }
+        assertTrue(mostTurn(round, false) <= Math.toRadians(TubePath.ARC_STEP_DEGREES) + 1e-4);
+        float[] closed = TubePath.rounded(new float[] {0, 0, 20, 0, 10, 17.32F}, true, 1);
+        assertTrue(mostTurn(closed, true) <= Math.toRadians(TubePath.ARC_STEP_DEGREES) + 1e-4,
+            "round a closed path's every corner, its first among them");
+    }
+
+    /**
+     * Lines too short for an arc of the radius bend round a smaller one, through their middles; a right angle, and a
+     * turn nearly straight back on itself, stay sharp.
+     */
+    @Test
+    void shortLinesBendRoundLessAndRightAnglesAndRetracesStaySharp() {
+        float[] round = TubePath.rounded(new float[] {0, 0, 2, 0, 0, 1}, false, 1);
+        double length = Math.hypot(2, 1);
+        assertArrayEquals(new float[] {0, 0, 1, 0}, Arrays.copyOf(round, 4), 1e-4F);
+        assertArrayEquals(new float[] {(float) (2 - 2 / length), (float) (1 / length), 0, 1},
+            Arrays.copyOfRange(round, round.length - 4, round.length), 1e-4F);
+        float[] square = {0, 0, 10, 0, 10, 10};
+        assertArrayEquals(square, TubePath.rounded(square, false, 1));
+        float[] back = {0, 0, 10, 0, 0, 1};
+        assertArrayEquals(back, TubePath.rounded(back, false, 1));
+    }
+
     @Test
     void anOpenTubesOwnEndsDoNotBendIt() {
         assertArrayEquals(new float[] {0, 0, 32, 0}, sampled(Tube.open(PINK, List.of(Point.smooth(0, 0),
@@ -173,6 +209,20 @@ class TubePathTest {
                 checkShapedBy(tube, point, was.withSharp(true));
             }
         }
+    }
+
+    // The most any sample of a path turns it, in radians: a closed path's first and last among them.
+    private static double mostTurn(float[] path, boolean closed) {
+        int samples = path.length / 2;
+        double most = 0;
+        for (int i = closed ? 0 : 1; i < (closed ? samples : samples - 1); i++) {
+            int before = Math.floorMod(i - 1, samples);
+            int after = (i + 1) % samples;
+            double in = Math.atan2(path[2 * i + 1] - path[2 * before + 1], path[2 * i] - path[2 * before]);
+            double out = Math.atan2(path[2 * after + 1] - path[2 * i + 1], path[2 * after] - path[2 * i]);
+            most = Math.max(most, Math.abs(Math.IEEEremainder(out - in, 2 * Math.PI)));
+        }
+        return most;
     }
 
     private static void checkShapedBy(Tube tube, int point, Point moved) {

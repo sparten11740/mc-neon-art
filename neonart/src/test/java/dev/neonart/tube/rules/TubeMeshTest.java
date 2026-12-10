@@ -200,6 +200,28 @@ class TubeMeshTest {
             .mapToDouble(corner -> Math.round(glass.along()[corner] * 1e4) / 1e4).distinct().sorted().toArray();
     }
 
+    /**
+     * A corner sharper than a right angle, as an N's, is bent round an arc of the tube's radius, so its glass keeps its
+     * width: none of it is drawn out past the corner's point, as a miter there would be, flattened to a wedge.
+     */
+    @Test
+    void aSharpCornerIsBentRoundNotDrawnOutToAFlatPoint() {
+        Tube n = Tube.open(PINK, List.of(Point.sharp(4, 4), Point.sharp(4, 28), Point.sharp(16, 4)));
+        double length = Math.hypot(12, 24);
+        double awayX = -12 / length;
+        double awayY = 1 + 24 / length;
+        double away = Math.hypot(awayX, awayY);
+        Quads glass = TubeMesh.of(Design.blank(2, 2).withTube(n)).layer(Layer.GLASS);
+        for (int quad = 0; quad < glass.count(); quad++) {
+            for (int corner = 0; corner < 4; corner++) {
+                float[] at = corner(glass, quad, corner);
+                double past = ((at[0] / PX - 4) * awayX + (at[1] / PX - 28) * awayY) / away;
+                assertTrue(past <= n.thickness().pixels() / 2 + 1e-3, "glass quad " + quad + " reaches " + past
+                    + " px past the corner");
+            }
+        }
+    }
+
     /** An open tube's core ends a hair short of its glass, so the glass's cap does not fight the core's for depth. */
     @Test
     void anOpenTubesCoreEndsShortOfItsGlass() {

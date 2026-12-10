@@ -16,6 +16,12 @@ import java.util.stream.IntStream;
 public final class TubePath {
     /** The most lines one piece is sampled into, however tight its bend. */
     public static final int MOST_CUTS = 16;
+    /** The most a line of a corner bent round an arc turns from the one before, in degrees. */
+    public static final int ARC_STEP_DEGREES = 30;
+    // The sharpest turn bent round an arc, in radians: past it, a turn is nearly straight back on itself.
+    private static final double RETRACE = Math.toRadians(170);
+    // The smallest arc a corner is bent round, in pixels: a corner between lines too short for more is left sharp.
+    private static final double SMALLEST_BEND = 0.05;
     // How far the centripetal spline weighs the distance between points: 0.5, between uniform (0) and chordal (1).
     private static final double ALPHA = 0.5;
 
@@ -57,6 +63,57 @@ public final class TubePath {
             along[i] = along[i - 1] + (float) Math.hypot(path[to] - path[from], path[to + 1] - path[from + 1]);
         }
         return along;
+    }
+
+    /**
+     * A sampled path with each corner sharper than a right angle bent round an arc, as glass is bent, since no tube can
+     * be folded to a point: an arc of a radius, or a smaller one where the lines either side are too short for it, cut
+     * into lines turning by at most {@value #ARC_STEP_DEGREES} degrees each, so a tube drawn along it keeps its whole
+     * width round the corner. An open path's ends are left as they are, and so is a turn nearly straight back on
+     * itself, as a letter drawn in one stroke retraces its bar.
+     */
+    public static float[] rounded(float[] path, boolean closed, float radius) {
+        int samples = path.length / 2;
+        FloatList out = new FloatList(path.length);
+        for (int i = 0; i < samples; i++) {
+            boolean end = !closed && (i == 0 || i == samples - 1);
+            if (end || !bent(path, Math.floorMod(i - 1, samples), i, (i + 1) % samples, radius, out)) {
+                out.add(path[2 * i], path[2 * i + 1]);
+            }
+        }
+        return out.toArray();
+    }
+
+    // A corner sharper than a right angle bent round an arc, its samples added; false where it is gentler, turns
+    // nearly straight back, or has no room for an arc, and nothing is added.
+    private static boolean bent(float[] path, int before, int at, int after, float radius, FloatList out) {
+        double inX = path[2 * at] - path[2 * before];
+        double inY = path[2 * at + 1] - path[2 * before + 1];
+        double outX = path[2 * after] - path[2 * at];
+        double outY = path[2 * after + 1] - path[2 * at + 1];
+        double inLength = Math.hypot(inX, inY);
+        double outLength = Math.hypot(outX, outY);
+        if (inLength == 0 || outLength == 0) {
+            return false;
+        }
+        double turn = Math.acos(Math.max(-1, Math.min(1, (inX * outX + inY * outY) / (inLength * outLength))));
+        double reach = Math.min(radius * Math.tan(turn / 2), Math.min(inLength, outLength) / 2);
+        double bend = reach / Math.tan(turn / 2);
+        if (turn <= Math.PI / 2 + 1e-6 || turn >= RETRACE || bend < SMALLEST_BEND) {
+            return false;
+        }
+        double side = Math.signum(inX * outY - inY * outX);
+        double fromX = path[2 * at] - inX / inLength * reach;
+        double fromY = path[2 * at + 1] - inY / inLength * reach;
+        double middleX = fromX - inY / inLength * bend * side;
+        double middleY = fromY + inX / inLength * bend * side;
+        double start = Math.atan2(fromY - middleY, fromX - middleX);
+        int steps = (int) Math.ceil(turn / Math.toRadians(ARC_STEP_DEGREES));
+        for (int step = 0; step <= steps; step++) {
+            double angle = start + side * turn * step / steps;
+            out.add((float) (middleX + bend * Math.cos(angle)), (float) (middleY + bend * Math.sin(angle)));
+        }
+        return true;
     }
 
     /**
