@@ -1394,13 +1394,17 @@ public final class DesignerScreen extends Screen {
         Paint.fill(graphics, Chrome.ring(x0, y0, x1, y1, Chrome.ACCENT, false));
     }
 
-    // Brackets round a tube's box and its reach beyond its points, on the screen.
+    // Brackets round a tube's box and its reach beyond its points, on the screen, held as far inside the grid as they
+    // stand outside their box, so a tube along the grid's edge keeps its brackets on the canvas.
     private static List<Chrome.Fill> brackets(Grid grid, Tube tube) {
         int reach = tube.thickness().reach();
+        int out = Chrome.BRACKET_OUT;
         IntSummaryStatistics across = tube.points().stream().mapToInt(Point::x).summaryStatistics();
         IntSummaryStatistics down = tube.points().stream().mapToInt(Point::y).summaryStatistics();
-        return Chrome.brackets(grid.screenX(across.getMin() - reach), grid.screenY(down.getMin() - reach),
-            grid.screenX(across.getMax() + reach), grid.screenY(down.getMax() + reach));
+        return Chrome.brackets(grid.heldAcross(grid.screenX(across.getMin() - reach), out),
+            grid.heldDown(grid.screenY(down.getMin() - reach), out),
+            grid.heldAcross(grid.screenX(across.getMax() + reach), out),
+            grid.heldDown(grid.screenY(down.getMax() + reach), out));
     }
 
     // Whether no picker, menu or panel lies over the stage.

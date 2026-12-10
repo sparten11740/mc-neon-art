@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Design;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -20,6 +21,16 @@ class GridTest {
         assertEquals(144, grid.height());
         assertEquals(16, grid.left());
         assertEquals(48, grid.top());
+    }
+
+    /** A mark held inside the grid stays where it is within it, and stops so far inside its sides past them. */
+    @Test
+    void aPlaceIsHeldSoFarInsideTheGrid() {
+        Grid grid = Grid.fit(Design.blank(2, 1), 10, 20, 300, 200);
+        assertEquals(List.of(19, 100, 301), List.of(grid.heldAcross(0, 3), grid.heldAcross(100, 3),
+            grid.heldAcross(400, 3)), "16 to 304 across, held 3 inside");
+        assertEquals(List.of(51, 100, 189), List.of(grid.heldDown(0, 3), grid.heldDown(100, 3), grid.heldDown(400, 3)),
+            "48 to 192 down, held 3 inside");
     }
 
     @Test

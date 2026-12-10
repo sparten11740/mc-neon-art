@@ -54,6 +54,8 @@ public final class Chrome {
     public static final int DASH = 2;
     /** How far a selection bracket's spark runs along each side from its corner, in the screen's units. */
     public static final int BRACKET = 3;
+    /** How far selection brackets stand outside the box they mark, their ink's outer edge, in the screen's units. */
+    public static final int BRACKET_OUT = 3;
 
     private Chrome() {
     }
@@ -221,9 +223,10 @@ public final class Chrome {
      */
     public static List<Fill> brackets(int x0, int y0, int x1, int y1) {
         // The top left one: its ink, the spark's arms over it, each spark unit of an arm from the corner out.
-        List<Fill> corner = List.of(new Fill(x0 - 3, y0 - 3, x0 + BRACKET - 1, y0, INK),
-            new Fill(x0 - 3, y0, x0, y0 + BRACKET - 1, INK), new Fill(x0 - 2, y0 - 2, x0 + BRACKET - 2, y0 - 1, SPARK),
-            new Fill(x0 - 2, y0 - 1, x0 - 1, y0 + BRACKET - 2, SPARK));
+        List<Fill> corner = List.of(new Fill(x0 - BRACKET_OUT, y0 - BRACKET_OUT, x0 + BRACKET - 1, y0, INK),
+            new Fill(x0 - BRACKET_OUT, y0, x0, y0 + BRACKET - 1, INK),
+            new Fill(x0 - BRACKET_OUT + 1, y0 - BRACKET_OUT + 1, x0 + BRACKET - 2, y0 - 1, SPARK),
+            new Fill(x0 - BRACKET_OUT + 1, y0 - 1, x0 - 1, y0 + BRACKET - 2, SPARK));
         List<Fill> fills = new ArrayList<>();
         for (Fill fill : corner) {
             Fill across = across(fill, x0 + x1);

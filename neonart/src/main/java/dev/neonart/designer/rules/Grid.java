@@ -48,6 +48,19 @@ public record Grid(int left, int top, int scale, int pixelsAcross, int pixelsUp)
         return top + (int) Math.round((pixelsUp - pixelY) * scale);
     }
 
+    /**
+     * A place across the screen held so far inside the grid's left and right sides, as a mark drawn that far outside
+     * a box stays on the grid.
+     */
+    public int heldAcross(int screenX, int inset) {
+        return Math.max(left + inset, Math.min(left + width() - inset, screenX));
+    }
+
+    /** A place down the screen held so far inside the grid's top and bottom. */
+    public int heldDown(int screenY, int inset) {
+        return Math.max(top + inset, Math.min(top + height() - inset, screenY));
+    }
+
     /** Whether a place on the screen lies on the grid, or within a margin round it, in the screen's units. */
     public boolean contains(double screenX, double screenY, double margin) {
         return screenX >= left - margin && screenX <= left + width() + margin && screenY >= top - margin
