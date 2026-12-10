@@ -8,6 +8,7 @@ import dev.neonart.design.rules.Tube;
 import dev.neonart.lettering.rules.TubeFont.Glyph;
 import dev.neonart.shapes.rules.Strokes;
 import dev.neonart.shapes.rules.Strokes.Key;
+import dev.neonart.tube.rules.TubePath;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -18,11 +19,17 @@ import java.util.Optional;
  * high, the line's top left at a place. Each glyph is a whole number of pixels wide (an even one where it is on the
  * font's grid), its key points scaled between its edges as {@link Strokes#scaled} snaps them, so a glyph comes out the
  * same, and as symmetric as it is drawn, wherever it stands; the glyphs are spaced by their widths and a gap, in whole
- * pixels. A line is set whole or not at all: one reaching past the grid, or past a design's limits, is refused.
+ * pixels. A pointed glyph's sharp corners on the line's top and baseline overshoot them, so once bent round they stand
+ * as tall as the rest. A line is set whole or not at all: one reaching past the grid, or past a design's limits, is
+ * refused.
  */
 public final class Lettering {
     /** The heights a line is set at, in pixels: from 4 to a whole block and on to the most a sign is high. */
     public static final List<Integer> HEIGHTS = List.of(4, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96);
+    // The most whole pixels a pointed corner overshoots its line by: a bold tube's bend round its sharpest corner.
+    private static final int MOST_OVERSHOOT = 6;
+    // How many times each pointed corner is pushed again as its neighbors were: enough for an N's two to settle.
+    private static final int OVERSHOOT_PASSES = 3;
 
     private Lettering() {
     }
@@ -157,7 +164,8 @@ public final class Lettering {
         if (box.isPresent() && !within(box.get(), design)) {
             return Fit.OFF_GRID;
         }
-        List<Tube> tubes = box.isEmpty() ? List.of() : tubes(laid(line, height, x, y), 0, Thickness.REGULAR);
+        List<Tube> tubes = box.isEmpty() ? List.of() : tubes(laid(line, height, x, y), 0, Thickness.REGULAR,
+            design.pixelsUp());
         if (tubes.isEmpty()) {
             return Fit.EMPTY;
         }
@@ -171,8 +179,8 @@ public final class Lettering {
      * as {@link #fit} tells.
      */
     public static List<Tube> set(Design design, String line, int height, int x, int y, int color, Thickness thickness) {
-        return fit(design, line, height, x, y) == Fit.SET ? tubes(laid(line, height, x, y), color, thickness)
-            : List.of();
+        return fit(design, line, height, x, y) == Fit.SET
+            ? tubes(laid(line, height, x, y), color, thickness, design.pixelsUp()) : List.of();
     }
 
     private static boolean within(Bounds box, Design design) {
@@ -180,13 +188,67 @@ public final class Lettering {
             && box.top() <= design.pixelsUp();
     }
 
-    private static List<Tube> tubes(Laid laid, int color, Thickness thickness) {
+    // A line's tubes, each glyph's sharp corners on its top and baseline overshooting them, held to a grid so many
+    // pixels up.
+    private static List<Tube> tubes(Laid laid, int color, Thickness thickness, int up) {
         List<Tube> tubes = new ArrayList<>();
         for (int i = 0; i < laid.glyphs().size(); i++) {
             int glyph = i;
-            tubes.addAll(Strokes.placed(laid.glyphs().get(i).strokes(), key -> laid.place(glyph, key), color,
-                thickness));
+            Strokes.placed(laid.glyphs().get(i).strokes(), key -> laid.place(glyph, key), color, thickness).stream()
+                .map(tube -> overshot(tube, laid.top(), laid.baseline(), up)).forEach(tubes::add);
         }
         return tubes;
+    }
+
+    /**
+     * A glyph's tube with each sharp corner on the line's top or baseline whose lines both leave it inward pushed out
+     * past the line by as many whole pixels as bring its axis, bent round as a hung sign bends it ({@link
+     * TubePath#rounded}), nearest back onto the line: as type overshoots a pointed letter's apex, so an N, an M or a V
+     * stands as tall as the letters round it. A corner along a bar on the line, as a Z's, is left, keeping the bar
+     * level; none is pushed off a grid so many pixels up. Each corner is pushed again as its neighbors were, an N's
+     * two along the one line between them, until it settles.
+     */
+    private static Tube overshot(Tube tube, int top, int baseline, int up) {
+        List<Point> was = tube.points();
+        List<Point> points = new ArrayList<>(was);
+        float radius = tube.thickness().pixels() / 2;
+        for (int pass = 0; pass < OVERSHOOT_PASSES; pass++) {
+            for (int i = 0; i < points.size(); i++) {
+                points.set(i, pushed(was, points, i, tube.closed(), radius, new int[] {top, baseline, up}));
+            }
+        }
+        return new Tube(points, tube.closed(), tube.color(), tube.thickness(), tube.effect());
+    }
+
+    // A tube's point as it was, pushed out past the line it lay on as overshot has it, its neighbors where they are
+    // now, the line's top, its baseline and the grid's height given; as it was where it was no such corner.
+    private static Point pushed(List<Point> was, List<Point> points, int i, boolean closed, float radius,
+        int[] lines) {
+        int count = was.size();
+        Point at = was.get(i);
+        int way = at.y() == lines[0] ? 1 : at.y() == lines[1] ? -1 : 0;
+        Point before = points.get(Math.floorMod(i - 1, count));
+        Point after = points.get((i + 1) % count);
+        boolean end = !closed && (i == 0 || i == count - 1);
+        boolean inward = (was.get(Math.floorMod(i - 1, count)).y() - at.y()) * way < 0
+            && (was.get((i + 1) % count).y() - at.y()) * way < 0;
+        if (end || !at.sharp() || way == 0 || !inward) {
+            return at;
+        }
+        int best = 0;
+        double nearest = Double.MAX_VALUE;
+        for (int push = 0; push <= MOST_OVERSHOOT && at.y() + way * push >= 0 && at.y() + way * push <= lines[2];
+            push++) {
+            float[] bent = TubePath.rounded(new float[] {before.x(), before.y(), at.x(), at.y() + way * push,
+                after.x(), after.y()}, false, radius);
+            double reach = -Double.MAX_VALUE;
+            for (int y = 1; y < bent.length; y += 2) {
+                reach = Math.max(reach, way * bent[y]);
+            }
+            double off = Math.abs(reach - way * at.y());
+            best = off < nearest ? push : best;
+            nearest = Math.min(nearest, off);
+        }
+        return new Point(at.x(), at.y() + way * best, true);
     }
 }

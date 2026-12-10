@@ -11,6 +11,7 @@ import dev.neonart.design.rules.Tube;
 import dev.neonart.lettering.rules.Lettering.Bounds;
 import dev.neonart.lettering.rules.Lettering.Fit;
 import dev.neonart.tube.rules.Crossings;
+import dev.neonart.tube.rules.TubePath;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -70,9 +71,65 @@ class LetteringTest {
         List<Tube> open = Lettering.set(WIDE, "open", 12, 2, 14, PINK, Thickness.BOLD);
         assertEquals(1 + 1 + 2 + 1, open.size(), "O, P, E's two and N");
         assertTrue(open.stream().allMatch(tube -> tube.color() == PINK && tube.thickness() == Thickness.BOLD));
-        assertEquals(List.of(Point.sharp(35, 2), Point.sharp(35, 14), Point.sharp(43, 2), Point.sharp(43, 14)),
-            open.get(4).points(), "the N's four corners, three past the E's eight");
+        assertEquals(List.of(Point.sharp(35, 2), Point.sharp(35, 16), Point.sharp(43, 0), Point.sharp(43, 14)),
+            open.get(4).points(), "the N's four corners, three past the E's eight, its pointed two overshooting");
         assertTrue(open.get(0).closed(), "the O a loop");
+    }
+
+    /**
+     * A pointed letter's sharp corners on the line's top and baseline overshoot them, so once bent round, as a hung
+     * sign bends them, its tube reaches each line within half a pixel, as an O's or an E's does: an N's, an M's, a V's
+     * and a W's, at heights from 12 up, in every thickness. A Z's corners, along its bars, stay on the lines; and a
+     * corner on the grid's edge is not pushed off it.
+     */
+    @Test
+    void aPointedLettersCornersOvershootSoTheyReachTheLinesOnceBent() {
+        Design sign = Design.blank(6, 4);
+        for (int height : List.of(12, 16, 24, 32)) {
+            for (Thickness thickness : Thickness.values()) {
+                assertCornersReach("NMVW".chars().mapToObj(letter -> Lettering.set(sign, String.valueOf((char) letter),
+                    height, 2, height + 8, PINK, thickness)).flatMap(List::stream).toList(), height + 8, 8);
+            }
+        }
+        List<Tube> z = Lettering.set(sign, "Z", 16, 2, 40, PINK, Thickness.BOLD);
+        assertTrue(z.stream().flatMap(tube -> tube.points().stream()).allMatch(at -> at.y() == 40 || at.y() == 24),
+            "a Z's corners on its lines");
+        List<Tube> low = Lettering.set(sign, "N", 16, 2, 16, PINK, Thickness.BOLD);
+        assertTrue(low.stream().flatMap(tube -> tube.points().stream()).allMatch(at -> at.y() >= 0), "on the grid");
+    }
+
+    // Each sharp corner of a line's tubes at or past its top or baseline, its lines both leaving it inward, reaches the
+    // line within half a pixel once bent round; and there are some.
+    private static void assertCornersReach(List<Tube> tubes, int top, int baseline) {
+        int corners = 0;
+        for (Tube tube : tubes) {
+            float[] bent = TubePath.rounded(TubePath.sample(tube, 0.1), tube.closed(), tube.thickness().pixels() / 2);
+            List<Point> points = tube.points();
+            for (int i = 1; i < points.size() - 1; i++) {
+                corners += assertCornerReaches(bent, points.subList(i - 1, i + 2), top, baseline);
+            }
+        }
+        assertTrue(corners >= 7, corners + " pointed corners");
+    }
+
+    // Whether a corner, with the points either side, is a pointed one past a line, 1, its bent axis reaching the line
+    // within half a pixel; else 0.
+    private static int assertCornerReaches(float[] bent, List<Point> three, int top, int baseline) {
+        Point before = three.get(0);
+        Point at = three.get(1);
+        Point after = three.get(2);
+        int way = at.y() >= top ? 1 : at.y() <= baseline ? -1 : 0;
+        int line = way > 0 ? top : baseline;
+        if (way == 0 || (before.y() - line) * way >= 0 || (after.y() - line) * way >= 0) {
+            return 0;
+        }
+        double reach = -Double.MAX_VALUE;
+        for (int i = 0; i < bent.length; i += 2) {
+            boolean near = Math.hypot(bent[i] - at.x(), bent[i + 1] - at.y()) < Math.abs(at.y() - line) + 4;
+            reach = near ? Math.max(reach, way * bent[i + 1]) : reach;
+        }
+        assertEquals(line, way * reach, 0.5, "the corner at " + at + " reaches " + way * reach);
+        return 1;
     }
 
     @Test
