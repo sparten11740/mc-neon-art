@@ -3583,7 +3583,7 @@ const TEMPLATES = [["Open", 4, 2, "chase steady"], ["Shop Frame", 4, 2, "steady"
 // Then, at midnight on a black wall, for each template a blank sign used in the air opens the designer, the template
 // clicked under Templates opens it with its effects, Done keeps it in the sign, and the sign is hung, the shop fronts
 // in a row over the rest, each the same as Done kept, lit with the same effects. Screenshotted together with the ticks
-// frozen, the cocktail's straw stepped on and then off, then taken down.
+// frozen, the cocktail's straw stepped on and then off, and Open up close, for its letters' corners; then taken down.
 function checkTemplates(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 152;
@@ -3613,6 +3613,11 @@ function checkTemplates(node) {
     screenshot(node, "templates-hung");
     off = stepToPhase(node, signs.Cocktail, 2 * BLINK, BLINK + 2);
     screenshot(node, "templates-hung-later");
+    const [openLeft, openBottom, openZ] = signs.Open;
+    must(node, `camera at ${openLeft + 2},${openBottom + 1},${openZ + 4} look ${openLeft + 2},${openBottom + 1},`
+      + `${openZ}; wait 20t`);
+    screenshot(node, "templates-open-close");
+    must(node, "camera reset; wait 5t");
   } finally {
     send(node, "?server tick unfreeze");
     takeDown(node, [[[from - 1, y, row], [from + width, y + 6, row + 1]]]);
