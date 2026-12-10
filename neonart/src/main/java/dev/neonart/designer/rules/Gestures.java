@@ -180,11 +180,14 @@ public final class Gestures {
 
     /**
      * The editor changed by something other than a gesture, a button say; a drag or a shape's press under way ends.
-     * Another tool taken up sets what was typed on the board; where it doesn't set, it is kept for the text tool.
+     * Another tool taken up sets what was typed on the board; where it doesn't set, it is kept for the text tool. An
+     * Escape refused before counts no more, as what was typed may set now: the next Escape sets it, or is refused
+     * again.
      */
     public void set(Editor changed) {
         boolean leaving = isTyping() && changed.tool() != Tool.TEXT;
         editor = changed;
+        escapeRefused = false;
         if (leaving && (typing().isBlank() || placed())) {
             stopTyping();
         }

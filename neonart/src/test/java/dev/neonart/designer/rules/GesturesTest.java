@@ -532,7 +532,8 @@ class GesturesTest {
 
     /**
      * A click while the text typed doesn't set moves it there, its caret where it was in it, rather than doing nothing,
-     * and Escape then sets it: Script's jog running off the grid's side, clicked further left.
+     * and Escape then sets it, one refused before the click counting no more: Script's jog running off the grid's
+     * side, clicked further left.
      */
     @Test
     void aClickMovesTextThatDoesntSetThere() {
@@ -543,6 +544,8 @@ class GesturesTest {
         Point right = gestures.typingAt().orElseThrow();
         assertEquals(Fit.OFF_GRID, gestures.editor().letteringFit(right), "runs off the grid's side");
         assertFalse(gestures.editor().letteringTallerThanGrid());
+        assertTrue(gestures.key(Key.ESCAPE), "refused, kept");
+        assertEquals("jog", gestures.typing().text());
         gestures.press(4, 30, Button.LEFT, false, REACH, 1000);
         gestures.release();
         assertEquals(0, gestures.editor().design().tubes().size(), "not set by the click");
@@ -552,6 +555,24 @@ class GesturesTest {
         assertEquals(Fit.SET, gestures.editor().letteringFit(gestures.typingAt().orElseThrow()));
         assertTrue(gestures.key(Key.ESCAPE));
         assertFalse(gestures.editor().design().tubes().isEmpty(), "set there by Escape");
+    }
+
+    /**
+     * An Escape refused for text that doesn't set counts no more once a button changes it: letters made small enough
+     * to fit are set by the next Escape, not thrown away.
+     */
+    @Test
+    void anEscapeRefusedCountsNoMoreOnceAButtonChangesTheText() {
+        Gestures gestures = new Gestures(Editor.of(Design.blank(3, 1)).lettersHigh(20));
+        gestures.press(4, 8, Button.LEFT, false, REACH, 0);
+        gestures.release();
+        gestures.type("A");
+        assertTrue(gestures.key(Key.ESCAPE), "refused: 20 pixels in 16");
+        assertEquals("A", gestures.typing().text(), "kept");
+        gestures.set(gestures.editor().lettersHigh(10));
+        assertTrue(gestures.key(Key.ESCAPE));
+        assertFalse(gestures.editor().design().tubes().isEmpty(), "set, at 10 pixels");
+        assertFalse(gestures.isTyping());
     }
 
     /**
