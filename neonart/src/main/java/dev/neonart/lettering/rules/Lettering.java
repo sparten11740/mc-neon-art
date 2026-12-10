@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 /**
  * A line of text set in a {@link Style} at a height, as tubes on a design's grid: its capitals so many pixels high, the
@@ -264,13 +265,14 @@ public final class Lettering {
 
     // A line laid out in the Tube style, each glyph's strokes placed.
     private static List<Placed> placed(Laid laid) {
-        List<Placed> placed = new ArrayList<>();
-        for (int i = 0; i < laid.glyphs().size(); i++) {
-            int glyph = i;
-            laid.glyphs().get(i).strokes().forEach(stroke -> placed.add(new Placed(stroke.keys().stream()
-                .map(key -> laid.spot(glyph, key)).toList(), stroke.closed())));
-        }
-        return placed;
+        return IntStream.range(0, laid.glyphs().size()).mapToObj(glyph -> glyphRuns(laid, glyph))
+            .flatMap(List::stream).toList();
+    }
+
+    // A glyph's strokes placed, in a line laid out in the Tube style.
+    private static List<Placed> glyphRuns(Laid laid, int glyph) {
+        return laid.glyphs().get(glyph).strokes().stream().map(stroke -> new Placed(stroke.keys().stream()
+            .map(key -> laid.spot(glyph, key)).toList(), stroke.closed())).toList();
     }
 
     /**
@@ -335,24 +337,22 @@ public final class Lettering {
     }
 
     /**
-     * As {@link #drawn(String, int, int, int, int, Thickness)}, in a style: in Script, a run of joined letters
-     * reaching below or left of the grid's corner is left out.
+     * As {@link #drawn(String, int, int, int, int, Thickness)}, in a style: what is left out reaching below or left of
+     * the grid's corner is a glyph in the Tube style and a run of joined letters in Script ({@link #pieces}).
      */
     public static List<Tube> drawn(Style style, String line, int height, int x, int y, int color, Thickness thickness) {
+        return pieces(style, line, height, x, y).stream().flatMap(piece -> tubes(piece, color, thickness).stream())
+            .toList();
+    }
+
+    // A line's runs placed in a style, its top left at x,y, in the pieces the board draws whole or leaves out whole:
+    // each glyph's runs in the Tube style, each run of joined letters on its own in Script.
+    private static List<List<Placed>> pieces(Style style, String line, int height, int x, int y) {
         if (style == Style.SCRIPT) {
-            return Script.FONT.placed(line, height, x, y).stream().filter(run -> run.spots().stream()
-                .allMatch(spot -> spot.x() >= 0 && spot.y() >= 0)).flatMap(run -> tubes(List.of(run), color, thickness)
-                .stream()).toList();
+            return Script.FONT.placed(line, height, x, y).stream().map(List::of).toList();
         }
         Laid laid = laid(line, height, x, y);
-        List<Tube> tubes = new ArrayList<>();
-        for (int i = 0; i < laid.glyphs().size(); i++) {
-            int glyph = i;
-            boolean placed = laid.glyphs().get(i).strokes().stream().flatMap(stroke -> stroke.keys().stream())
-                .map(key -> laid.at(glyph, key)).allMatch(at -> at[0] >= 0 && at[1] >= 0);
-            tubes.addAll(placed ? glyphTubes(laid, glyph, color, thickness) : List.of());
-        }
-        return tubes;
+        return IntStream.range(0, laid.glyphs().size()).mapToObj(glyph -> glyphRuns(laid, glyph)).toList();
     }
 
     /**
@@ -388,11 +388,5 @@ public final class Lettering {
             }
         }
         return tubes;
-    }
-
-    // A glyph's tubes in a line laid out, in a look.
-    private static List<Tube> glyphTubes(Laid laid, int glyph, int color, Thickness thickness) {
-        return Strokes.placed(laid.glyphs().get(glyph).strokes(), key -> laid.spot(glyph, key).point(), color,
-            thickness);
     }
 }
