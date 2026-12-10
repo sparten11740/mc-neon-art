@@ -3495,6 +3495,9 @@ function saveAndList(node, folder) {
   typeField(node, "Name", "Playtest Copy 01");
   must(node, "key press enter; wait 3t");
   const askedFirst = designer(node).said;
+  clickButtons(node, "Templates", "Saved", "Save");
+  const switched = designer(node).said;
+  typeField(node, "Name", "Playtest Copy 01");
   must(node, "wait 70t; key press enter; wait 3t");
   const late = designer(node).said;
   must(node, "key press enter; wait 3t");
@@ -3503,11 +3506,12 @@ function saveAndList(node, folder) {
   const asks = askedFirst.startsWith("Playtest Copy")
     && askedFirst.endsWith(" is saved already: Save again to replace it");
   expect(resaved.said === "Saved as Playtest Loop" && undoneAsks === "Playtest Loop is saved already: Save again to "
-    + "replace it" && asks && late === askedFirst && replaced.startsWith("Replaced Playtest Copy"),
+    + "replace it" && asks && switched === askedFirst && late === askedFirst
+    && replaced.startsWith("Replaced Playtest Copy"),
     "the design just saved saves again unasked, and asks once undone; under another saved design's name Save asks, a "
-      + "second Save after the ask has gone asks again, and one while it shows replaces it",
-    `again: "${resaved.said}"; undone: "${undoneAsks}"; another's name: "${askedFirst}"; 3.5 s later: "${late}"; `
-      + `at once: "${replaced}"`);
+      + "second Save after a tab is picked or the ask has gone asks again, and one while it shows replaces it",
+    `again: "${resaved.said}"; undone: "${undoneAsks}"; another's name: "${askedFirst}"; after the tabs: `
+      + `"${switched}"; 3.5 s later: "${late}"; at once: "${replaced}"`);
   writeFileSync(join(folder, "broken.json"), "{ not a design");
   clickButtons(node, "Open", "Clear", "Open");
   const listed = designer(node);
