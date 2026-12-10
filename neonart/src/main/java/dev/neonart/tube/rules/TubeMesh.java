@@ -135,7 +135,7 @@ public final class TubeMesh {
     /** The quads a design is drawn as within a budget of so many quads, sampled as {@link #of(Design)} samples. */
     public static TubeMesh of(Design design, int budget) {
         float glowAt = (design.backing() == Backing.BOARD ? BOARD : 0) + LIFT;
-        List<Crossing> crossings = Crossings.of(design).crossings();
+        List<Crossing> crossings = Crossings.withoutClashes(design).crossings();
         int kept = Math.min(crossings.size(), MOST_CROSSOVERS);
         List<List<Crossovers.Bend>> bends = Crossovers.of(design, crossings.subList(0, kept), glowAt);
         Glow[] glows = new Glow[SPACINGS.length];

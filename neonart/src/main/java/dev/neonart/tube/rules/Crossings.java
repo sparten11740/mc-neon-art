@@ -54,13 +54,28 @@ public record Crossings(List<Crossing> crossings, List<Clash> clashes) {
 
     /** Where a design's tubes cross and where they clash. */
     public static Crossings of(Design design) {
+        return of(design, true);
+    }
+
+    /**
+     * Where a design's tubes cross, their clashes not looked for and none listed: all a drawing of them needs. Clashes
+     * cost the most to find, many times what crossings do where tubes run along each other a pixel apart.
+     */
+    public static Crossings withoutClashes(Design design) {
+        return of(design, false);
+    }
+
+    // Where a design's tubes cross, and where they clash if asked.
+    private static Crossings of(Design design, boolean clashing) {
         List<Traced> traced = traced(design);
         Grid grid = new Grid(design, traced);
         List<Crossing> crossings = new ArrayList<>();
         List<Clash> clashes = new ArrayList<>();
         for (Traced tube : traced) {
             crossed(tube, traced, grid, crossings);
-            clashed(tube, traced, grid, clashes);
+            if (clashing) {
+                clashed(tube, traced, grid, clashes);
+            }
         }
         return new Crossings(crossings, clashes);
     }

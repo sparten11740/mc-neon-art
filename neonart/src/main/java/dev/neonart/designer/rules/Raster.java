@@ -209,7 +209,7 @@ public final class Raster implements Picture {
         int written = 0;
         int behind = design.backing() == Backing.BOARD ? TubeLook.BOARD_COLOR : WALL;
         if (crossed != design) {
-            crossings = Crossings.of(design);
+            crossings = Crossings.withoutClashes(design);
             crossed = design;
         }
         for (int[] box : boxes) {

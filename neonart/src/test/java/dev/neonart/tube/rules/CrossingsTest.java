@@ -60,6 +60,18 @@ class CrossingsTest {
     }
 
     @Test
+    void withoutItsClashesADesignCrossesAsItDoesWithThem() {
+        Design shallow = Design.blank(2, 1).withTubes(List.of(line(2, 6, 30, 10), line(2, 10, 30, 6),
+            line(16, 2, 16, 14)));
+        Crossings whole = Crossings.of(shallow);
+        Crossings crossed = Crossings.withoutClashes(shallow);
+        assertEquals(3, whole.crossings().size(), "three crossings");
+        assertEquals(2, whole.clashes().size(), "and the shallow one's two clashes");
+        assertEquals(whole.crossings(), crossed.crossings(), "the same crossings");
+        assertEquals(List.of(), crossed.clashes(), "and no clashes looked for");
+    }
+
+    @Test
     void aCrossingShallowerThanThirtyDegreesClashesAndASteeperOneDoesNot() {
         Crossings shallow = of(line(2, 6, 30, 10), line(2, 10, 30, 6));
         assertEquals(1, shallow.crossings().size(), "still a crossing");
