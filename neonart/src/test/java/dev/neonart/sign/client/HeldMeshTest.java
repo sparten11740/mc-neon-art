@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.neonart.design.Later;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
@@ -31,17 +32,17 @@ class HeldMeshTest {
     }
 
     /**
-     * Eight straight zigzags crowding one block, turning less than a right angle, so sharp at every sampling: their
-     * glow through its fewest rings already, as its most would pass a block's budget.
+     * Short straight tubes crowding one block, as many as a design holds, each flickering, so each glows on a grid of
+     * its own: drawn at its coarsest already, its glow's points as far apart as they go, as anything finer would pass
+     * a block's budget.
      */
     private static Design crowded() {
         List<Tube> tubes = new ArrayList<>();
-        for (int row = 0; row < 8; row++) {
-            List<Point> points = new ArrayList<>();
-            for (int x = 0; x <= 16; x += 2) {
-                points.add(Point.sharp(x, 2 * row + x / 2 % 2));
-            }
-            tubes.add(Tube.open(PINK, points));
+        for (int i = 0; i < Limits.MAX_TUBES; i++) {
+            int x = i % 8 * 2;
+            int y = i / 8 % 8 * 2;
+            tubes.add(Tube.open(PINK, List.of(Point.sharp(x, y), Point.sharp(x + 1, y + 1)))
+                .withEffect(Effect.FLICKER));
         }
         return Design.blank(1, 1).withTubes(tubes);
     }

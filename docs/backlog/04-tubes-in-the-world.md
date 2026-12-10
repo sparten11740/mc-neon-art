@@ -20,15 +20,16 @@ the dark board behind them where the design has one.
   twists.
 - [x] The tube looks round: glass of three faces over the half of it off the wall (1.5 px out), a core of two inside
   it, so it neither vanishes nor turns into a flat stripe when seen along the wall.
-- [x] A glow of the tube's color on the wall round it, from under its axis, fading out over 3 px; rounded off at sharp
-  tips and held inside tight bends, so it neither spikes nor folds.
+- [x] A glow of the tube's color on the wall round it, from under its axis: a tight bright halo inside a wide soft one,
+  fading out over 9 px. Its light is summed over the whole tube (`GlowField`) on a grid of points a pixel apart, so it
+  fades evenly round ends and corners and adds up inside bends and loops with no seam, as real neon's light does.
 - [x] The backing drawn where the design has one.
 - [x] The whole sign drawn while any part of it is on screen, though its anchor is off screen
   (`shouldRenderOffScreen`, NeoForge's `getRenderBoundingBox` over every cell); seen to the game's default 64 blocks
   from its anchor.
 - [x] The mesh built once per design as a cached list of quads (not a GPU buffer, which differs between 1.21.1, 1.21.5
-  and 26.x), off the render thread, and reused every frame; at most 16,384 quads for the largest design, checked in
-  `TubeMeshTest`.
+  and 26.x), off the render thread, and reused every frame; at most 16,384 quads for the largest design's tubes, and
+  a glow cell for each pixel of it and the 10 round it, checked in `TubeMeshTest`.
 - [x] The board and cores solid (`entityCutout`); the glow, then the glass, see-through without writing depth
   (`entityTranslucentEmissive`), so they need no sorting among themselves. Additive blending was dropped: the
   game's additive pipelines are additive on 1.21.1 only, or write depth on 26.3.

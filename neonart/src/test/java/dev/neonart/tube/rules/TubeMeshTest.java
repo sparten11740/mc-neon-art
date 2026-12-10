@@ -30,16 +30,39 @@ class TubeMeshTest {
     private static final int PINK = 0xFF2D95;
     private static final float PX = 1F / Limits.PIXELS;
 
+    /**
+     * A straight open tube is its core's and glass's faces, capped each end, and its glow: cells a pixel across on the
+     * wall, on whole pixels, winding counterclockwise seen off it, the glow's under the tube's axis too, so no wall
+     * shows between it and the glass standing off the wall.
+     */
     @Test
     void aStraightOpenTubeIsItsFacesItsCapsAndItsGlow() {
-        // The glow runs from under the tube's axis, so no wall shows between it and the glass standing off the wall.
         TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),
             Point.sharp(28, 8)))));
         assertEquals(2 + 2, mesh.layer(Layer.SOLID).count(), "the core's two faces and a cap each end");
         assertEquals(3 + 2 * 2, mesh.layer(Layer.GLASS).count(), "the glass's three faces and two caps each end");
-        assertEquals(2 * 5 + 2 * 4 * 5, mesh.layer(Layer.GLOW).count(),
-            "the glow, five strips each side, and a fan of four pieces through each of its five rings each end");
-        assertEquals(61, mesh.quads());
+        Quads glow = mesh.layer(Layer.GLOW);
+        assertCells(glow, 1);
+        assertTrue(IntStream.range(0, glow.count()).anyMatch(quad -> corner(glow, quad, 0)[0] == 16 * PX
+            && corner(glow, quad, 0)[1] == 8 * PX && glow.colors()[4 * quad] >>> 24 > 0x80), "a lit cell at the axis");
+        assertEquals(4 + 7 + glow.count(), mesh.quads());
+    }
+
+    // Every glow quad is a cell so many pixels across, its first corner on a multiple of them, on the wall a pixel's
+    // tenth out, its corners counterclockwise seen off the wall from its lower left.
+    private static void assertCells(Quads glow, int pixels) {
+        assertTrue(glow.count() > 0);
+        float across = pixels * PX;
+        for (int quad = 0; quad < glow.count(); quad++) {
+            float[] first = corner(glow, quad, 0);
+            float[][] expected = {first, {first[0] + across, first[1], first[2]},
+                {first[0] + across, first[1] + across, first[2]}, {first[0], first[1] + across, first[2]}};
+            for (int corner = 0; corner < 4; corner++) {
+                assertArrayEquals(expected[corner], corner(glow, quad, corner), 1e-5F, "glow quad " + quad);
+            }
+            assertEquals(0, Math.IEEEremainder(first[0] / across, 1), 1e-3, "glow quad " + quad + " on the grid");
+            assertEquals(0.1F * PX, first[2], 1e-6F);
+        }
     }
 
     /**
@@ -323,14 +346,14 @@ class TubeMeshTest {
     }
 
     /**
-     * A star's glow rounds off at its tips: no corner of it lies farther from the star's tube than its reach a quarter
-     * again, where a miter as sharp as the glass's would throw a spike off each tip.
+     * A star's glow rounds off at its tips: no cell of it reaches farther from the star's tube than its reach and a
+     * cell's diagonal, where a glow drawn out along each corner's miter would throw a spike off each tip.
      */
     @Test
     void aSharpTipsGlowDoesNotSpike() {
         Tube star = Shapes.filled(Shape.STAR, Shapes.centered(Shape.STAR, 48, 28), 0xFFE81A, Thickness.REGULAR).get(0);
         Quads glow = TubeMesh.of(Design.blank(3, 2).withTube(star)).layer(Layer.GLOW);
-        float reach = (star.thickness().pixels() / 2 + TubeLook.GLOW) * 1.25F + 1e-3F;
+        float reach = star.thickness().pixels() / 2 + TubeLook.GLOW + (float) Math.sqrt(2) + 1e-3F;
         for (int quad = 0; quad < glow.count(); quad++) {
             for (int corner = 0; corner < 4; corner++) {
                 float[] at = corner(glow, quad, corner);
@@ -340,10 +363,7 @@ class TubeMeshTest {
         }
     }
 
-    /**
-     * A small bold ring, a dot or a letter's bowl, tighter than its glow reaches: the glow inside it is held within the
-     * bend, so none of it folds back over itself.
-     */
+    /** A small ring, a dot or a letter's bowl, tighter than its glow reaches: none of its glow folds over. */
     @Test
     void theGlowInsideATightRingDoesNotFoldOver() {
         for (int radius = 2; radius <= 6; radius++) {
@@ -405,21 +425,24 @@ class TubeMeshTest {
     void aMeshsBytesAreItsQuadsAsHeld() {
         TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),
             Point.sharp(28, 8)))));
-        assertEquals(61 * 84 + 7 * 4 * Integer.BYTES + 4, mesh.bytes(), "its glass's unlit colors too");
+        assertEquals(mesh.quads() * 84L + 7 * 4 * Integer.BYTES + 4, mesh.bytes(), "its glass's unlit colors too");
     }
 
-    /** A design's budget is 1,024 quads a block, 16,384 at most: a 1×1 a sixteenth of a 6×4. */
+    /**
+     * A design's budget is 1,024 quads a block for its tubes, 16,384 at most, a 1×1 a sixteenth of a 6×4; and a cell
+     * of glow for each pixel of it and the 10 round it its glow reaches.
+     */
     @Test
     void theBudgetGrowsWithTheBlocksUpToTheMost() {
-        assertEquals(1_024, TubeMesh.budget(Design.blank(1, 1)));
-        assertEquals(4_096, TubeMesh.budget(Design.blank(2, 2)));
-        assertEquals(TubeMesh.MOST_QUADS, TubeMesh.budget(Design.blank(6, 4)));
-        assertEquals(TubeMesh.MOST_QUADS, TubeMesh.budget(Design.blank(8, 3)));
+        assertEquals(1_024 + 36 * 36, TubeMesh.budget(Design.blank(1, 1)));
+        assertEquals(4_096 + 52 * 52, TubeMesh.budget(Design.blank(2, 2)));
+        assertEquals(TubeMesh.MOST_QUADS + 116 * 84, TubeMesh.budget(Design.blank(6, 4)));
+        assertEquals(TubeMesh.MOST_QUADS + 148 * 68, TubeMesh.budget(Design.blank(8, 3)));
     }
 
     /**
      * A tube's glow fades to nothing at its reach, round its ends as along its sides: its corners that far out from its
-     * axis clear, and only those, so no edge shows where it stops.
+     * axis or farther clear, so no edge shows where it stops, and those 3 pixels inside it still lit.
      */
     @Test
     void aTubesGlowFadesToNothingAtItsReach() {
@@ -428,60 +451,69 @@ class TubeMeshTest {
         Quads glow = mesh.layer(Layer.GLOW);
         float reach = (Thickness.REGULAR.pixels() / 2 + TubeLook.GLOW) / Limits.PIXELS;
         int clear = 0;
+        int lit = 0;
         for (int corner = 0; corner < 4 * glow.count(); corner++) {
             float x = glow.corners()[3 * corner];
             float y = glow.corners()[3 * corner + 1];
             double out = Math.hypot(x - Math.max(1, Math.min(3, x)), y - 1);
-            boolean far = Math.abs(out - reach) < 1e-4;
-            clear += far ? 1 : 0;
-            assertEquals(far, glow.colors()[corner] >>> 24 == 0, "corner " + corner + ", " + out + " blocks out");
+            boolean shows = glow.colors()[corner] >>> 24 > 0;
+            assertTrue(out < reach || !shows, "corner " + corner + ", " + out + " blocks out");
+            assertTrue(out > reach - 3 * PX || shows, "corner " + corner + ", " + out + " blocks out");
+            clear += out >= reach ? 1 : 0;
+            lit += out < reach - 3 * PX && x < 1 ? 1 : 0;
         }
-        assertTrue(clear > 0);
+        assertTrue(clear > 0 && lit > 0, "corners past its reach and lit round its end");
     }
 
     /**
-     * Inside a ring tighter than its glow's reach, the glow's rings are drawn in to fit short of its middle, so it
-     * still fades to nothing there rather than stop at an edge: its corners nearest the middle clear.
+     * Inside a ring tighter than its glow's reach, the light from all round it adds up, so its middle glows more than
+     * a straight tube's glow as far out, but never solid: at most {@code 0.9} opaque, even inside a bold dot, its
+     * color kept.
      */
     @Test
-    void insideATightRingItsGlowStillFadesToNothing() {
+    void insideATightRingItsGlowAddsUpWithoutGoingSolid() {
         Tube ring = new Tube(List.of(Point.smooth(4, 8), Point.smooth(8, 12), Point.smooth(12, 8), Point.smooth(8, 4)),
             true, PINK, Thickness.REGULAR, Effect.STEADY);
         Quads glow = TubeMesh.of(Design.blank(1, 1).withTube(ring)).layer(Layer.GLOW);
-        double[] out = new double[4 * glow.count()];
-        for (int corner = 0; corner < out.length; corner++) {
-            out[corner] = Math.hypot(glow.corners()[3 * corner] - 0.5, glow.corners()[3 * corner + 1] - 0.5);
-        }
-        double nearest = Arrays.stream(out).min().orElseThrow();
-        for (int corner = 0; corner < out.length; corner++) {
-            assertTrue(out[corner] > nearest + 1e-4 || glow.colors()[corner] >>> 24 == 0, "corner " + corner);
+        int middle = IntStream.range(0, glow.count()).filter(quad -> corner(glow, quad, 0)[0] == 0.5F
+            && corner(glow, quad, 0)[1] == 0.5F).findFirst().orElseThrow();
+        float straight = TubeLook.glow(4 - Thickness.REGULAR.pixels() / 2);
+        assertTrue(glow.colors()[4 * middle] >>> 24 > 2 * 0xFF * straight, "the middle lit from all round");
+        Tube dot = new Tube(List.of(Point.smooth(6, 8), Point.smooth(8, 10), Point.smooth(10, 8), Point.smooth(8, 6)),
+            true, PINK, Thickness.BOLD, Effect.STEADY);
+        for (Tube each : List.of(ring, dot)) {
+            int[] colors = TubeMesh.of(Design.blank(1, 1).withTube(each)).layer(Layer.GLOW).colors();
+            assertTrue(Arrays.stream(colors).allMatch(argb -> argb >>> 24 <= Math.round(0.9F * 0xFF)), "not solid");
+            assertTrue(Arrays.stream(colors).allMatch(argb -> (argb & 0xFFFFFF) == PINK), "pink throughout");
         }
     }
 
     /**
-     * A design whose glow through its most rings passes its budget at its finest sampling is drawn through fewer there
-     * before it is sampled coarser: three smooth rings in a block, as finely sampled, their glow three strips a side
-     * of five.
+     * A design that passes its budget at its finest sampling, its glow's points a pixel apart, is sampled coarser
+     * before they are spaced wider: eight bold curls crowding a block.
      */
     @Test
-    void aCrowdedDesignsGlowFadesThroughFewerRingsBeforeItsCurvesCoarsen() {
-        List<Tube> tubes = new ArrayList<>();
-        for (int radius = 7; radius > 4; radius--) {
-            tubes.add(new Tube(List.of(Point.smooth(8 - radius, 8), Point.smooth(8, 8 + radius),
-                Point.smooth(8 + radius, 8), Point.smooth(8, 8 - radius)), true, PINK, Thickness.THIN, Effect.STEADY));
-        }
-        Design rings = Design.blank(1, 1).withTubes(tubes);
-        TubeMesh finest = TubeMesh.of(rings, Integer.MAX_VALUE);
-        TubeMesh mesh = TubeMesh.of(rings);
-        assertTrue(finest.quads() > TubeMesh.budget(rings), finest.quads() + " quads at its finest");
-        assertTrue(mesh.quads() <= TubeMesh.budget(rings), mesh.quads() + " quads");
-        assertEquals(finest.layer(Layer.GLASS).count(), mesh.layer(Layer.GLASS).count(), "as finely sampled");
-        assertEquals(finest.layer(Layer.GLOW).count() * 3 / 5, mesh.layer(Layer.GLOW).count());
+    void aCrowdedDesignIsSampledCoarserBeforeItsGlowIsSpacedWider() {
+        TubeMesh finest = TubeMesh.of(curls(), Integer.MAX_VALUE);
+        TubeMesh mesh = TubeMesh.of(curls());
+        assertTrue(finest.quads() > TubeMesh.budget(curls()), finest.quads() + " quads at its finest");
+        assertTrue(mesh.quads() <= TubeMesh.budget(curls()), mesh.quads() + " quads");
+        assertTrue(mesh.layer(Layer.GLASS).count() < finest.layer(Layer.GLASS).count(), "sampled coarser");
+        assertTrue(mesh.layer(Layer.GLASS).count() > 8 * 7 * 3, "finer than each piece one line");
+        assertCells(mesh.layer(Layer.GLOW), 1);
     }
 
-    /** A single block of smooth curves, which its finest sampling draws in more than 1,024 quads, is held to them. */
+    /** A design whose glow passes its budget at any sampling has its glow's points spaced wider: two pixels apart. */
     @Test
-    void aSingleBlockOfCurvesIsHeldToItsBudget() {
+    void aDesignWhoseGlowPassesItsBudgetHasItsGlowSpacedWider() {
+        Design open = Templates.OPEN;
+        TubeMesh mesh = TubeMesh.of(open, TubeMesh.of(open).layer(Layer.GLOW).count());
+        assertTrue(mesh.quads() <= TubeMesh.of(open).layer(Layer.GLOW).count(), mesh.quads() + " quads");
+        assertCells(mesh.layer(Layer.GLOW), 2);
+    }
+
+    // Eight bold curls crowding one block.
+    private static Design curls() {
         List<Tube> tubes = new ArrayList<>();
         for (int tube = 0; tube < 8; tube++) {
             List<Point> points = new ArrayList<>();
@@ -490,10 +522,7 @@ class TubeMeshTest {
             }
             tubes.add(new Tube(points, false, PINK, Thickness.BOLD, Effect.STEADY));
         }
-        Design curls = Design.blank(1, 1).withTubes(tubes);
-        TubeMesh mesh = TubeMesh.of(curls);
-        assertTrue(mesh.quads() <= 1_024, mesh.quads() + " quads");
-        assertTrue(mesh.quads() > 8 * 7 * 9, mesh.quads() + " quads, fewer than each piece one line");
+        return Design.blank(1, 1).withTubes(tubes);
     }
 
     @Test
@@ -509,7 +538,7 @@ class TubeMeshTest {
         Design zigzags = Design.blank(8, 3).withBacking(Backing.BOARD).withTubes(tubes);
         assertEquals(Limits.MAX_POINTS, zigzags.pointCount());
         TubeMesh mesh = TubeMesh.of(zigzags);
-        assertTrue(mesh.quads() <= TubeMesh.MOST_QUADS, mesh.quads() + " quads");
+        assertTrue(mesh.quads() <= TubeMesh.budget(zigzags), mesh.quads() + " quads");
         assertTrue(mesh.quads() > 7 * (Limits.MAX_POINTS - Limits.MAX_TUBES), mesh.quads() + " quads, too few");
         assertWithinSign(zigzags, mesh, Crossovers.MOST_OUT);
     }
