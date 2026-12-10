@@ -23,9 +23,36 @@ test("an SVG font's glyphs are read by character, with their advances, the font'
   assert.deepEqual(font.glyphs.get("H").strokes, [[[0, 0], [0, 700]], [[400, 0], [400, 700]], [[0, 350], [400, 350]]]);
 });
 
-test("entities are decoded, named and numeric", () => {
+test("entities are decoded, named and numeric, one standing for no character left as written", () => {
   assert.equal(decoded("&quot;&apos;&amp;&#65;&#x42;&nope;"), "\"'&AB&nope;");
+  assert.equal(decoded("&#x110000;&#x10FFFF;"), "&#x110000;\u{10FFFF}", "past Unicode's last code point");
 });
+
+test("attributes are read in single quotes as in double, and a > inside one doesn't end its tag", () => {
+  const font = readSvgFont(`<svg><font horiz-adv-x='500'><glyph unicode='&gt;' d='M 0 0 L 9 9'/>
+<glyph unicode=">" horiz-adv-x="300" d="M 0 0 L 1 1"/>
+<glyph glyph-name="a>b" unicode="b" d="M 0 0 L 2 2"/></font></svg>`);
+  assert.deepEqual([...font.glyphs.keys()], [">", "b"]);
+  assert.equal(font.glyphs.get(">").advance, 300, "the later glyph for the same character kept");
+  assert.deepEqual(font.glyphs.get("b").strokes, [[[0, 0], [2, 2]]]);
+});
+
+test("numbers are read with a sign and an exponent either way, run together as SVG allows", () => {
+  assert.deepEqual(pathStrokes("M+1e+2 0L1.5.5-2e1 -1E-1"), [[[100, 0], [1.5, 0.5], [-20, -0.1]]]);
+});
+
+test("a smooth curve mirrors the last control only after a curve of its own kind, and a closed subpath forgets it",
+  () => {
+    const straight = (stroke) => stroke.every(([, y]) => y === 0);
+    const afterCubic = pathStrokes("M 0 0 C 0 100 100 100 100 0 T 200 0")[0];
+    assert.ok(straight(afterCubic.filter(([x]) => x > 100)), "T after C: its control the pen's place, a line");
+    const afterQuadratic = pathStrokes("M 0 0 Q 50 100 100 0 S 150 0 200 0")[0];
+    assert.ok(straight(afterQuadratic.filter(([x]) => x > 100)), "S after Q likewise");
+    const smooth = pathStrokes("M 0 0 Q 50 100 100 0 T 200 0")[0];
+    assert.ok(smooth.some(([x, y]) => x > 100 && y < 0), "T after Q mirrors its control: dips");
+    const closed = pathStrokes("M 0 0 Q 50 100 0 0 Z T 100 0");
+    assert.ok(straight(closed.at(-1)), "after Z, no control to mirror");
+  });
 
 test("a path's relative moves, lines across and up, and a closed subpath are drawn as a pen draws them", () => {
   assert.deepEqual(pathStrokes("m 10 10 l 5 0 v 5 h -5 z M 0 0 L 1 1"), [[[10, 10], [15, 10], [15, 15], [10, 15],
@@ -64,10 +91,24 @@ test("a font is measured by its own H and x, not by what its file claims", () =>
   assert.deepEqual(measured(readSvgFont(FONT).glyphs), { cap: 700, xHeight: 300, ascent: 700, descent: 0 });
 });
 
-test("what a font lacks: the characters the lettering needs, and the marks it falls back on the Tube style for", () => {
+test("what a font lacks: the characters the lettering needs, and the marks it sets as spaces", () => {
   const { required, marks } = lacking(readSvgFont(FONT).glyphs);
   assert.equal(required.length, REQUIRED.length - 2, "only H and x drawn");
   assert.ok(!marks.includes("'") && marks.length === MARKS.length - 1);
+});
+
+test("a borrowing the lender can't give is refused, naming the character and the lender", () => {
+  assert.throws(() => converted({ id: "test", file: "HersheyScript1.svg",
+    borrow: [{ file: "HersheySans1.svg", characters: "\u263a", slant: 0 }] }),
+  /HersheySans1\.svg has no \u263a to lend/);
+});
+
+test("a font's ascent and descent are measured over the glyphs it ships, not every glyph its file has", () => {
+  for (const entry of FONTS) {
+    const font = converted(entry);
+    const ys = [...font.glyphs.values()].flatMap((glyph) => glyph.strokes.flat().map(([, y]) => y));
+    assert.deepEqual([font.metrics.ascent, font.metrics.descent], [Math.max(...ys), Math.min(...ys)], font.id);
+  }
 });
 
 test("each font Neon Art ships converts with every character the lettering needs, its capitals CAP high", () => {

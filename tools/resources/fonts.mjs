@@ -54,14 +54,18 @@ export function converted({ id, file, borrow = [], licenses = [] }) {
     const lender = read(lending.file);
     const fromCap = measured(lender.glyphs).cap;
     for (const character of lending.characters) {
+      if (!lender.glyphs.has(character)) {
+        throw new Error(`font ${id}: ${lending.file} has no ${character} to lend`);
+      }
       glyphs.set(character, borrowed(lender.glyphs.get(character), fromCap, cap, lending.slant));
     }
     notices.push(`${lending.file} (${lending.characters}):\n${lender.notice}`);
   }
-  const metrics = measured(glyphs);
+  const shipped = new Map([...glyphs].filter(([character]) => SHIPPED.has(character)));
+  const metrics = measured(shipped);
   const factor = CAP / metrics.cap;
-  const shaped = new Map([...glyphs].filter(([character]) => SHIPPED.has(character))
-    .map(([character, glyph]) => [character, simplified(welded(scaled(glyph, factor)))]));
+  const shaped = new Map([...shipped].map(([character, glyph]) => [character, simplified(welded(scaled(glyph,
+    factor)))]));
   const fit = (value) => Math.round(value * factor);
   return {
     id, name: source.family ?? id, glyphs: shaped, lacks: lacking(shaped),
@@ -92,7 +96,7 @@ function report(font) {
     `  x-height ${font.metrics.xHeight}, ascent ${font.metrics.ascent}, descent ${font.metrics.descent} `
       + `(capitals ${CAP}), space ${font.space}`,
     `  strokes a glyph: at most ${Math.max(...strokes)}; points a glyph: at most ${Math.max(...points)}`,
-    `  lacks: ${font.lacks.required.join(" ") || "nothing it needs"}; marks set in the Tube style instead: `
+    `  lacks: ${font.lacks.required.join(" ") || "nothing it needs"}; marks set as spaces: `
       + `${font.lacks.marks.join(" ") || "none"}`].join("\n");
 }
 

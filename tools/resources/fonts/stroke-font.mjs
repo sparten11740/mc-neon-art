@@ -9,7 +9,7 @@ export const CAP = 1000;
 export const TOLERANCE = 2;
 /** Every character a font must have: the Tube style's, with lowercase. */
 export const REQUIRED = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-/** The marks the Tube style sets: a font without one falls back to the Tube style's, which is reported. */
+/** The marks the Tube style sets: a font without one sets it as a space, which is reported. */
 export const MARKS = "&!?.,'\"-+#@$%:/()*";
 
 /** A glyph's bounds over its strokes' points, as [left, bottom, right, top]; none for a glyph with no strokes. */

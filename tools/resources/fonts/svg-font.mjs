@@ -7,20 +7,32 @@ const CURVE_LINES = 16;
 // The XML entities a glyph's unicode attribute is written with, beyond numeric ones.
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'" };
 
-/** Text with its XML entities, named or numeric, read as the characters they stand for. */
+// The highest code point Unicode has; a numeric entity past it stands for no character.
+const LAST_CODE_POINT = 0x10ffff;
+
+/**
+ * Text with its XML entities, named or numeric, read as the characters they stand for; one standing for none, a name
+ * XML doesn't have or a number past Unicode's last, left as written.
+ */
 export function decoded(text) {
   return text.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (whole, name) => {
     if (name[0] === "#") {
-      return String.fromCodePoint(name[1].toLowerCase() === "x" ? parseInt(name.slice(2), 16) : Number(name.slice(1)));
+      const code = name[1].toLowerCase() === "x" ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+      return code <= LAST_CODE_POINT ? String.fromCodePoint(code) : whole;
     }
     return ENTITIES[name] ?? whole;
   });
 }
 
-// An attribute's value in an element's attributes, decoded, or undefined.
+// An attribute's value in an element's attributes, in double quotes or single, decoded, or undefined.
 function attribute(attributes, name) {
-  const found = new RegExp(`\\s${name}="([^"]*)"`).exec(` ${attributes}`);
-  return found ? decoded(found[1]) : undefined;
+  const found = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(` ${attributes}`);
+  return found ? decoded(found[1] ?? found[2]) : undefined;
+}
+
+// An element's opening tags by name, each its attributes: a ">" inside a quoted value doesn't end the tag.
+function tags(text, name) {
+  return [...text.matchAll(new RegExp(`<${name}\\b((?:[^>"']|"[^"]*"|'[^']*')*?)\\/?>`, "g"))].map((tag) => tag[1]);
 }
 
 /**
@@ -28,14 +40,14 @@ function attribute(attributes, name) {
  * default advance, and its glyphs by character: each its advance and its strokes, a stroke a list of [x, y].
  */
 export function readSvgFont(text) {
-  const font = /<font\b([^>]*)>/.exec(text);
-  if (!font) {
+  const [font] = tags(text, "font");
+  if (font === undefined) {
     throw new Error("no <font> element: not an SVG font");
   }
-  const advance = Number(attribute(font[1], "horiz-adv-x") ?? 0);
-  const face = /<font-face\b([^>]*)>/.exec(text);
+  const advance = Number(attribute(font, "horiz-adv-x") ?? 0);
+  const [face] = tags(text, "font-face");
   const glyphs = new Map();
-  for (const [, attributes] of text.matchAll(/<glyph\b([^>]*?)\/?>/g)) {
+  for (const attributes of tags(text, "glyph")) {
     const unicode = attribute(attributes, "unicode");
     if (unicode === undefined || [...unicode].length !== 1) {
       continue;
@@ -45,7 +57,7 @@ export function readSvgFont(text) {
       strokes: pathStrokes(attribute(attributes, "d") ?? "") });
   }
   const metadata = /<metadata>([\s\S]*?)<\/metadata>/.exec(text);
-  return { family: face ? attribute(face[1], "font-family") : undefined, notice: metadata?.[1].trim() ?? "",
+  return { family: face === undefined ? undefined : attribute(face, "font-family"), notice: metadata?.[1].trim() ?? "",
     glyphs };
 }
 
@@ -55,9 +67,9 @@ export function readSvgFont(text) {
  * as no single-line font draws them.
  */
 export function pathStrokes(data) {
-  const pen = { at: [0, 0], start: [0, 0], control: null, strokes: [], stroke: null };
+  const pen = { at: [0, 0], start: [0, 0], control: null, curved: 0, strokes: [], stroke: null };
   for (const [, command, numbers] of data.matchAll(/([MmLlHhVvCcSsQqTtZzAa])([^MmLlHhVvCcSsQqTtZzAa]*)/g)) {
-    const values = (numbers.match(/-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/gi) ?? []).map(Number);
+    const values = (numbers.match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) ?? []).map(Number);
     STEPS[command.toUpperCase()](pen, values, command === command.toLowerCase());
   }
   return pen.strokes.filter((stroke) => stroke.length >= 2);
@@ -92,16 +104,18 @@ const STEPS = {
   V: (pen, values, relative) => values.forEach((y) => lineTo(pen, [pen.at[0], relative ? pen.at[1] + y : y])),
   C: (pen, values, relative) => groups(values, 6).forEach((six) => curve(pen, [offset(pen, six.slice(0, 2), relative),
     offset(pen, six.slice(2, 4), relative), offset(pen, six.slice(4), relative)])),
-  S: (pen, values, relative) => groups(values, 4).forEach((four) => curve(pen, [mirrored(pen),
+  S: (pen, values, relative) => groups(values, 4).forEach((four) => curve(pen, [mirrored(pen, 3),
     offset(pen, four.slice(0, 2), relative), offset(pen, four.slice(2), relative)])),
   Q: (pen, values, relative) => groups(values, 4).forEach((four) => curve(pen, [offset(pen, four.slice(0, 2), relative),
     offset(pen, four.slice(2), relative)])),
-  T: (pen, values, relative) => groups(values, 2).forEach((two) => curve(pen, [mirrored(pen),
+  T: (pen, values, relative) => groups(values, 2).forEach((two) => curve(pen, [mirrored(pen, 2),
     offset(pen, two, relative)])),
   Z: (pen) => {
     if (pen.stroke && (pen.at[0] !== pen.start[0] || pen.at[1] !== pen.start[1])) {
       lineTo(pen, pen.start);
     }
+    pen.at = pen.start;
+    pen.control = null;
     pen.stroke = null;
   },
   A: () => {
@@ -119,10 +133,12 @@ function offset(pen, [x, y], relative) {
   return relative ? [pen.at[0] + x, pen.at[1] + y] : [x, y];
 }
 
-// The last curve's control point mirrored through where the pen is, as a smooth curve's first control; the pen's own
-// place after anything but a curve.
-function mirrored(pen) {
-  return pen.control ? [2 * pen.at[0] - pen.control[0], 2 * pen.at[1] - pen.control[1]] : pen.at;
+// The last curve's control point mirrored through where the pen is, as a smooth curve's first control, where the last
+// command drew a curve of the same kind (so many controls: 3 cubic, 2 quadratic); the pen's own place after anything
+// else, as SVG has it.
+function mirrored(pen, controls) {
+  return pen.control && pen.curved === controls ? [2 * pen.at[0] - pen.control[0], 2 * pen.at[1] - pen.control[1]]
+    : pen.at;
 }
 
 // Draws a Bézier curve from where the pen is through its controls to its end, flattened, keeping its last control.
@@ -132,6 +148,7 @@ function curve(pen, [...controls]) {
     lineTo(pen, bezier(points, line / CURVE_LINES));
   }
   pen.control = controls.at(-2);
+  pen.curved = controls.length;
 }
 
 // A Bézier curve's point at t, by de Casteljau.
