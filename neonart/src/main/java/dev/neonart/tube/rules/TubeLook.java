@@ -58,26 +58,39 @@ public final class TubeLook {
     // How far toward white a lit tube's glass is where it shines most: faint, as its light outshines what it reflects.
     private static final float LIT_SHINE_WHITE = 0.22F;
 
+    // How far short of its reach a glow eases the rest of the way to nothing, in pixels, so its grid, which ends at its
+    // reach, ends on none of it: the faint wide halo of several tubes summed would otherwise stop at a visible edge.
+    private static final float FADE = 2F;
+
     private TubeLook() {
     }
 
     /**
      * How opaque a lit tube's glow is at a distance beyond its glass, in pixels, from 0 to 1, whole under the glass: a
      * tight bright halo about the tube's width, falling off fast, and a wide faint one, falling off softly, so a tube
-     * reads as neon's light rather than a colored line; none from {@link #GLOW} out.
+     * reads as neon's light rather than a colored line; easing to nothing over its last {@link #FADE} pixels, none
+     * from {@link #GLOW} out.
      */
     public static float glow(float beyond) {
         float out = Math.max(0, beyond);
-        return out >= GLOW ? 0 : tight(out) + WIDE * (float) Math.exp(-square(out / WIDE_FALL));
+        return (tight(out) + WIDE * (float) Math.exp(-square(out / WIDE_FALL))) * faded(out, GLOW);
     }
 
     /**
      * How opaque a lit tube's tight halo alone is at a distance beyond its glass, in pixels, from 0 to 1: the glow the
-     * designer's canvas paints, so its grid and the points near a tube stay clear; none from {@link #TIGHT_GLOW} out.
+     * designer's canvas paints, so its grid and the points near a tube stay clear; easing to nothing over its last
+     * {@link #FADE} pixels, none from {@link #TIGHT_GLOW} out.
      */
     public static float tightGlow(float beyond) {
         float out = Math.max(0, beyond);
-        return out >= TIGHT_GLOW ? 0 : tight(out);
+        return tight(out) * faded(out, TIGHT_GLOW);
+    }
+
+    // How much of a glow is left at a distance out, in pixels, given how far it reaches: all of it until FADE short of
+    // its reach, then easing smoothly down to none at its reach and beyond.
+    private static float faded(float out, float reach) {
+        float left = Math.clamp((reach - out) / FADE, 0F, 1F);
+        return left * left * (3 - 2 * left);
     }
 
     // The tight halo at a distance beyond the glass, in pixels, from 0 to 1, reaching on without end.
