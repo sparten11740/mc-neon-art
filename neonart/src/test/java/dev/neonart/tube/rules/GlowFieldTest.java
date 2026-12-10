@@ -66,10 +66,10 @@ class GlowFieldTest {
         float last = 0;
         for (float light = 0.01F; light < 4; light += 0.01F) {
             float opacity = GlowField.opacity(light);
-            assertTrue(opacity > last && opacity < 0.9F, light + " gives " + opacity);
+            assertTrue(opacity > last && opacity < 0.8F, light + " gives " + opacity);
             last = opacity;
         }
-        assertEquals(0.9F, GlowField.opacity(10), 1e-3F);
+        assertEquals(0.8F, GlowField.opacity(10), 1e-3F);
     }
 
     /** A grid gives the light between its points from the four round it, none off it. */

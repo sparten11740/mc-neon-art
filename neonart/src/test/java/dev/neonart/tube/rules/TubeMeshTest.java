@@ -467,7 +467,7 @@ class TubeMeshTest {
 
     /**
      * Inside a ring tighter than its glow's reach, the light from all round it adds up, so its middle glows more than
-     * a straight tube's glow as far out, but never solid: at most {@code 0.9} opaque, even inside a bold dot, its
+     * a straight tube's glow as far out, but never solid: at most {@code 0.8} opaque, even inside a bold dot, its
      * color kept.
      */
     @Test
@@ -483,7 +483,7 @@ class TubeMeshTest {
             true, PINK, Thickness.BOLD, Effect.STEADY);
         for (Tube each : List.of(ring, dot)) {
             int[] colors = TubeMesh.of(Design.blank(1, 1).withTube(each)).layer(Layer.GLOW).colors();
-            assertTrue(Arrays.stream(colors).allMatch(argb -> argb >>> 24 <= Math.round(0.9F * 0xFF)), "not solid");
+            assertTrue(Arrays.stream(colors).allMatch(argb -> argb >>> 24 <= Math.round(0.8F * 0xFF)), "not solid");
             assertTrue(Arrays.stream(colors).allMatch(argb -> (argb & 0xFFFFFF) == PINK), "pink throughout");
         }
     }

@@ -26,7 +26,7 @@ public final class GlowField {
     // How opaque a glow is where its light adds up to as much, and the most it ever is, from 0 to 1: a tube's own glow
     // stays below the knee but right at its glass, so only where light adds up does it ease off.
     private static final float KNEE = 0.45F;
-    private static final float CAP = 0.9F;
+    private static final float CAP = 0.8F;
 
     private final DoubleUnaryOperator profile;
     private final float reach;
