@@ -1,11 +1,14 @@
 package dev.neonart.designer.rules;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -44,6 +47,23 @@ class LibraryIconsTest {
         }
         assertEquals(64, LibraryIcons.v(4));
         assertEquals(new DesignerLayout.Box(u, 16, 64, 32), LibraryIcons.painted(1, 2, 1), "the texels it is in");
+    }
+
+    /**
+     * A design's square is kept once painted: the library shown again paints none of its designs twice, the same
+     * pictures; a design changed is painted afresh.
+     */
+    @Test
+    void aDesignsSquareIsPaintedOnceAndShownAgainAsItWas() {
+        Design kept = Design.blank(1, 1).withTube(Tube.open(0xFFB000, List.of(Point.sharp(3, 3), Point.sharp(13, 9))));
+        int[] first = LibraryIcons.of(List.of(kept, WIDE)).pixels();
+        int painted = LibraryIcons.paintedSoFar();
+        assertArrayEquals(first, LibraryIcons.of(List.of(kept, WIDE)).pixels(), "the same pictures");
+        assertEquals(painted, LibraryIcons.paintedSoFar(), "none painted again");
+        Design changed = kept.withTube(Tube.open(0xFFB000, List.of(Point.sharp(3, 12), Point.sharp(13, 12))));
+        int[] after = LibraryIcons.of(List.of(changed, WIDE)).pixels();
+        assertEquals(painted + 1, LibraryIcons.paintedSoFar(), "the changed one painted afresh");
+        assertFalse(Arrays.equals(first, after), "its picture changed");
     }
 
     // The mean of the two by two texels of a picture so wide from a top left, each of A, R, G and B alike.

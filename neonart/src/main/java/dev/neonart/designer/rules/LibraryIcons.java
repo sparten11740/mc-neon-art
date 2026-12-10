@@ -2,19 +2,33 @@ package dev.neonart.designer.rules;
 
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Limits;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The library panel's pictures: every design kept painted by {@link Raster} as the designer shows it, made smaller by
  * its larger side in blocks so it fits a square of {@link #SIDE} at its own proportions, each texel the mean of those
  * it stands for, and centered, the rest of its square left clear; laid side by side, {@link #ACROSS} to a row, as one
- * picture for one texture.
+ * picture for one texture. Each design's square is kept once painted, the {@link #KEPT} painted or shown latest, so a
+ * library shown again, or a tab turned back to, paints none of them twice: a crowded design takes long to paint.
  */
 public final class LibraryIcons implements Picture {
     /** A design's square's side, in texels: one block's, as the designer paints it. */
     public static final int SIDE = Limits.PIXELS * Raster.SCALE;
     /** The squares to a row. */
     public static final int ACROSS = 4;
+    /** How many designs' squares are kept, the least lately painted or shown let go first: 4 MiB of them. */
+    public static final int KEPT = 256;
+    // The squares kept, by design, the least lately painted or shown first; and how many have been painted.
+    private static final Map<Design, int[]> SQUARES = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Design, int[]> eldest) {
+            return size() > KEPT;
+        }
+    });
+    private static int paintedSoFar;
     private final int rows;
     private final int[] pixels;
 
@@ -52,16 +66,32 @@ public final class LibraryIcons implements Picture {
         return new DesignerLayout.Box(u(index) + (SIDE - across) / 2, v(index) + (SIDE - up) / 2, across, up);
     }
 
-    // A design painted smaller into its square, by its place among them: by its larger side in blocks, centered.
+    /** How many designs' squares have been painted since the client started, those kept and shown again once. */
+    static int paintedSoFar() {
+        return paintedSoFar;
+    }
+
+    // A design's square put in its place among them, painted where none is kept.
     private void paint(Design design, int index) {
+        int[] square = SQUARES.computeIfAbsent(design, LibraryIcons::square);
+        for (int y = 0; y < SIDE; y++) {
+            System.arraycopy(square, y * SIDE, pixels, (v(index) + y) * width() + u(index), SIDE);
+        }
+    }
+
+    // A design painted smaller into a square of its own: by its larger side in blocks, centered.
+    private static int[] square(Design design) {
+        paintedSoFar++;
         Raster raster = Raster.of(design);
         int by = Math.max(design.width(), design.height());
-        DesignerLayout.Box box = painted(index, design.width(), design.height());
+        DesignerLayout.Box box = painted(0, design.width(), design.height());
+        int[] square = new int[SIDE * SIDE];
         for (int y = 0; y < box.height(); y++) {
             for (int x = 0; x < box.width(); x++) {
-                pixels[(box.y() + y) * width() + box.x() + x] = mean(raster, x * by, y * by, by);
+                square[(box.y() + y) * SIDE + box.x() + x] = mean(raster, x * by, y * by, by);
             }
         }
+        return square;
     }
 
     // The mean of a square of a raster's texels, from its top left, so many a side, each of A, R, G and B alike.
