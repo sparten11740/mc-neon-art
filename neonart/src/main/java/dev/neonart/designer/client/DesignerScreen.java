@@ -265,7 +265,7 @@ public final class DesignerScreen extends Screen {
      * painted at, and how many points the picture shows, the tube being drawn reaching where a click would lay its
      * next, and the tube a click would select with Edit in hand under the mouse, -1 for none, how the tube selected
      * shows: by the dragged point's handle alone (dragged), carried, by its handles, by brackets, or empty for none;
-     * and every tube selected, in order, as 0,2.
+     * every tube selected, in order, as 0,2; and each button shown's face ({@link NeonButton#face}), split by |.
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
@@ -275,7 +275,7 @@ public final class DesignerScreen extends Screen {
         int letters, String lettering,
         String effect, String effects, String library, String libraryPanel, String libraryTab, String bill,
         String billAt,
-        long painted, int shownPoints, int hoveredTube, String marked, String chosen) {
+        long painted, int shownPoints, int hoveredTube, String marked, String chosen, String faces) {
     }
 
     /** The player's library of saved designs, which the designer saves into and opens from, as the client starts. */
@@ -326,7 +326,7 @@ public final class DesignerScreen extends Screen {
             BillRow.at(showing.billed(), showing.billSpan()[0], showing.billSpan()[1], BILL_TOP),
             (long) showing.raster.moment(), showing.shown == null ? 0 : showing.shown.pointCount(),
             showing.hoveredTube, showing.marked,
-            editor.chosen().stream().map(String::valueOf).collect(Collectors.joining(","))));
+            editor.chosen().stream().map(String::valueOf).collect(Collectors.joining(",")), showing.facesReport()));
     }
 
     /** The shapes panel of the designer open now, for a play test to find a shape's cell; none while it is shut. */
@@ -627,6 +627,12 @@ public final class DesignerScreen extends Screen {
     }
 
     // The labels of the widgets shown, in order, for the play tests to see which hide.
+    // Each button shown's face, for the play tests to measure, split by |.
+    private String facesReport() {
+        return children().stream().filter(child -> child instanceof NeonButton button && button.visible)
+            .map(child -> ((NeonButton) child).face()).collect(Collectors.joining("|"));
+    }
+
     private String widgetsReport() {
         return children().stream().filter(child -> child instanceof AbstractWidget widget && widget.visible)
             .map(child -> ((AbstractWidget) child).getMessage().getString()).collect(Collectors.joining("|"));

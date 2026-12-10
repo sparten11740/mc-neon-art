@@ -18,6 +18,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
+import { inflateSync } from "node:zlib";
 import { answers, GameGone, launcher, must, mustAll, REPLY_SECONDS, send, USE_DELAY } from "./blockpilot.mjs";
 import {
   checkedIn, LOADED_ON, LOADER_NAMES, loaderOf, nodeDir, nodeProperties, nodes, ROOT, treeProperties,
@@ -198,12 +199,61 @@ function screenshot(node, name) {
   keepShot(node, name, must(node, "wait 5t; screenshot 1280").file);
 }
 
-/** Keeps a screenshot Blockpilot took as build/playtest/<node>/<name>.png. */
+/** Keeps a screenshot Blockpilot took as build/playtest/<node>/<name>.png; where it is kept. */
 function keepShot(node, name, file) {
   const kept = join(SHOTS, node, `${name}.png`);
   mkdirSync(dirname(kept), { recursive: true });
   copyFileSync(file, kept);
   shotsKept.push(kept);
+  return kept;
+}
+
+/**
+ * A PNG as the game's screenshots are written, 8 bits a channel, RGB or RGBA, not interlaced: its size, and its
+ * pixels' colors as 0xRRGGBB by x and y from the top left, for checks that measure what a frame shows.
+ */
+function readPng(file) {
+  const bytes = readFileSync(file);
+  const chunks = [];
+  let header;
+  for (let at = 8; at < bytes.length; at += 12 + bytes.readUInt32BE(at)) {
+    const type = bytes.toString("latin1", at + 4, at + 8);
+    const data = bytes.subarray(at + 8, at + 8 + bytes.readUInt32BE(at));
+    header = type === "IHDR" ? data : header;
+    chunks.push(...(type === "IDAT" ? [data] : []));
+  }
+  const [width, height] = [header.readUInt32BE(0), header.readUInt32BE(4)];
+  const channels = { 2: 3, 6: 4 }[header[9]];
+  if (header[8] !== 8 || !channels || header[12] !== 0) {
+    throw new Error(`${file} is not an 8 bit RGB or RGBA PNG without interlacing`);
+  }
+  const raw = inflateSync(Buffer.concat(chunks));
+  const stride = width * channels;
+  const pixels = Buffer.alloc(height * stride);
+  for (let y = 0; y < height; y++) {
+    unfilterRow(raw, y, stride, channels, pixels);
+  }
+  const rgb = (x, y) => pixels.readUIntBE(y * stride + x * channels, 3);
+  return { width, height, rgb };
+}
+
+// A PNG's row undone from its filter into the pixels, by the row above it, already undone.
+function unfilterRow(raw, y, stride, channels, pixels) {
+  const filter = raw[y * (stride + 1)];
+  for (let i = 0; i < stride; i++) {
+    const left = i >= channels ? pixels[y * stride + i - channels] : 0;
+    const up = y > 0 ? pixels[(y - 1) * stride + i] : 0;
+    const corner = y > 0 && i >= channels ? pixels[(y - 1) * stride + i - channels] : 0;
+    pixels[y * stride + i] = (raw[y * (stride + 1) + 1 + i] + predicted(filter, left, up, corner)) & 0xff;
+  }
+}
+
+// What a PNG filter predicts a byte from the byte left of it, the one above and the one above that left.
+function predicted(filter, left, up, corner) {
+  const guess = left + up - corner;
+  const nearest = [left, up, corner].reduce((best, each) => (Math.abs(guess - each) < Math.abs(guess - best) ? each
+    : best));
+  return [0, left, up, (left + up) >> 1, nearest][filter];
 }
 
 /** A point of a tube as the design's codec packs it: x, then y and whether the point is sharp above it. */
@@ -2915,6 +2965,8 @@ const CHECKS = {
     about: "the designer's size picker, editing tools, look, keyboard and GUI scales" },
   "designer-select": { run: checkDesignerSelect,
     about: "several tubes selected: all at once, carried together, one alone, two boxed in" },
+  "buttons-centered": { run: checkButtonsCentered,
+    about: "every designer button's icon and words measured on screenshots, centered top to bottom, at GUI 2 and 3" },
   palette: { run: checkPalette, about: "the designer's fifteen colors, and a sign in each hung lit and dark" },
   "sign-copy": { run: checkSignCopy, about: "a blank sign sneak-used on a hung sign copies its design" },
   "sign-edit": { run: checkSignEdit, about: "a hung sign sneak-used opens the designer, recolored, saved on the wall" },
@@ -2947,6 +2999,125 @@ const CHECKS = {
   "sign-tab": { run: checkSignTab, about: "the Redstone tab lists the blank sign after the redstone lamp" },
   "sign-crafted": { run: checkSignCrafted, about: "a survival player crafts a sign from the recipe book" },
 };
+
+// The designer's views that show every button between them: the text tool in hand, its letters' buttons shown, with
+// the effect menu open; the redstone menu open; the library open on Saved, its tabs and Save shown. Each opened by its
+// buttons' labels, and shut by Escape, which shuts a menu, or by its button.
+const BUTTON_VIEWS = [
+  { name: "effects", open: ["Text", "Effect: Steady"], shut: (node) => must(node, "key press escape; wait 3t") },
+  { name: "redstone", open: ["Always on"], shut: (node) => must(node, "key press escape; wait 3t") },
+  { name: "library", open: ["Open", "Saved"], shut: (node) => clickButtons(node, "Open") },
+];
+// A button's face's units clear of its top and bottom where nothing it shows is drawn: its ink border, a selected
+// one's rim and the bar of two along its foot.
+const FACE_EDGE = 2;
+const FACE_FOOT = 3;
+// A label's capitals and their shadow, in units: 7 of the font's line and the shadow a unit under them.
+const CAPITALS = 8;
+// What a button's face shows inside its edges, in units from its left: all of it at least its inset from either side,
+// an icon 10 units across, and words 3 units after it.
+const FACE_INSET = 5;
+const ICON_CELL = 10;
+const ICON_GAP = 3;
+// How far a unit's color, its pixels' mean, may stray from the face's, in any of red, green and blue, and still be
+// face: up to 1.21.11 a screenshot is resampled even at its own size, which bleeds an edge up to 6 into the next
+// unit's mean, while ink, a disabled button's shadow the faintest, lies 17 or more off.
+const FACE_STRAY = 10;
+
+/**
+ * Every button of the designer measured on screenshots at GUI scales 2 and 3, in each of the views that show them
+ * all: what it draws as many units clear of its top as of its bottom, its icon and its words each apart where it shows
+ * both. Words are measured by their capitals and the shadow under them, so words with tails below the line, as in
+ * Steady, have their capitals where words without tails stand.
+ */
+function checkButtonsCentered(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  send(node, "?server clear @p");
+  must(node, `server give @p ${SIGN} 1; wait 5t; select 0`);
+  if (openDesigner(node, x, y, z - 272).open !== true) {
+    expect(false, "a blank Neon Sign opens the designer to measure its buttons", "not open");
+    return;
+  }
+  const off = [];
+  const measured = new Set();
+  try {
+    for (const gui of [2, 3]) {
+      must(node, `option guiScale ${gui}; wait 5t`);
+      for (const view of BUTTON_VIEWS) {
+        clickButtons(node, ...view.open);
+        must(node, "cursor 1,1; wait 3t");
+        const report = designer(node);
+        const shot = wholeFrame(node, `buttons-centered-${view.name}-gui-${gui}`);
+        // The game reckons its screen a unit wider for a part of one left over.
+        const whole = Math.ceil(shot.width / gui) === Number(report.screen.split(",")[0]);
+        off.push(...(whole ? report.faces.split("|").flatMap((face) => faceOff(shot, gui, face))
+          : [`a screenshot ${shot.width} wide, not the screen's ${report.screen} units at GUI scale ${gui}`]));
+        report.faces.split("|").forEach((face) => measured.add(face.split(",").slice(5).join(",")));
+        view.shut(node);
+      }
+    }
+  } finally {
+    send(node, "?option guiScale 0; wait 5t");
+    send(node, "?close");
+  }
+  expect(off.length === 0, "every designer button's icon and words stand as many units clear of its top as of its "
+    + "bottom, measured on screenshots at GUI scales 2 and 3",
+  `${measured.size} buttons measured; ${off.join("; ") || "none off"}`);
+}
+
+/**
+ * The last frame pixel for pixel, as its left and right halves, each kept as build/playtest/<node>/<name>-left.png and
+ * -right.png: a screenshot keeps at most 1280 pixels across, so a frame up to 2560 wide is never scaled.
+ */
+function wholeFrame(node, name) {
+  const [left, right] = [["left", "0,0,0.5,1"], ["right", "0.5,0,1,1"]].map(([side, crop]) => readPng(keepShot(node,
+    `${name}-${side}`, must(node, `wait 5t; screenshot 1280 crop=${crop}`).file)));
+  const rgb = (x, y) => (x < left.width ? left.rgb(x, y) : right.rgb(x - left.width, y));
+  return { width: left.width + right.width, height: left.height, rgb };
+}
+
+// What is off center in a button's face on a screenshot so many pixels a unit, the face as the designer reports it:
+// x,y,width,height, what it shows (icon, words or both) and its words.
+function faceOff(shot, scale, face) {
+  const [left, top, width, height, shows, ...words] = face.split(",");
+  const box = [left, top, width, height].map(Number);
+  const said = words.join(",");
+  const parts = {
+    icon: [["icon", FACE_INSET, box[2] - FACE_INSET]],
+    words: [["words", FACE_INSET, box[2] - FACE_INSET]],
+    both: [["icon", FACE_INSET, FACE_INSET + ICON_CELL], ["words", FACE_INSET + ICON_CELL + ICON_GAP,
+      box[2] - FACE_INSET]],
+  }[shows];
+  return parts.flatMap(([part, from, to]) => {
+    const ink = inkRows(shot, scale, box, from, to);
+    const centered = ink && (part === "words" && /[gjpqy,;]/.test(said) ? ink[0] === (box[3] - CAPITALS) / 2
+      : ink[0] === box[3] - 1 - ink[1]);
+    return centered ? [] : [`${said}'s ${part} ${ink ? `${ink[0]} above, ${box[3] - 1 - ink[1]} below` : "unseen"}`];
+  });
+}
+
+// The first and last units down a button's box, x,y,width,height, that something is drawn in between columns so far
+// from its left, inside its top and bottom edges, on a screenshot so many pixels a unit: each unit its pixels' mean
+// color, what differs from the face's, the one most there, by more than FACE_STRAY; none where nothing does.
+function inkRows(shot, scale, [left, top, , height], from, to) {
+  const rows = Array.from({ length: height - FACE_EDGE - FACE_FOOT }, (_, i) => top + FACE_EDGE + i);
+  const means = rows.map((y) => Array.from({ length: to - from },
+    (_, i) => unitColor(shot, scale, left + from + i, y)));
+  const counts = new Map();
+  means.flat().forEach((color) => counts.set(color.join(), (counts.get(color.join()) ?? 0) + 1));
+  const face = [...counts].reduce((most, each) => (each[1] > most[1] ? each : most))[0].split(",").map(Number);
+  const strays = (color) => color.some((channel, i) => Math.abs(channel - face[i]) > FACE_STRAY);
+  const drawn = rows.filter((y, i) => means[i].some(strays));
+  return drawn.length === 0 ? null : [drawn[0] - top, drawn.at(-1) - top];
+}
+
+// A unit's color on a screenshot so many pixels a unit: its pixels' mean red, green and blue, each rounded.
+function unitColor(shot, scale, x, y) {
+  const pixels = Array.from({ length: scale * scale },
+    (_, i) => shot.rgb(x * scale + (i % scale), y * scale + Math.floor(i / scale)));
+  return [16, 8, 0].map((shift) => Math.round(pixels.reduce((sum, rgb) => sum + ((rgb >> shift) & 255), 0)
+    / pixels.length));
+}
 
 // --- Bill ------------------------------------------------------------------------------------------------------------
 

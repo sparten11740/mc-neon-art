@@ -73,6 +73,16 @@ final class NeonButton extends Button implements Glowing {
         return this;
     }
 
+    /**
+     * What the button's face shows, for the play tests to measure it: its box (x,y,width,height), whether it shows an
+     * icon, words or both, and its words, its label where it shows none of its own; split by commas.
+     */
+    String face() {
+        String shows = icon == null ? "words" : iconOnly() ? "icon" : "both";
+        return getX() + "," + getY() + "," + getWidth() + "," + getHeight() + "," + shows + ","
+            + (words == null ? getMessage().getString() : words.get());
+    }
+
     /** Whether the button shows an icon alone, so the status line names it under the mouse. */
     boolean iconOnly() {
         return icon != null && words == null;

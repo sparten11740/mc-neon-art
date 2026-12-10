@@ -276,7 +276,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("libraryPanel", report.libraryPanel()).put("libraryTab", report.libraryTab())
             .put("bill", report.bill())
             .put("billAt", report.billAt()).put("painted", report.painted()).put("shownPoints", report.shownPoints())
-            .put("hoveredTube", report.hoveredTube()).put("marked", report.marked()).put("chosen", report.chosen()));
+            .put("hoveredTube", report.hoveredTube()).put("marked", report.marked()).put("chosen", report.chosen())
+            .put("faces", report.faces()));
     }
 
     private static Result shape(String name) {
