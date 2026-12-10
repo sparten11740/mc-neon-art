@@ -35,8 +35,8 @@ class TubeLookTest {
     }
 
     /**
-     * Lit, the glass is as opaque from its front to its rims (240 of 255), its front 45% of the way to white (a little
-     * more for the faint shine on it), and its rims its own color darkened by no more than 15%, never toward black.
+     * Lit, the glass is as opaque from its front to its rims (240 of 255), its front 70% of the way to white (a little
+     * more for the faint shine on it), and its rims its own color, not darkened.
      */
     @Test
     void litGlassGlowsFromInsideWhiteDownItsMiddleAndItsColorAtItsRims() {
@@ -46,11 +46,9 @@ class TubeLookTest {
         assertEquals(0xF0, rim >>> 24, "the rim as opaque as the front");
         for (int shift = 0; shift <= 16; shift += 8) {
             int own = PINK >> shift & 0xFF;
-            int toward = Math.round(own + (255 - own) * 0.45F);
-            assertEquals(toward, front >> shift & 0xFF, 4, "the front's channel " + shift + " 45% toward white");
-            int shown = rim >> shift & 0xFF;
-            assertTrue(shown <= own && shown >= Math.round(own * 0.85F), "the rim's channel " + shift + ": " + shown
-                + " of " + own);
+            int toward = Math.round(own + (255 - own) * 0.7F);
+            assertEquals(toward, front >> shift & 0xFF, 4, "the front's channel " + shift + " 70% toward white");
+            assertEquals(own, rim >> shift & 0xFF, "the rim's channel " + shift);
         }
         assertTrue(luma(front) > luma(TubeLook.glass(PINK, 0, 0, 1)) + 40, "lit whiter in front than unlit");
     }

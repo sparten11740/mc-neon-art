@@ -47,15 +47,14 @@ public final class TubeLook {
     private static final float SHINE_WHITE = 0.85F;
     // How opaque a lit tube's glass is, of 255: the gas fills it, so what stands behind does not show through.
     private static final int LIT_ALPHA = 0xF0;
-    // How far toward white a lit tube's glass is down its middle, where the gas glows whitest.
-    private static final float LIT_WHITE = 0.45F;
+    // How far toward white a lit tube's glass is down its middle, where the gas glows whitest: hot as real neon is,
+    // short of white, so its color still shows there and the palette's pinks and blues stay apart.
+    private static final float LIT_WHITE = 0.7F;
     // How far from a lit tube's middle, as a share of its radius seen from the front, its white band starts to fade,
-    // and where it is gone: the band is about the middle 40% of its width, the mesh's middle face (half its width,
-    // its corners at half its radius) a little less white, the rest falling to its color at the rims.
-    private static final float LIT_BAND = 0.4F;
-    private static final float LIT_BAND_GONE = 0.75F;
-    // How far a lit tube's glass deepens toward black at its rims, at most: its color, never dark.
-    private static final float LIT_RIM_DEEP = 0.15F;
+    // and where it is gone: the band is about the middle 35% of its width, the mesh's middle face (half its width,
+    // its corners at half its radius) a little less white, the rest falling to its color, undarkened, at the rims.
+    private static final float LIT_BAND = 0.35F;
+    private static final float LIT_BAND_GONE = 0.8F;
     // How far toward white a lit tube's glass is where it shines most: faint, as its light outshines what it reflects.
     private static final float LIT_SHINE_WHITE = 0.22F;
 
@@ -107,8 +106,8 @@ public final class TubeLook {
 
     /**
      * A lit tube's glass, as ARGB, where its surface faces a way, x right, y up and z out of the sign, as a unit: lit
-     * from inside, so nearly opaque ({@link #LIT_ALPHA}), its middle band toward white, its rims in its color, a
-     * little deeper, and a faint shine up and to the left, as the light it gives outshines the light it reflects.
+     * from inside, so nearly opaque ({@link #LIT_ALPHA}), its middle band well toward white, its rims in its color,
+     * and a faint shine up and to the left, as the light it gives outshines the light it reflects.
      */
     public static int lit(int rgb, float x, float y, float z) {
         float out = Math.max(0, Math.min(1, z));
@@ -116,7 +115,7 @@ public final class TubeLook {
         float band = 1 - smoothstep(LIT_BAND, LIT_BAND_GONE, across);
         float shine = shine(x, y, z) * LIT_SHINE_WHITE;
         float alpha = LIT_ALPHA + (0xFF - LIT_ALPHA) * shine;
-        int color = towardWhite(towardBlack(rgb & 0xFFFFFF, LIT_RIM_DEEP * edge(z)), LIT_WHITE * band);
+        int color = towardWhite(rgb & 0xFFFFFF, LIT_WHITE * band);
         return Math.round(alpha) << 24 | towardWhite(color, shine);
     }
 
