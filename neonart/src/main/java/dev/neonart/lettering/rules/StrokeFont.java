@@ -45,6 +45,18 @@ public final class StrokeFont {
         Glyph {
             strokes = List.copyOf(strokes);
         }
+
+        // How far left of the pen its strokes reach, in units: a j's or an f's descender swinging back under the
+        // letter before; none for a glyph that stays right of it.
+        int overhang() {
+            int left = 0;
+            for (int[] stroke : strokes) {
+                for (int i = 0; i < stroke.length; i += 2) {
+                    left = Math.min(left, stroke[i]);
+                }
+            }
+            return -left;
+        }
     }
 
     private StrokeFont(int cap, int descent, int space, Map<Integer, Glyph> glyphs) {
@@ -93,6 +105,21 @@ public final class StrokeFont {
         return units(line) * height / (double) cap;
     }
 
+    /**
+     * How far right of a line's left its pen starts, set at a height, in pixels: as far as its strokes reach left of
+     * their pens, so a line starting with a j's descender swinging back has the j's loop at its left, not off it.
+     */
+    public double indent(String line, int height) {
+        int pen = 0;
+        int overhang = 0;
+        for (int codePoint : line.codePoints().toArray()) {
+            Glyph glyph = glyphs.get(codePoint);
+            overhang = Math.max(overhang, glyph == null ? 0 : glyph.overhang() - pen);
+            pen += glyph == null ? space : glyph.advance();
+        }
+        return overhang * height / (double) cap;
+    }
+
     /** How far below the baseline the font's descenders reach, as a share of its capitals' height. */
     public double depth() {
         return -descent / (double) cap;
@@ -105,7 +132,8 @@ public final class StrokeFont {
     }
 
     /**
-     * A line's runs of points set at a height, its capitals' top at y and its pen starting at x: its glyphs' strokes
+     * A line's runs of points set at a height, its capitals' top at y and its left at x, its pen starting its {@link
+     * #indent} right of that: its glyphs' strokes
      * scaled, each welded onto a run of its word that one of its ends meets ({@link #weld}), each run simplified,
      * snapped and its corners found, and a run holding more points than a tube split at the join nearest its middle.
      * A character the font does not draw moves the pen on as a space does, and ends the word. The places may lie off
@@ -114,6 +142,7 @@ public final class StrokeFont {
     List<Placed> placed(String line, int height, int x, int y) {
         double scale = height / (double) cap;
         int baseline = y - height;
+        double left = x + indent(line, height);
         List<Run> runs = new ArrayList<>();
         int word = 0;
         int pen = 0;
@@ -125,7 +154,7 @@ public final class StrokeFont {
                 continue;
             }
             for (int[] stroke : glyph.strokes()) {
-                weld(runs, word, scaled(stroke, x + pen * scale, baseline, scale));
+                weld(runs, word, scaled(stroke, left + pen * scale, baseline, scale));
             }
             pen += glyph.advance();
         }

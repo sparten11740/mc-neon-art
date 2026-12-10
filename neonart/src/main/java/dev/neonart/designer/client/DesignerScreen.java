@@ -1372,9 +1372,9 @@ public final class DesignerScreen extends Screen {
         Typing typing = gestures.typing();
         Lettering.Style style = editor.line().style();
         int height = editor.line().height();
-        String before = typing.lines().get(typing.row()).substring(0, typing.column());
         int top = at.y() - typing.row() * Lettering.leading(style, height);
-        int x = grid.screenX(at.x() + Lettering.caret(style, before, height));
+        double caret = Lettering.caret(style, typing.lines().get(typing.row()), typing.column(), height);
+        int x = grid.screenX(at.x() + caret);
         Paint.fill(graphics, List.of(new Chrome.Fill(x, grid.screenY(top), x + 1, grid.screenY(top - height),
             0xFF000000 | editor.color())));
     }

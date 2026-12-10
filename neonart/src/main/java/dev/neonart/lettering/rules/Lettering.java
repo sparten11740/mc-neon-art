@@ -93,13 +93,14 @@ public final class Lettering {
     }
 
     /**
-     * How far right of a line's left the caret stands after part of it, set in a style at a height, in pixels: at the
-     * left for none; in the Tube style, in the middle of the gap after the glyph before it; in Script, where the pen
-     * stands to write the next.
+     * How far right of a line's left the caret stands after so many of its characters, set in a style at a height, in
+     * pixels: in the Tube style, at the left for none, else in the middle of the gap after the glyph before it; in
+     * Script, where the pen stands to write the next, from where the line's pen starts ({@link StrokeFont#indent}).
      */
-    public static double caret(Style style, String before, int height) {
+    public static double caret(Style style, String line, int column, int height) {
+        String before = line.substring(0, column);
         if (style == Style.SCRIPT) {
-            return Script.FONT.pen(before, height);
+            return Script.FONT.indent(line, height) + Script.FONT.pen(before, height);
         }
         return before.isEmpty() ? 0 : advance(before, height) - gap(height) / 2.0;
     }

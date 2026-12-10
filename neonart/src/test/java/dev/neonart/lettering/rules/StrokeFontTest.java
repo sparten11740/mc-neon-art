@@ -107,12 +107,33 @@ class StrokeFontTest {
         }
     }
 
-    /** The caret stands where Script's pen does after the letters before it: at the left for none. */
+    /**
+     * The caret stands where Script's pen does after the letters before it, from where the line's pen starts: at the
+     * left for none in a line whose strokes stay right of their pens; past a j's loop swinging back, in one starting
+     * with a j.
+     */
     @Test
     void theCaretStandsWhereThePenDoes() {
-        assertEquals(0, Lettering.caret(Style.SCRIPT, "", 24));
-        assertEquals(SCRIPT.pen("on", 24), Lettering.caret(Style.SCRIPT, "on", 24));
-        assertEquals((666 + 856) * 24 / 1000.0, Lettering.caret(Style.SCRIPT, "on", 24), 1e-9, "o's and n's advances");
+        assertEquals(0, Lettering.caret(Style.SCRIPT, "on", 0, 24));
+        assertEquals((666 + 856) * 24 / 1000.0, Lettering.caret(Style.SCRIPT, "on", 2, 24), 1e-9,
+            "o's and n's advances");
+        assertEquals(332 * 24 / 1000.0, Lettering.caret(Style.SCRIPT, "jo", 0, 24), 1e-9, "past the j's 332 back");
+    }
+
+    /**
+     * A line's left is where its strokes reach furthest left: a j, f or p starting it swings its descender back left of
+     * its pen, and the line starts there, all of it on the grid, nothing left out; a j later in a word swings under the
+     * letter before and moves nothing.
+     */
+    @Test
+    void aLineStartsAtItsLeftmostStroke() {
+        for (String word : List.of("jazz", "fizz", "pop")) {
+            assertEquals(4, Lettering.bounds(Style.SCRIPT, word, 24, 4, 40).orElseThrow().left(), word);
+            assertEquals(Fit.SET, Lettering.fit(Style.SCRIPT, Design.blank(6, 3), word, 24, 1, 40), word + " at 1");
+            assertEquals(SCRIPT.placed(word, 24, 4, 40).size(), Lettering.drawn(Style.SCRIPT, word, 24, 1, 40, PINK,
+                Thickness.BOLD).size(), word + ": every run drawn");
+        }
+        assertEquals(0, SCRIPT.indent("ajar", 24), "the j's loop under the a");
     }
 
     /**
