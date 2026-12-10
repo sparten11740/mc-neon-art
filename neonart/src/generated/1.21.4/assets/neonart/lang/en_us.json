@@ -138,6 +138,8 @@
   "neonart.designer.shape.zigzag": "Zigzag",
   "neonart.designer.shapes": "Shapes",
   "neonart.designer.size": "%s × %s",
+  "neonart.designer.size.at_most": "At most %s blocks",
+  "neonart.designer.size.blocks": "%s × %s blocks",
   "neonart.designer.size.dropped.many": "%s tubes didn't fit the new size; Undo brings them back",
   "neonart.designer.size.dropped.one": "A tube didn't fit the new size; Undo brings it back",
   "neonart.designer.size.drops.many": "%s × %s drops %s tubes that don't fit; Undo brings them back",

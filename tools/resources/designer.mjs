@@ -35,6 +35,8 @@ export function designerResources(out) {
   inLanguages(out, {
     [`${key}.title`]: ["Neon Sign Designer", "Neonschild-Designer"],
     [`${key}.size`]: ["%s × %s", "%s × %s"],
+    [`${key}.size.blocks`]: ["%s × %s blocks", "%s × %s Blöcke"],
+    [`${key}.size.at_most`]: ["At most %s blocks", "Höchstens %s Blöcke"],
     // A smaller size under the mouse in the size picker, and then picked, where tubes don't fit it.
     [`${key}.size.drops.one`]: ["%s × %s drops a tube that doesn't fit; Undo brings it back",
       "%s × %s entfernt eine Röhre, die nicht passt; Rückgängig holt sie zurück"],

@@ -552,7 +552,8 @@ public final class DesignerScreen extends Screen {
             Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(DesignerScreen::refusal)),
             Stream.concat(Stream.concat(Stream.of(label("hint.discard"), label("brought_back"),
                 label("hint.edit.selected"), label("hint.edit.several"), label("hint.edit.older"),
-                label("hint.draw.clashes")), libraryHints()),
+                label("hint.draw.clashes"), Component.translatable(KEY + "size.at_most", Limits.MAX_AREA)),
+                libraryHints()),
                 BillRow.hints())).toList();
     }
 
@@ -1090,7 +1091,7 @@ public final class DesignerScreen extends Screen {
         boolean asking = discard.asking(editor.design(), now());
         Optional<Component> dropping = picker == null ? Optional.empty()
             : picker.sizeAt(mouseX, mouseY).flatMap(size -> drops(size, "size.drops", true));
-        Optional<Component> said = noticeNow().or(() -> dropping)
+        Optional<Component> said = noticeNow().or(() -> dropping).or(() -> tooLarge(mouseX, mouseY))
             .or(() -> shelf.flatMap(panel -> library.hint(panel, mouseX, mouseY)))
             .or(() -> bill.hint(billed, billSpan[0], billSpan[1], BILL_TOP, mouseX, mouseY)).or(this::aboutUnderMouse)
             .or(this::namedUnderMouse);
@@ -1412,6 +1413,12 @@ public final class DesignerScreen extends Screen {
             grid.heldDown(grid.screenY(down.getMax() + reach), out));
     }
 
+    // Over a cell of the size picker too large for a sign, the most blocks a sign may have; nothing elsewhere.
+    private Optional<Component> tooLarge(double x, double y) {
+        return picker != null && picker.contains(x, y) && picker.sizeAt(x, y).isEmpty()
+            ? Optional.of(Component.translatable(KEY + "size.at_most", Limits.MAX_AREA)) : Optional.empty();
+    }
+
     // Whether no picker, menu or panel lies over the stage.
     private boolean nothingOverStage() {
         return picker == null && menu == null && !shapesOpen && !library.isOpen();
@@ -1511,8 +1518,8 @@ public final class DesignerScreen extends Screen {
     // The size picker over the grid, a popup: the design's current size lit, its cells in the pool on ink and one
     // light rim round them; the size under the mouse, which a click would pick, in the hovered button's tones with a
     // muted outline, as a hovered card, a mark of what a click does taking no light; the current size over it where
-    // both cover a cell; the rest a raised face lit along its top, those too large sunk in the ground. Under the cells,
-    // the size under the mouse, or else the current one.
+    // both cover a cell; the rest a raised face lit along its top, those too large only outlined, so they read apart
+    // by their shape. Under the cells, the size under the mouse, or else the current one, in blocks.
     private void drawPicker(GuiGraphics graphics, int mouseX, int mouseY) {
         Optional<SizePicker.Size> hovered = picker.sizeAt(mouseX, mouseY);
         Design design = gestures.editor().design();
@@ -1533,8 +1540,8 @@ public final class DesignerScreen extends Screen {
             }
         }
         SizePicker.Size named = hovered.orElse(current);
-        Paint.text(graphics, font, Component.translatable(KEY + "size", named.width(), named.height()).getString(),
-            picker.left() + 1, picker.top() + picker.height() + 3, Chrome.TEXT);
+        Paint.text(graphics, font, Component.translatable(KEY + "size.blocks", named.width(), named.height())
+            .getString(), picker.left() + 1, picker.top() + picker.height() + 3, Chrome.TEXT);
     }
 
     // The right and bottom edges of the size picker's cells up to a size, on the screen.
@@ -1547,7 +1554,7 @@ public final class DesignerScreen extends Screen {
     }
 
     // A size picker's cell, from its top left up to its bottom right, as it looks: the current size's in the pool, the
-    // hovered size's in the hovered button's tones, an open one raised, one too large sunk.
+    // hovered size's in the hovered button's tones, an open one raised, one too large an outline in the rule's color.
     private static List<Chrome.Fill> sizeCell(int x0, int y0, int x1, int y1, SizePicker.Look look) {
         return switch (look) {
             case CURRENT -> List.of(new Chrome.Fill(x0, y0, x1, y1, Chrome.POOL));
@@ -1555,7 +1562,7 @@ public final class DesignerScreen extends Screen {
                 new Chrome.Fill(x0, y0, x1, y0 + 1, Chrome.RULE_LIT));
             case OPEN -> List.of(new Chrome.Fill(x0, y0, x1, y1, Chrome.RAISED),
                 new Chrome.Fill(x0, y0, x1, y0 + 1, Chrome.RULE));
-            case TOO_LARGE -> List.of(new Chrome.Fill(x0, y0, x1, y1, Chrome.GROUND));
+            case TOO_LARGE -> Chrome.ring(x0, y0, x1, y1, Chrome.RULE, false);
         };
     }
 

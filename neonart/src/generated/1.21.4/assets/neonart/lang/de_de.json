@@ -138,6 +138,8 @@
   "neonart.designer.shape.zigzag": "Zickzack",
   "neonart.designer.shapes": "Formen",
   "neonart.designer.size": "%s × %s",
+  "neonart.designer.size.at_most": "Höchstens %s Blöcke",
+  "neonart.designer.size.blocks": "%s × %s Blöcke",
   "neonart.designer.size.dropped.many": "%s Röhren passten nicht mehr; Rückgängig holt sie zurück",
   "neonart.designer.size.dropped.one": "Eine Röhre passte nicht mehr; Rückgängig holt sie zurück",
   "neonart.designer.size.drops.many": "%s × %s entfernt %s Röhren, die nicht passen; Rückgängig holt sie zurück",
