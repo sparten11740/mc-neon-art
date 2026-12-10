@@ -2,6 +2,7 @@ package dev.neonart.tube.rules;
 
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -73,20 +74,52 @@ public final class TubePath {
      * itself, as a letter drawn in one stroke retraces its bar.
      */
     public static float[] rounded(float[] path, boolean closed, float radius) {
-        int samples = path.length / 2;
-        FloatList out = new FloatList(path.length);
-        for (int i = 0; i < samples; i++) {
-            boolean end = !closed && (i == 0 || i == samples - 1);
-            if (end || !bent(path, Math.floorMod(i - 1, samples), i, (i + 1) % samples, radius, out)) {
-                out.add(path[2 * i], path[2 * i + 1]);
-            }
-        }
-        return out.toArray();
+        return roundedAlong(path, closed, radius).path();
     }
 
-    // A corner sharper than a right angle bent round an arc, its samples added; false where it is gentler, turns
-    // nearly straight back, or has no room for an arc, and nothing is added.
-    private static boolean bent(float[] path, int before, int at, int after, float radius, FloatList out) {
+    /**
+     * A sampled path {@link #rounded}, with how far along the path as it was each of its samples lies, in pixels: an
+     * arc's samples spread evenly between the places it leaves the lines either side; and for a closed path, last, how
+     * far round to its first sample again. A crossing found along the path as it was, or an effect's place along it,
+     * keeps its place along the path rounded. Where a closed path's first sample is a corner bent round, the arc's
+     * first sample lies a little before the start, at less than nothing along it.
+     */
+    public static Rounded roundedAlong(float[] path, boolean closed, float radius) {
+        int samples = path.length / 2;
+        float[] was = along(path, closed);
+        FloatList out = new FloatList(path.length);
+        FloatList alongs = new FloatList(samples + 2);
+        for (int i = 0; i < samples; i++) {
+            boolean end = !closed && (i == 0 || i == samples - 1);
+            if (end || !bent(path, new int[] {Math.floorMod(i - 1, samples), i, (i + 1) % samples}, radius, was[i],
+                out, alongs)) {
+                out.add(path[2 * i], path[2 * i + 1]);
+                alongs.add(was[i]);
+            }
+        }
+        float[] along = alongs.toArray();
+        if (closed) {
+            along = Arrays.copyOf(along, along.length + 1);
+            along[along.length - 1] = along[0] + was[samples];
+        }
+        return new Rounded(out.toArray(), along);
+    }
+
+    /**
+     * A path with its sharp corners bent round, x and y in turn, and how far along the path as it was each sample lies,
+     * in pixels, a closed path's last how far round to its first again ({@link #roundedAlong}).
+     */
+    public record Rounded(float[] path, float[] along) {
+    }
+
+    // A corner, by its sample and those either side, sharper than a right angle bent round an arc, its samples added,
+    // with how far along the path as it was each lies, the corner at was; false where it is gentler, turns nearly
+    // straight back, or has no room for an arc, and nothing is added.
+    private static boolean bent(float[] path, int[] corner, float radius, float was, FloatList out,
+        FloatList alongs) {
+        int before = corner[0];
+        int at = corner[1];
+        int after = corner[2];
         double inX = path[2 * at] - path[2 * before];
         double inY = path[2 * at + 1] - path[2 * before + 1];
         double outX = path[2 * after] - path[2 * at];
@@ -112,6 +145,7 @@ public final class TubePath {
         for (int step = 0; step <= steps; step++) {
             double angle = start + side * turn * step / steps;
             out.add((float) (middleX + bend * Math.cos(angle)), (float) (middleY + bend * Math.sin(angle)));
+            alongs.add((float) (was - reach + 2 * reach * step / steps));
         }
         return true;
     }
@@ -299,6 +333,13 @@ public final class TubePath {
 
         FloatList(int capacity) {
             values = new float[Math.max(4, capacity)];
+        }
+
+        void add(float value) {
+            if (size + 1 > values.length) {
+                values = java.util.Arrays.copyOf(values, values.length * 2);
+            }
+            values[size++] = value;
         }
 
         void add(float x, float y) {

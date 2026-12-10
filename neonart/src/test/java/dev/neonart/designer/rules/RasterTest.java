@@ -11,6 +11,7 @@ import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.tube.rules.TubeLook;
+import dev.neonart.tube.rules.TubePath;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -207,6 +208,22 @@ class RasterTest {
         int away = at(raster, crossed, 10, 8);
         assertTrue((beside & 0xFF) < (away & 0xFF) / 2,
             "the blue left out beside the pink: " + Integer.toHexString(beside) + ", " + Integer.toHexString(away));
+    }
+
+    /**
+     * A corner sharper than a right angle, as an N's, is painted bent round an arc of the tube's radius, as a hung sign
+     * draws it: bright along the arc, and no glass left at the corner's point.
+     */
+    @Test
+    void aSharpCornerIsPaintedBentRoundAsOnTheWall() {
+        Design n = Design.blank(2, 2).withTube(Tube.open(PINK, List.of(Point.sharp(4, 4), Point.sharp(4, 28),
+            Point.sharp(16, 4))));
+        Raster raster = Raster.of(n);
+        float[] round = TubePath.rounded(new float[] {4, 4, 4, 28, 16, 4}, false, 0.75F);
+        int middle = round.length / 4 * 2;
+        double arc = luma(at(raster, n, round[middle], round[middle + 1]));
+        double point = luma(at(raster, n, 4.1, 27.9));
+        assertTrue(arc > luma(PINK) && point < luma(PINK), "the arc " + arc + ", the corner's point " + point);
     }
 
     /** A tube crossing itself is left out on its earlier pass beside its later, as one tube crossing another is. */

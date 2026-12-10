@@ -260,15 +260,18 @@ public final class Raster implements Picture {
     }
 
     // Paints a tube, at its place among the design's, over the marked texels within a box, from each texel's distance
-    // to its curve, those within its reach, as bright as its effect has it there now: for an effect that varies along
-    // a tube, as bright as the place along it nearest the texel is.
+    // to its curve, its sharp corners bent round as a hung sign's are, those within its reach, as bright as its effect
+    // has it there now: for an effect that varies along a tube, as bright as the place along it nearest the texel is,
+    // measured along the curve as it was, where its crossings were found.
     private void paintTube(Tube tube, int index, int[] box, boolean[] dirty) {
         int across = box[2] - box[0];
         float[] distance = new float[across * (box[3] - box[1])];
         Arrays.fill(distance, Float.MAX_VALUE);
-        float[] path = TubePath.sample(tube, TRACED);
-        float[] along = TubePath.along(path, tube.closed());
-        float length = along[along.length - 1];
+        TubePath.Rounded rounded = TubePath.roundedAlong(TubePath.sample(tube, TRACED), tube.closed(),
+            tube.thickness().pixels() / 2);
+        float[] path = rounded.path();
+        float[] along = rounded.along();
+        float length = along[along.length - 1] - along[0];
         float[] shares = Effects.alongTube(tube.effect()) ? new float[distance.length] : null;
         float[] offsets = new float[2 * distance.length];
         int samples = path.length / 2;

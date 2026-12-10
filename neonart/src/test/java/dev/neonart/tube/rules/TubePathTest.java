@@ -53,6 +53,28 @@ class TubePathTest {
     }
 
     /**
+     * A path rounded keeps each sample's place along it as it was: an arc's samples spread between where it leaves
+     * the lines, and a closed path's first corner's arc starting before its start, its last place its whole length on.
+     */
+    @Test
+    void aRoundedPathKeepsEachSamplesPlaceAlongThePathAsItWas() {
+        TubePath.Rounded n = TubePath.roundedAlong(new float[] {4, 4, 4, 28, 16, 4}, false, 1);
+        double reach = Math.tan((Math.PI - Math.atan2(12, 24)) / 2);
+        float[] along = n.along();
+        assertEquals(n.path().length / 2, along.length);
+        assertArrayEquals(new float[] {0, (float) (24 - reach)}, Arrays.copyOf(along, 2), 1e-4F);
+        assertArrayEquals(new float[] {(float) (24 + reach), (float) (24 + Math.hypot(12, 24))},
+            Arrays.copyOfRange(along, along.length - 2, along.length), 1e-4F);
+        float[] corners = {0, 0, 20, 0, 10, 17.32F};
+        float[] round = TubePath.roundedAlong(corners, true, 1).along();
+        assertTrue(round[0] < 0, "the first corner's arc starting before the start: " + round[0]);
+        assertEquals(TubePath.along(corners, true)[3], round[round.length - 1] - round[0], 1e-3);
+        for (int i = 1; i < round.length; i++) {
+            assertTrue(round[i] > round[i - 1], "on along the path at " + i + ": " + Arrays.toString(round));
+        }
+    }
+
+    /**
      * Lines too short for an arc of the radius bend round a smaller one, through their middles; a right angle, and a
      * turn nearly straight back on itself, stay sharp.
      */
