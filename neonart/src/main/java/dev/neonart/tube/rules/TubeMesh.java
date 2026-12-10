@@ -586,11 +586,14 @@ public final class TubeMesh {
      * An open tube's end at a sample of a line, facing a way along it (-1 back past its first sample, 1 on past its
      * last), at a radius: rounded off as a bent tube's sealed end is, and as the designer paints it, the front half of
      * a half ball on the end of its axis, in rings of faces from the last ring of the tube's own over to its tip, each
-     * face shaded as the way it faces has it and wound as the tube's own faces are, seen from outside.
+     * face shaded as the way it faces has it and wound as the tube's own faces are, seen from outside. Past that last
+     * ring the ball is only as big as the tube's faces stand off its axis at their middles, so an end on the axis of a
+     * tube as thick, as a P's bowl ends on its stem, stays inside that tube's faces, as a flat end did.
      */
     private static void end(Builder to, Line line, int i, float[] join, int facing, float radius, int faces,
         Looks looks) {
         float[] outward = {join[0], join[1], 1, facing * join[3], facing * join[4]};
+        float flats = radius * (float) Math.cos(Math.PI / 2 / faces);
         for (int step = 0; step < END_STEPS; step++) {
             for (int face = 0; face < faces; face++) {
                 double[] from = {Math.PI * face / faces, Math.PI / 2 * step / END_STEPS};
@@ -598,7 +601,8 @@ public final class TubeMesh {
                 double[][] at = facing > 0
                     ? new double[][] {from, {next[0], from[1]}, next, {from[0], next[1]}}
                     : new double[][] {from, {from[0], next[1]}, next, {next[0], from[1]}};
-                float[][] points = Arrays.stream(at).map(angles -> onEnd(line, i, outward, radius, angles))
+                float[][] points = Arrays.stream(at)
+                    .map(angles -> onEnd(line, i, outward, angles[1] == 0 ? radius : flats, angles))
                     .toArray(float[][]::new);
                 int[] lit = Arrays.stream(at).mapToInt(angles -> endShade(looks.lit(), outward, angles)).toArray();
                 int[] unlit = looks.alike() ? lit

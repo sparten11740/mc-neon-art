@@ -2,6 +2,7 @@ package dev.neonart.tube.rules;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -32,9 +33,10 @@ class TubeMeshTest {
     private static final float PX = 1F / Limits.PIXELS;
 
     /**
-     * A straight open tube is its core's and glass's faces, rounded off its radius past each end, and its glow: cells a
-     * pixel across on the wall, on whole pixels, winding counterclockwise seen off it, the glow's under the tube's axis
-     * too, so no wall shows between it and the glass standing off the wall.
+     * A straight open tube is its core's and glass's faces, rounded off past each end as far as its glass's faces stand
+     * off its axis at their middles, and its glow: cells a pixel across on the wall, on whole pixels, winding
+     * counterclockwise seen off it, the glow's under the tube's axis too, so no wall shows between it and the glass
+     * standing off the wall.
      */
     @Test
     void aStraightOpenTubeIsItsFacesItsCapsAndItsGlow() {
@@ -49,8 +51,8 @@ class TubeMeshTest {
             least = Math.min(least, glass[3 * corner] / PX);
             most = Math.max(most, glass[3 * corner] / PX);
         }
-        float radius = Thickness.REGULAR.pixels() / 2;
-        assertEquals(4 - radius, least, 1e-4, "its glass rounded off its radius past its start");
+        float radius = Thickness.REGULAR.pixels() / 2 * flats(3);
+        assertEquals(4 - radius, least, 1e-4, "its glass rounded off past its start");
         assertEquals(28 + radius, most, 1e-4, "and its end");
         Quads glow = mesh.layer(Layer.GLOW);
         assertCells(glow, 1);
@@ -269,9 +271,50 @@ class TubeMeshTest {
         float[] core = across(mesh.layer(Layer.SOLID));
         float[] glass = across(mesh.layer(Layer.GLASS));
         float radius = Thickness.REGULAR.pixels() / 2;
-        assertArrayEquals(new float[] {(4 - radius * TubeLook.CORE) * PX, (28 + radius * TubeLook.CORE) * PX}, core,
-            1e-5F, "the core from " + core[0] / PX + " to " + core[1] / PX + " px");
-        assertArrayEquals(new float[] {(4 - radius) * PX, (28 + radius) * PX}, glass, 1e-5F, "the glass");
+        float coreEnd = radius * TubeLook.CORE * flats(2);
+        assertArrayEquals(new float[] {(4 - coreEnd) * PX, (28 + coreEnd) * PX}, core, 1e-5F,
+            "the core from " + core[0] / PX + " to " + core[1] / PX + " px");
+        assertArrayEquals(new float[] {(4 - radius * flats(3)) * PX, (28 + radius * flats(3)) * PX}, glass, 1e-5F,
+            "the glass");
+    }
+
+    // How far off its axis a layer of so many faces across stands at a face's middle, for each pixel of its radius.
+    private static float flats(int faces) {
+        return (float) Math.cos(Math.PI / 2 / faces);
+    }
+
+    /**
+     * An open tube ending on the axis of another as thick, as a P's bowl ends on its stem, stays inside that tube's
+     * glass with its rounded end: no corner of it stands out of the other's faces past the axis.
+     */
+    @Test
+    void anOpenTubeEndingOnAnotherTubesAxisStaysInsideItsGlass() {
+        TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 2),
+            Point.sharp(4, 14)))).withTube(Tube.open(PINK, List.of(Point.sharp(12, 8), Point.sharp(4, 8)))));
+        Quads glass = mesh.layer(Layer.GLASS);
+        float radius = Thickness.REGULAR.pixels() / 2;
+        List<float[]> beyond = IntStream.range(0, 4 * glass.count()).mapToObj(at -> corner(glass, at / 4, at % 4))
+            .filter(at -> at[0] < 4 * PX - 1e-6F && Math.abs(at[1] / PX - 8) < 2).toList();
+        assertFalse(beyond.isEmpty(), "the end reaches past the axis");
+        for (float[] at : beyond) {
+            assertTrue(insideFaces(4 - at[0] / PX, at[2] / PX - TubeMesh.AXIS, radius, 3),
+                "a corner at " + at[0] / PX + ", " + at[1] / PX + ", " + at[2] / PX + " px");
+        }
+    }
+
+    // Whether a place so far across a tube's axis and so far out in front of it lies inside its faces, so many across
+    // its front, of a radius.
+    private static boolean insideFaces(float across, float out, float radius, int faces) {
+        for (int face = 0; face < faces; face++) {
+            double from = Math.PI * face / faces;
+            double to = Math.PI * (face + 1) / faces;
+            double[] a = {radius * Math.cos(from), radius * Math.sin(from)};
+            double[] b = {radius * Math.cos(to), radius * Math.sin(to)};
+            if ((b[0] - a[0]) * (out - a[1]) - (b[1] - a[1]) * (across - a[0]) < -1e-4) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // The least and the most x of a layer's corners, in blocks.
