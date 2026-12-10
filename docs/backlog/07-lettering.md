@@ -13,8 +13,8 @@ A Text tool in the designer: type a line, pick a height (from 4 pixels to a whol
 click on the grid to place it; it lands as tubes in the current look, one or a few per letter, which can be edited
 like any tube.
 
-- Styles: **Tube** (rounded single-line letters, as a neon bender bends them). **Script** (joined-up, slanted) is
-  left for later: Tube is the only style, so there is no style picker yet.
+- Styles: **Tube** (rounded single-line letters, as a neon bender bends them). **Script** (joined-up, slanted) and a
+  style picker come with F21.
 - Characters: A to Z, 0 to 9, and `& ! ? . , ' " - + # @ $ % : / ( ) *`, plus a heart.
 
 ## Acceptance criteria

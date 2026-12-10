@@ -1,6 +1,6 @@
 # F14 Release v1
 
-Milestone: M3 · Status: todo · Depends on: F01 to F13, F17, F19, F20
+Milestone: M3 · Status: todo · Depends on: F01 to F13, F17, F19 to F21
 
 ## Acceptance criteria
 

@@ -1,6 +1,6 @@
 # F13 English and German
 
-Milestone: M3 · Status: todo · Depends on: F05 to F12, F19, F20
+Milestone: M3 · Status: todo · Depends on: F05 to F12, F19 to F21
 
 ## Why
 

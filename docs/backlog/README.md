@@ -49,11 +49,12 @@ the work.
 |---|---|---|---|
 | F11 | [Redstone](11-redstone.md) | done | F03 |
 | F12 | [Saved designs](12-saved-designs.md) | done | F05 |
-| F13 | [English and German](13-translations.md) | todo | F05 to F12, F19, F20 |
-| F14 | [Release v1](14-release-v1.md) | todo | F01 to F13, F17, F19, F20 |
+| F13 | [English and German](13-translations.md) | todo | F05 to F12, F19 to F21 |
+| F14 | [Release v1](14-release-v1.md) | todo | F01 to F13, F17, F19 to F21 |
 | F18 | [Signs in survival](18-survival.md) | done | F05, F17 |
 | F19 | [Survival costs: the bill](19-survival-bill.md) | done | F18, F09 |
 | F20 | [Paying for a sign](20-paying-for-signs.md) | done | F19, F17 |
+| F21 | [Typing on the board and a Script style](21-board-typing-and-script.md) | doing | F07 |
 
 ### After v1
 
