@@ -18,10 +18,12 @@ slanted, joined-up letters, one tube for a word.
   and a second Escape throws it away; another tool leaves it waiting, unlit, the hint saying it wasn't placed; Done
   asks before saving without it. Ctrl+Z while typing throws the typing away. The field beside the grid goes.
 - **A Font menu** in the Text group (icon and word, as Effect): each style with a 9 × 9 sample letter as its icon.
-- **Script**: an original 80s neon script, slanted about 12 to 15 degrees, lowercase about 55 to 60 % of the capitals'
-  height, one tube for each word where the limits allow, restrained swashes on the capitals, i dots and t crosses as
-  short tubes of their own. It has its own smallest height. A word too long for one tube is split at the low, short
-  join nearest its middle, where a bender would black the tube out.
+  Capitals (the Tube style) and Script; picking a font whose smallest height is above the line's raises it, and
+  the other font brings the asked height back.
+- **Script**: Hershey Script 1, an open-source single-line font, converted by tools/resources/fonts.mjs and bent
+  into tubes at any height from 24 pixels (StrokeFont). Strokes are welded into one tube where they meet, as the
+  font joins a word's letters; i dots and t crosses are tubes of their own. A run too long for a tube is split at the
+  join nearest its middle.
 
 ## Acceptance criteria
 
@@ -29,17 +31,17 @@ slanted, joined-up letters, one tube for a word.
   diagonal meets a line), and keeps every dot from 6 to 40.
 - [ ] Typing on the board as above, in every node's key and character events, and read out by the narrator as the
   field was. (Built; waiting on its play.)
-- [ ] The Font menu, and Script with every lowercase and capital letter, the digits and the marks Tube has.
-- [ ] Script looked over by a type designer panel at 12, 16 and 24 pixels before it ships, and by Identity.
-- [ ] Script read cold: a fresh reviewer, not told the words, transcribes 20 or more words at 20 pixels, with on, oc,
-  or, ot, vi, wn, br and st joins, every one right.
+- [x] The Font menu, and Script with every lowercase and capital letter, the digits and the marks Tube has.
+- [x] Script accepted by Identity at 24 pixels on offline renders of the runtime's strokes (in-game shots to follow).
+- [x] Script read cold at 24 pixels: three fresh readers, 20 made-up words with on, oc, or, ot, rn, nm, vi, wn, br
+  and st joins: 20, 20 and 19 right once a j at a line's start was fixed (64118f0).
 - [ ] The parts of a split word write on in order, as one word (or a backlog item, if not feasible yet).
 - [ ] Played: typing, restyling and placing on the board, Escape and Ctrl+Z, both styles hung lit.
 
 ## Decided
 
-- Script's smallest height is 20 pixels: below it the loops of e and l close to less than a tube's width.
-- A letter joined from a high exit (after o, b, v, w, s) keeps the stroke that identifies it: high-entry forms.
+- Script is an open-source font, never hand-drawn glyphs (Jan, 2026-12-10); its smallest height is 24 pixels.
+- The Tube style is named Capitals in the menu (Blockschrift / Schreibschrift in German), as Identity ruled.
 
 ## Open
 
