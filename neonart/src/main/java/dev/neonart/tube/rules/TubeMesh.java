@@ -66,6 +66,9 @@ public final class TubeMesh {
     // arcs first, so only a turn nearly straight back, or a design sampled at its coarsest, comes past it: the tube
     // narrows there.
     private static final float MOST_MITER = 2F;
+    // How far a join's corners reach along it for each pixel of radius past which it is a crease: a turn sharper than
+    // a step of a corner bent round an arc ({@link TubePath#ARC_STEP_DEGREES}).
+    private static final float CREASE = (float) (1 / Math.cos(Math.toRadians(TubePath.ARC_STEP_DEGREES) / 2)) + 1e-3F;
     // How finely a path is sampled, in pixels, finest first; the last leaves each piece one line.
     private static final double[] TOLERANCES = {0.1, 0.2, 0.4, 0.8, 1.6, Double.MAX_VALUE};
     // The longest line of a tube whose light varies along it, chase's or write-on's, in pixels, short of the coarsest
@@ -569,10 +572,15 @@ public final class TubeMesh {
     /**
      * The faces round the front half of a tube between two samples, from its left side over its front to its right,
      * at a radius, each a quad from one sample's cross section to the next's, each corner shaded as the way it faces
-     * has it, each sample as far along the tube as its span has it.
+     * has it, each sample as far along the tube as its span has it. At a crease the line's faces keep the way the line
+     * itself faces up to its miter, as a straight tube welded there does; round a curve the faces share each join's.
      */
     private static void ring(Builder to, float[] path, float[] axes, int i, int j, float[][] joins, float radius,
         int faces, Looks looks, float[] span) {
+        float[] along = direction(path, i, j);
+        float[] own = {-along[1], along[0]};
+        float[] start = joins[i][2] > CREASE ? own : joins[i];
+        float[] end = joins[j][2] > CREASE ? own : joins[j];
         for (int face = 0; face < faces; face++) {
             double from = Math.PI * face / faces;
             double next = Math.PI * (face + 1) / faces;
@@ -580,8 +588,8 @@ public final class TubeMesh {
             float[] b = around(path, i, joins[i], radius, next, axes[i]);
             float[] c = around(path, j, joins[j], radius, next, axes[j]);
             float[] d = around(path, j, joins[j], radius, from, axes[j]);
-            int[] lit = shades(looks.lit(), joins[i], joins[j], from, next);
-            int[] unlit = looks.alike() ? lit : shades(looks.unlit(), joins[i], joins[j], from, next);
+            int[] lit = shades(looks.lit(), start, end, from, next);
+            int[] unlit = looks.alike() ? lit : shades(looks.unlit(), start, end, from, next);
             to.quad(corners(a, b, c, d), lit, unlit, new float[] {span[0], span[0], span[1], span[1]});
         }
     }
@@ -593,7 +601,8 @@ public final class TubeMesh {
             shaded(shade, next, from)};
     }
 
-    // A layer's color on a tube's cross section at a join, at an angle round its axis, as the way it faces has it.
+    // A layer's color on a tube's cross section facing a way in the wall's plane, x and y, as a join's normal is, at an
+    // angle round its axis, as the way it faces has it.
     private static int shaded(Shade shade, float[] join, double angle) {
         float across = (float) Math.cos(angle);
         return shade.at(join[0] * across, join[1] * across, (float) Math.sin(angle));

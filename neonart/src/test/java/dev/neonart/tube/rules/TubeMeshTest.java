@@ -262,6 +262,24 @@ class TubeMeshTest {
     }
 
     /**
+     * A square loop's right-angled corners are mitered, and each side's glass is shaded by the way the side itself
+     * faces right up to the miter, as a straight tube welded there is, not by the miter's diagonal: along every face a
+     * corner's shade at one end is its shade at the other, unlit and lit, so the shading meets along the diagonal.
+     */
+    @Test
+    void aMiteredCornersSidesKeepTheirOwnShadingUpToTheMiter() {
+        Tube square = Tube.loop(PINK, List.of(Point.sharp(4, 4), Point.sharp(28, 4), Point.sharp(28, 28),
+            Point.sharp(4, 28)));
+        Quads glass = TubeMesh.of(Design.blank(2, 2).withTube(square)).layer(Layer.GLASS);
+        for (int[] shades : List.of(glass.unlit(), glass.colors())) {
+            for (int quad = 0; quad < glass.count(); quad++) {
+                assertEquals(shades[quad * 4], shades[quad * 4 + 3], "quad " + quad + "'s starting side");
+                assertEquals(shades[quad * 4 + 1], shades[quad * 4 + 2], "quad " + quad + "'s other side");
+            }
+        }
+    }
+
+    /**
      * The fullest sign, 64 bold tubes zigzagging over 8 by 3 blocks, draws its tubes within their own allowance, as
      * it was drawn while its glow shared their budget: sampled at the coarsest, each crossing bent, its glow's cells a
      * pixel apart, as no coarser glow makes room for tubes.
