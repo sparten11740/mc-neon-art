@@ -8,10 +8,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Switching;
 import dev.neonart.designer.rules.ChromeIcons.Icon;
+import dev.neonart.lettering.rules.Lettering;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.IntSummaryStatistics;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
@@ -61,6 +63,14 @@ class ChromeIconsTest {
             int over = (ChromeIcons.CELL - (ink[2] - ink[0] + 1)) % 2;
             assertEquals(ink[0] + over, ChromeIcons.CELL - 1 - ink[2], icon + "'s columns clear left of it and right");
         }
+    }
+
+    /** Each lettering style shows a sample letter of its own, neither the text tool's T. */
+    @Test
+    void eachLetteringStyleHasItsOwnSampleLetter() {
+        Set<Icon> shown = Arrays.stream(Lettering.Style.values()).map(ChromeIcons::of).collect(Collectors.toSet());
+        assertEquals(Lettering.Style.values().length, shown.size());
+        assertFalse(shown.contains(Icon.TEXT));
     }
 
     /** Each way of answering redstone shows a torch of its own. */

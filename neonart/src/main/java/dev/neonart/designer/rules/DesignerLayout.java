@@ -5,19 +5,19 @@ import java.util.List;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Where the designer's controls lie on a screen, grouped by what they act on, in the screen's units: along the top the
- * sign's own (its size, board and how it answers redstone), the title or bill, then undo and redo and the library;
+ * Where the designer's controls lie on a screen, grouped by what they act on, in the screen's units: along the top
+ * the sign's own (its size, board and how it answers redstone), the title or bill, then undo and redo and the library;
  * down the left a rail of the tools, Clear at its foot, away from Undo; down the right the tube's look (the palette,
- * the thicknesses, the effect) and the text tool's letters; along the bottom the status line, then Done and
- * Cancel; the stage for the canvas between. Each group stands in a tray, with a gap of the panel between trays. The
- * palette's fifteen swatches, {@link #SWATCHES_ACROSS} to a row, are as large as the screen's height leaves room for,
- * down to {@link #SMALLEST_SWATCH}, centered in the inspector. The library panel opens on the stage: its Templates and
- * Saved tabs along its top, the templates' shelf under them; and on Saved, the name and Save under the tabs, the saved
- * designs' shelf under those. Where the inspector's column has room, its tube's controls and its text's stand as two
- * groups, each under a label, apart.
+ * the thicknesses, the effect) and the text tool's letters (their font, then their size); along the bottom the status
+ * line, then Done and Cancel; the stage for the canvas between. Each group stands in a tray, with a gap of the panel
+ * between trays. The palette's fifteen swatches, {@link #SWATCHES_ACROSS} to a row, are as large as the screen's height
+ * leaves room for, down to {@link #SMALLEST_SWATCH}, centered in the inspector. The library panel opens on the stage:
+ * its Templates and Saved tabs along its top, the templates' shelf under them; and on Saved, the name and Save under
+ * the tabs, the saved designs' shelf under those. Where the inspector's column has room, its tube's controls and its
+ * text's stand as two groups, each under a label, apart.
  */
 public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box redo, Box library, List<Box> tools,
-    Box clear, int swatch, Box palette, List<Box> strokes, Box effect, List<Box> groups, Box smaller,
+    Box clear, int swatch, Box palette, List<Box> strokes, Box effect, List<Box> groups, Box font, Box smaller,
     Box larger, Box room, Box templates, Box saved, Box templateShelf, Box name, Box save, Box shelf, Box status,
     int statusRows, Box done, Box cancel,
     int titleFrom, int titleTo, List<Box> trays) {
@@ -63,9 +63,9 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
     private static final int BETWEEN_GROUPS = 10;
     // What labeling the groups adds to the inspector's height: a label over each, the wider gap between them.
     private static final int GROUPING = 2 * LABEL_ROW + BETWEEN_GROUPS - SECTION;
-    // The inspector's controls under the palette, as high as they stand: the thicknesses, the effect and the letters'
-    // buttons, with the gaps between.
-    private static final int UNDER_PALETTE = SECTION + BUTTON + GAP + BUTTON + SECTION + BUTTON;
+    // The inspector's controls under the palette, as high as they stand: the thicknesses, the effect, the letters'
+    // font and their size's buttons, with the gaps between.
+    private static final int UNDER_PALETTE = SECTION + BUTTON + GAP + BUTTON + SECTION + BUTTON + GAP + BUTTON;
 
     /** A box on the screen, from its top left, so wide and high. */
     public record Box(int x, int y, int width, int height) {
@@ -95,11 +95,12 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
      * wide as its face shows them ({@link ButtonFace#width}): the size button's widest label, Done's and Cancel's,
      * Save's, the widest tool's name, which the rail shows beside its icon on a screen at least {@link #NAMED_RAIL}
      * wide, and elsewhere a button's side, the icon alone; the library's wider tab's; the widest effect's name,
-     * shown beside its icon on the effect button; and the board's word and the widest redstone mode's name, shown
+     * shown beside its icon on the effect button; the widest font's name, beside its sample letter on the font
+     * button; and the board's word and the widest redstone mode's name, shown
      * beside their icons on the top bar where the rail names its tools, so the bar keeps still as the mode changes.
      */
-    public record Widths(int size, int done, int cancel, int save, int rail, int tab, int effect, int board,
-        int mode) {
+    public record Widths(int size, int done, int cancel, int save, int rail, int tab, int effect, int font,
+        int board, int mode) {
     }
 
     /**
@@ -136,7 +137,8 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         boolean grouped = palette(SMALLEST_SWATCH) + UNDER_PALETTE + GROUPING <= inspectorBottom - middleTop;
         int swatch = swatch(inspectorBottom - middleTop - (grouped ? GROUPING : 0));
         int swatches = SWATCHES_ACROSS * swatch + (SWATCHES_ACROSS - 1) * GAP;
-        int widest = Math.max(Math.max(INSPECTOR, ButtonFace.width(true, widths.effect())), swatches);
+        int widest = Math.max(Math.max(INSPECTOR, ButtonFace.width(true, Math.max(widths.effect(), widths.font()))),
+            swatches);
         // A unit wider where the palette would leave an odd unit over, so it stands in the column's middle exactly.
         int across = widest + (widest - swatches) % 2;
         int inspectorLeft = width - PAD - across;
@@ -146,8 +148,9 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         Box effect = new Box(inspectorLeft, strokes.get(0).bottom() + GAP, across, BUTTON);
         Box textLabel = new Box(inspectorLeft, effect.bottom() + BETWEEN_GROUPS, across, LINE);
         List<Box> groups = grouped ? List.of(new Box(inspectorLeft, middleTop, across, LINE), textLabel) : List.of();
-        Box smaller = new Box(inspectorLeft, grouped ? textLabel.y() + LABEL_ROW : effect.bottom() + SECTION, BUTTON,
+        Box font = new Box(inspectorLeft, grouped ? textLabel.y() + LABEL_ROW : effect.bottom() + SECTION, across,
             BUTTON);
+        Box smaller = new Box(inspectorLeft, font.bottom() + GAP, BUTTON, BUTTON);
         Box larger = new Box(inspectorLeft + across - BUTTON, smaller.y(), BUTTON, BUTTON);
         List<Box> tools = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
@@ -173,7 +176,7 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         List<Box> trays = List.of(signs.grown(TRAY), history.grown(TRAY), library.grown(TRAY),
             span(tools.get(0), clear).grown(TRAY), inspector.grown(TRAY), span(done, cancel).grown(TRAY));
         return new DesignerLayout(size, board, redstone, undo, redo, library, List.copyOf(tools), clear, swatch,
-            palette, strokes, effect, groups, smaller, larger, room, templates, saved, templateShelf, name, save,
+            palette, strokes, effect, groups, font, smaller, larger, room, templates, saved, templateShelf, name, save,
             shelf, status, rows, done, cancel, signs.right() + TRAY + PAD, history.x() - TRAY - PAD, trays);
     }
 
@@ -195,7 +198,7 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
     /** Every box a control takes, for checking that none overlaps another or leaves the screen's edge. */
     public List<Box> controls() {
         List<Box> controls = new ArrayList<>(List.of(size, board, redstone, undo, redo, library, clear, effect,
-            smaller, larger, done, cancel));
+            font, smaller, larger, done, cancel));
         controls.addAll(tools);
         controls.addAll(strokes);
         controls.add(palette);

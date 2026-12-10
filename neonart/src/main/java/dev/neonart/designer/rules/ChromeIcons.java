@@ -2,6 +2,7 @@ package dev.neonart.designer.rules;
 
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Switching;
+import dev.neonart.lettering.rules.Lettering;
 import java.util.List;
 
 /**
@@ -67,6 +68,12 @@ public final class ChromeIcons implements Picture {
             "........."),
         LARGER(".........", ".........", "....X....", "....X....", "..XXXXX..", "....X....", "....X....", ".........",
             "........."),
+        // The lettering's styles, each a sample letter: the Tube style's A, round-cornered on top as its own is;
+        // Script's looped l, slanted, led in and flicked out.
+        TUBE_LETTERS(".........", "..XXXXX..", ".X.....X.", ".X.....X.", ".X.....X.", ".XXXXXXX.", ".X.....X.",
+            ".X.....X.", "........."),
+        SCRIPT_LETTERS(".....XX..", "....X..X.", "....X..X.", "...X..X..", "...X.X...", "..XXX....", ".X.X.....",
+            "X..X...X.", "....XXX.."),
         // The ways of answering redstone, each a torch: lit; lit with a spark beside its foot, as it follows the
         // signal; dark with that spark, as it goes out on one. The dark one stands a unit up and right, its ink as near
         // its cell's middle as a mark an even number of units wide can.
@@ -115,6 +122,14 @@ public final class ChromeIcons implements Picture {
             case PULSE -> Icon.PULSE;
             case CHASE -> Icon.CHASE;
             case WRITE_ON -> Icon.WRITE_ON;
+        };
+    }
+
+    /** The sample letter showing a lettering style. */
+    public static Icon of(Lettering.Style style) {
+        return switch (style) {
+            case TUBE -> Icon.TUBE_LETTERS;
+            case SCRIPT -> Icon.SCRIPT_LETTERS;
         };
     }
 

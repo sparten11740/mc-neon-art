@@ -180,6 +180,15 @@ export function designerResources(out) {
     [`${key}.letters`]: ["%s px", "%s px"],
     [`${key}.letters.smaller`]: ["Smaller letters", "Kleinere Buchstaben"],
     [`${key}.letters.larger`]: ["Larger letters", "Größere Buchstaben"],
+    [`${key}.font.tube`]: ["Font: Capitals", "Schrift: Versalien"],
+    [`${key}.font.script`]: ["Font: Script", "Schrift: Handschrift"],
+    [`${key}.font.tube.about`]: ["Rounded capitals, any size", "Runde Großbuchstaben, jede Größe"],
+    [`${key}.font.script.about`]: ["Cursive handwriting, %s px and up", "Schreibschrift, ab %s px"],
+    [`${key}.font.raised`]: ["%s starts at %s px", "%s beginnt bei %s px"],
+    [`${key}.hint.text.off_grid.smallest`]: [
+      "The text is larger than the grid, even at this font's smallest: make the lines shorter, or pick another font",
+      "Der Text ist größer als das Raster, auch in der kleinsten Größe dieser Schrift: kürzere Zeilen oder eine "
+      + "andere Schrift"],
     [`${key}.hint.text.empty`]: ["Nothing to set: type some letters, or make them larger",
       "Nichts zu setzen: tippe Buchstaben oder vergrößere sie"],
     [`${key}.hint.text.off_grid`]: ["The text is larger than the grid: make the letters smaller, or the lines shorter",

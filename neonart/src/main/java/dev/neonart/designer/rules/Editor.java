@@ -152,8 +152,8 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
 
     /** The text typed for the text tool replaced, lines parted by a line break; the tool and all else kept. */
     public Editor writing(String text) {
-        return new Editor(history, tool, shape, new Line(text, line.height()), drawing, selected, also, color,
-            thickness, effect);
+        return new Editor(history, tool, shape, line.withText(text), drawing, selected, also, color, thickness,
+            effect);
     }
 
     /**
@@ -164,20 +164,34 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         if (!Lettering.HEIGHTS.contains(height)) {
             return this;
         }
-        Editor next = using(Tool.TEXT);
-        return new Editor(next.history, next.tool, next.shape, new Line(line.text(), height), next.drawing,
-            next.selected, next.also, next.color, next.thickness, next.effect);
+        return lettering(line.withHeight(height));
+    }
+
+    /**
+     * The text tool taken up, as {@link #using} takes it, with its lines set in a style, at the height last asked for
+     * or the style's smallest where that is larger ({@link Line#height}); text typed on the board takes it at once.
+     */
+    public Editor inStyle(Lettering.Style style) {
+        return lettering(line.inStyle(style));
+    }
+
+    // The text tool taken up with another line to set.
+    private Editor lettering(Line next) {
+        Editor taken = using(Tool.TEXT);
+        return new Editor(taken.history, taken.tool, taken.shape, next, taken.drawing, taken.selected, taken.also,
+            taken.color, taken.thickness, taken.effect);
     }
 
     /**
      * Where a click puts the top left of text typed on the board: the point moved by as little as keeps a line of the
-     * letters' height within the grid, the next tube's reach in from its edges, or onto the grid where it is lower.
+     * letters' height, and its style's descenders ({@link Lettering#depth}), within the grid, the next tube's reach in
+     * from its edges, or onto the grid where it is lower.
      */
     public Point letteringPlace(Point at) {
         Design design = design();
         int inset = thickness.reach();
         int left = Math.min(inset, design.pixelsAcross());
-        int foot = Math.min(line.height() + inset, design.pixelsUp());
+        int foot = Math.min(line.height() + Lettering.depth(line.style(), line.height()) + inset, design.pixelsUp());
         return new Point(Math.clamp(at.x(), left, Math.max(left, design.pixelsAcross() - inset)),
             Math.clamp(at.y(), foot, Math.max(foot, design.pixelsUp() - inset)), at.sharp());
     }
@@ -234,7 +248,8 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     public List<Tube> typingTubes(Point at) {
         List<String> lines = Typing.of(line.text()).lines();
         return IntStream.range(0, lines.size())
-            .mapToObj(row -> Lettering.drawn(lines.get(row), line.height(), at.x(), lineTop(at, row), color, thickness))
+            .mapToObj(row -> Lettering.drawn(line.style(), lines.get(row), line.height(), at.x(), lineTop(at, row),
+                color, thickness))
             .flatMap(List::stream)
             .toList();
     }
@@ -246,7 +261,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     public Optional<Lettering.Bounds> letteringBox(Point at) {
         List<String> lines = Typing.of(line.text()).lines();
         return IntStream.range(0, lines.size())
-            .mapToObj(row -> Lettering.bounds(lines.get(row), line.height(), at.x(), lineTop(at, row)))
+            .mapToObj(row -> Lettering.bounds(line.style(), lines.get(row), line.height(), at.x(), lineTop(at, row)))
             .flatMap(Optional::stream)
             .reduce((one, other) -> new Lettering.Bounds(Math.min(one.left(), other.left()), Math.min(one.bottom(),
                 other.bottom()), Math.max(one.right(), other.right()), Math.max(one.top(), other.top())));
@@ -263,12 +278,12 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
             if (lines.get(i).isBlank()) {
                 continue;
             }
-            Fit fit = Lettering.fit(onto, lines.get(i), line.height(), at.x(), lineTop(at, i));
+            Fit fit = Lettering.fit(line.style(), onto, lines.get(i), line.height(), at.x(), lineTop(at, i));
             if (fit != Fit.SET) {
                 return new Setting(fit, List.of());
             }
-            List<Tube> one = Lettering.set(onto, lines.get(i), line.height(), at.x(), lineTop(at, i), color,
-                thickness).stream().map(tube -> tube.withEffect(in)).toList();
+            List<Tube> one = Lettering.set(line.style(), onto, lines.get(i), line.height(), at.x(), lineTop(at, i),
+                color, thickness).stream().map(tube -> tube.withEffect(in)).toList();
             set.addAll(one);
             List<Tube> more = new ArrayList<>(onto.tubes());
             more.addAll(one);
@@ -279,7 +294,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
 
     // Where a line of the text typed has its top, counted from the first, whose top left is at a point.
     private int lineTop(Point at, int row) {
-        return at.y() - row * Lettering.leading(line.height());
+        return at.y() - row * Lettering.leading(line.style(), line.height());
     }
 
     /** What setting the text typed comes to, and its tubes where it sets. */

@@ -16,6 +16,7 @@ import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.rules.Editor.Tool;
 import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.lettering.rules.Lettering.Fit;
+import dev.neonart.lettering.rules.Lettering.Style;
 import dev.neonart.shapes.rules.Shape;
 import dev.neonart.shapes.rules.Shapes.Box;
 import java.util.List;
@@ -351,14 +352,38 @@ class EditorTest {
     void aHeightTakesUpTheTextToolAndTheTextTypedAndItsHeightAreKept() {
         Editor editor = drawn(Editor.of(BLANK), 4, 4, 28, 4).lettersHigh(8).writing("bar");
         assertEquals(Tool.TEXT, editor.tool());
-        assertEquals(new Lettering.Line("bar", 8), editor.line());
+        assertEquals(new Lettering.Line("bar", 8, Style.TUBE), editor.line());
         assertFalse(editor.isDrawing());
         assertEquals(1, editor.design().tubes().size(), "the tube drawn, finished");
         assertEquals(Tool.DRAW, Editor.of(BLANK).writing("open").tool(), "typing takes up no tool");
-        assertEquals(new Lettering.Line("open", 8), editor.writing("open").using(Tool.DRAW).line(), "kept for later");
-        assertEquals(new Lettering.Line("", 12), Editor.of(BLANK).line(), "none at first, 12 high");
+        assertEquals(new Lettering.Line("open", 8, Style.TUBE), editor.writing("open").using(Tool.DRAW).line(),
+            "kept for later");
+        assertEquals(new Lettering.Line("", 12, Style.TUBE), Editor.of(BLANK).line(), "none at first, 12 high");
         assertSame(editor, editor.lettersHigh(7), "a height between the steps");
         assertSame(editor, editor.lettersHigh(0), "no height");
+    }
+
+    /**
+     * A font picked takes up the text tool and sets the line typed in it, at the height last asked for raised to the
+     * font's smallest: Script raises 12 to 24 and Capitals brings 12 back, but a height asked for in Script is kept. A
+     * click lifts a Script line clear of its descenders, and it sets as the tubes typing showed.
+     */
+    @Test
+    void aFontPickedRaisesTheLettersToItsSmallestAndTheHeightAskedForComesBack() {
+        Editor tube = Editor.of(Design.blank(4, 3)).writing("on");
+        Editor script = tube.inStyle(Style.SCRIPT);
+        assertEquals(Tool.TEXT, script.tool());
+        assertEquals(new Lettering.Line("on", 12, Style.SCRIPT), script.line());
+        assertEquals(24, script.line().height(), "raised to Script's smallest");
+        assertEquals(12, script.inStyle(Style.TUBE).line().height(), "12 again in Capitals");
+        assertEquals(32, script.lettersHigh(32).inStyle(Style.TUBE).line().height(), "asked for in Script, kept");
+        Point at = script.letteringPlace(Point.sharp(2, 0));
+        assertEquals(24 + Lettering.depth(Style.SCRIPT, 24) + script.thickness().reach(), at.y(),
+            "lifted clear of the descenders");
+        Editor set = script.lettered(at);
+        assertEquals(script.typingTubes(at).stream().map(Tube::points).toList(), set.design().tubes().stream()
+            .map(Tube::points).toList(), "set as typing showed it");
+        assertFalse(set.design().tubes().isEmpty());
     }
 
     @Test

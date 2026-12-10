@@ -75,9 +75,9 @@ class StrokeFontTest {
      */
     @Test
     void aRunTooLongForATubeSplitsAtAJoin() {
-        StrokeFont zigzag = StrokeFont.read(JsonParser.parseString("{\"cap\": 100, \"space\": 50, \"glyphs\": {\"z\": "
-            + "{\"advance\": 100, \"strokes\": [[0,0, 10,100, 20,0, 30,100, 40,0, 50,100, 60,0, 70,100, 80,0, 90,100, "
-            + "100,0]]}}}").getAsJsonObject());
+        StrokeFont zigzag = StrokeFont.read(JsonParser.parseString("{\"cap\": 100, \"descent\": 0, \"space\": 50, "
+            + "\"glyphs\": {\"z\": {\"advance\": 100, \"strokes\": [[0,0, 10,100, 20,0, 30,100, 40,0, 50,100, 60,0, "
+            + "70,100, 80,0, 90,100, 100,0]]}}}").getAsJsonObject());
         List<Placed> runs = zigzag.placed("z".repeat(20), 32, 0, 40);
         assertEquals(2, runs.size(), "the twenty welded into one run, split once");
         runs.forEach(run -> assertTrue(run.spots().size() <= Limits.MAX_TUBE_POINTS, run.spots().size() + " points"));
@@ -89,10 +89,35 @@ class StrokeFontTest {
         }
     }
 
+    /**
+     * Script's lines stand apart by its descenders: at every height from its smallest, a line's g, j and y reach no
+     * lower than a quarter of the height over the next line's capitals and ascenders, and its tallest marks stay
+     * clear of them too.
+     */
+    @Test
+    void scriptLinesStandClearOfEachOthersDescenders() {
+        for (int height : List.of(24, 32, 48, 64, 96)) {
+            int below = Lettering.bounds(Style.SCRIPT, "gjy", height, 0, 300).orElseThrow().bottom();
+            int next = 300 - Lettering.leading(Style.SCRIPT, height);
+            int capitals = Lettering.bounds(Style.SCRIPT, "Hbl", height, 0, next).orElseThrow().top();
+            int marks = Lettering.bounds(Style.SCRIPT, "(/$", height, 0, next).orElseThrow().top();
+            assertTrue(below - capitals >= height / 4, height + ": capitals " + (below - capitals) + " below");
+            assertTrue(below > marks, height + ": marks " + (below - marks) + " below");
+        }
+    }
+
+    /** The caret stands where Script's pen does after the letters before it: at the left for none. */
+    @Test
+    void theCaretStandsWhereThePenDoes() {
+        assertEquals(0, Lettering.caret(Style.SCRIPT, "", 24));
+        assertEquals(SCRIPT.pen("on", 24), Lettering.caret(Style.SCRIPT, "on", 24));
+        assertEquals((666 + 856) * 24 / 1000.0, Lettering.caret(Style.SCRIPT, "on", 24), 1e-9, "o's and n's advances");
+    }
+
     /** A character the font does not draw moves the pen on as a space does, drawing nothing. */
     @Test
     void aCharacterNotDrawnIsASpace() {
-        assertEquals(SCRIPT.advance(" ", 24), SCRIPT.advance("☃", 24));
+        assertEquals(SCRIPT.pen(" ", 24), SCRIPT.pen("☃", 24));
         assertTrue(SCRIPT.placed("☃", 24, 0, 40).isEmpty());
     }
 

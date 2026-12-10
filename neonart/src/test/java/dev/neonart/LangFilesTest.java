@@ -12,6 +12,7 @@ import dev.neonart.designer.rules.Editor.Tool;
 import dev.neonart.designer.rules.Palette;
 import dev.neonart.designer.rules.Palette.Swatch;
 import dev.neonart.lettering.rules.Lettering.Fit;
+import dev.neonart.lettering.rules.Lettering.Style;
 import dev.neonart.shapes.rules.Shape;
 import dev.neonart.templates.rules.Templates;
 import dev.neonart.templates.rules.Templates.Template;
@@ -72,6 +73,10 @@ class LangFilesTest {
         Map.entry("DesignerScreen.java: gestures.editor().design().switching().name()",
             () -> names(Switching.values())),
         Map.entry("DesignerScreen.java: tool.name()", () -> names(Tool.values())),
+        Map.entry("DesignerScreen.java: style.name()", () -> names(Style.values())),
+        Map.entry("DesignerScreen.java: gestures.editor().line().style().name()", () -> names(Style.values())),
+        Map.entry("DesignerScreen.java: style.name().toLowerCase(Locale.ROOT)",
+            () -> names(Style.values()).stream().map(name -> name.toLowerCase(Locale.ROOT)).toList()),
         // A line set says nothing; every other fit says why the line isn't set.
         Map.entry("DesignerScreen.java: fit.name()",
             () -> Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(Enum::name).toList()),

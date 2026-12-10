@@ -74,6 +74,36 @@ public final class Lettering {
     }
 
     /**
+     * How far apart lines set in a style at a height stand, top to top, in pixels: as {@link #leading(int)} in the
+     * Tube style, whose tails reach a sixth of the height below the baseline, a sixth clear of the next line's tops;
+     * in Script, the height and its descenders' depth, a quarter of the height clear of the next line's capitals, as
+     * its tallest marks, a slash's or a bracket's, stand a fifth of the height over them.
+     */
+    public static int leading(Style style, int height) {
+        return style == Style.SCRIPT ? height + depth(style, height) + Math.round(height / 4F) : leading(height);
+    }
+
+    /**
+     * How far below the baseline a style's letters reach set at a height, in pixels: none in the Tube style, whose
+     * capitals stand on it; in Script, its descenders' depth, a g's or a y's.
+     */
+    public static int depth(Style style, int height) {
+        return style == Style.SCRIPT ? (int) Math.round(Script.FONT.depth() * height) : 0;
+    }
+
+    /**
+     * How far right of a line's left the caret stands after part of it, set in a style at a height, in pixels: at the
+     * left for none; in the Tube style, in the middle of the gap after the glyph before it; in Script, where the pen
+     * stands to write the next.
+     */
+    public static double caret(Style style, String before, int height) {
+        if (style == Style.SCRIPT) {
+            return Script.FONT.pen(before, height);
+        }
+        return before.isEmpty() ? 0 : advance(before, height) - gap(height) / 2.0;
+    }
+
+    /**
      * How far right of a line's left a glyph typed after it would stand, set at a height, in pixels: no way for no
      * line; for one, its glyphs' widths and the gap after each.
      */
@@ -101,10 +131,34 @@ public final class Lettering {
         CLASHES
     }
 
-    /** A line to set, as typed, and its capitals' height in pixels. */
-    public record Line(String text, int height) {
-        /** No line typed, its letters 12 pixels high. */
-        public static final Line NONE = new Line("", 12);
+    /**
+     * A line to set, as typed, the capitals' height asked for in pixels, and its style: set at the height asked for,
+     * raised to the style's smallest where that is larger, so a line taken to Script at 12 pixels is set at 24 and
+     * comes back to 12 in the Tube style, unless the height is changed in Script.
+     */
+    public record Line(String text, int asked, Style style) {
+        /** No line typed, its letters 12 pixels high, in the Tube style. */
+        public static final Line NONE = new Line("", 12, Style.TUBE);
+
+        /** The capitals' height the line is set at, in pixels: the height asked for, or the style's smallest. */
+        public int height() {
+            return Math.max(asked, style.smallest());
+        }
+
+        /** The line with other text typed. */
+        public Line withText(String typed) {
+            return new Line(typed, asked, style);
+        }
+
+        /** The line asked to be set at another height. */
+        public Line withHeight(int height) {
+            return new Line(text, height, style);
+        }
+
+        /** The line in another style, at the height asked for. */
+        public Line inStyle(Style other) {
+            return new Line(text, asked, other);
+        }
     }
 
     /** The box a line's key points reach, in pixels on the grid: its left, bottom, right and top. */
@@ -275,6 +329,19 @@ public final class Lettering {
      * grid's corner, where no point is, is left out.
      */
     public static List<Tube> drawn(String line, int height, int x, int y, int color, Thickness thickness) {
+        return drawn(Style.TUBE, line, height, x, y, color, thickness);
+    }
+
+    /**
+     * As {@link #drawn(String, int, int, int, int, Thickness)}, in a style: in Script, a run of joined letters
+     * reaching below or left of the grid's corner is left out.
+     */
+    public static List<Tube> drawn(Style style, String line, int height, int x, int y, int color, Thickness thickness) {
+        if (style == Style.SCRIPT) {
+            return Script.FONT.placed(line, height, x, y).stream().filter(run -> run.spots().stream()
+                .allMatch(spot -> spot.x() >= 0 && spot.y() >= 0)).flatMap(run -> tubes(List.of(run), color, thickness)
+                .stream()).toList();
+        }
         Laid laid = laid(line, height, x, y);
         List<Tube> tubes = new ArrayList<>();
         for (int i = 0; i < laid.glyphs().size(); i++) {

@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Test;
  */
 class DesignerLayoutTest {
     // The widths of the labels, and the longest hint, in each language, as the game's font measures them.
-    private static final Widths ENGLISH = new Widths(30, 24, 34, 22, 32, 49, 42, 29, 88);
-    private static final Widths GERMAN = new Widths(30, 32, 51, 50, 44, 60, 51, 29, 68);
+    private static final Widths ENGLISH = new Widths(30, 24, 34, 22, 32, 49, 42, 39, 29, 88);
+    private static final Widths GERMAN = new Widths(30, 32, 51, 50, 44, 60, 51, 59, 29, 68);
     private static final int ENGLISH_HINT = 430;
     private static final int GERMAN_HINT = 560;
     private static final List<int[]> SCREENS = List.of(new int[] {320, 240}, new int[] {427, 240},
@@ -71,8 +71,8 @@ class DesignerLayoutTest {
 
     @Test
     void theSwatchesAreAsLargeAsTheHeightLeavesRoomFor() {
-        assertEquals(14, DesignerLayout.fit(320, 220, ENGLISH, wrapping(ENGLISH_HINT)).swatch(),
-            "two units under the 16, the screen too low for more");
+        assertEquals(DesignerLayout.SMALLEST_SWATCH, DesignerLayout.fit(320, 220, ENGLISH, wrapping(ENGLISH_HINT))
+            .swatch(), "the smallest, the screen too low for more");
         assertEquals(DesignerLayout.LARGEST_SWATCH, DesignerLayout.fit(640, 360, ENGLISH, wrapping(ENGLISH_HINT))
             .swatch());
         DesignerLayout layout = DesignerLayout.fit(640, 360, ENGLISH, wrapping(ENGLISH_HINT));
@@ -94,16 +94,18 @@ class DesignerLayoutTest {
         DesignerLayout roomy = DesignerLayout.fit(640, 360, ENGLISH, wrapping(ENGLISH_HINT));
         List<Box> groups = roomy.groups();
         assertEquals(2, groups.size(), "Tube and Text");
-        assertEquals(List.of(groups.get(0).bottom() + 2, roomy.effect().bottom() + 10, groups.get(1).bottom() + 2),
-            List.of(roomy.palette().y(), groups.get(1).y(), roomy.smaller().y()),
-            "the palette under Tube, Text 10 under the effect, the letters' buttons under Text");
+        assertEquals(List.of(groups.get(0).bottom() + 2, roomy.effect().bottom() + 10, groups.get(1).bottom() + 2,
+            roomy.font().bottom() + 2), List.of(roomy.palette().y(), groups.get(1).y(), roomy.font().y(),
+            roomy.smaller().y()), "the palette under Tube, Text 10 under the effect, the font under Text, the letters'"
+            + " size under the font");
         assertEquals(roomy.strokes().get(0).x(), groups.get(0).x(), "the labels at the column's left");
         groups.forEach(group -> assertTrue(roomy.controls().stream().noneMatch(group::overlaps), group + " clear"));
         assertEquals(DesignerLayout.LARGEST_SWATCH, roomy.swatch(), "the largest swatches still");
         DesignerLayout tight = DesignerLayout.fit(427, 230, ENGLISH, wrapping(ENGLISH_HINT));
         assertEquals(List.of(), tight.groups(), "no room for labels");
-        assertEquals(tight.effect().bottom() + DesignerLayout.SECTION, tight.smaller().y(),
-            "the letters' buttons under the effect");
+        assertEquals(List.of(tight.effect().bottom() + DesignerLayout.SECTION, tight.font().bottom()
+            + DesignerLayout.GAP), List.of(tight.font().y(), tight.smaller().y()),
+            "the font under the effect, the letters' size under the font");
     }
 
     /**
@@ -133,7 +135,8 @@ class DesignerLayoutTest {
         assertEquals(layout.done().y(), layout.hintTop(2), "two lines as high as Done");
         List<Box> trays = layout.trays();
         assertEquals(trays.get(3).bottom(), trays.get(4).bottom(), "the rail's tray and the inspector's end level");
-        assertEquals(13, layout.swatch(), "smaller, leaving room for the groups' labels");
+        assertEquals(List.of(), layout.groups(), "no room for the groups' labels with the font's row");
+        assertEquals(14, layout.swatch(), "the swatches keeping the room the labels would take");
         assertEquals(layout.palette().x() - layout.strokes().get(0).x(),
             layout.strokes().get(2).right() - layout.palette().right(), "the palette centered over its column");
     }

@@ -38,6 +38,7 @@ import dev.neonart.designer.rules.SizePicker;
 import dev.neonart.designer.rules.Typing;
 import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.lettering.rules.Lettering.Fit;
+import dev.neonart.lettering.rules.Lettering.Line;
 import dev.neonart.net.DesignPackets.EditHeldSign;
 import dev.neonart.net.DesignPackets.EditPlacedSign;
 import dev.neonart.shapes.rules.Shape;
@@ -178,6 +179,8 @@ public final class DesignerScreen extends Screen {
     private boolean iconsUploaded;
     // What every effect's label begins with, which the effect button leaves out beside its icon.
     private String effectPrefix = "";
+    // What every font's label begins with, which the font button leaves out beside its sample letter.
+    private String fontPrefix = "";
     // The library's Save, shown with the name field while the library panel is open.
     private Button saveButton;
     // The library's tabs, along the top of its panel while it is open.
@@ -202,6 +205,7 @@ public final class DesignerScreen extends Screen {
     private Button redoButton;
     private Button boardButton;
     private Button effectButton;
+    private Button fontButton;
     private Button switchingButton;
     // Whether Escape closes now, or asks first, as something changed.
     private final DiscardAsk discard = new DiscardAsk();
@@ -272,12 +276,12 @@ public final class DesignerScreen extends Screen {
      * span and the room for it between the buttons (left,right,from,to; the span 0,0 where it is left out), whether the
      * size is fixed, as a placed sign's is, the shape in hand, the shapes panel's top left and cell (x,y,cell) while it
      * is open, the hint's words as last drawn, the widgets hidden, as the size picker hides those it lies over, by
-     * their labels, the widgets shown, by theirs, the text typed on the board for the text tool and its letters'
-     * height, where it stands and whether it sets there (x,y,fit), typed or waiting for the text tool under another, or
-     * else where a click would put a caret (x,y,caret) while the mouse is over the grid with the tool, where the text
-     * typed stands and its caret's line and column (x,y,row,column) while it is typed, the next tube's effect, each
-     * tube's effect in order, the library panel's designs by name (a template's marked *) and its top left, a card's
-     * width, rows scrolled and shown, cards to a row and the steps from card to card across and down
+     * their labels, the widgets shown, by theirs, the text typed on the board for the text tool, its letters' height
+     * and their font, where it stands and whether it sets there (x,y,fit), typed or waiting for the text tool under
+     * another, or else where a click would put a caret (x,y,caret) while the mouse is over the grid with the tool,
+     * where the text typed stands and its caret's line and column (x,y,row,column) while it is typed, the next tube's
+     * effect, each tube's effect in order, the library panel's designs by name (a template's marked *) and its top
+     * left, a card's width, rows scrolled and shown, cards to a row and the steps from card to card across and down
      * (x,y,card,scroll,rows,across,stepX,stepY) and its tab while it is open, the bill in survival ({@link
      * BillRow#report}) and where its icons lie, the tick of the game's clock the picture was painted at, and how many
      * points the picture shows, the tube being drawn reaching where a click would lay its next, and the tube a click
@@ -290,7 +294,7 @@ public final class DesignerScreen extends Screen {
         int selected, String selectedPoints, String color, String thickness, String backing,
         String switching, String picker, String hint, String title, String room, boolean sizeFixed, String holding,
         String shapes, String said, String hidden, String widgets, String crowded, String menu, String line,
-        int letters, String lettering, String typing,
+        int letters, String font, String lettering, String typing,
         String effect, String effects, String library, String libraryPanel, String libraryTab, String bill,
         String billAt,
         long painted, int shownPoints, int hoveredTube, String marked, String chosen, String faces) {
@@ -331,7 +335,7 @@ public final class DesignerScreen extends Screen {
             showing.shapesShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.cell()).orElse(""),
             showing.hintSaid, showing.hiddenReport(), showing.widgetsReport(), showing.crowdedReport(),
             showing.menuReport(), editor.line().text(),
-            editor.line().height(),
+            editor.line().height(), editor.line().style().name().toLowerCase(Locale.ROOT),
             showing.letteringSaid, showing.gestures.typingAt().map(at -> at.x() + "," + at.y() + ","
                 + showing.gestures.typing().row() + "," + showing.gestures.typing().column()).orElse(""),
             editor.effect().name().toLowerCase(Locale.ROOT), editor.design().tubes().stream()
@@ -413,7 +417,8 @@ public final class DesignerScreen extends Screen {
             chromeIcons.upload(ChromeIcons.of());
             iconsUploaded = true;
         }
-        effectPrefix = effectPrefix();
+        effectPrefix = prefix(Arrays.stream(Effect.values()).map(effect -> label("effect." + effect.name())));
+        fontPrefix = prefix(Arrays.stream(Lettering.Style.values()).map(style -> label("font." + style.name())));
         layout = laidOut();
         DesignerLayout at = layout;
         sizeButton = addRenderableWidget(button(sizeLabel(), this::togglePicker, at.size()));
@@ -450,6 +455,9 @@ public final class DesignerScreen extends Screen {
         effectButton = addRenderableWidget(button(effectLabel(), this::effectMenu, at.effect())
             .icon(() -> ChromeIcons.of(gestures.editor().effect()), chromeIcons)
             .showing(() -> effectWords(gestures.editor().effect())));
+        fontButton = addRenderableWidget(button(fontLabel(), this::fontMenu, at.font())
+            .icon(() -> ChromeIcons.of(gestures.editor().line().style()), chromeIcons)
+            .showing(() -> fontWords(gestures.editor().line().style())));
         smaller = addRenderableWidget(button(label("letters.smaller"), () -> stepLetters(-1), at.smaller())
             .icon(Icon.SMALLER, chromeIcons));
         larger = addRenderableWidget(button(label("letters.larger"), () -> stepLetters(1), at.larger())
@@ -499,11 +507,13 @@ public final class DesignerScreen extends Screen {
             label("clear")).mapToInt(font::width).max().orElse(0);
         int tab = Math.max(font.width(label("library.tab.templates")), font.width(label("library.tab.saved")));
         int effect = Arrays.stream(Effect.values()).mapToInt(each -> font.width(effectWords(each))).max().orElse(0);
+        int fonts = Arrays.stream(Lettering.Style.values()).mapToInt(style -> font.width(fontWords(style))).max()
+            .orElse(0);
         int mode = Arrays.stream(Switching.values())
             .mapToInt(switching -> font.width(label("switching." + switching.name()))).max().orElse(0);
         DesignerLayout.Widths widths = new DesignerLayout.Widths(sizeWidth, font.width(label("done")),
-            font.width(label("cancel")), font.width(label("save")), named, tab, effect, font.width(label("board")),
-            mode);
+            font.width(label("cancel")), font.width(label("save")), named, tab, effect, fonts,
+            font.width(label("board")), mode);
         List<Component> hints = hints();
         return DesignerLayout.fit(width, height, widths,
             across -> hints.stream().mapToInt(hint -> font.split(hint, across).size()).max().orElse(1));
@@ -523,11 +533,10 @@ public final class DesignerScreen extends Screen {
         }
     }
 
-    // What every effect's label begins with ("Effect: " in English), which the effect button leaves out beside its
-    // icon; nothing in a language whose labels share no beginning.
-    private String effectPrefix() {
-        List<String> labels = Arrays.stream(Effect.values()).map(effect -> label("effect." + effect.name()).getString())
-            .toList();
+    // What every label of a set begins with ("Effect: " for the effects in English), which a button showing one of
+    // them leaves out beside its icon; nothing in a language whose labels share no beginning.
+    private static String prefix(Stream<Component> set) {
+        List<String> labels = set.map(Component::getString).toList();
         String first = labels.get(0);
         int shared = first.length();
         for (String other : labels) {
@@ -567,12 +576,14 @@ public final class DesignerScreen extends Screen {
     // asking.
     private static List<Component> hints() {
         return Stream.concat(Stream.concat(Arrays.stream(Tool.values()).map(DesignerScreen::toolHint),
-            Stream.concat(Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(DesignerScreen::refusal),
+            Stream.concat(Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(fit -> refusal(fit, Line.NONE)),
                 Arrays.stream(Fit.values()).map(DesignerScreen::waitingHint))),
             Stream.concat(Stream.concat(Stream.of(label("hint.discard"), label("hint.done.unplaced"),
                 label("brought_back"),
                 label("hint.edit.selected"), label("hint.edit.several"), label("hint.edit.older"),
-                label("hint.draw.clashes"), Component.translatable(KEY + "size.at_most", Limits.MAX_AREA)),
+                label("hint.draw.clashes"), Component.translatable(KEY + "size.at_most", Limits.MAX_AREA),
+                label("hint.text.off_grid.smallest"), Component.translatable(KEY + "font.raised", "W".repeat(12),
+                Lettering.HEIGHTS.get(Lettering.HEIGHTS.size() - 1))),
                 libraryHints()),
                 BillRow.hints())).toList();
     }
@@ -586,8 +597,13 @@ public final class DesignerScreen extends Screen {
             .map(said -> LibraryPanel.said(said, name, 8, 6, 8, 6));
     }
 
-    // Why the text typed on the board isn't set, said under the grid.
-    private static Component refusal(Fit fit) {
+    // Why the text typed on the board isn't set, said under the grid: where it is larger than the grid in a font
+    // already at its smallest, and that smallest is above the lettering's, saying so, and to pick another font.
+    private static Component refusal(Fit fit, Line line) {
+        if (fit == Fit.OFF_GRID && line.height() == line.style().smallest()
+            && line.style().smallest() > Lettering.HEIGHTS.get(0)) {
+            return label("hint.text.off_grid.smallest");
+        }
         return fit == Fit.PAST_LIMITS ? Component.translatable(KEY + "hint.text.past_limits", Limits.MAX_TUBES,
             Limits.MAX_POINTS) : label("hint.text." + fit.name());
     }
@@ -711,6 +727,16 @@ public final class DesignerScreen extends Screen {
         return label(gestures.editor().design().backing() == Backing.BOARD ? "board.on" : "board.off");
     }
 
+    // The font the text tool sets its lines in, which the font button shows.
+    private Component fontLabel() {
+        return label("font." + gestures.editor().line().style().name());
+    }
+
+    // A font's name alone, its label's words after what every font's label begins with.
+    private String fontWords(Lettering.Style style) {
+        return label("font." + style.name()).getString().substring(fontPrefix.length());
+    }
+
     // The effect of the next tube, and of the selected one while editing, which the effect button shows.
     private Component effectLabel() {
         return label("effect." + gestures.editor().effect().name());
@@ -761,7 +787,8 @@ public final class DesignerScreen extends Screen {
     // board takes the new height at once.
     private void stepLetters(int steps) {
         panelsShut();
-        edit(gestures.editor().lettersHigh(Lettering.stepped(gestures.editor().line().height(), steps)));
+        Lettering.Line line = gestures.editor().line();
+        edit(gestures.editor().lettersHigh(Lettering.stepped(line.style(), line.height(), steps)));
     }
 
     private void toggleShapes() {
@@ -801,7 +828,7 @@ public final class DesignerScreen extends Screen {
         tell(library.save(nameBox.getValue(), gestures.editor().finished().design(), now()));
     }
 
-    // Something said of the library, shown in the hint a while.
+    // Something said of the library or of the letters, shown in the hint a while.
     private void tell(Component said) {
         notice = said;
         noticeRefusing = false;
@@ -861,6 +888,26 @@ public final class DesignerScreen extends Screen {
             label("effect." + effect.name() + ".about"),
             () -> picked(gestures.editor().animated(effect)), () -> gestures.editor().effect() == effect)).toList(),
             false);
+    }
+
+    // The fonts in a menu to the font button's left, the text tool's selected: a pick takes up the text tool in it,
+    // text typed on the board taking it at once; where that raises the letters to the font's smallest height, the hint
+    // says so a while.
+    private void fontMenu() {
+        toggleMenu(fontButton, Arrays.stream(Lettering.Style.values()).map(style -> new Option(
+            label("font." + style.name()), fontWords(style), ChromeIcons.of(style), Component.translatable(KEY
+            + "font." + style.name().toLowerCase(Locale.ROOT) + ".about", style.smallest()), () -> pickFont(style),
+            () -> gestures.editor().line().style() == style)).toList(), false);
+    }
+
+    // A font picked from the font menu, as fontMenu tells.
+    private void pickFont(Lettering.Style style) {
+        Editor changed = gestures.editor().inStyle(style);
+        picked(changed);
+        Lettering.Line line = changed.line();
+        if (line.height() > line.asked()) {
+            tell(Component.translatable(KEY + "font.raised", fontWords(style), line.height()));
+        }
     }
 
     // The ways of answering redstone in a menu under the redstone button, the design's selected: a pick sets it.
@@ -1112,11 +1159,12 @@ public final class DesignerScreen extends Screen {
         hideCovered();
         undoButton.active = editor.history().canUndo();
         redoButton.active = editor.history().canRedo();
-        smaller.active = editor.line().height() > Lettering.HEIGHTS.get(0);
+        smaller.active = editor.line().height() > editor.line().style().smallest();
         larger.active = editor.line().height() < Lettering.HEIGHTS.get(Lettering.HEIGHTS.size() - 1);
         sizeButton.setMessage(sizeLabel());
         boardButton.setMessage(boardLabel());
         effectButton.setMessage(effectLabel());
+        fontButton.setMessage(fontLabel());
         switchingButton.setMessage(switchingLabel());
         drawChrome(graphics, grid);
         texture.draw(graphics, grid.left(), grid.top(), grid.width(), grid.height());
@@ -1230,7 +1278,7 @@ public final class DesignerScreen extends Screen {
     // the board not set where it stands, or waiting for the text tool; none where a click would do its work.
     private Optional<Component> refused(Editor editor) {
         return drawRefused || gestures.pressing() ? Optional.of(label("hint.draw.clashes"))
-            : refusedAt(editor).map(DesignerScreen::refusal).or(() -> waiting(editor));
+            : refusedAt(editor).map(fit -> refusal(fit, editor.line())).or(() -> waiting(editor));
     }
 
     // Text typed on the board waiting for the text tool while another is in hand, said: why it wasn't placed, or that
@@ -1318,15 +1366,15 @@ public final class DesignerScreen extends Screen {
         }
     }
 
-    // The caret of text typed on the board, its first line's top left at a place: a line the letters' height, in the
-    // middle of the gap after the glyph before it, or at the line's left, in the next tube's color.
+    // The caret of text typed on the board, its first line's top left at a place: a line the letters' height, where
+    // Lettering puts it after the glyph before it ({@link Lettering#caret}), in the next tube's color.
     private void drawCaret(GuiGraphics graphics, Grid grid, Editor editor, Point at) {
         Typing typing = gestures.typing();
+        Lettering.Style style = editor.line().style();
         int height = editor.line().height();
         String before = typing.lines().get(typing.row()).substring(0, typing.column());
-        int top = at.y() - typing.row() * Lettering.leading(height);
-        int back = before.isEmpty() ? 0 : grid.scale() * Lettering.gap(height) / 2;
-        int x = grid.screenX(at.x() + Lettering.advance(before, height)) - back;
+        int top = at.y() - typing.row() * Lettering.leading(style, height);
+        int x = grid.screenX(at.x() + Lettering.caret(style, before, height));
         Paint.fill(graphics, List.of(new Chrome.Fill(x, grid.screenY(top), x + 1, grid.screenY(top - height),
             0xFF000000 | editor.color())));
     }

@@ -36,6 +36,7 @@ public final class StrokeFont {
     private static final String FOLDER = "/assets/neonart/lettering/";
 
     private final int cap;
+    private final int descent;
     private final int space;
     private final Map<Integer, Glyph> glyphs;
 
@@ -46,8 +47,9 @@ public final class StrokeFont {
         }
     }
 
-    private StrokeFont(int cap, int space, Map<Integer, Glyph> glyphs) {
+    private StrokeFont(int cap, int descent, int space, Map<Integer, Glyph> glyphs) {
         this.cap = cap;
+        this.descent = descent;
         this.space = space;
         this.glyphs = Map.copyOf(glyphs);
     }
@@ -74,7 +76,8 @@ public final class StrokeFont {
                 .mapToInt(JsonElement::getAsInt).toArray()));
             glyphs.put(each.getKey().codePointAt(0), new Glyph(glyph.get("advance").getAsInt(), strokes));
         }
-        return new StrokeFont(font.get("cap").getAsInt(), font.get("space").getAsInt(), glyphs);
+        return new StrokeFont(font.get("cap").getAsInt(), font.get("descent").getAsInt(), font.get("space").getAsInt(),
+            glyphs);
     }
 
     /** Whether the font draws a character. */
@@ -83,11 +86,16 @@ public final class StrokeFont {
     }
 
     /**
-     * How far a line set at a height moves the pen on, in pixels, rounded: its glyphs' advances, a space's for a
-     * character not drawn.
+     * How far a line set at a height moves the pen on, in pixels: its glyphs' advances, a space's for a character not
+     * drawn.
      */
-    public int advance(String line, int height) {
-        return (int) Math.round(units(line) * height / (double) cap);
+    public double pen(String line, int height) {
+        return units(line) * height / (double) cap;
+    }
+
+    /** How far below the baseline the font's descenders reach, as a share of its capitals' height. */
+    public double depth() {
+        return -descent / (double) cap;
     }
 
     // How far a line moves the pen on, in the font's units.
