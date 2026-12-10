@@ -22,6 +22,17 @@ class TubePathTest {
             Point.sharp(32, 0)))));
     }
 
+    /**
+     * Cut to a length, each longer line becomes as few equal lines as are no longer, a closed path's line back to its
+     * first sample too, and a line no longer stays one.
+     */
+    @Test
+    void longLinesAreCutIntoEqualLinesNoLongerThanTheLength() {
+        assertArrayEquals(new float[] {0, 0, 4, 0, 8, 0, 12, 0, 12, 3}, TubePath.cut(new float[] {0, 0, 12, 0, 12, 3},
+            false, 4));
+        assertArrayEquals(new float[] {0, 0, 6, 0, 6, 6, 3, 3}, TubePath.cut(new float[] {0, 0, 6, 0, 6, 6}, true, 6));
+    }
+
     @Test
     void anOpenTubesOwnEndsDoNotBendIt() {
         assertArrayEquals(new float[] {0, 0, 32, 0}, sampled(Tube.open(PINK, List.of(Point.smooth(0, 0),

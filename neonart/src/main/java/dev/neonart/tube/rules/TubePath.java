@@ -59,6 +59,31 @@ public final class TubePath {
         return along;
     }
 
+    /**
+     * A sampled path with each line longer than a length cut into as few equal lines as are no longer, a closed path's
+     * line back to its first sample among them: the same path, with samples along its long lines for what varies
+     * along a tube to vary at.
+     */
+    public static float[] cut(float[] path, boolean closed, float longest) {
+        int samples = path.length / 2;
+        int lines = closed ? samples : samples - 1;
+        FloatList out = new FloatList(path.length);
+        for (int line = 0; line < lines; line++) {
+            float fromX = path[2 * line];
+            float fromY = path[2 * line + 1];
+            float toX = path[2 * ((line + 1) % samples)];
+            float toY = path[2 * ((line + 1) % samples) + 1];
+            int pieces = Math.max(1, (int) Math.ceil(Math.hypot(toX - fromX, toY - fromY) / longest));
+            for (int piece = 0; piece < pieces; piece++) {
+                out.add(fromX + (toX - fromX) * piece / pieces, fromY + (toY - fromY) * piece / pieces);
+            }
+        }
+        if (!closed) {
+            out.add(path[path.length - 2], path[path.length - 1]);
+        }
+        return out.toArray();
+    }
+
     /** One piece of the tube's polyline, x and y in turn, from the piece's first point to its second, both included. */
     public static float[] piece(Tube tube, int piece, double tolerance) {
         Point from = point(tube, piece);

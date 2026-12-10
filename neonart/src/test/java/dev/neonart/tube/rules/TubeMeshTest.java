@@ -1,5 +1,6 @@
 package dev.neonart.tube.rules;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,6 +12,7 @@ import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.effects.rules.Effects;
 import dev.neonart.shapes.rules.Shape;
 import dev.neonart.shapes.rules.Shapes;
 import dev.neonart.sign.rules.SignCells;
@@ -20,6 +22,7 @@ import dev.neonart.tube.rules.TubeMesh.Quads;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 /** The quads a design is drawn as: how many, where they lie, which way they face, and within the budget. */
@@ -173,6 +176,28 @@ class TubeMeshTest {
         }
         assertEquals(0, least, 1e-6, "round the loop from its start");
         assertEquals(1, most, 1e-6, "back to it");
+    }
+
+    /**
+     * A frame lights a quad's corners alone, so a straight tube whose light runs along it, chase's or write-on's, has
+     * corners along it no further apart than a quarter of chase's bands; a steady one keeps its straight line whole.
+     */
+    @Test
+    void aTubeWhoseLightRunsAlongItHasCornersAlongItsStraightLines() {
+        Tube shaft = Tube.open(PINK, List.of(Point.sharp(3, 8), Point.sharp(44, 8)));
+        for (Effect effect : List.of(Effect.CHASE, Effect.WRITE_ON)) {
+            double[] along = alongs(TubeMesh.of(Design.blank(3, 1).withTube(shaft.withEffect(effect))));
+            double widest = IntStream.range(1, along.length).mapToDouble(i -> along[i] - along[i - 1]).max().orElse(1);
+            assertTrue(widest <= Effects.CHASE_SPACING / 4 / 41 + 1e-4, effect + ": " + Arrays.toString(along));
+        }
+        assertArrayEquals(new double[] {0, 1}, alongs(TubeMesh.of(Design.blank(3, 1).withTube(shaft))), 1e-6);
+    }
+
+    // How far along their tube the glass's corners lie, each once, in order.
+    private static double[] alongs(TubeMesh mesh) {
+        Quads glass = mesh.layer(Layer.GLASS);
+        return IntStream.range(0, 4 * glass.count())
+            .mapToDouble(corner -> Math.round(glass.along()[corner] * 1e4) / 1e4).distinct().sorted().toArray();
     }
 
     /** An open tube's core ends a hair short of its glass, so the glass's cap does not fight the core's for depth. */

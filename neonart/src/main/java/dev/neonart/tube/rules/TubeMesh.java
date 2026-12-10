@@ -6,6 +6,7 @@ import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.effects.rules.Effects;
 import dev.neonart.tube.rules.Crossings.Crossing;
 import java.util.Arrays;
 import java.util.List;
@@ -51,6 +52,10 @@ public final class TubeMesh {
     private static final float OUTER_MITER = 1.25F;
     // How finely a path is sampled, in pixels, finest first; the last leaves each piece one line.
     private static final double[] TOLERANCES = {0.1, 0.2, 0.4, 0.8, 1.6, Double.MAX_VALUE};
+    // The longest line of a tube whose light varies along it, chase's or write-on's, in pixels, short of the coarsest
+    // sampling: a quarter of chase's band spacing. A frame lights a quad's corners alone, so a longer straight line
+    // would light whole between its ends rather than let a band or write-on's front run along it.
+    private static final float ALONG_STEP = Effects.CHASE_SPACING / 4;
     // The glass's faces round the front half of the tube, and the core's.
     private static final int GLASS_FACES = 3;
     private static final int CORE_FACES = 2;
@@ -209,7 +214,8 @@ public final class TubeMesh {
     }
 
     /**
-     * Each tube's path, sampled to a tolerance and held to the grid, with samples put in where it bends at a crossing.
+     * Each tube's path, sampled to a tolerance and held to the grid, its long lines cut where its light varies along
+     * it, short of the coarsest sampling, with samples put in where it bends at a crossing.
      */
     private static float[][] paths(Design design, double tolerance, List<List<Crossovers.Bend>> bends) {
         float[][] paths = new float[design.tubes().size()][];
@@ -217,6 +223,9 @@ public final class TubeMesh {
             Tube each = design.tubes().get(tube);
             float[] held = heldToGrid(TubePath.sample(each, tolerance), each.closed(), design.pixelsAcross(),
                 design.pixelsUp());
+            if (Effects.alongTube(each.effect()) && tolerance < Double.MAX_VALUE) {
+                held = TubePath.cut(held, each.closed(), ALONG_STEP);
+            }
             paths[tube] = Crossovers.withBends(held, each.closed(), bends.get(tube));
         }
         return paths;
