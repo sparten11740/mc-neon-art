@@ -1931,7 +1931,7 @@ function checkLettering(node) {
   `"${typed.line}", the caret at ${typed.typing || "none"}, ${typed.lettering || "no fit"}, ${typed.tubes} tubes `
       + `while typed; ${set.tubes} after Escape, ${undone.tubes} after Undo; the sign carries ${first.tubes}`);
   expect(refused.letters === 20 && refused.lettering === "4,16,off_grid"
-    && refused.said.startsWith("The text is taller than the grid") && kept.typing !== "" && kept.tubes === 5
+    && refused.said.startsWith("A line is too tall for the grid") && kept.typing !== "" && kept.tubes === 5
     && dropped.typing === "" && dropped.tubes === 5,
   "letters taller than the grid show refused, the hint saying why; Escape keeps them, a second throws them away",
   `${refused.letters} pixels high: ${refused.lettering || "none"}; the hint says "${refused.said}"; after Escape `

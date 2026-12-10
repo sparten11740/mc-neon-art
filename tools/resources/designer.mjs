@@ -186,20 +186,24 @@ export function designerResources(out) {
     [`${key}.font.script.about`]: ["Cursive handwriting, %s px and up", "Verbundene Buchstaben, ab %s px"],
     [`${key}.font.raised`]: ["%s starts at %s px", "%s beginnt bei %s px"],
     [`${key}.hint.text.off_grid.smallest`]: [
-      "A line runs off the grid even at this font's smallest: shorten it, start further left, or pick another font",
-      "Eine Zeile ist zu breit, auch in der kleinsten Größe dieser Schrift: kürzer, weiter links oder eine andere "
-      + "Schrift"],
-    [`${key}.hint.text.off_grid.tall`]: [
-      "The text is taller than the grid: make the letters smaller, or use fewer lines",
-      "Der Text ist höher als das Raster: kleinere Buchstaben oder weniger Zeilen"],
-    [`${key}.hint.text.off_grid.tall.smallest`]: [
-      "The text is taller than the grid, even at this font's smallest: use fewer lines, or pick another font",
-      "Der Text ist höher als das Raster, auch in der kleinsten Größe dieser Schrift: weniger Zeilen oder eine "
+      "A line is too wide, even at this font's smallest: shorten it, start further left, or pick another font",
+      "Eine Zeile ist zu breit, auch in der kleinsten Größe dieser Schrift: kürzen, weiter links beginnen oder "
       + "andere Schrift"],
+    [`${key}.hint.text.off_grid.lines`]: [
+      "The text is too tall for the grid: make the letters smaller, or use fewer lines",
+      "Der Text ist zu hoch für das Raster: kleinere Buchstaben oder weniger Zeilen"],
+    [`${key}.hint.text.off_grid.lines.smallest`]: [
+      "The text is too tall, even at this font's smallest: use fewer lines, or pick another font",
+      "Der Text ist zu hoch, auch in der kleinsten Größe dieser Schrift: weniger Zeilen oder eine andere Schrift"],
+    [`${key}.hint.text.off_grid.letters`]: ["A line is too tall for the grid: make the letters smaller",
+      "Eine Zeile ist zu hoch für das Raster: kleinere Buchstaben"],
+    [`${key}.hint.text.off_grid.letters.smallest`]: [
+      "A line is too tall, even at this font's smallest: pick another font",
+      "Eine Zeile ist zu hoch, auch in der kleinsten Größe dieser Schrift: eine andere Schrift"],
     [`${key}.hint.text.empty`]: ["Nothing to set: type some letters, or make them larger",
       "Nichts zu setzen: tippe Buchstaben oder vergrößere sie"],
     [`${key}.hint.text.off_grid`]: [
-      "A line runs off the grid's side: make the letters smaller or the line shorter, or start it further left",
+      "A line is too wide for the grid: make the letters smaller or the line shorter, or start it further left",
       "Eine Zeile ist zu breit für das Raster: kleinere Buchstaben, eine kürzere Zeile oder weiter links beginnen"],
     [`${key}.hint.text.past_limits`]: ["No room for the text: a sign holds at most %s tubes and %s points",
       "Kein Platz für den Text: ein Schild fasst höchstens %s Röhren und %s Punkte"],

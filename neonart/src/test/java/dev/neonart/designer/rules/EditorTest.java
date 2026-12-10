@@ -409,7 +409,6 @@ class EditorTest {
         Point twoLines = lines.letteringPlace(click);
         assertEquals(reach, lines.letteringBox(twoLines).orElseThrow().bottom(), "a second line lifts both");
         assertEquals(Fit.SET, lines.letteringFit(twoLines));
-        assertFalse(lines.letteringTallerThanGrid());
     }
 
     /**
@@ -432,6 +431,22 @@ class EditorTest {
     }
 
     /**
+     * Which way text doesn't fit the grid: a line alone too tall for it, the lines together too tall, or a line too
+     * wide, running off its side.
+     */
+    @Test
+    void textOffTheGridIsTooTallInALineOrInItsLinesOrTooWide() {
+        Editor oneBlock = Editor.of(Design.blank(2, 1));
+        assertEquals(Editor.OffGrid.LETTERS, oneBlock.lettersHigh(20).writing("A").letteringOffGrid());
+        assertEquals(Editor.OffGrid.LETTERS, oneBlock.lettersHigh(20).writing("A\nB").letteringOffGrid(),
+            "fewer lines wouldn't do");
+        assertEquals(Editor.OffGrid.LINES, oneBlock.writing("A\nB\nC").letteringOffGrid());
+        assertEquals(Editor.OffGrid.SIDE, oneBlock.writing("OPEN BAR SIGN").letteringOffGrid());
+        assertEquals(Editor.OffGrid.SIDE, oneBlock.writing("OPEN BAR SIGN\n").letteringOffGrid(),
+            "a new line not yet typed on");
+    }
+
+    /**
      * Script's letters without descenders sit low on a sign two blocks high, where a line with one is taller than the
      * grid and hangs from its top; a bracket reaching above the capitals is kept on the grid.
      */
@@ -443,7 +458,7 @@ class EditorTest {
         assertEquals(24 + reach, low.y(), "Ho has no descenders: its capitals the next tube's reach off the foot");
         assertEquals(Fit.SET, ho.letteringFit(low));
         Editor hog = ho.writing("Hog");
-        assertTrue(hog.letteringTallerThanGrid(), "24 px capitals and a g's descender in 32");
+        assertEquals(Editor.OffGrid.LETTERS, hog.letteringOffGrid(), "24 px capitals and a g's descender in 32");
         assertEquals(32, hog.letteringPlace(Point.sharp(2, 0)).y(), "hangs from the grid's top");
         Editor bracket = Editor.of(Design.blank(5, 3)).writing("(h)").inStyle(Style.SCRIPT);
         Point top = bracket.letteringPlace(Point.sharp(2, 48));

@@ -166,6 +166,10 @@ public final class DesignerScreen extends Screen {
     private Editor fitEditor;
     @Nullable
     private Point fitPoint;
+    // Which way the text typed doesn't fit the grid, as last asked, and the editor it was asked for.
+    private Editor.OffGrid offGrid = Editor.OffGrid.SIDE;
+    @Nullable
+    private Editor offGridEditor;
     // Whether what was last said refuses something, as Done waiting on the bill does.
     private boolean noticeRefusing;
     // Whether Enter is held since it saved from the name field: its repeats save nothing, so holding it never confirms
@@ -563,14 +567,15 @@ public final class DesignerScreen extends Screen {
     private static List<Component> hints() {
         return Stream.concat(Stream.concat(Arrays.stream(Tool.values()).map(DesignerScreen::toolHint),
             Stream.concat(Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(fit -> refusal(fit, Line.NONE,
-                false)),
+                Editor.OffGrid.SIDE)),
                 Arrays.stream(Fit.values()).map(DesignerScreen::waitingHint))),
             Stream.concat(Stream.concat(Stream.of(label("hint.discard"), label("hint.done.unplaced"),
                 label("brought_back"),
                 label("hint.edit.selected"), label("hint.edit.several"), label("hint.edit.older"),
                 label("hint.draw.clashes"), Component.translatable(KEY + "size.at_most", Limits.MAX_AREA),
-                label("hint.text.off_grid.smallest"), label("hint.text.off_grid.tall"),
-                label("hint.text.off_grid.tall.smallest")), Stream.concat(raisings(), libraryHints())),
+                label("hint.text.off_grid.smallest"), label("hint.text.off_grid.lines"),
+                label("hint.text.off_grid.lines.smallest"), label("hint.text.off_grid.letters"),
+                label("hint.text.off_grid.letters.smallest")), Stream.concat(raisings(), libraryHints())),
                 BillRow.hints())).toList();
     }
 
@@ -590,14 +595,17 @@ public final class DesignerScreen extends Screen {
             .map(said -> LibraryPanel.said(said, name, 8, 6, 8, 6));
     }
 
-    // Why the text typed on the board isn't set, said under the grid: off the grid, whether it is taller than the grid
-    // or a line runs off its side, and where that is in a font already at its smallest, above the lettering's,
-    // saying so, and to pick another font.
-    private static Component refusal(Fit fit, Line line, boolean tall) {
+    // Why the text typed on the board isn't set, said under the grid: off the grid, whether a line alone is too tall
+    // for it, the lines together, or a line too wide, and where that is in a font already at its smallest, above the
+    // lettering's, saying so, and to pick another font.
+    private static Component refusal(Fit fit, Line line, Editor.OffGrid way) {
         boolean smallest = line.height() == line.style().smallest()
             && line.style().smallest() > Lettering.HEIGHTS.get(0);
-        if (fit == Fit.OFF_GRID && tall) {
-            return label(smallest ? "hint.text.off_grid.tall.smallest" : "hint.text.off_grid.tall");
+        if (fit == Fit.OFF_GRID && way == Editor.OffGrid.LETTERS) {
+            return label(smallest ? "hint.text.off_grid.letters.smallest" : "hint.text.off_grid.letters");
+        }
+        if (fit == Fit.OFF_GRID && way == Editor.OffGrid.LINES) {
+            return label(smallest ? "hint.text.off_grid.lines.smallest" : "hint.text.off_grid.lines");
         }
         if (fit == Fit.OFF_GRID && smallest) {
             return label("hint.text.off_grid.smallest");
@@ -1276,8 +1284,7 @@ public final class DesignerScreen extends Screen {
     // the board not set where it stands, or waiting for the text tool; none where a click would do its work.
     private Optional<Component> refused(Editor editor) {
         return drawRefused || gestures.pressing() ? Optional.of(label("hint.draw.clashes"))
-            : refusedAt(editor).map(fit -> refusal(fit, editor.line(), editor.letteringTallerThanGrid()))
-                .or(() -> waiting(editor));
+            : refusedAt(editor).map(fit -> refusal(fit, editor.line(), offGridOf(editor))).or(() -> waiting(editor));
     }
 
     // Text typed on the board waiting for the text tool while another is in hand, said: why it wasn't placed, or that
@@ -1292,6 +1299,15 @@ public final class DesignerScreen extends Screen {
         Fit fit = gestures.typingAt().map(at -> fitAt(editor, at)).orElse(Fit.SET);
         boolean refused = fit != Fit.SET && !(fit == Fit.EMPTY && gestures.typing().isBlank());
         return refused ? Optional.of(fit) : Optional.empty();
+    }
+
+    // Which way the text typed doesn't fit the grid: asked again only for another editor, as it lays the text out.
+    private Editor.OffGrid offGridOf(Editor editor) {
+        if (editor != offGridEditor) {
+            offGrid = editor.letteringOffGrid();
+            offGridEditor = editor;
+        }
+        return offGrid;
     }
 
     // Whether the text typed sets with its top left at a point, or why not: asked again only for another editor or

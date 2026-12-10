@@ -543,7 +543,7 @@ class GesturesTest {
         gestures.type("jog");
         Point right = gestures.typingAt().orElseThrow();
         assertEquals(Fit.OFF_GRID, gestures.editor().letteringFit(right), "runs off the grid's side");
-        assertFalse(gestures.editor().letteringTallerThanGrid());
+        assertEquals(Editor.OffGrid.SIDE, gestures.editor().letteringOffGrid());
         assertTrue(gestures.key(Key.ESCAPE), "refused, kept");
         assertEquals("jog", gestures.typing().text());
         gestures.press(4, 30, Button.LEFT, false, REACH, 1000);

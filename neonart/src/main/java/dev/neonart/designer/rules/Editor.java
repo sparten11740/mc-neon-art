@@ -35,6 +35,16 @@ import java.util.stream.IntStream;
  */
 public record Editor(History history, Tool tool, Shape shape, Line line, List<Point> drawing, int selected,
     List<Integer> also, int color, Thickness thickness, Effect effect) {
+    /** Which way text typed on the board doesn't fit the grid, where it doesn't ({@link #letteringOffGrid}). */
+    public enum OffGrid {
+        /** A line runs off the grid's side. */
+        SIDE,
+        /** The lines together reach further up and down than the grid. */
+        LINES,
+        /** A line alone reaches further up and down than the grid. */
+        LETTERS
+    }
+
     /** What a click on the grid does. */
     public enum Tool {
         /** Lays a tube's points, one by one. */
@@ -198,10 +208,21 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         return new Point(x, at.y() + heldUp(span[0], span[1], design.pixelsUp(), inset), at.sharp());
     }
 
-    /** Whether the text typed on the board reaches further up and down than the grid, so no place keeps it within. */
-    public boolean letteringTallerThanGrid() {
-        int[] span = letteringSpan(Point.sharp(0, 0));
-        return span[1] - span[0] > design().pixelsUp();
+    /**
+     * Which way the text typed on the board doesn't fit the grid, for text that doesn't: a line alone reaching further
+     * up and down than the grid, the lines together, or else, as no place moves text across, a line running off its
+     * side.
+     */
+    public OffGrid letteringOffGrid() {
+        int most = design().pixelsUp();
+        boolean letters = Typing.of(line.text()).lines().stream().filter(one -> !one.isBlank())
+            .anyMatch(one -> tall(writing(one).letteringSpan(Point.sharp(0, 0))) > most);
+        return letters ? OffGrid.LETTERS : tall(letteringSpan(Point.sharp(0, 0))) > most ? OffGrid.LINES : OffGrid.SIDE;
+    }
+
+    // How tall a span from low to high is.
+    private static int tall(int[] span) {
+        return span[1] - span[0];
     }
 
     // How low and how high the text typed reaches, its first line's top left at a point: the capitals of each line down
