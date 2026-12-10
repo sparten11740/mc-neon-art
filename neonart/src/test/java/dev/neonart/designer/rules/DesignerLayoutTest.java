@@ -149,6 +149,10 @@ class DesignerLayoutTest {
         assertTrue(layout.templateShelf().y() >= layout.saved().bottom(), at + "the templates under the tabs");
         assertTrue(layout.save().y() >= layout.saved().bottom(), at + "Save under the tabs");
         assertFalse(layout.name().overlaps(layout.save()), at + "the name beside Save");
+        assertEquals(List.of(layout.save().y(), layout.save().height(), layout.name().right() + 4),
+            List.of(layout.name().y(), layout.name().height(), layout.save().x()), at + "the name as high as Save, "
+                + "Save 4 units after it");
+        assertTrue(layout.name().width() <= 160, at + "the name no wider than a name needs");
         assertTrue(layout.name().width() >= 100, at + "room to type a name: " + layout.name());
         assertTrue(layout.shelf().y() >= layout.save().bottom(), at + "the saved designs under them");
         assertEquals(room.bottom(), layout.shelf().bottom(), at + "both shelves down to the stage's foot");

@@ -53,6 +53,10 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
     private static final int SIZE_BUTTON = 36;
     // The inspector's least width, which shows the thicknesses' icons.
     private static final int INSPECTOR = 70;
+    // The library's name field at its widest, and how far Save stands beside it, in units: a name's room, with Save
+    // close enough to read as its button.
+    private static final int NAME_ACROSS = 160;
+    private static final int BESIDE_NAME = 4;
     // The inspector's controls under the palette, as high as they stand: the thicknesses, the effect, the line and the
     // letters' buttons, with the gaps between.
     private static final int UNDER_PALETTE = SECTION + BUTTON + GAP + BUTTON + SECTION + FIELD + GAP + BUTTON;
@@ -144,8 +148,9 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         Box templateShelf = new Box(room.x(), templates.bottom() + SECTION, room.width(),
             room.bottom() - templates.bottom() - SECTION);
         int saveWidth = Math.max(SIZE_BUTTON, ButtonFace.width(false, widths.save()));
-        Box save = new Box(room.right() - TRAY - saveWidth, templateShelf.y(), saveWidth, BUTTON);
-        Box name = new Box(room.x() + TRAY, save.y() + (BUTTON - FIELD) / 2, save.x() - GAP - room.x() - TRAY, FIELD);
+        int nameWidth = Math.min(NAME_ACROSS, room.width() - 2 * TRAY - BESIDE_NAME - saveWidth);
+        Box name = new Box(room.x() + TRAY, templateShelf.y(), nameWidth, BUTTON);
+        Box save = new Box(name.right() + BESIDE_NAME, name.y(), saveWidth, BUTTON);
         Box shelf = new Box(room.x(), save.bottom() + SECTION, room.width(), room.bottom() - save.bottom() - SECTION);
         Box signs = span(size, redstone);
         Box history = span(undo, redo);
