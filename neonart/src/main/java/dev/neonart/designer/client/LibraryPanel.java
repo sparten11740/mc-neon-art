@@ -34,6 +34,8 @@ final class LibraryPanel {
     /** How long something said of the library shows in the hint, and a Save's ask to replace stays, in milliseconds. */
     static final long SAID_MILLIS = 3000;
     private static final String KEY = NeonArt.MOD_ID + ".designer.library.";
+    // The most lines the empty shelf's words wrap to, on the narrowest screen.
+    private static final int EMPTY_LINES = 3;
     // The largest side of a picture's square, in the screen's units.
     private static final int PICTURE = 48;
     // The most room a name takes in the hint, in the screen's units, so a long one doesn't wrap the hint onto more
@@ -239,9 +241,13 @@ final class LibraryPanel {
      * The panel drawn over the stage's popup: each entry's card, its picture in a border as the canvas's over its name,
      * content in the text's color, a template's as a saved one's; the one under the mouse ringed muted, the one a right
      * click asks about dashed, as what is refused; while it scrolls, its track in the rule's color and its thumb muted,
-     * the text's color under the mouse: neither pink, which tells a state.
+     * the text's color under the mouse: neither pink, which tells a state. Saved with nothing saved says how to save in
+     * its middle, muted.
      */
     void draw(GuiGraphics graphics, Font font, LibraryPicker panel, int mouseX, int mouseY) {
+        if (tab == Tab.SAVED && saved.isEmpty()) {
+            drawEmpty(graphics, font, panel);
+        }
         List<Entry> entries = entries();
         if (!painted) {
             icons.upload(LibraryIcons.of(entries.stream().map(Entry::design).toList()));
@@ -256,6 +262,18 @@ final class LibraryPanel {
         panel.track().ifPresent(track -> Paint.fill(graphics, List.of(fill(track, Chrome.RULE))));
         panel.thumb().ifPresent(thumb -> Paint.fill(graphics, List.of(fill(thumb, under(thumb.grown(2), mouseX, mouseY)
             ? Chrome.TEXT : Chrome.MUTED))));
+    }
+
+    // How to save, centered on the empty shelf, wrapped to its width.
+    private static void drawEmpty(GuiGraphics graphics, Font font, LibraryPicker panel) {
+        List<String> lines = Words.wrapped(Component.translatable(KEY + "empty").getString(), panel.width(),
+            EMPTY_LINES, font::width);
+        int top = panel.top() + (panel.height() - lines.size() * LibraryPicker.NAME) / 2;
+        for (int line = 0; line < lines.size(); line++) {
+            String text = lines.get(line);
+            Paint.text(graphics, font, text, panel.left() + (panel.width() - font.width(text)) / 2,
+                top + line * LibraryPicker.NAME, Chrome.MUTED);
+        }
     }
 
     // A box filled in a color.
