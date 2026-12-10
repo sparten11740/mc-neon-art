@@ -1320,15 +1320,17 @@ public final class DesignerScreen extends Screen {
         return same ? new double[] {x, y} : new double[] {mouseX, mouseY};
     }
 
-    // Where a click would put a caret on the board: the point snapped under the mouse, finely with Shift, placed as a
-    // new line would be, while the text tool is in hand and nothing lies over the grid; null otherwise.
+    // Where a click would put a caret on the board: the point snapped under the mouse, finely with Shift, placed as the
+    // text typed that doesn't set would be, moved there, or as a new line would be, while the text tool is in hand and
+    // nothing lies over the grid; null otherwise.
     @Nullable
     private Point letteringAt(Grid grid, double mouseX, double mouseY) {
         Editor editor = gestures.editor();
         boolean over = editor.tool() == Tool.TEXT && picker == null && !shapesOpen && !library.isOpen()
             && grid.contains(mouseX, mouseY, REACH);
-        return over ? editor.writing("").letteringPlace(Editor.snapped(editor.design(), grid.pixelX(mouseX),
-            grid.pixelY(mouseY), hasShift())) : null;
+        Editor placing = refusedAt(editor).isPresent() ? editor : editor.writing("");
+        return over ? placing.letteringPlace(Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY),
+            hasShift())) : null;
     }
 
     // Where a click would put a caret on the board, marked; and the text typed there, the box its key points reach

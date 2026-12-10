@@ -293,9 +293,11 @@ public final class Gestures {
     }
 
     // A click on the board with the text tool: what was typed set, and a caret put where clicked, for more; where what
-    // was typed doesn't set, it is kept, its caret where it was.
+    // was typed doesn't set, it is moved where clicked, its caret where it was in it.
     private void clickedToType(Point at) {
         if (clicked != null && !typing().isBlank() && !placed()) {
+            clicked = at;
+            escapeRefused = false;
             return;
         }
         stopTyping();

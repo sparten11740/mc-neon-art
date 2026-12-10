@@ -531,6 +531,30 @@ class GesturesTest {
     }
 
     /**
+     * A click while the text typed doesn't set moves it there, its caret where it was in it, rather than doing nothing,
+     * and Escape then sets it: Script's jog running off the grid's side, clicked further left.
+     */
+    @Test
+    void aClickMovesTextThatDoesntSetThere() {
+        Gestures gestures = new Gestures(Editor.of(Design.blank(4, 3)).inStyle(Style.SCRIPT));
+        gestures.press(20, 14, Button.LEFT, false, REACH, 0);
+        gestures.release();
+        gestures.type("jog");
+        Point right = gestures.typingAt().orElseThrow();
+        assertEquals(Fit.OFF_GRID, gestures.editor().letteringFit(right), "runs off the grid's side");
+        assertFalse(gestures.editor().letteringTallerThanGrid());
+        gestures.press(4, 30, Button.LEFT, false, REACH, 1000);
+        gestures.release();
+        assertEquals(0, gestures.editor().design().tubes().size(), "not set by the click");
+        assertEquals("jog", gestures.typing().text(), "kept");
+        assertEquals(3, gestures.typing().caret(), "its caret where it was");
+        assertEquals(Point.sharp(4, right.y()), gestures.typingAt().orElseThrow(), "moved where clicked, lifted");
+        assertEquals(Fit.SET, gestures.editor().letteringFit(gestures.typingAt().orElseThrow()));
+        assertTrue(gestures.key(Key.ESCAPE));
+        assertFalse(gestures.editor().design().tubes().isEmpty(), "set there by Escape");
+    }
+
+    /**
      * Text typed on the board that doesn't set waits where it stands while another tool is in hand; for Done, text that
      * sets is set, as a click elsewhere would, and text that doesn't is kept until thrown away.
      */
