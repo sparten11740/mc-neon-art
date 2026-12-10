@@ -44,6 +44,14 @@ import net.minecraft.client.renderer.RenderType;
 /*import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;*/
 //? if <1.21.4
 import net.fabricmc.fabric.api.object.builder.v1.client.model.FabricModelPredicateProviderRegistry;
+//? if <1.21.9 {
+import dev.neonart.client.BoundedRenderer;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.culling.Frustum;
+import org.joml.Matrix4f;
+//?}
 
 /** Neon Art's client half on Fabric: renderers through Fabric API's registry. */
 public final class FabricClientPlatform implements ClientPlatform {
@@ -64,10 +72,80 @@ public final class FabricClientPlatform implements ClientPlatform {
         BlockEntityRendererRegistry.register(type.get(), provider);
     }
     *///?} else {
+    /** Draws a block entity type's block entities by the renderer a provider makes, once a frame ({@link Framed}). */
     @Override
     public <T extends BlockEntity> void blockEntityRenderer(Supplier<BlockEntityType<T>> type,
         BlockEntityRendererProvider<T> provider) {
-        BlockEntityRendererRegistry.register(type.get(), provider);
+        Framed.listen();
+        BlockEntityRendererRegistry.register(type.get(), context -> new Framed<>(provider.create(context)));
+    }
+
+    /**
+     * A renderer drawing a block entity once a frame in each place it is drawn, and only where the frame's view takes
+     * in the box round all it draws, as its renderer says it ({@link BoundedRenderer}). Before 1.21.9, the game puts a
+     * block entity drawn off screen both in its section's list and in its list of those drawn wherever they are, and
+     * draws both lists, so it is drawn twice a frame (MC-112730, which NeoForge fixes); and Fabric culls that second
+     * list by no box, so it is drawn when the player looks away too.
+     */
+    private static final class Framed<T extends BlockEntity> implements BlockEntityRenderer<T> {
+        // Where each block entity was drawn this frame, by its pose, so the same draw again is left out. Render thread
+        // only, emptied as each frame begins.
+        private static final Map<BlockEntity, Matrix4f> DRAWN = new IdentityHashMap<>();
+        private static boolean listening;
+        // What this frame's view takes in; none where Fabric gave none, drawing everything.
+        private static Frustum view;
+        private final BlockEntityRenderer<T> drawn;
+
+        Framed(BlockEntityRenderer<T> drawn) {
+            this.drawn = drawn;
+        }
+
+        // Starts each frame afresh once its view is known, before any block entity is drawn.
+        static void listen() {
+            if (!listening) {
+                listening = true;
+                WorldRenderEvents.AFTER_SETUP.register(context -> began(context.frustum()));
+            }
+        }
+
+        // A frame begun, its view known: nothing drawn in it yet.
+        private static void began(Frustum frameView) {
+            DRAWN.clear();
+            view = frameView;
+        }
+
+        @Override
+        public void render(T blockEntity, float partialTick, PoseStack pose, MultiBufferSource buffers, int light,
+            int overlay) {
+            Matrix4f at = pose.last().pose();
+            if (at.equals(DRAWN.get(blockEntity)) || !seen(blockEntity)) {
+                return;
+            }
+            DRAWN.put(blockEntity, new Matrix4f(at));
+            drawn.render(blockEntity, partialTick, pose, buffers, light, overlay);
+        }
+
+        // Whether the frame's view takes in the box round all a block entity is drawn as, where its renderer says it.
+        @SuppressWarnings("unchecked")
+        private boolean seen(T blockEntity) {
+            return view == null || !(drawn instanceof BoundedRenderer<?> bounded)
+                || view.isVisible(((BoundedRenderer<T>) bounded).getRenderBoundingBox(blockEntity));
+        }
+
+        @Override
+        public boolean shouldRenderOffScreen(T blockEntity) {
+            return drawn.shouldRenderOffScreen(blockEntity);
+        }
+
+        @Override
+        public int getViewDistance() {
+            return drawn.getViewDistance();
+        }
+
+        @Override
+        public boolean shouldRender(T blockEntity, Vec3 camera) {
+            return drawn.shouldRender(blockEntity, camera);
+        }
     }
     //?}
 

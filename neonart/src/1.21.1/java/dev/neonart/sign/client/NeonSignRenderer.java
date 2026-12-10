@@ -1,6 +1,7 @@
 package dev.neonart.sign.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.neonart.client.BoundedRenderer;
 import dev.neonart.effects.rules.Brightness;
 import dev.neonart.light.client.SignHalos;
 import dev.neonart.sign.NeonSignBlockEntity;
@@ -21,7 +22,8 @@ import org.joml.Matrix4f;
  * Draws a sign as {@link SignDrawing} does, in Minecraft 1.21.1's terms: from its block entity each frame, into the
  * frame's buffers.
  */
-public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlockEntity> {
+public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlockEntity>,
+    BoundedRenderer<NeonSignBlockEntity> {
     public NeonSignRenderer(BlockEntityRendererProvider.Context context) {
     }
 
@@ -63,7 +65,11 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         return true;
     }
 
-    /** The box NeoForge culls it by (its default is the anchor's block): round every block the sign covers. */
+    /**
+     * The box NeoForge culls it by (its default is the anchor's block), and Neon Art's Fabric half: round every block
+     * the sign covers.
+     */
+    @Override
     public AABB getRenderBoundingBox(NeonSignBlockEntity sign) {
         return SignDrawing.bounds(sign);
     }
