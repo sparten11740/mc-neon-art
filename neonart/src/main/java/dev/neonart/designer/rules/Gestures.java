@@ -197,6 +197,31 @@ public final class Gestures {
         return isTyping() ? Optional.of(typingAt) : Optional.empty();
     }
 
+    /**
+     * Where text typed on the board has its first line's top left, while it is typed or while it waits for the text
+     * tool, as text that didn't set does when another tool is taken up.
+     */
+    public Optional<Point> typedAt() {
+        return Optional.ofNullable(typingAt);
+    }
+
+    /**
+     * The text typed on the board set for Done, as a click elsewhere would set it, and typing over: whether it is, or
+     * nothing was typed. Where it doesn't set it is kept, for Done to ask first.
+     */
+    public boolean placeTyping() {
+        if (typingAt != null && !typing().isBlank() && !placed()) {
+            return false;
+        }
+        stopTyping();
+        return true;
+    }
+
+    /** The text typed on the board thrown away, as a second Done throws away text that doesn't set. */
+    public void dropTyping() {
+        stopTyping();
+    }
+
     /** The text typed on the board, the editor's line, and where its caret is. */
     public Typing typing() {
         String text = editor.line().text();

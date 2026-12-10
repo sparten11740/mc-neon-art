@@ -3,20 +3,21 @@ package dev.neonart.designer.rules;
 import java.util.Objects;
 
 /**
- * Whether Escape closes the designer, throwing away what changed since it opened: at once where nothing changed;
- * where something did, only when pressed again within {@link #WINDOW} milliseconds of the Escape that asked, with
- * nothing changed in between. The designer asks with its hint meanwhile. Cancel discards without asking.
+ * Whether a press throwing something away goes ahead, as Escape closing the designer on what changed since it opened,
+ * or Done saving without text typed on the board that won't set: at once where nothing would be lost; otherwise only
+ * when pressed again within {@link #WINDOW} milliseconds of the press that asked, with nothing changed in between. The
+ * designer asks with its hint meanwhile. Cancel discards without asking.
  */
 public final class DiscardAsk {
-    /** How long after the Escape that asks a second one closes, in milliseconds. */
+    /** How long after the press that asks a second one goes ahead, in milliseconds. */
     public static final long WINDOW = 3000;
-    // The state Escape asked at, and when; none before it asks.
+    // The state the press asked at, and when; none before it asks.
     private Object askedAt;
     private long askedWhen;
 
     /**
-     * Whether an Escape closes now, given whether anything changed since the designer opened, its state now (anything
-     * that equals itself while nothing changes), and the moment, in milliseconds; where it does not, it asks.
+     * Whether a press goes ahead now, given whether it would throw anything away, the state now (anything that equals
+     * itself while nothing changes), and the moment, in milliseconds; where it does not, it asks.
      */
     public boolean closes(boolean changed, Object state, long now) {
         if (!changed || asking(state, now)) {
@@ -27,7 +28,7 @@ public final class DiscardAsk {
         return false;
     }
 
-    /** Whether it is asking at a state and moment: within the window of the Escape that asked, nothing changed. */
+    /** Whether it is asking at a state and moment: within the window of the press that asked, nothing changed. */
     public boolean asking(Object state, long now) {
         return Objects.equals(askedAt, state) && now - askedWhen <= WINDOW;
     }

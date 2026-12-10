@@ -119,10 +119,11 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("line", "the text typed on the board for the text tool, lines split by a line break")
             .field("letters", "the letters' height, in pixels")
             .field("lettering", "where the text typed on the board stands, x,y, and whether it sets there: set, "
-                + "empty, off_grid, past_limits or clashes; else where a click would put a caret, x,y,caret, while "
-                + "the mouse is over the grid with the text tool; else nothing")
+                + "empty, off_grid, past_limits or clashes, while it is typed or waits for the text tool under "
+                + "another; else where a click would put a caret, x,y,caret, while the mouse is over the grid with "
+                + "the text tool; else nothing")
             .field("typing", "where the text typed on the board stands and its caret's line and column, "
-                + "x,y,row,column, while it is typed; nothing else")
+                + "x,y,row,column, while it is typed with the text tool; nothing else")
             .field("effect", "steady, flicker, blink, pulse, chase or write_on, of the next tube")
             .field("effects", "each tube's effect, in order")
             .field("library", "the designs the library panel lists, by name, in order, a template's marked *, "

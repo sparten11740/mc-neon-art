@@ -507,4 +507,31 @@ class GesturesTest {
         gestures.set(gestures.editor().lettersHigh(8));
         assertTrue(gestures.isTyping(), "and back with the text tool");
     }
+
+    /**
+     * Text typed on the board that doesn't set waits where it stands while another tool is in hand; for Done, text that
+     * sets is set, as a click elsewhere would, and text that doesn't is kept until thrown away.
+     */
+    @Test
+    void textThatWontSetWaitsUnderAnotherToolAndDoneSetsTextThatFits() {
+        Gestures gestures = new Gestures(Editor.of(Design.blank(3, 1)).using(Tool.TEXT).lettersHigh(8));
+        assertTrue(gestures.placeTyping(), "nothing typed");
+        gestures.press(4, 12, Button.LEFT, false, REACH, 0);
+        gestures.type("open bar signs");
+        gestures.set(gestures.editor().using(Tool.DRAW));
+        assertEquals(gestures.editor().letteringPlace(Point.sharp(4, 12)), gestures.typedAt().orElseThrow(),
+            "waiting where it stands");
+        assertEquals(Optional.empty(), gestures.typingAt(), "not typed under another tool");
+        assertFalse(gestures.placeTyping(), "kept for Done to ask");
+        assertEquals(0, gestures.editor().design().tubes().size());
+        gestures.dropTyping();
+        assertEquals(Optional.empty(), gestures.typedAt(), "thrown away");
+        assertEquals("", gestures.editor().line().text());
+        gestures.set(gestures.editor().using(Tool.TEXT));
+        gestures.press(4, 12, Button.LEFT, false, REACH, 0);
+        gestures.type("hi");
+        assertTrue(gestures.placeTyping(), "set");
+        assertEquals(Optional.empty(), gestures.typedAt());
+        assertEquals(4, gestures.editor().design().tubes().size(), "an H's three and an I");
+    }
 }

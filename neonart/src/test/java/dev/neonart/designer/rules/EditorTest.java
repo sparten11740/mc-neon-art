@@ -391,10 +391,10 @@ class EditorTest {
     /**
      * Text typed over lines is set as one change, each line its height and a third below the one above, a blank line
      * between taking its room; one line that doesn't fit refuses the whole text, saying why. While typed, the board
-     * shows it steady; refused, those of its tubes on the grid in a color telling so.
+     * shows it steady; refused, the design as it is, the text's tubes left to be drawn unlit.
      */
     @Test
-    void linesTypedAreSetTogetherAndShownSteadyOrRefusedInAColor() {
+    void linesTypedAreSetTogetherAndShownSteadyOrRefusedUnlit() {
         Editor typing = Editor.of(BLANK).animated(Effect.BLINK).lettersHigh(8).writing("I\n\nI");
         Editor set = typing.lettered(Point.sharp(4, 30));
         assertEquals(List.of(List.of(Point.sharp(4, 22), Point.sharp(4, 30)), List.of(Point.sharp(4, 0),
@@ -402,17 +402,18 @@ class EditorTest {
         assertTrue(set.design().tubes().stream().allMatch(tube -> tube.effect() == Effect.BLINK), "in the effect");
         assertEquals(BLANK, set.undone().design(), "one change");
         assertEquals(Fit.SET, typing.letteringFit(Point.sharp(4, 30)));
-        Design shown = typing.typingShown(Point.sharp(4, 30), RED);
+        Design shown = typing.typingShown(Point.sharp(4, 30));
         assertEquals(2, shown.tubes().size());
         assertTrue(shown.tubes().stream().allMatch(tube -> tube.effect() == Effect.STEADY
             && tube.color() == typing.color()), "shown steady, in the next tube's color");
         Point low = Point.sharp(4, 20);
         assertEquals(Fit.OFF_GRID, typing.letteringFit(low), "the last line under the grid");
         assertSame(typing, typing.lettered(low));
-        Design refused = typing.typingShown(low, RED);
-        assertEquals(List.of(List.of(Point.sharp(4, 12), Point.sharp(4, 20))), refused.tubes().stream()
-            .map(Tube::points).toList(), "the first line's I, the last's off the grid left out");
-        assertTrue(refused.tubes().stream().allMatch(tube -> tube.color() == RED));
+        assertEquals(BLANK, typing.typingShown(low), "nothing set shown");
+        List<Tube> unlit = typing.colored(RED).typingTubes(low);
+        assertEquals(List.of(List.of(Point.sharp(4, 12), Point.sharp(4, 20))), unlit.stream().map(Tube::points)
+            .toList(), "the first line's I, the last's below the grid left out");
+        assertTrue(unlit.stream().allMatch(tube -> tube.color() == RED), "in the next tube's look");
         assertEquals(Fit.EMPTY, Editor.of(BLANK).writing(" \n ").letteringFit(Point.sharp(4, 30)));
     }
 

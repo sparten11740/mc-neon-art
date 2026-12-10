@@ -216,25 +216,27 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     /**
      * The design as the board shows it while text is typed with its first line's top left at a point: with the text
      * set as {@link #lettered} sets it, but steady, as an effect starts only once it is; where it doesn't set there,
-     * with those of its tubes that lie on the grid, so far as the limits allow, in a color telling so.
+     * as it is, the text drawn unlit over it ({@link #typingTubes}).
      */
-    public Design typingShown(Point at, int refused) {
+    public Design typingShown(Point at) {
         Design before = design();
         Setting setting = setting(at, Effect.STEADY);
         List<Tube> tubes = new ArrayList<>(before.tubes());
         tubes.addAll(setting.tubes());
-        if (setting.fit() == Fit.SET && !pressesInto(before.withTubes(tubes), before.tubes().size())) {
-            return before.withTubes(tubes);
-        }
-        Design shown = before;
+        boolean sets = setting.fit() == Fit.SET && !pressesInto(before.withTubes(tubes), before.tubes().size());
+        return sets ? before.withTubes(tubes) : before;
+    }
+
+    /**
+     * The tubes of the text typed, its first line's top left at a point, in the next tube's look, whether they set or
+     * not, as a board draws them unlit where they don't: a glyph reaching left of the grid or below it left out.
+     */
+    public List<Tube> typingTubes(Point at) {
         List<String> lines = Typing.of(line.text()).lines();
-        for (int i = 0; i < lines.size(); i++) {
-            for (Tube tube : Lettering.drawn(lines.get(i), line.height(), at.x(), lineTop(at, i), refused, thickness)) {
-                boolean on = tube.fitsWithin(shown.pixelsAcross(), shown.pixelsUp()) && shown.hasRoomFor(tube);
-                shown = on ? shown.withTube(tube) : shown;
-            }
-        }
-        return shown;
+        return IntStream.range(0, lines.size())
+            .mapToObj(row -> Lettering.drawn(lines.get(row), line.height(), at.x(), lineTop(at, row), color, thickness))
+            .flatMap(List::stream)
+            .toList();
     }
 
     /**

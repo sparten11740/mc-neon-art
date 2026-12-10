@@ -24,6 +24,7 @@ import dev.neonart.designer.rules.Editor.Tool;
 import dev.neonart.designer.rules.Gestures;
 import dev.neonart.designer.rules.Gestures.Key;
 import dev.neonart.designer.rules.Gestures.TypingKey;
+import dev.neonart.designer.rules.HollowTubes;
 import dev.neonart.designer.rules.Grid;
 import dev.neonart.designer.rules.Hits;
 import dev.neonart.designer.rules.LibraryPicker;
@@ -105,8 +106,6 @@ public final class DesignerScreen extends Screen {
     // The largest side of a cell of the shapes panel, in the screen's units.
     private static final int SHAPE_CELL = 24;
     private static final double REACH = 6;
-    // The color text typed on the board shows in where it won't set: the palette's neon red.
-    private static final int REFUSED_TUBES = 0xFF3A1A;
     // How long the caret shows steady after typing, and then how long it shows and hides in turn, in milliseconds.
     private static final long CARET_STEADY = 500;
     private static final long CARET_BLINK = 500;
@@ -206,17 +205,17 @@ public final class DesignerScreen extends Screen {
     private Button switchingButton;
     // Whether Escape closes now, or asks first, as something changed.
     private final DiscardAsk discard = new DiscardAsk();
+    // Whether Done saves without text typed on the board that won't set: only when pressed again soon after it asked.
+    private final DiscardAsk doneAsk = new DiscardAsk();
     // The buttons stepping the letters' height down and up.
     private Button smaller;
     private Button larger;
     // Where text typed on the board stands and whether it sets there (x,y,fit), or else where a click would put a
     // caret (x,y,caret), as last drawn, for the play tests.
     private String letteringSaid = "";
-    // The design shown while text is typed on the board, for the editor and the place it was worked out for, as
-    // finding where its glass would press takes a while on a full design.
-    private Design typingShown;
-    private Editor typingShownFor;
-    private Point typingShownAt;
+    // How text typed on the board shows, for the editor and the place it was worked out for, as finding where its
+    // glass would press takes a while on a full design.
+    private TypingLook typingLook;
     // When the text typed on the board or its caret last changed, for the caret to show steady while typing and blink
     // after, and for the narrator to read the line once typing pauses; whether it has read it since.
     private long typingChangedAt;
@@ -274,16 +273,17 @@ public final class DesignerScreen extends Screen {
      * size is fixed, as a placed sign's is, the shape in hand, the shapes panel's top left and cell (x,y,cell) while it
      * is open, the hint's words as last drawn, the widgets hidden, as the size picker hides those it lies over, by
      * their labels, the widgets shown, by theirs, the text typed on the board for the text tool and its letters'
-     * height, where it stands and whether it sets there (x,y,fit), or else where a click would put a caret (x,y,caret)
-     * while the mouse is over the grid with the tool, where the text typed stands and its caret's line and column
-     * (x,y,row,column) while it is typed, the next tube's effect, each tube's effect in order, the library panel's
-     * designs by name (a template's marked *) and its top left, a card's width, rows scrolled and shown, cards to a row
-     * and the steps from card to card across and down (x,y,card,scroll,rows,across,stepX,stepY) and its tab while it is
-     * open, the bill in survival ({@link BillRow#report}) and where its icons lie, the tick of the game's clock the
-     * picture was painted at, and how many points the picture shows, the tube being drawn reaching where a click would
-     * lay its next, and the tube a click would select with Edit in hand under the mouse, -1 for none, how the tube
-     * selected shows: by the dragged point's handle alone (dragged), carried, by its handles, by brackets, or empty for
-     * none; every tube selected, in order, as 0,2; and each button shown's face ({@link NeonButton#face}), split by |.
+     * height, where it stands and whether it sets there (x,y,fit), typed or waiting for the text tool under another, or
+     * else where a click would put a caret (x,y,caret) while the mouse is over the grid with the tool, where the text
+     * typed stands and its caret's line and column (x,y,row,column) while it is typed, the next tube's effect, each
+     * tube's effect in order, the library panel's designs by name (a template's marked *) and its top left, a card's
+     * width, rows scrolled and shown, cards to a row and the steps from card to card across and down
+     * (x,y,card,scroll,rows,across,stepX,stepY) and its tab while it is open, the bill in survival ({@link
+     * BillRow#report}) and where its icons lie, the tick of the game's clock the picture was painted at, and how many
+     * points the picture shows, the tube being drawn reaching where a click would lay its next, and the tube a click
+     * would select with Edit in hand under the mouse, -1 for none, how the tube selected shows: by the dragged point's
+     * handle alone (dragged), carried, by its handles, by brackets, or empty for none; every tube selected, in order,
+     * as 0,2; and each button shown's face ({@link NeonButton#face}), split by |.
      */
     public record Report(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
         int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
@@ -563,11 +563,14 @@ public final class DesignerScreen extends Screen {
     }
 
     // Every hint said under the grid but a shape's or a swatch's name, which the grid leaves room for: each tool's,
-    // Edit's with a tube selected, why a line isn't set, each way, and Escape's asking.
+    // Edit's with a tube selected, why text typed isn't set, each way, typed or waiting, and Escape's and Done's
+    // asking.
     private static List<Component> hints() {
         return Stream.concat(Stream.concat(Arrays.stream(Tool.values()).map(DesignerScreen::toolHint),
-            Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(DesignerScreen::refusal)),
-            Stream.concat(Stream.concat(Stream.of(label("hint.discard"), label("brought_back"),
+            Stream.concat(Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(DesignerScreen::refusal),
+                Arrays.stream(Fit.values()).map(DesignerScreen::waitingHint))),
+            Stream.concat(Stream.concat(Stream.of(label("hint.discard"), label("hint.done.unplaced"),
+                label("brought_back"),
                 label("hint.edit.selected"), label("hint.edit.several"), label("hint.edit.older"),
                 label("hint.draw.clashes"), Component.translatable(KEY + "size.at_most", Limits.MAX_AREA)),
                 libraryHints()),
@@ -583,10 +586,17 @@ public final class DesignerScreen extends Screen {
             .map(said -> LibraryPanel.said(said, name, 8, 6, 8, 6));
     }
 
-    // Why a line isn't set, said under the grid.
+    // Why the text typed on the board isn't set, said under the grid.
     private static Component refusal(Fit fit) {
         return fit == Fit.PAST_LIMITS ? Component.translatable(KEY + "hint.text.past_limits", Limits.MAX_TUBES,
             Limits.MAX_POINTS) : label("hint.text." + fit.name());
+    }
+
+    // Why the text typed on the board waiting for the text tool wasn't placed, or that it would be now, said under the
+    // grid.
+    private static Component waitingHint(Fit fit) {
+        return fit == Fit.PAST_LIMITS ? Component.translatable(KEY + "hint.text.waiting.past_limits",
+            Limits.MAX_TUBES, Limits.MAX_POINTS) : label("hint.text.waiting." + fit.name());
     }
 
     // A hint's lines, wrapped to the status line's width, so it never runs under Done.
@@ -942,8 +952,14 @@ public final class DesignerScreen extends Screen {
         edit(gestures.editor().colored(rgb));
     }
 
-    // Done: a tube being drawn finished, as Enter would, and the design sent for the sign where it changed.
+    // Done: text typed on the board set, as a click elsewhere would, a tube being drawn finished, as Enter would, and
+    // the design sent for the sign where it changed. Text typed that won't set makes Done ask first, and a second Done
+    // soon after throws it away.
     private void done() {
+        if (!gestures.placeTyping() && !doneAsk.closes(true, typed(), now())) {
+            return;
+        }
+        gestures.dropTyping();
         if (BillRow.waiting(billed())) {
             refuse(BillRow.waited());
             return;
@@ -951,6 +967,16 @@ public final class DesignerScreen extends Screen {
         Design design = gestures.editor().finished().design();
         saved = design.equals(opened) ? null : design;
         onClose();
+    }
+
+    // What is typed on the board and where, for Done's asking: another Done asks again once it changed.
+    private Object typed() {
+        return List.of(gestures.typedAt(), gestures.typing());
+    }
+
+    // What Escape would throw away, for its asking: the design and what is typed on the board.
+    private Object discarding() {
+        return List.of(gestures.editor().design(), typed());
     }
 
     /**
@@ -1018,15 +1044,24 @@ public final class DesignerScreen extends Screen {
         return drawingTo != null && !drawRefused ? editor.shownReaching(drawingTo) : editor.shown();
     }
 
-    // The design shown while text is typed on the board at a place, red where it won't set: worked out again only for
-    // another editor or place.
+    // The design shown while text is typed on the board at a place, the text set in it where it sets.
     private Design typingShown(Editor editor, Point at) {
-        if (editor != typingShownFor || !at.equals(typingShownAt)) {
-            typingShown = editor.typingShown(at, REFUSED_TUBES);
-            typingShownFor = editor;
-            typingShownAt = at;
+        return typingLook(editor, at).shown();
+    }
+
+    // How text typed on the board at a place shows: worked out again only for another editor or place.
+    private TypingLook typingLook(Editor editor, Point at) {
+        if (typingLook == null || editor != typingLook.editor() || !at.equals(typingLook.at())) {
+            typingLook = new TypingLook(editor, at, editor.typingShown(at), editor.typingTubes(at));
         }
-        return typingShown;
+        return typingLook;
+    }
+
+    /**
+     * How text typed on the board shows, for an editor and the place its first line's top left stands: the design
+     * with it set where it sets, and its tubes, drawn unlit where it doesn't.
+     */
+    private record TypingLook(Editor editor, Point at, Design shown, List<Tube> tubes) {
     }
 
     // Where a click would lay the next point of the tube being drawn: the point snapped under the mouse, finely with
@@ -1096,16 +1131,17 @@ public final class DesignerScreen extends Screen {
         Optional<LibraryPicker> shelf = libraryShown();
         List<BillRow.Shown> billed = billed();
         int[] billSpan = billSpan();
-        boolean asking = discard.asking(editor.design(), now());
+        boolean asking = discard.asking(discarding(), now());
+        boolean doneAsking = doneAsk.asking(typed(), now());
         Optional<Component> dropping = picker == null ? Optional.empty()
             : picker.sizeAt(mouseX, mouseY).flatMap(size -> drops(size, "size.drops", true));
         Optional<Component> said = noticeNow().or(() -> dropping).or(() -> tooLarge(mouseX, mouseY))
             .or(() -> shelf.flatMap(panel -> library.hint(panel, mouseX, mouseY)))
             .or(() -> bill.hint(billed, billSpan[0], billSpan[1], BILL_TOP, mouseX, mouseY)).or(this::aboutUnderMouse)
             .or(this::namedUnderMouse);
-        Component hint = asking ? label("hint.discard") : said.orElseGet(() -> shelf.isPresent() ? library.resting()
-            : hint(editor, hoveredShape, hovered));
-        boolean refusing = asking || noticeRefusing && noticeNow().isPresent() || noticeNow().isEmpty()
+        Component hint = asking ? label("hint.discard") : doneAsking ? label("hint.done.unplaced")
+            : said.orElseGet(() -> shelf.isPresent() ? library.resting() : hint(editor, hoveredShape, hovered));
+        boolean refusing = asking || doneAsking || noticeRefusing && noticeNow().isPresent() || noticeNow().isEmpty()
             && dropping.isPresent()
             || said.isEmpty() && hoveredShape == null && hovered == null && refused(editor).isPresent();
         hintSaid = hint.getString();
@@ -1191,10 +1227,17 @@ public final class DesignerScreen extends Screen {
 
     // Why a click on the grid would do nothing, or a drag stopped, said: the tube being drawn not reaching where it
     // would lay a point, or a point or shape dragged no further, for glass pressing into a tube's; or the text typed on
-    // the board not set where it stands; none where a click would do its work.
+    // the board not set where it stands, or waiting for the text tool; none where a click would do its work.
     private Optional<Component> refused(Editor editor) {
         return drawRefused || gestures.pressing() ? Optional.of(label("hint.draw.clashes"))
-            : refusedAt(editor).map(DesignerScreen::refusal);
+            : refusedAt(editor).map(DesignerScreen::refusal).or(() -> waiting(editor));
+    }
+
+    // Text typed on the board waiting for the text tool while another is in hand, said: why it wasn't placed, or that
+    // it would be now.
+    private Optional<Component> waiting(Editor editor) {
+        return gestures.isTyping() ? Optional.empty()
+            : gestures.typedAt().map(at -> waitingHint(fitAt(editor, at)));
     }
 
     // Why the text typed on the board won't set where it stands, if it won't: none while nothing but spaces is typed.
@@ -1242,25 +1285,35 @@ public final class DesignerScreen extends Screen {
     }
 
     // Where a click would put a caret on the board, marked; and the text typed there, the box its key points reach
-    // outlined, in spark where it sets and dashed where it is refused, kept within the grid's room, off the columns
-    // beside it, with its caret in the next tube's color, steady while typing and blinking after.
+    // outlined, in spark where it sets and dashed where it doesn't, kept within the grid's room, off the columns beside
+    // it, the text itself drawn unlit where it doesn't set, with its caret in the next tube's color, steady while
+    // typing and blinking after. Text waiting for the text tool while another is in hand is drawn unlit, without one.
     private void drawLettering(GuiGraphics graphics, Grid grid, Editor editor, @Nullable Point hovered) {
-        Optional<Point> typingAt = gestures.typingAt();
-        letteringSaid = typingAt.map(at -> at.x() + "," + at.y() + ","
+        Optional<Point> typedAt = gestures.typedAt();
+        letteringSaid = typedAt.map(at -> at.x() + "," + at.y() + ","
             + fitAt(editor, at).name().toLowerCase(Locale.ROOT))
             .orElse(hovered == null ? "" : hovered.x() + "," + hovered.y() + ",caret");
         if (hovered != null) {
             marker(graphics, grid.screenX(hovered.x()), grid.screenY(hovered.y()), true);
         }
-        if (typingAt.isEmpty()) {
+        if (typedAt.isEmpty()) {
             return;
         }
-        Point at = typingAt.get();
+        Point at = typedAt.get();
+        boolean typing = gestures.isTyping();
+        boolean sets = typing && fitAt(editor, at) == Fit.SET;
         int pad = grid.scale() + 1;
         editor.letteringBox(at).ifPresent(box -> outlineWithin(graphics, room(), new int[] {grid.screenX(box.left())
             - pad, grid.screenY(box.top()) - pad, grid.screenX(box.right()) + pad, grid.screenY(box.bottom()) + pad},
-            fitAt(editor, at) == Fit.SET));
-        if (now() - typingChangedAt < CARET_STEADY || now() / CARET_BLINK % 2 == 0) {
+            sets));
+        if (!sets) {
+            int[] room = room();
+            Paint.fill(graphics, HollowTubes.of(grid, typingLook(editor, at).tubes()).stream()
+                .filter(fill -> fill.x0() >= room[0] && fill.y0() >= room[1] && fill.x1() <= room[2]
+                    && fill.y1() <= room[3])
+                .toList());
+        }
+        if (typing && (now() - typingChangedAt < CARET_STEADY || now() / CARET_BLINK % 2 == 0)) {
             drawCaret(graphics, grid, editor, at);
         }
     }
@@ -1724,8 +1777,9 @@ public final class DesignerScreen extends Screen {
         }
         if (escape && !gestures.editor().isDrawing()) {
             // Nothing is thrown away while Done waits on the bill: closing keeps the drawing, so Escape asks nothing.
-            boolean losing = !gestures.editor().design().equals(opened) && !waitingOnBill();
-            return !discard.closes(losing, gestures.editor().design(), now());
+            // Text typed on the board waiting for the text tool would be, so Escape asks for it too.
+            boolean changed = !gestures.editor().design().equals(opened) || gestures.typedAt().isPresent();
+            return !discard.closes(changed && !waitingOnBill(), discarding(), now());
         }
         if (named(key).equals("enter") && buttonInFocus()) {
             return false;
@@ -1736,16 +1790,15 @@ public final class DesignerScreen extends Screen {
 
     // A key while text is typed on the board: a typing key edits it or moves its caret, and Escape sets it and undo
     // throws it away, as Gestures has them. Every other key but Tab is taken too, doing nothing, so a button in focus
-    // takes no Space or Enter.
+    // takes no Space or Enter; a key doing nothing, as Shift alone, leaves the caret's blink and the narrator be.
     private boolean typingKeyed(int key, @Nullable String typed, boolean shortcut, boolean shift) {
         Optional<TypingKey> typing = shortcut ? Optional.empty() : Gestures.typingKeyOf(named(key));
         Optional<Key> gesture = Gestures.keyOf(named(key), typed, shortcut, shift);
-        if (typing.isPresent()) {
-            gestures.typingKey(typing.get());
-        } else {
-            gesture.ifPresent(one -> gestures.key(one, shift));
+        boolean took = typing.isPresent() ? gestures.typingKey(typing.get())
+            : gesture.isPresent() && gestures.key(gesture.get(), shift);
+        if (took) {
+            typingChanged();
         }
-        typingChanged();
         return key != InputConstants.KEY_TAB;
     }
 
