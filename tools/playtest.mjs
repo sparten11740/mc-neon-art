@@ -3583,8 +3583,9 @@ const TEMPLATES = [["Open", 4, 2, "chase steady"], ["Shop Frame", 4, 2, "steady"
 // Then, at midnight on a black wall, for each template a blank sign used in the air opens the designer, the template
 // clicked under Templates opens it with its effects, Done keeps it in the sign, and the sign is hung, the shop fronts
 // in a row over the rest, each the same as Done kept, lit with the same effects. Screenshotted together with the ticks
-// frozen, the cocktail's straw stepped on and then off, Open up close, for its letters' corners, and all from eight
-// blocks off, where a glow reads or does not; then taken down.
+// frozen, the cocktail's straw stepped on and then off, Open up close, for its letters' corners, closer still inside
+// its O and P, the heart's dip and the cocktail's V, where two parts' glows meet, and all from eight blocks off, where
+// a glow reads or does not; then taken down.
 function checkTemplates(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 152;
@@ -3618,6 +3619,13 @@ function checkTemplates(node) {
     must(node, `camera at ${openLeft + 2},${openBottom + 1},${openZ + 4} look ${openLeft + 2},${openBottom + 1},`
       + `${openZ}; wait 20t`);
     screenshot(node, "templates-open-close");
+    for (const [name, sign, [px, py]] of [["op", "Open", [17, 16]], ["heart-dip", "Heart", [16, 20]],
+      ["cocktail-v", "Cocktail", [15, 20]]]) {
+      const [left, bottom, front] = signs[sign];
+      const at = `${left + px / 16},${bottom + py / 16}`;
+      must(node, `camera at ${at},${front + 1.2} look ${at},${front}; wait 20t`);
+      screenshot(node, `templates-${name}-close`);
+    }
     must(node, `camera at ${from + width / 2},${y + 3},${row + 9} look ${from + width / 2},${y + 3},${row}; wait 20t`);
     screenshot(node, "templates-8-blocks");
     must(node, "camera reset; wait 5t");
