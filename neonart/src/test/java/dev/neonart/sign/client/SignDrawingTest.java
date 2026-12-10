@@ -142,7 +142,7 @@ class SignDrawingTest {
             for (int quad = 0; quad < solid.size() / 4; quad++) {
                 Vector3f[] in = inOwn(own, solid.subList(4 * quad, 4 * quad + 4));
                 Vector3f normal = new Vector3f(in[1]).sub(in[0]).cross(new Vector3f(in[2]).sub(in[0]));
-                boolean out = new Vector3f(in[0]).add(in[2]).z / 2 > 0.5F;
+                boolean out = new Vector3f(in[0]).add(in[1]).add(in[2]).add(in[3]).z / 4 > 0.5F;
                 sides[out ? 0 : 1] += Math.abs(normal.z) > 1e-6 ? 1 : 0;
                 assertTrue(Math.abs(normal.z) < 1e-6 || normal.z > 0 == out, "core quad " + quad + " faces in");
             }

@@ -22,11 +22,10 @@ import java.util.stream.IntStream;
  * left corner as seen from the front, z out from the wall. Each tube runs along its sampled path ({@link TubePath})
  * as the front half of a six-sided glass tube round a bright core, both standing off the wall, its light glowing on the
  * wall round it, summed over the whole tube ({@link GlowField}) on a grid of points a pixel apart; an open tube's ends
- * are capped. Where the design has a board, it stands
- * behind the tubes, a dark slab over the whole grid. Built once a design, and sampled as finely as keeps it within its
- * budget ({@link #budget}). Each quad knows its tube, and each corner how far along it it lies, so a frame can draw
- * each tube as bright as its effect has it then ({@link dev.neonart.effects.rules.Brightness}) without building it
- * again.
+ * are rounded off, its glass's over its core's. Where the design has a board, it stands behind the tubes, a dark slab
+ * over the whole grid. Built once a design, and sampled as finely as keeps it within its budget ({@link #budget}).
+ * Each quad knows its tube, and each corner how far along it it lies, so a frame can draw each tube as bright as its
+ * effect has it then ({@link dev.neonart.effects.rules.Brightness}) without building it again.
  *
  * <p>Each quad's corners wind counterclockwise seen from the side it faces, which is the side drawn.
  */
@@ -58,9 +57,6 @@ public final class TubeMesh {
     private static final int GLOW_MARGIN = (int) Math.ceil(REACH * Limits.PIXELS);
     // How far the glow lies in front of what it lies on, in pixels, so neither flickers through the other.
     private static final float LIFT = 0.1F;
-    // How far short of its glass an open tube's core ends, in pixels: a cap in the plane of the glass's cap in front of
-    // it would fight it for depth, the glass flickering between tinting the core and not.
-    private static final float CORE_SHORT = 0.05F;
     // How far a join's corners may reach out along its miter, as a share of the radius. Sharp corners are bent round
     // arcs first, so only a turn nearly straight back, or a design sampled at its coarsest, comes past it: the tube
     // narrows there.
@@ -78,8 +74,10 @@ public final class TubeMesh {
     // smooth, where two pixels already show it in steps. A design that does not fit its budget at a spacing is sampled
     // coarser, short of the coarsest, before its glow is spaced wider.
     private static final float[] SPACINGS = {1, 2, 4};
-    // The quads an open tube's end takes: its glass, a fan of two, and its core.
-    private static final int CAP_QUADS = 2 + 1;
+    // How many steps an open tube's rounded end takes from the last ring of its faces over to its tip, a quarter turn;
+    // and the quads its glass and its core take there, a ring of faces at each step.
+    private static final int END_STEPS = 2;
+    private static final int CAP_QUADS = (GLASS_FACES + CORE_FACES) * END_STEPS;
 
     /** What a quad is drawn as: the board, lit as any surface; a core, solid; or see-through over what is behind it. */
     public enum Layer {
@@ -492,43 +490,22 @@ public final class TubeMesh {
         for (int i = 0; i < samples; i++) {
             joins[i] = join(path, i, closed);
         }
-        float[] corePath = closed ? path : shortened(path);
         int lines = closed ? samples : samples - 1;
         for (int i = 0; i < lines; i++) {
             int j = (i + 1) % samples;
             float[] span = {along[i], along[i + 1]};
             ring(glass, path, axes, i, j, joins, glassRadius, GLASS_FACES, glassLooks, span);
-            ring(solid, corePath, axes, i, j, joins, coreRadius, CORE_FACES, coreLooks, span);
+            ring(solid, path, axes, i, j, joins, coreRadius, CORE_FACES, coreLooks, span);
         }
         if (!closed) {
-            for (Builder layer : List.of(solid, glass)) {
-                layer.at(0);
+            for (int i : new int[] {0, samples - 1}) {
+                int facing = i == 0 ? -1 : 1;
+                glass.at(i == 0 ? 0 : 1);
+                solid.at(i == 0 ? 0 : 1);
+                end(glass, new Line(path, along, axes), i, joins[i], facing, glassRadius, GLASS_FACES, glassLooks);
+                end(solid, new Line(path, along, axes), i, joins[i], facing, coreRadius, CORE_FACES, coreLooks);
             }
-            end(path, corePath, axes[0], 0, joins[0], -1, glassRadius, coreRadius, glassLooks, core, solid, glass);
-            for (Builder layer : List.of(solid, glass)) {
-                layer.at(1);
-            }
-            end(path, corePath, axes[samples - 1], samples - 1, joins[samples - 1], 1, glassRadius, coreRadius,
-                glassLooks, core, solid, glass);
         }
-    }
-
-    // An open path with its ends drawn in along it by CORE_SHORT, or a quarter of its end lines where they are shorter.
-    private static float[] shortened(float[] path) {
-        float[] shorter = path.clone();
-        int last = path.length / 2 - 1;
-        drawIn(path, shorter, 0, 1);
-        drawIn(path, shorter, last, last - 1);
-        return shorter;
-    }
-
-    private static void drawIn(float[] path, float[] to, int end, int toward) {
-        float dx = path[2 * toward] - path[2 * end];
-        float dy = path[2 * toward + 1] - path[2 * end + 1];
-        float length = (float) Math.hypot(dx, dy);
-        float share = Math.min(CORE_SHORT, length / 4) / length;
-        to[2 * end] += dx * share;
-        to[2 * end + 1] += dy * share;
     }
 
     /**
@@ -606,41 +583,51 @@ public final class TubeMesh {
     }
 
     /**
-     * An open tube's end at a sample, facing a way along it (-1 back past its first sample, 1 on past its last): its
-     * glass and its core closed off flat.
+     * An open tube's end at a sample of a line, facing a way along it (-1 back past its first sample, 1 on past its
+     * last), at a radius: rounded off as a bent tube's sealed end is, and as the designer paints it, the front half of
+     * a half ball on the end of its axis, in rings of faces from the last ring of the tube's own over to its tip, each
+     * face shaded as the way it faces has it and wound as the tube's own faces are, seen from outside.
      */
-    private static void end(float[] path, float[] corePath, float axis, int i, float[] join, int facing,
-        float glassRadius, float coreRadius, Looks glassLooks, int core, Builder solid, Builder glass) {
-        float[] flatJoin = {join[0], join[1], 1, join[3], join[4]};
-        float[] middle = block(path[2 * i], path[2 * i + 1], axis);
-        float[] g0 = around(path, i, flatJoin, glassRadius, 0, axis);
-        float[] g1 = around(path, i, flatJoin, glassRadius, Math.PI / 3, axis);
-        float[] g2 = around(path, i, flatJoin, glassRadius, 2 * Math.PI / 3, axis);
-        float[] g3 = around(path, i, flatJoin, glassRadius, Math.PI, axis);
-        float[] coreMiddle = block(corePath[2 * i], corePath[2 * i + 1], axis);
-        float[] c0 = around(corePath, i, flatJoin, coreRadius, 0, axis);
-        float[] c1 = around(corePath, i, flatJoin, coreRadius, Math.PI / 2, axis);
-        float[] c2 = around(corePath, i, flatJoin, coreRadius, Math.PI, axis);
-        int[] lit = cap(glassLooks.lit(), flatJoin);
-        int[] unlit = cap(glassLooks.unlit(), flatJoin);
-        int[][] fans = facing > 0 ? new int[][] {{0, 1, 2, 3}, {0, 3, 4, 4}} : new int[][] {{0, 3, 2, 1}, {0, 4, 4, 3}};
-        float[][] at = {middle, g0, g1, g2, g3};
-        for (int[] fan : fans) {
-            glass.quad(corners(at[fan[0]], at[fan[1]], at[fan[2]], at[fan[3]]), picked(lit, fan), picked(unlit, fan));
+    private static void end(Builder to, Line line, int i, float[] join, int facing, float radius, int faces,
+        Looks looks) {
+        float[] outward = {join[0], join[1], 1, facing * join[3], facing * join[4]};
+        for (int step = 0; step < END_STEPS; step++) {
+            for (int face = 0; face < faces; face++) {
+                double[] from = {Math.PI * face / faces, Math.PI / 2 * step / END_STEPS};
+                double[] next = {Math.PI * (face + 1) / faces, Math.PI / 2 * (step + 1) / END_STEPS};
+                double[][] at = facing > 0
+                    ? new double[][] {from, {next[0], from[1]}, next, {from[0], next[1]}}
+                    : new double[][] {from, {from[0], next[1]}, next, {next[0], from[1]}};
+                float[][] points = Arrays.stream(at).map(angles -> onEnd(line, i, outward, radius, angles))
+                    .toArray(float[][]::new);
+                int[] lit = Arrays.stream(at).mapToInt(angles -> endShade(looks.lit(), outward, angles)).toArray();
+                int[] unlit = looks.alike() ? lit
+                    : Arrays.stream(at).mapToInt(angles -> endShade(looks.unlit(), outward, angles)).toArray();
+                to.quad(corners(points[0], points[1], points[2], points[3]), lit, unlit);
+            }
         }
-        solid.quad(facing > 0 ? corners(coreMiddle, c0, c1, c2) : corners(coreMiddle, c2, c1, c0), core);
     }
 
-    // The colors of an end's glass, closed off flat: where it faces out from its middle, then round its edge from one
-    // side over its front to the other, at a sixth of a turn each.
-    private static int[] cap(Shade shade, float[] flatJoin) {
-        return new int[] {shade.at(0, 0, 1), shaded(shade, flatJoin, 0), shaded(shade, flatJoin, Math.PI / 3),
-            shaded(shade, flatJoin, 2 * Math.PI / 3), shaded(shade, flatJoin, Math.PI)};
+    // Which way a tube's rounded end faces at angles round its axis, from its left, and over from its last ring toward
+    // its tip, its join's normal, x and y, and the way out along it, x and y, given: x right, y up and z out.
+    private static float[] endFacing(float[] outward, double[] angles) {
+        float across = (float) (Math.cos(angles[0]) * Math.cos(angles[1]));
+        float along = (float) Math.sin(angles[1]);
+        return new float[] {outward[0] * across + outward[3] * along, outward[1] * across + outward[4] * along,
+            (float) (Math.sin(angles[0]) * Math.cos(angles[1]))};
     }
 
-    // The colors at some places among many, in turn.
-    private static int[] picked(int[] colors, int[] at) {
-        return Arrays.stream(at).map(i -> colors[i]).toArray();
+    // A point on a tube's rounded end at angles round and over, at a radius, on a line's sample, in blocks.
+    private static float[] onEnd(Line line, int i, float[] outward, float radius, double[] angles) {
+        float[] facing = endFacing(outward, angles);
+        return block(line.path()[2 * i] + facing[0] * radius, line.path()[2 * i + 1] + facing[1] * radius,
+            line.axes()[i] + facing[2] * radius);
+    }
+
+    // A layer's color on a tube's rounded end at angles round and over, as the way it faces has it.
+    private static int endShade(Shade shade, float[] outward, double[] angles) {
+        float[] facing = endFacing(outward, angles);
+        return shade.at(facing[0], facing[1], facing[2]);
     }
 
     /** A layer's color where its surface faces a way: x right, y up and z out of the sign, as a unit. */

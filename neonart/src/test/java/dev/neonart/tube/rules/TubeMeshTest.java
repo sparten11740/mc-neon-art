@@ -32,21 +32,31 @@ class TubeMeshTest {
     private static final float PX = 1F / Limits.PIXELS;
 
     /**
-     * A straight open tube is its core's and glass's faces, capped each end, and its glow: cells a pixel across on the
-     * wall, on whole pixels, winding counterclockwise seen off it, the glow's under the tube's axis too, so no wall
-     * shows between it and the glass standing off the wall.
+     * A straight open tube is its core's and glass's faces, rounded off its radius past each end, and its glow: cells a
+     * pixel across on the wall, on whole pixels, winding counterclockwise seen off it, the glow's under the tube's axis
+     * too, so no wall shows between it and the glass standing off the wall.
      */
     @Test
     void aStraightOpenTubeIsItsFacesItsCapsAndItsGlow() {
         TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),
             Point.sharp(28, 8)))));
-        assertEquals(2 + 2, mesh.layer(Layer.SOLID).count(), "the core's two faces and a cap each end");
-        assertEquals(3 + 2 * 2, mesh.layer(Layer.GLASS).count(), "the glass's three faces and two caps each end");
+        assertEquals(2 + 2 * 2 * 2, mesh.layer(Layer.SOLID).count(), "the core's two faces, two rings each end");
+        assertEquals(3 + 2 * 3 * 2, mesh.layer(Layer.GLASS).count(), "the glass's three, two rings of them each end");
+        float[] glass = mesh.layer(Layer.GLASS).corners();
+        float least = Float.MAX_VALUE;
+        float most = -Float.MAX_VALUE;
+        for (int corner = 0; corner < glass.length / 3; corner++) {
+            least = Math.min(least, glass[3 * corner] / PX);
+            most = Math.max(most, glass[3 * corner] / PX);
+        }
+        float radius = Thickness.REGULAR.pixels() / 2;
+        assertEquals(4 - radius, least, 1e-4, "its glass rounded off its radius past its start");
+        assertEquals(28 + radius, most, 1e-4, "and its end");
         Quads glow = mesh.layer(Layer.GLOW);
         assertCells(glow, 1);
         assertTrue(IntStream.range(0, glow.count()).anyMatch(quad -> corner(glow, quad, 0)[0] == 16 * PX
             && corner(glow, quad, 0)[1] == 8 * PX && glow.colors()[4 * quad] >>> 24 > 0x80), "a lit cell at the axis");
-        assertEquals(4 + 7 + glow.count(), mesh.quads());
+        assertEquals(10 + 15 + glow.count(), mesh.quads());
     }
 
     // Every glow quad is a cell so many pixels across, its first corner on a multiple of them, on the wall a pixel's
@@ -193,7 +203,8 @@ class TubeMeshTest {
         for (int corner = 0; corner < 4 * glass.count(); corner++) {
             float along = glass.along()[corner];
             if (glass.tubes()[corner / 4] == 0) {
-                assertEquals((glass.corners()[3 * corner] / PX - 4) / 24, along, 1e-4, "across the line");
+                assertEquals(Math.max(0, Math.min(1, (glass.corners()[3 * corner] / PX - 4) / 24)), along, 1e-4,
+                    "across the line, its rounded ends at its ends");
             } else {
                 least = Math.min(least, along);
                 most = Math.max(most, along);
@@ -247,16 +258,20 @@ class TubeMeshTest {
         }
     }
 
-    /** An open tube's core ends a hair short of its glass, so the glass's cap does not fight the core's for depth. */
+    /**
+     * An open tube's core is rounded off inside its glass's rounded end, each its own radius past the tube's end, so
+     * the two never meet, nor fight each other for depth.
+     */
     @Test
-    void anOpenTubesCoreEndsShortOfItsGlass() {
+    void anOpenTubesCoreIsRoundedOffInsideItsGlass() {
         TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),
             Point.sharp(28, 8)))));
         float[] core = across(mesh.layer(Layer.SOLID));
         float[] glass = across(mesh.layer(Layer.GLASS));
-        assertTrue(core[0] - glass[0] > 0.04F * PX && glass[1] - core[1] > 0.04F * PX,
-            "the core runs from " + core[0] / PX + " to " + core[1] / PX + " px, the glass " + glass[0] / PX + " to "
-                + glass[1] / PX);
+        float radius = Thickness.REGULAR.pixels() / 2;
+        assertArrayEquals(new float[] {(4 - radius * TubeLook.CORE) * PX, (28 + radius * TubeLook.CORE) * PX}, core,
+            1e-5F, "the core from " + core[0] / PX + " to " + core[1] / PX + " px");
+        assertArrayEquals(new float[] {(4 - radius) * PX, (28 + radius) * PX}, glass, 1e-5F, "the glass");
     }
 
     // The least and the most x of a layer's corners, in blocks.
@@ -426,7 +441,8 @@ class TubeMeshTest {
     void aMeshsBytesAreItsQuadsAsHeld() {
         TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),
             Point.sharp(28, 8)))));
-        assertEquals(mesh.quads() * 84L + 7 * 4 * Integer.BYTES + 4, mesh.bytes(), "its glass's unlit colors too");
+        assertEquals(mesh.quads() * 84L + mesh.layer(Layer.GLASS).count() * 4L * Integer.BYTES + 4, mesh.bytes(),
+            "its glass's unlit colors too");
     }
 
     /**
