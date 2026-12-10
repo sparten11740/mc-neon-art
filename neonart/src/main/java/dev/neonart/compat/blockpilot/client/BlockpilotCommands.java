@@ -118,6 +118,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
                 + "while none is open")
             .field("line", "the text typed on the board for the text tool, lines split by a line break")
             .field("letters", "the letters' height, in pixels")
+            .field("font", "the lettering's font: tube (Capitals) or script")
             .field("lettering", "where the text typed on the board stands, x,y, and whether it sets there: set, "
                 + "empty, off_grid, past_limits or clashes, while it is typed or waits for the text tool under "
                 + "another; else where a click would put a caret, x,y,caret, while the mouse is over the grid with "
@@ -275,7 +276,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("holding", report.holding())
             .put("shapes", report.shapes()).put("said", report.said()).put("hidden", report.hidden())
             .put("widgets", report.widgets()).put("crowded", report.crowded()).put("menu", report.menu())
-            .put("line", report.line()).put("letters", report.letters()).put("lettering", report.lettering())
+            .put("line", report.line()).put("letters", report.letters()).put("font", report.font())
+            .put("lettering", report.lettering())
             .put("typing", report.typing())
             .put("effect", report.effect()).put("effects", report.effects()).put("library", report.library())
             .put("libraryPanel", report.libraryPanel()).put("libraryTab", report.libraryTab())
