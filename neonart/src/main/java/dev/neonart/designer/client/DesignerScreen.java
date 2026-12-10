@@ -1793,9 +1793,10 @@ public final class DesignerScreen extends Screen {
             return false;
         }
         setFocused(null);
+        Optional<Point> typed = gestures.typedAt();
         gestures.press(grid.pixelX(x), grid.pixelY(y), button == InputConstants.MOUSE_BUTTON_LEFT ? Gestures.Button.LEFT
             : Gestures.Button.RIGHT, shift, shortcut, REACH / grid.scale(), System.nanoTime() / 1_000_000);
-        if (gestures.isTyping() && !gestures.typing().isBlank()) {
+        if (gestures.isTyping() && !gestures.typing().isBlank() && !gestures.typedAt().equals(typed)) {
             typingChanged(); // text that doesn't set, moved by the click: its caret steady, and read anew
         }
         return true;
