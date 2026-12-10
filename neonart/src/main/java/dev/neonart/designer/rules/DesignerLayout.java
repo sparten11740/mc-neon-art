@@ -50,6 +50,8 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
     private static final int LINE = 9;
     // The narrowest a text button at the foot is, and the size button.
     private static final int FOOT_BUTTON = 56;
+    // How far Done, the primary, stands from Cancel, in units: apart enough to read as its own.
+    private static final int BESIDE_PRIMARY = 8;
     private static final int SIZE_BUTTON = 36;
     // The inspector's least width, which shows the thicknesses' icons.
     private static final int INSPECTOR = 70;
@@ -111,7 +113,7 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         int cancelWidth = Math.max(FOOT_BUTTON, ButtonFace.width(false, widths.cancel()));
         int doneWidth = Math.max(FOOT_BUTTON, ButtonFace.width(false, widths.done()));
         Box cancel = new Box(width - PAD - cancelWidth, footTop, cancelWidth, BUTTON);
-        Box done = new Box(cancel.x() - GAP - doneWidth, footTop, doneWidth, BUTTON);
+        Box done = new Box(cancel.x() - BESIDE_PRIMARY - doneWidth, footTop, doneWidth, BUTTON);
         int statusWidth = done.x() - APART - PAD;
         int rows = Math.max(1, statusRows.applyAsInt(statusWidth));
         int statusHeight = rows * HINT - (HINT - LINE);

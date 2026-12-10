@@ -88,6 +88,9 @@ class ChromeTest {
         assertEquals(OptionalInt.of(Chrome.PANEL), at(button, 30, 21), "no lit edge");
         assertEquals(OptionalInt.of(Chrome.PANEL), at(button, 30, 30));
         assertEquals(Chrome.DISABLED, Chrome.label(State.DISABLED));
+        assertEquals(List.of(Chrome.ACCENT, Chrome.ACCENT, Chrome.SPARK, Chrome.DISABLED),
+            List.of(State.IDLE, State.HOVER, State.SELECTED, State.DISABLED).stream()
+                .map(state -> Chrome.label(state, true)).toList(), "the primary's words pink till chosen or disabled");
         assertEquals(State.DISABLED, Chrome.state(false, true, true), "disabled over chosen and hovered");
         assertEquals(State.SELECTED, Chrome.state(true, true, true), "chosen over hovered");
         assertEquals(State.HOVER, Chrome.state(true, false, true));

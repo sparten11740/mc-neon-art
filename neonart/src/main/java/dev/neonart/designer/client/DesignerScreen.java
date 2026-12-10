@@ -448,7 +448,7 @@ public final class DesignerScreen extends Screen {
         nameBox.hinted(label("name.hint"));
         saveButton = addRenderableWidget(button(label("save"), this::saveDesign, at.save()));
         shelved();
-        addRenderableWidget(button(label("done"), this::done, at.done()));
+        addRenderableWidget(button(label("done"), this::done, at.done()).primary());
         addRenderableWidget(button(label("cancel"), this::onClose, at.cancel()));
     }
 

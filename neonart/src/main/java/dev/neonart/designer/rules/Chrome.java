@@ -79,10 +79,18 @@ public final class Chrome {
 
     /** The color a control's label is drawn in, in a state. */
     public static int label(State state) {
+        return label(state, false);
+    }
+
+    /**
+     * A button's label in a state, the primary's in the title's accent while idle or under the mouse, as Done is: pink
+     * nowhere else marks a state, so it reads as the way out, not as chosen.
+     */
+    public static int label(State state, boolean primary) {
         return switch (state) {
             case SELECTED -> SPARK;
             case DISABLED -> DISABLED;
-            default -> TEXT;
+            default -> primary ? ACCENT : TEXT;
         };
     }
 

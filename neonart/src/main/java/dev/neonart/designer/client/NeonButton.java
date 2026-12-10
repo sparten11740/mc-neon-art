@@ -21,11 +21,13 @@ import net.minecraft.network.chat.Component;
  * label kept for narration and the play tests, or an icon and words of its own beside it, as the effect's name alone,
  * each where its face puts it ({@link ButtonFace}), the same inset from its edges on every button. Its words stand a
  * unit above its middle, as a field's text does, clear of the foot bar a chosen or on button shows, so they sit at one
- * height whatever its state. Only the method it draws in differs by version.
+ * height whatever its state; the primary's, as Done's, are the title's pink. Only the method it draws in differs by
+ * version.
  */
 final class NeonButton extends Button implements Glowing {
     private BooleanSupplier chosen = () -> false;
     private BooleanSupplier on = () -> false;
+    private boolean primary;
     @Nullable
     private Supplier<ChromeIcons.Icon> icon;
     @Nullable
@@ -40,6 +42,12 @@ final class NeonButton extends Button implements Glowing {
     /** The button shown chosen while something holds, as a tool while it is in hand: picked of several. */
     NeonButton chosenWhile(BooleanSupplier holds) {
         chosen = holds;
+        return this;
+    }
+
+    /** The button shown as the screen's primary, as Done: its words in the title's accent. */
+    NeonButton primary() {
+        primary = true;
         return this;
     }
 
@@ -109,7 +117,7 @@ final class NeonButton extends Button implements Glowing {
         String label = Paint.fitted(font, words == null ? getMessage().getString() : words.get(),
             ButtonFace.room(getWidth(), withIcon));
         Paint.text(graphics, font, label, ButtonFace.wordsLeft(getX(), getWidth(), withIcon, font.width(label)),
-            Chrome.textTop(getY(), getHeight(), font.lineHeight), Chrome.label(state));
+            Chrome.textTop(getY(), getHeight(), font.lineHeight), Chrome.label(state, primary));
     }
 
     // The icon shown now at a place, tinted for the state.
