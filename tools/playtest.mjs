@@ -1411,8 +1411,11 @@ function checkDesignerEdit(node) {
   must(node, "wait 10t");
   const cancelled = held(node);
   openDesigner(node, x, y, row);
-  const lined = typeLine(node, "OPEN");
-  must(node, "key press escape; wait 3t");
+  clickButtons(node, "Text");
+  clickPixels(node, [[8, 14]]);
+  must(node, "type OPEN; wait 3t");
+  const lined = designer(node);
+  must(node, `key press ${SHORTCUT}+z; wait 3t`);
   const leftField = designer(node);
   clickButtons(node, "Clear");
   must(node, "key press escape; wait 3t");
@@ -1423,11 +1426,14 @@ function checkDesignerEdit(node) {
   expect(drawnMore.tubes === 2 && cancelled.tubes === 1 && escaped.tubes === 1 && shut.open === false,
     "Cancel, and Escape with no tube being drawn, close the designer and leave the sign as it was",
     `${drawnMore.tubes} tubes drawn, ${cancelled.tubes} kept on Cancel; cleared, ${escaped.tubes} kept on Escape`);
-  expect(lined.line === "OPEN" && leftField.open === true && leftField.line === "" && asked.open === true
-    && asked.tubes === 0 && asked.said.startsWith("Press Escape again"),
-  "Escape in the line's field leaves it, the line dropped; after a change, Escape asks before it throws it away",
-  `typed ${lined.line || "nothing"}, then Escape: ${leftField.open ? "open" : "closed"} with `
-      + `${leftField.line || "no line"}; cleared, then Escape: ${asked.open ? "open" : "closed"}, hint `
+  expect(lined.line === "OPEN" && lined.typing !== "" && leftField.open === true && leftField.line === ""
+    && leftField.typing === "" && leftField.tubes === 1 && asked.open === true && asked.tubes === 0
+    && asked.said.startsWith("Press Escape again"),
+  "the shortcut's Z throws away what is typed on the board, nothing set; after a change, Escape asks before it "
+      + "throws it away",
+  `typed ${lined.line || "nothing"}, then the shortcut's Z: ${leftField.open ? "open" : "closed"} with `
+      + `${leftField.line || "nothing typed"}, ${leftField.tubes} tube; cleared, then Escape: `
+      + `${asked.open ? "open" : "closed"}, hint `
       + `"${asked.said}"; then Escape: ${shut.open ? "open" : "closed"}`);
   const scales = [];
   for (const scale of [1, 2, 3, 4]) {
@@ -1804,15 +1810,10 @@ function hoverSize(node, now, [across, up]) {
   return { shown: designer(node), at };
 }
 
-/** Types a line into the open designer's text field, clearing what it held first. */
-function typeLine(node, text) {
-  return typeField(node, "Text", text);
-}
-
 /** Types into one of the open designer's fields, by its label, clearing what it held first: up to 40 letters. */
 function typeField(node, label, text) {
   const rows = must(node, "screen").rows ?? [];
-  // A field before a button of the same label, as the line's field before the rail's Text.
+  // A field before a button of the same label.
   const field = rows.find((one) => one.label === label && one.kind === "text")
     ?? rows.find((one) => one.label === label);
   if (!field) {
@@ -1852,17 +1853,17 @@ function fineBetweenUnits(node) {
   return { gui: 0, scale: 0, shown: {} };
 }
 
-// The text tool (F07), at midnight on a white wall: a blank Neon Sign used in the air opens the designer, made 3 × 1
-// by the size picker. Clicking the text field takes up the text tool; "opn" is typed, then "_e" before its last
-// letter, the "_" kept out as the Tube style hasn't it and the cursor kept where it was, so the line reads "open";
-// the mouse over the grid previews the line where a click sets it, a pixel in from the grid's top so no tube is cut,
-// and a click sets OPEN in capitals, whole, undone in one step; further right the line is moved back in, set where the
-// preview showed; at 20 pixels high, taller than the grid, it is refused, the hint saying why, and a click sets
-// nothing. With Shift held, a narrow line's preview snaps where a click would, the mouse a quarter of a GUI unit past
-// a pixel's middle. A second sign,
-// made 3 × 2, takes a two-line name, the - button stepping the letters down: JOE'S at 10 pixels over BAR and a heart
-// at 8. Done saves each, and both hang on the wall, lit. Screenshotted with the preview, the refusal, the two lines,
-// and hung.
+// The text tool (F07, F21), at midnight on a white wall: a blank Neon Sign used in the air opens the designer, made
+// 3 × 1 by the size picker. The rail's Text takes up the text tool; the mouse over the grid marks where a click puts
+// a caret, a pixel in from the grid's top so no tube is cut, and a click puts it there. "opn" is typed on the board,
+// then "_e" before its last letter, the "_" kept out as the Tube style hasn't it, so the board shows OPEN, set where it
+// stands, but nothing is set until Escape sets it whole, undone in one step. At 20 pixels high, taller than the grid,
+// what is typed shows red, the hint saying why: Escape keeps it, a second throws it away. With Shift held, the caret's
+// mark snaps where a click would, the mouse a quarter of a GUI unit past a pixel's middle. A second sign, made 3 × 2,
+// takes JOE'S typed at 16 pixels, red as it is wider than the grid, the - button restyling it live to 10 so it fits;
+// a click lower sets it and puts the caret there, and BAR and a heart typed at 8 are set by Escape. Then A, Enter and
+// B type two lines, which the shortcut's Z throws away, the history left be. Done saves each, and both hang on the
+// wall, lit. Screenshotted typing, refused, red, the two lines, and hung.
 function checkLettering(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 112;
@@ -1875,50 +1876,56 @@ function checkLettering(node) {
     return;
   }
   const sized = sizeTo(node, "2 × 1", [3, 1]);
-  typeLine(node, "opn");
-  must(node, "key press left; type _e; wait 3t");
-  const typed = designer(node);
-  const preview = hoverPixel(node, sized, [4, 16]);
-  screenshot(node, "lettering-preview");
+  clickButtons(node, "Text");
+  const hovering = hoverPixel(node, sized, [4, 16]);
   clickPixels(node, [[4, 16]]);
+  const caret = designer(node);
+  must(node, "type opn; key press left; type _e; wait 3t");
+  const typed = designer(node);
+  screenshot(node, "lettering-typing");
+  must(node, "key press escape; wait 3t");
   const set = designer(node);
   clickButtons(node, "Undo");
   const undone = designer(node);
   clickButtons(node, "Redo");
-  const moved = hoverPixel(node, sized, [12, 16]);
-  clickPixels(node, [[12, 16]]);
-  const twice = designer(node);
-  clickButtons(node, "Undo", "Larger letters", "Larger letters");
-  const refused = hoverPixel(node, sized, [4, 16]);
-  screenshot(node, "lettering-refused");
+  clickButtons(node, "Larger letters", "Larger letters");
   clickPixels(node, [[4, 16]]);
+  must(node, "type a; wait 3t");
+  const refused = designer(node);
+  screenshot(node, "lettering-refused");
+  must(node, "key press escape; wait 3t");
   const kept = designer(node);
+  must(node, "key press escape; wait 3t");
+  const dropped = designer(node);
   const shrinking = hoverSize(node, "3 × 1", [1, 1]);
   must(node, `click ${shrinking.at}; wait 3t`);
   const shrunk = designer(node);
   clickButtons(node, "Undo");
   const regrown = designer(node);
   clickButtons(node, "Smaller letters", "Smaller letters");
-  typeLine(node, "i");
   const fine = fineBetweenUnits(node);
   clickButtons(node, "Done");
   must(node, "wait 10t");
   const first = held(node);
-  expect(sized.pixels === "48,16" && typed.tool === "text" && typed.line === "open" && preview.lettering === "4,15,set"
-    && set.tubes === 5 && undone.tubes === 0 && first.tubes === 5,
-  "the text field takes up the text tool and keeps out what the style hasn't; the mouse over the grid previews the "
-      + "line a pixel in from the grid's top, and a click sets OPEN whole, undone in one step, which Done saves",
-  `${sized.pixels} pixels; ${typed.tool} tool with "${typed.line}"; the preview at ${preview.lettering || "none"}; `
-      + `${set.tubes} tubes set, ${undone.tubes} after Undo; the sign carries ${first.tubes}`);
-  const [movedX] = (moved.lettering ?? "").split(",").map(Number);
-  expect(movedX > 4 && movedX < 12 && moved.lettering.endsWith(",15,set") && twice.tubes === 10,
-    "further right the line is moved back in, a pixel off the grid's right, and set where the preview showed",
-    `the preview at ${moved.lettering || "none"} for a click at 12,16; ${twice.tubes} tubes after the click`);
+  expect(sized.pixels === "48,16" && hovering.tool === "text" && hovering.lettering === "4,15,caret"
+    && caret.typing === "4,15,0,0",
+  "the rail's Text takes up the text tool, the mouse over the grid marks where a click puts a caret, a pixel in from "
+      + "the grid's top, and a click puts it there",
+  `${sized.pixels} pixels; ${hovering.tool} tool, the mark at ${hovering.lettering || "none"}; the caret at `
+      + `${caret.typing || "none"}`);
+  expect(typed.line === "open" && typed.typing === "4,15,0,3" && typed.lettering === "4,15,set" && typed.tubes === 0
+    && set.tubes === 5 && set.typing === "" && undone.tubes === 0 && first.tubes === 5,
+  "what is typed shows on the board, kept to the style, the caret where it was, set by Escape whole, undone in one "
+      + "step, which Done saves",
+  `"${typed.line}", the caret at ${typed.typing || "none"}, ${typed.lettering || "no fit"}, ${typed.tubes} tubes `
+      + `while typed; ${set.tubes} after Escape, ${undone.tubes} after Undo; the sign carries ${first.tubes}`);
   expect(refused.letters === 20 && refused.lettering === "4,16,off_grid"
-    && refused.said.startsWith("The line is larger than the grid") && kept.tubes === 5,
-  "letters taller than the grid are refused, the hint saying why, and a click sets nothing",
-  `${refused.letters} pixels high: the preview at ${refused.lettering || "none"}; the hint says "${refused.said}"; `
-      + `${kept.tubes} tubes after the click`);
+    && refused.said.startsWith("The text is larger than the grid") && kept.typing !== "" && kept.tubes === 5
+    && dropped.typing === "" && dropped.tubes === 5,
+  "letters taller than the grid show refused, the hint saying why; Escape keeps them, a second throws them away",
+  `${refused.letters} pixels high: ${refused.lettering || "none"}; the hint says "${refused.said}"; after Escape `
+      + `typing at ${kept.typing || "none"} with ${kept.tubes} tubes; after another ${dropped.typing || "none"}, `
+      + `${dropped.tubes} tubes`);
   expect(shrinking.shown.said.startsWith("1 × 1 drops") && shrunk.tubes < 5 && shrunk.pixels === "16,16"
     && shrunk.said.includes("didn't fit the new size; Undo brings") && regrown.tubes === 5
     && regrown.pixels === "48,16",
@@ -1927,8 +1934,8 @@ function checkLettering(node) {
   `under the mouse: "${shrinking.shown.said}"; picked: ${shrunk.pixels} pixels, ${shrunk.tubes} tubes, `
     + `"${shrunk.said}"; after Undo ${regrown.pixels} with ${regrown.tubes}`);
   expect(fine.shown.lettering?.startsWith("21,13,") === true,
-    "with Shift, a narrow line's preview snaps where a click would, the mouse between GUI units",
-    `GUI scale ${fine.gui}, ${fine.scale} units a pixel: the preview at ${fine.shown.lettering || "none"} for the `
+    "with Shift, the caret's mark snaps where a click would, the mouse between GUI units",
+    `GUI scale ${fine.gui}, ${fine.scale} units a pixel: the mark at ${fine.shown.lettering || "none"} for the `
       + "mouse just past the middle of pixel 20");
   must(node, "select 1");
   if (openDesigner(node, x, y, row).open !== true) {
@@ -1936,23 +1943,42 @@ function checkLettering(node) {
     return;
   }
   const tall = sizeTo(node, "2 × 1", [3, 2]);
-  clickButtons(node, "Smaller letters");
-  typeLine(node, "JOE'S");
+  clickButtons(node, "Larger letters");
   clickPixels(node, [[4, 28]]);
-  clickButtons(node, "Smaller letters");
-  typeLine(node, "BAR <3");
+  must(node, "type JOE'S; wait 3t");
+  const red = designer(node);
+  screenshot(node, "lettering-red");
+  clickButtons(node, "Smaller letters", "Smaller letters");
+  const restyled = designer(node);
   clickPixels(node, [[4, 12]]);
+  const joes = designer(node);
+  clickButtons(node, "Smaller letters");
+  must(node, "type BAR <3; wait 3t; key press escape; wait 3t");
   const named = designer(node);
   screenshot(node, "lettering-two-lines");
+  clickPixels(node, [[32, 28]]);
+  must(node, "type A; key press enter; type B; wait 3t");
+  const lines = designer(node);
+  must(node, `key press ${SHORTCUT}+z; wait 3t`);
+  const thrown = designer(node);
   clickButtons(node, "Done");
   must(node, "wait 10t");
   const second = held(node);
-  expect(tall.pixels === "48,32" && named.letters === 8 && named.line === "BAR <3" && named.tubes === 6 + 7
-    && second.tubes === 13,
-  "the - button steps the letters down, and a two-line name is set and saved: JOE'S at 10 pixels over BAR and a "
-      + "heart at 8",
-  `${tall.pixels} pixels; ${named.letters} pixels high, "${named.line}" last; ${named.tubes} tubes set (13 for six `
-      + `and seven); the sign carries ${second.tubes}`);
+  expect(tall.pixels === "48,32" && red.letters === 16 && red.lettering === "4,28,off_grid"
+    && restyled.letters === 10 && restyled.lettering === "4,28,set" && restyled.typing === "4,28,0,5",
+  "JOE'S typed at 16 pixels shows red, and the - button restyles it live to 10, where it fits",
+  `${tall.pixels} pixels; at ${red.letters}: ${red.lettering || "none"}; at ${restyled.letters}: `
+      + `${restyled.lettering || "none"}, the caret at ${restyled.typing || "none"}`);
+  expect(joes.tubes === 6 && joes.typing === "4,12,0,0" && named.letters === 8 && named.tubes === 6 + 7
+    && named.typing === "" && second.tubes === 13,
+  "a click lower sets JOE'S and puts the caret there, and BAR and a heart typed at 8 are set by Escape and saved",
+  `${joes.tubes} tubes after the click, the caret at ${joes.typing || "none"}; ${named.letters} pixels high, `
+      + `${named.tubes} tubes set (13 for six and seven); the sign carries ${second.tubes}`);
+  expect(lines.line === "A\nB" && lines.typing.endsWith(",1,1") && thrown.typing === "" && thrown.line === ""
+    && thrown.tubes === 13,
+  "Enter starts a second line, and the shortcut's Z throws the typing away, the history left be",
+  `"${lines.line}", the caret at ${lines.typing || "none"}; then ${thrown.typing || "no typing"}, `
+      + `${thrown.tubes} tubes`);
   for (const [slot, left, up] of [[0, x - 4, y + 3], [1, x + 2, y + 1]]) {
     must(node, `select ${slot}; server tp @p ${left + 0.5} ${y} ${row + 3.5} 180 0; wait 5t; use ${left},${up},${row}; `
       + "wait 10t");
@@ -2979,7 +3005,7 @@ const CHECKS = {
   library: { run: checkLibrary,
     about: "the designer saves a design by name, and lists, scrolls, opens and deletes the saved ones" },
   shapes: { run: checkShapes, about: "the shapes panel; every frame and three symbols placed and recolored" },
-  lettering: { run: checkLettering, about: "the text tool; OPEN and a two-line name set, previewed and refused" },
+  lettering: { run: checkLettering, about: "the text tool; OPEN and two lines typed on the board, set and refused" },
   redstone: { run: checkRedstone,
     about: "a sign set off while powered by a daylight sensor is dark by day and lit by night" },
   "sign-edge": { run: checkSignEdge, needs: "luminel",
