@@ -44,5 +44,9 @@ class WordsTest {
         assertEquals("Schrift: ", Words.shared(List.of("Schrift: Blockschrift", "Schrift: Schreibschrift")));
         assertEquals("", Words.shared(List.of("Steady", "Stencil")), "no whole word shared");
         assertEquals("", Words.shared(List.of()));
+        assertEquals("Font: ", Words.shared(List.of("Font: Script")), "one text: its words before the last");
+        assertEquals("Font: ", Words.shared(List.of("Font: Script", "Font: Script")));
+        assertEquals("", Words.shared(List.of("Font", "Font: Script")), "a word with no space after it in one");
+        assertEquals("", Words.shared(List.of(" Steady", "Blink")), "a space only the first begins with");
     }
 }

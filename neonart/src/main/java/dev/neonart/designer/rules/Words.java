@@ -49,7 +49,8 @@ public final class Words {
     /**
      * The whole words every text of a set begins with, with the space after them: "Effect: " for "Effect: Steady" and
      * "Effect: Blink", and "Font: " for "Font: Script" and "Font: Stencil", never part of a word; nothing where the
-     * texts share no first word, or for none.
+     * texts share no first word, or for none. Words are told apart by spaces, so texts in a language written without
+     * them share nothing.
      */
     public static String shared(List<String> texts) {
         if (texts.isEmpty()) {
@@ -64,7 +65,7 @@ public final class Words {
             }
             alike = length;
         }
-        return first.substring(0, first.lastIndexOf(' ', Math.max(0, alike - 1)) + 1);
+        return alike == 0 ? "" : first.substring(0, first.lastIndexOf(' ', alike - 1) + 1);
     }
 
     // Where the first line of a text ends: the whole where it fits, else at the last space before the room's end, or
