@@ -188,7 +188,7 @@ export function designerResources(out) {
     [`${key}.hint.text.off_grid.smallest`]: [
       "A line is too wide, even at this font's smallest: shorten it, start further left, or pick another font",
       "Eine Zeile ist zu breit, auch in der kleinsten Größe dieser Schrift: kürzen, weiter links beginnen oder "
-      + "andere Schrift"],
+      + "Schrift wechseln"],
     [`${key}.hint.text.off_grid.lines`]: [
       "The text is too tall for the grid: make the letters smaller, or use fewer lines",
       "Der Text ist zu hoch für das Raster: kleinere Buchstaben oder weniger Zeilen"],
@@ -199,7 +199,7 @@ export function designerResources(out) {
       "Eine Zeile ist zu hoch für das Raster: kleinere Buchstaben"],
     [`${key}.hint.text.off_grid.letters.smallest`]: [
       "A line is too tall, even at this font's smallest: pick another font",
-      "Eine Zeile ist zu hoch, auch in der kleinsten Größe dieser Schrift: eine andere Schrift"],
+      "Eine Zeile ist zu hoch, auch in der kleinsten Größe dieser Schrift: eine andere Schrift wählen"],
     [`${key}.hint.text.empty`]: ["Nothing to set: type some letters, or make them larger",
       "Nichts zu setzen: tippe Buchstaben oder vergrößere sie"],
     [`${key}.hint.text.off_grid`]: [
