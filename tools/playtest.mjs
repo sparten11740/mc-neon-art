@@ -3619,17 +3619,19 @@ function checkTemplates(node) {
 // The library's tabs on a blank design, in English and then in German, screenshotted on each tab in each; the game's
 // language put back to English after.
 function checkTemplateTabs(node, x, y, row) {
-  const names = TEMPLATES.map(([name]) => `${name}*`).join("|");
   const english = templateTabs(node, [x, y, row], "en_us");
+  const shows = ({ naming }) => `shown on Templates: ${naming.templates.join(", ") || "neither"}, on Saved: `
+    + `${naming.saved.join(", ") || "neither"}`;
   const top = (report) => Number(report.libraryPanel.split(",")[1]);
-  expect(english.templates.libraryTab === "templates" && english.templates.library === names
+  expect(english.templates.libraryTab === "templates" && english.templates.library === english.names
     && english.saved.libraryTab === "saved" && top(english.templates) < top(english.saved)
-    && english.reopened === "saved" && english.hovered === "Cocktail, a template: click to open a copy of it",
-    "Templates lists every template from under the tabs, Saved its designs under the name and Save, the panel opens on "
-      + "the tab last picked, and the hint says a template opens as a copy",
+    && english.naming.templates.length === 0 && english.naming.saved.length === 2 && english.reopened === "saved"
+    && english.hovered === "Arrow, a template: click to open a copy of it",
+    "Templates lists every template from under the tabs, the name field and Save hidden, Saved its designs under "
+      + "those, the panel opens on the tab last picked, and the hint says a template opens as a copy",
     `templates: ${english.templates.libraryTab}, ${english.templates.library.split("|").length} listed from `
-      + `${top(english.templates)}; saved: ${english.saved.libraryTab} from ${top(english.saved)}; reopened on `
-      + `${english.reopened}; hovered: "${english.hovered}"`);
+      + `${top(english.templates)}; saved: ${english.saved.libraryTab} from ${top(english.saved)}; ${shows(english)}; `
+      + `reopened on ${english.reopened}; hovered: "${english.hovered}"`);
   let german;
   try {
     must(node, "neonart:language de_de; wait 5s");
@@ -3638,26 +3640,34 @@ function checkTemplateTabs(node, x, y, row) {
     must(node, "neonart:language en_us; wait 5s");
   }
   expect(german.templates.libraryTab === "templates" && german.saved.libraryTab === "saved"
-    && german.hovered === "Cocktail, eine Vorlage: Klick öffnet eine Kopie",
-    "in German the tabs read Vorlagen and Gespeichert and the hint says a template opens as a copy",
-    `tabs ${german.templates.libraryTab}, ${german.saved.libraryTab}; hovered: "${german.hovered}"`);
+    && german.templates.library === german.names && german.naming.templates.length === 0
+    && german.naming.saved.length === 2
+    && german.hovered === "Pfeil, eine Vorlage: Klick öffnet eine Kopie",
+    "in German the tabs read Vorlagen and Gespeichert, the templates go by their German names, and the hint says a "
+      + "template opens as a copy",
+    `tabs ${german.templates.libraryTab}, ${german.saved.libraryTab}; listed ${german.templates.library}; `
+      + `${shows(german)}; hovered: "${german.hovered}"`);
 }
 
 /**
  * The library opened on a blank design in a language, Templates and then Saved picked, each reported and screenshotted,
- * Templates with its fourth template hovered, then the panel shut and opened again; what it showed, the tab it opened
- * on again, and what the hint said of the hovered template.
+ * Templates with its third template hovered, then the panel shut and opened again; what it showed, the tab it opened
+ * on again, and what the hint said of the hovered template; the templates' names in the language, as the library
+ * lists them; and of the name field and Save, by their labels, those shown on each tab.
  */
 function templateTabs(node, [x, y, row], language) {
   const words = JSON.parse(readFileSync(join(ROOT, "neonart", "src", "generated", "1.21.1", "assets", MOD_ID,
     "lang", `${language}.json`), "utf8"));
   const label = (key) => words[`${MOD_ID}.designer.${key}`];
+  const names = TEMPLATES.map(([name]) => `${label(`template.${name.toLowerCase().replaceAll(" ", "_")}`)}*`)
+    .join("|");
+  const naming = (report) => [label("name"), label("save")].filter((one) => report.widgets.split("|").includes(one));
   send(node, "?server clear @p");
   must(node, `server give @p ${SIGN} 1; wait 5t; select 0`);
   openDesigner(node, x, y, row - 12);
   clickButtons(node, label("open"), label("library.tab.templates"));
   const templates = designer(node);
-  must(node, `cursor ${cellMiddle(templates, 3)}; wait 3t`);
+  must(node, `cursor ${cellMiddle(templates, 2)}; wait 3t`);
   const hovered = designer(node).said;
   screenshot(node, `templates-tab-${language}`);
   clickButtons(node, label("library.tab.saved"));
@@ -3666,7 +3676,7 @@ function templateTabs(node, [x, y, row], language) {
   clickButtons(node, label("open"), label("open"));
   const reopened = designer(node).libraryTab;
   clickButtons(node, label("open"), label("cancel"));
-  return { templates, saved, reopened, hovered };
+  return { templates, saved, reopened, hovered, names, naming: { templates: naming(templates), saved: naming(saved) } };
 }
 
 /**
