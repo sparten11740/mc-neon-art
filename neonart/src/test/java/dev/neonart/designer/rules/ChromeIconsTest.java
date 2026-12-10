@@ -41,7 +41,7 @@ class ChromeIconsTest {
         for (Effect effect : Effect.values()) {
             assertTrue(shown.add(ChromeIcons.of(effect)), effect + " shares an icon");
         }
-        assertFalse(shown.contains(Icon.THIN));
+        assertFalse(shown.contains(Icon.THIN) || shown.contains(Icon.SMALLER));
     }
 
     @Test

@@ -41,6 +41,11 @@ public final class ChromeIcons implements Picture {
             "........."),
         BOLD(".........", ".........", ".........", ".XXXXXXX.", "XXXXXXXXX", ".XXXXXXX.", ".........", ".........",
             "........."),
+        // The letters' height stepped down and up: shorter than the thin thickness's line, so the two never read alike.
+        SMALLER(".........", ".........", ".........", ".........", "..XXXXX..", ".........", ".........", ".........",
+            "........."),
+        LARGER(".........", ".........", "....X....", "....X....", "..XXXXX..", "....X....", "....X....", ".........",
+            "........."),
         BOARD("XXXXXXXXX", "X.......X", "X.X...X.X", "X.......X", "X.......X", "X.......X", "X.X...X.X", "X.......X",
             "XXXXXXXXX"),
         // The effects, as each lights a tube: those over time a tube's brightness along the time, over a dotted line

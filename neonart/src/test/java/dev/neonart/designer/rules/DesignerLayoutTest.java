@@ -71,7 +71,8 @@ class DesignerLayoutTest {
 
     @Test
     void theSwatchesAreAsLargeAsTheHeightLeavesRoomFor() {
-        assertEquals(16, DesignerLayout.fit(320, 240, ENGLISH, wrapping(ENGLISH_HINT)).swatch());
+        assertEquals(15, DesignerLayout.fit(320, 240, ENGLISH, wrapping(ENGLISH_HINT)).swatch(),
+            "a unit under the 16 a lower row of the letters' buttons left");
         assertEquals(DesignerLayout.LARGEST_SWATCH, DesignerLayout.fit(640, 360, ENGLISH, wrapping(ENGLISH_HINT))
             .swatch());
         DesignerLayout layout = DesignerLayout.fit(640, 360, ENGLISH, wrapping(ENGLISH_HINT));
@@ -93,7 +94,7 @@ class DesignerLayoutTest {
         assertEquals(layout.done().y(), layout.hintTop(2), "two lines as high as Done");
         List<Box> trays = layout.trays();
         assertEquals(trays.get(3).bottom(), trays.get(4).bottom(), "the rail's tray and the inspector's end level");
-        assertEquals(16, layout.swatch());
+        assertEquals(15, layout.swatch());
         assertEquals(layout.palette().x() - layout.strokes().get(0).x(),
             layout.strokes().get(2).right() - layout.palette().right(), "the palette centered over its column");
     }
@@ -116,6 +117,8 @@ class DesignerLayoutTest {
         assertTrue(layout.save().width() >= GERMAN.save() + 8, "Speichern fits Save");
         assertTrue(layout.effect().width() >= ButtonFace.width(true, GERMAN.effect()),
             "Dauerlicht fits the effect button beside its icon");
+        assertEquals(List.of(DesignerLayout.BUTTON, DesignerLayout.BUTTON), List.of(layout.smaller().width(),
+            layout.smaller().height()), "the letters' buttons as high as the rest, their icons alone square");
         assertTrue(layout.titleFrom() > layout.redstone().right() && layout.titleTo() < layout.undo().x()
             && layout.titleFrom() < layout.titleTo(), "the title between the sign's tray and the history's");
         assertTrue(layout.statusRows() >= 2, "German's longest hint wraps");

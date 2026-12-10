@@ -1838,7 +1838,7 @@ function checkLettering(node) {
   const moved = hoverPixel(node, sized, [12, 16]);
   clickPixels(node, [[12, 16]]);
   const twice = designer(node);
-  clickButtons(node, "Undo", "+", "+");
+  clickButtons(node, "Undo", "Larger letters", "Larger letters");
   const refused = hoverPixel(node, sized, [4, 16]);
   screenshot(node, "lettering-refused");
   clickPixels(node, [[4, 16]]);
@@ -1848,7 +1848,7 @@ function checkLettering(node) {
   const shrunk = designer(node);
   clickButtons(node, "Undo");
   const regrown = designer(node);
-  clickButtons(node, "-", "-");
+  clickButtons(node, "Smaller letters", "Smaller letters");
   typeLine(node, "i");
   const fine = fineBetweenUnits(node);
   clickButtons(node, "Done");
@@ -1886,10 +1886,10 @@ function checkLettering(node) {
     return;
   }
   const tall = sizeTo(node, "2 × 1", [3, 2]);
-  clickButtons(node, "-");
+  clickButtons(node, "Smaller letters");
   typeLine(node, "JOE'S");
   clickPixels(node, [[4, 28]]);
-  clickButtons(node, "-");
+  clickButtons(node, "Smaller letters");
   typeLine(node, "BAR <3");
   clickPixels(node, [[4, 12]]);
   const named = designer(node);

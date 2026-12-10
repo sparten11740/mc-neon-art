@@ -51,12 +51,11 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
     // The narrowest a text button at the foot is, and the size button.
     private static final int FOOT_BUTTON = 56;
     private static final int SIZE_BUTTON = 36;
-    // The letters' buttons' side, and the inspector's least width, which shows the thicknesses' icons.
-    private static final int SMALL = 16;
+    // The inspector's least width, which shows the thicknesses' icons.
     private static final int INSPECTOR = 70;
     // The inspector's controls under the palette, as high as they stand: the thicknesses, the effect, the line and the
-    // letters, with the gaps between.
-    private static final int UNDER_PALETTE = SECTION + BUTTON + GAP + BUTTON + SECTION + FIELD + GAP + SMALL;
+    // letters' buttons, with the gaps between.
+    private static final int UNDER_PALETTE = SECTION + BUTTON + GAP + BUTTON + SECTION + FIELD + GAP + BUTTON;
 
     /** A box on the screen, from its top left, so wide and high. */
     public record Box(int x, int y, int width, int height) {
@@ -129,8 +128,8 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         List<Box> strokes = row(inspectorLeft, palette.bottom() + SECTION, across, 3);
         Box effect = new Box(inspectorLeft, strokes.get(0).bottom() + GAP, across, BUTTON);
         Box line = new Box(inspectorLeft, effect.bottom() + SECTION, across, FIELD);
-        Box smaller = new Box(inspectorLeft, line.bottom() + GAP, SMALL, SMALL);
-        Box larger = new Box(inspectorLeft + across - SMALL, smaller.y(), SMALL, SMALL);
+        Box smaller = new Box(inspectorLeft, line.bottom() + GAP, BUTTON, BUTTON);
+        Box larger = new Box(inspectorLeft + across - BUTTON, smaller.y(), BUTTON, BUTTON);
         List<Box> tools = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
             tools.add(new Box(PAD, middleTop + i * (BUTTON + GAP), rail, BUTTON));

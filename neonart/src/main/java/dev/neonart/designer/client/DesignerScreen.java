@@ -434,8 +434,10 @@ public final class DesignerScreen extends Screen {
         lineBox.hinted(label("text.hint"));
         lineBox.setValue(gestures.editor().line().text());
         lineBox.setResponder(this::typedLine);
-        smaller = addRenderableWidget(button(label("letters.smaller"), () -> stepLetters(-1), at.smaller()));
-        larger = addRenderableWidget(button(label("letters.larger"), () -> stepLetters(1), at.larger()));
+        smaller = addRenderableWidget(button(label("letters.smaller"), () -> stepLetters(-1), at.smaller())
+            .icon(Icon.SMALLER, chromeIcons));
+        larger = addRenderableWidget(button(label("letters.larger"), () -> stepLetters(1), at.larger())
+            .icon(Icon.LARGER, chromeIcons));
         // The library's tabs along the top of its panel, and on Saved its name and Save, shown while it is open.
         templatesTab = addRenderableWidget(tabButton(label("library.tab.templates"),
             LibraryPanel.Tab.TEMPLATES, at.templates()));
