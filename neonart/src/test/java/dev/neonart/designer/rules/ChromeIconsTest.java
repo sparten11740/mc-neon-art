@@ -7,8 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Effect;
 import dev.neonart.designer.rules.ChromeIcons.Icon;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.IntSummaryStatistics;
 import java.util.Set;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -44,15 +47,38 @@ class ChromeIconsTest {
         assertFalse(shown.contains(Icon.THIN) || shown.contains(Icon.SMALLER));
     }
 
+    /**
+     * What each icon draws, its glyph and its shadow, measured on the picture: as many clear rows of its cell above it
+     * as below, and as many columns left as right, so centered in a button it stands in the middle exactly.
+     */
+    @Test
+    void everyIconsInkStandsInItsCellsMiddle() {
+        for (Icon icon : Icon.values()) {
+            int[] ink = ink(ChromeIcons.u(icon));
+            assertEquals(ink[1], ChromeIcons.CELL - 1 - ink[3], icon + "'s rows clear above it and below");
+            assertEquals(ink[0], ChromeIcons.CELL - 1 - ink[2], icon + "'s columns clear left of it and right");
+        }
+    }
+
+    // The first and last columns and rows of a cell, from its left, that the idle row's picture draws in: x0, y0, x1,
+    // y1.
+    private int[] ink(int left) {
+        int[] drawn = IntStream.range(0, ChromeIcons.CELL * ChromeIcons.CELL)
+            .filter(i -> at(left + i % ChromeIcons.CELL, i / ChromeIcons.CELL) != 0).toArray();
+        IntSummaryStatistics across = Arrays.stream(drawn).map(i -> i % ChromeIcons.CELL).summaryStatistics();
+        IntSummaryStatistics down = Arrays.stream(drawn).map(i -> i / ChromeIcons.CELL).summaryStatistics();
+        return new int[] {across.getMin(), down.getMin(), across.getMax(), down.getMax()};
+    }
+
     @Test
     void anIconIsInItsStatesTintWithAnInkShadowDownAndRight() {
         int left = ChromeIcons.u(Icon.TEXT);
-        // The T's bar stands on its second row, a blank row over it, so it centers as the heart does.
-        assertEquals(Chrome.TEXT, at(left, ChromeIcons.v(Chrome.State.IDLE) + 1), "the T's top left, a label's color");
-        assertEquals(Chrome.TEXT, at(left, ChromeIcons.v(Chrome.State.HOVER) + 1), "the same under the mouse");
-        assertEquals(Chrome.SPARK, at(left, ChromeIcons.v(Chrome.State.SELECTED) + 1), "spark when selected");
-        assertEquals(Chrome.DISABLED, at(left, ChromeIcons.v(Chrome.State.DISABLED) + 1));
-        assertEquals(0, at(left, 0), "the row over it blank");
+        // The T's bar stands on its top row.
+        assertEquals(Chrome.TEXT, at(left, ChromeIcons.v(Chrome.State.IDLE)), "the T's top left, a label's color");
+        assertEquals(Chrome.TEXT, at(left, ChromeIcons.v(Chrome.State.HOVER)), "the same under the mouse");
+        assertEquals(Chrome.SPARK, at(left, ChromeIcons.v(Chrome.State.SELECTED)), "spark when selected");
+        assertEquals(Chrome.DISABLED, at(left, ChromeIcons.v(Chrome.State.DISABLED)));
+        assertEquals(0, at(left, ChromeIcons.CELL - 1), "the cell's last row clear under the T's left");
         assertEquals(Chrome.INK, at(left + 1, 2), "its shadow, where the glyph leaves the texel");
         assertEquals(Chrome.INK, at(left + 9, 2), "past the glyph, in the cell's last column");
         assertEquals(0, at(left + 2, 3), "clear where neither is");

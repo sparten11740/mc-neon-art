@@ -5,7 +5,10 @@ import java.util.List;
 
 /**
  * The designer's chrome's icons: 1 unit pixel art of {@link #GLYPH} square, each with an ink shadow a unit down and
- * right as the chrome's text has, in a row per tint, as one picture for one texture, drawn a texel to a unit. A
+ * right as the chrome's text has, in a row per tint, as one picture for one texture, drawn a texel to a unit. What an
+ * icon draws, its glyph and its shadow, leaves as many clear rows of its {@link #CELL} above as below, and as many
+ * columns left as right, as a label's capitals and their shadow stand in a button's middle, so a cell centered in a
+ * button centers its icon exactly: a glyph spans an odd count of rows and of columns. A
  * control's icon is in the label's color for its state, spark where it is selected, as a selected label is, the light
  * pink kept for the rim and bars round it; never in a swatch's color.
  */
@@ -25,9 +28,9 @@ public final class ChromeIcons implements Picture {
             "X........"),
         EDIT("..X......", "..XX.....", "..XXX....", "..XXXX...", "..XXXXX..", "..XXX....", "..X.XX...", ".....XX..",
             "......X.."),
-        SHAPES(".........", ".XX...XX.", "X..X.X..X", "X...X...X", "X.......X", ".X.....X.", "..X...X..", "...X.X...",
-            "....X...."),
-        TEXT(".........", "XXXXXXXXX", "X...X...X", "....X....", "....X....", "....X....", "....X....", "....X....",
+        SHAPES(".........", ".XX...XX.", "X..X.X..X", "X...X...X", ".X.....X.", "..X...X..", "...X.X...", "....X....",
+            "........."),
+        TEXT("XXXXXXXXX", "X...X...X", "....X....", "....X....", "....X....", "....X....", "....X....", "....X....",
             "...XXX..."),
         UNDO("..X......", ".XX......", "XXXXXXX..", ".XX....X.", "..X.....X", "........X", "........X", ".......X.",
             "....XXX.."),
@@ -37,14 +40,9 @@ public final class ChromeIcons implements Picture {
             ".XXXXXXX."),
         THIN(".........", ".........", ".........", ".........", ".XXXXXXX.", ".........", ".........", ".........",
             "........."),
-        REGULAR(".........", ".........", ".........", ".XXXXXXX.", ".XXXXXXX.", ".........", ".........", ".........",
+        REGULAR(".........", ".........", ".........", ".XXXXXXX.", ".XXXXXXX.", ".XXXXXXX.", ".........", ".........",
             "........."),
-        BOLD(".........", ".........", ".........", ".XXXXXXX.", "XXXXXXXXX", ".XXXXXXX.", ".........", ".........",
-            "........."),
-        // The letters' height stepped down and up: shorter than the thin thickness's line, so the two never read alike.
-        SMALLER(".........", ".........", ".........", ".........", "..XXXXX..", ".........", ".........", ".........",
-            "........."),
-        LARGER(".........", ".........", "....X....", "....X....", "..XXXXX..", "....X....", "....X....", ".........",
+        BOLD(".........", ".........", ".XXXXXXX.", "XXXXXXXXX", "XXXXXXXXX", "XXXXXXXXX", ".XXXXXXX.", ".........",
             "........."),
         BOARD("XXXXXXXXX", "X.......X", "X.X...X.X", "X.......X", "X.......X", "X.......X", "X.X...X.X", "X.......X",
             "XXXXXXXXX"),
@@ -63,10 +61,15 @@ public final class ChromeIcons implements Picture {
             "........."),
         WRITE_ON(".........", ".........", "....X....", "....XX...", "XXXXXXX.X", "....XX...", "....X....", ".........",
             "........."),
+        // The letters' height stepped down and up: shorter than the thin thickness's line, so the two never read alike.
+        SMALLER(".........", ".........", ".........", ".........", "..XXXXX..", ".........", ".........", ".........",
+            "........."),
+        LARGER(".........", ".........", "....X....", "....X....", "..XXXXX..", "....X....", "....X....", ".........",
+            "........."),
         REDSTONE(".X.....X.", "...XXX...", "X..XXX..X", "...XXX...", "....X....", "....X....", "....X....", "....X....",
             "....X...."),
-        LIBRARY(".........", "XXXX.....", "X...X....", "X....XXXX", "X.......X", "X.......X", "X.......X", "X.......X",
-            "XXXXXXXXX"),
+        LIBRARY(".........", "XXXX.....", "X...X....", "X....XXXX", "X.......X", "X.......X", "X.......X", "XXXXXXXXX",
+            "........."),
         SAVE("....X....", "....X....", "....X....", "..X.X.X..", "...XXX...", "....X....", "X.......X", "X.......X",
             "XXXXXXXXX");
 

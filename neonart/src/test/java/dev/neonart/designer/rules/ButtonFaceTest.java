@@ -22,6 +22,20 @@ class ButtonFaceTest {
         assertEquals(40 + (30 - ChromeIcons.CELL) / 2, ButtonFace.iconLeft(40, 30, false), "in a wider one's middle");
     }
 
+    /**
+     * An icon and a label stand in a button's middle alike, each as many units clear above as below: the icon's cell,
+     * its glyph and shadow centered in it, and the label's capitals, 7 units of the font's 9 unit line, with their
+     * shadow a unit under them.
+     */
+    @Test
+    void anIconAndALabelStandInAButtonsMiddleExactly() {
+        int iconTop = ButtonFace.iconTop(0, DesignerLayout.BUTTON);
+        assertEquals(iconTop, DesignerLayout.BUTTON - iconTop - ChromeIcons.CELL);
+        int capitals = Chrome.textTop(0, DesignerLayout.BUTTON, 9);
+        assertEquals(capitals, DesignerLayout.BUTTON - capitals - (7 + 1), "the capitals and their shadow");
+        assertEquals(iconTop + 1, capitals, "a full height icon a unit taller than capitals either way");
+    }
+
     @Test
     void anIconWithWordsStartsAtTheInsetTheWordsAfterItAndTheInsetPastThem() {
         int width = ButtonFace.width(true, WORDS);
