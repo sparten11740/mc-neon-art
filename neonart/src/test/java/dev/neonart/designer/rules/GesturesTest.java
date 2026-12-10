@@ -12,6 +12,8 @@ import dev.neonart.designer.rules.Gestures.Button;
 import dev.neonart.designer.rules.Gestures.Key;
 import dev.neonart.designer.rules.Gestures.TypingKey;
 import dev.neonart.designer.rules.Hits.PointHit;
+import dev.neonart.lettering.rules.Lettering.Fit;
+import dev.neonart.lettering.rules.Lettering.Style;
 import dev.neonart.shapes.rules.Shape;
 import java.util.Arrays;
 import java.util.List;
@@ -506,6 +508,26 @@ class GesturesTest {
         assertEquals("open bar signs", gestures.editor().line().text(), "kept, as it doesn't fit");
         gestures.set(gestures.editor().lettersHigh(8));
         assertTrue(gestures.isTyping(), "and back with the text tool");
+    }
+
+    /**
+     * A font picked while typing keeps the text on the grid, its place worked out afresh from the click: lifted for
+     * Script's taller letters and descenders, and back where clicked in Capitals again.
+     */
+    @Test
+    void aFontPickedKeepsTypingOnTheGridWorkedOutFromTheClick() {
+        Gestures gestures = new Gestures(Editor.of(Design.blank(4, 3)).using(Tool.TEXT));
+        gestures.press(20, 14, Button.LEFT, false, REACH, 0);
+        gestures.release();
+        gestures.type("jo");
+        Point clicked = gestures.typingAt().orElseThrow();
+        assertEquals(Point.sharp(20, 16), clicked, "where clicked, snapped, in Capitals");
+        gestures.set(gestures.editor().inStyle(Style.SCRIPT));
+        Point lifted = gestures.typingAt().orElseThrow();
+        assertTrue(lifted.y() > clicked.y(), "lifted for Script's taller letters and the j's descender");
+        assertEquals(Fit.SET, gestures.editor().letteringFit(lifted));
+        gestures.set(gestures.editor().inStyle(Style.TUBE));
+        assertEquals(clicked, gestures.typingAt().orElseThrow(), "back where clicked in Capitals");
     }
 
     /**

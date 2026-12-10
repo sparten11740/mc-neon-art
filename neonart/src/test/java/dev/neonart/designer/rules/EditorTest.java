@@ -370,20 +370,68 @@ class EditorTest {
      */
     @Test
     void aFontPickedRaisesTheLettersToItsSmallestAndTheHeightAskedForComesBack() {
-        Editor tube = Editor.of(Design.blank(4, 3)).writing("on");
+        Editor tube = Editor.of(Design.blank(4, 3)).writing("go");
         Editor script = tube.inStyle(Style.SCRIPT);
         assertEquals(Tool.TEXT, script.tool());
-        assertEquals(new Lettering.Line("on", 12, Style.SCRIPT), script.line());
+        assertEquals(new Lettering.Line("go", 12, Style.SCRIPT), script.line());
         assertEquals(24, script.line().height(), "raised to Script's smallest");
         assertEquals(12, script.inStyle(Style.TUBE).line().height(), "12 again in Capitals");
         assertEquals(32, script.lettersHigh(32).inStyle(Style.TUBE).line().height(), "asked for in Script, kept");
         Point at = script.letteringPlace(Point.sharp(2, 0));
-        assertEquals(24 + Lettering.depth(Style.SCRIPT, 24) + script.thickness().reach(), at.y(),
-            "lifted clear of the descenders");
+        assertEquals(script.thickness().reach(), script.letteringBox(at).orElseThrow().bottom(),
+            "lifted clear of the g's descender, the next tube's reach off the foot");
         Editor set = script.lettered(at);
         assertEquals(script.typingTubes(at).stream().map(Tube::points).toList(), set.design().tubes().stream()
             .map(Tube::points).toList(), "set as typing showed it");
         assertFalse(set.design().tubes().isEmpty());
+    }
+
+    /**
+     * Where text typed goes is worked out afresh from the click, the text and its look: lifted by as little as keeps
+     * what is typed on the grid as Script's taller letters and descenders, larger letters or another line come, and
+     * back where clicked once they go.
+     */
+    @Test
+    void textTypedKeepsOnTheGridAsItsFontSizeAndLinesChange() {
+        Point click = Point.sharp(2, 14);
+        Editor capitals = Editor.of(Design.blank(4, 3)).writing("jog");
+        int reach = capitals.thickness().reach();
+        assertEquals(click, capitals.letteringPlace(click), "Capitals at 12 fit where clicked");
+        Editor script = capitals.inStyle(Style.SCRIPT);
+        Point lifted = script.letteringPlace(click);
+        assertEquals(reach, script.letteringBox(lifted).orElseThrow().bottom(),
+            "Script lifted clear of its descenders");
+        assertEquals(Fit.SET, script.letteringFit(lifted));
+        assertEquals(click, script.inStyle(Style.TUBE).letteringPlace(click), "back where clicked in Capitals");
+        Editor larger = capitals.lettersHigh(20);
+        assertEquals(Point.sharp(2, 20 + reach), larger.letteringPlace(click), "larger letters lifted");
+        Editor lines = capitals.writing("jog\nwax");
+        Point twoLines = lines.letteringPlace(click);
+        assertEquals(reach, lines.letteringBox(twoLines).orElseThrow().bottom(), "a second line lifts both");
+        assertEquals(Fit.SET, lines.letteringFit(twoLines));
+        assertFalse(lines.letteringTallerThanGrid());
+    }
+
+    /**
+     * Script's letters without descenders sit low on a sign two blocks high, where a line with one is taller than the
+     * grid and hangs from its top; a bracket reaching above the capitals is kept on the grid.
+     */
+    @Test
+    void scriptKeepsWhatIsTypedOnTheGridAboveAndBelow() {
+        Editor ho = Editor.of(Design.blank(4, 2)).writing("Ho").inStyle(Style.SCRIPT);
+        int reach = ho.thickness().reach();
+        Point low = ho.letteringPlace(Point.sharp(2, 0));
+        assertEquals(24 + reach, low.y(), "Ho has no descenders: its capitals the next tube's reach off the foot");
+        assertEquals(Fit.SET, ho.letteringFit(low));
+        Editor hog = ho.writing("Hog");
+        assertTrue(hog.letteringTallerThanGrid(), "24 px capitals and a g's descender in 32");
+        assertEquals(32, hog.letteringPlace(Point.sharp(2, 0)).y(), "hangs from the grid's top");
+        Editor bracket = Editor.of(Design.blank(5, 3)).writing("(h)").inStyle(Style.SCRIPT);
+        Point top = bracket.letteringPlace(Point.sharp(2, 48));
+        Lettering.Bounds box = bracket.letteringBox(top).orElseThrow();
+        assertTrue(box.top() > top.y(), "the bracket reaches above the capitals");
+        assertEquals(48 - reach, box.top(), "kept the next tube's reach under the grid's top");
+        assertEquals(Fit.SET, bracket.letteringFit(top));
     }
 
     @Test

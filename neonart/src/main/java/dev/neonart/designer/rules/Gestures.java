@@ -158,11 +158,15 @@ public final class Gestures {
     // The point last clicked, and when, to tell a double click.
     private PointHit lastClicked;
     private long lastClickedAt;
-    // Where text typed on the board has its first line's top left, null while none is typed, the caret's place in it,
-    // and whether an Escape was refused since it last changed, as it didn't set.
-    private Point typingAt;
+    // Where the text typed on the board was clicked, null while none is typed, the caret's place in it, and whether an
+    // Escape was refused since it last changed, as it didn't set. Its place is worked out from the click, the text
+    // and its look ({@link Editor#letteringPlace}), kept for the editor and click it was last worked out for.
+    private Point clicked;
     private int caret;
     private boolean escapeRefused;
+    private Editor placedFor;
+    private Point placedFrom;
+    private Point place;
 
     /** Gestures on an editor. */
     public Gestures(Editor editor) {
@@ -189,12 +193,12 @@ public final class Gestures {
 
     /** Whether text is being typed on the board: the text tool in hand, a caret put there. */
     public boolean isTyping() {
-        return typingAt != null && editor.tool() == Tool.TEXT;
+        return clicked != null && editor.tool() == Tool.TEXT;
     }
 
     /** Where the text typed on the board has its first line's top left, while it is being typed. */
     public Optional<Point> typingAt() {
-        return isTyping() ? Optional.of(typingAt) : Optional.empty();
+        return isTyping() ? Optional.of(place()) : Optional.empty();
     }
 
     /**
@@ -202,7 +206,17 @@ public final class Gestures {
      * tool, as text that didn't set does when another tool is taken up.
      */
     public Optional<Point> typedAt() {
-        return Optional.ofNullable(typingAt);
+        return clicked == null ? Optional.empty() : Optional.of(place());
+    }
+
+    // Where the text typed on the board has its first line's top left, as the editor now places it from the click.
+    private Point place() {
+        if (placedFor != editor || placedFrom != clicked) {
+            place = editor.letteringPlace(clicked);
+            placedFor = editor;
+            placedFrom = clicked;
+        }
+        return place;
     }
 
     /**
@@ -210,7 +224,7 @@ public final class Gestures {
      * nothing was typed. Where it doesn't set it is kept, for Done to ask first.
      */
     public boolean placeTyping() {
-        if (typingAt != null && !typing().isBlank() && !placed()) {
+        if (clicked != null && !typing().isBlank() && !placed()) {
             return false;
         }
         stopTyping();
@@ -262,7 +276,7 @@ public final class Gestures {
 
     // Whether the text typed on the board is set, as one change; it doesn't where it doesn't fit.
     private boolean placed() {
-        Editor set = editor.lettered(typingAt);
+        Editor set = editor.lettered(place());
         if (set == editor) {
             return false;
         }
@@ -273,19 +287,19 @@ public final class Gestures {
     // Typing on the board over: nothing typed, no caret.
     private void stopTyping() {
         editor = editor.writing("");
-        typingAt = null;
+        clicked = null;
         caret = 0;
         escapeRefused = false;
     }
 
-    // A click on the board with the text tool: what was typed set, and a caret put where clicked, as far in as keeps a
-    // line within the grid, for more; where what was typed doesn't set, it is kept, its caret where it was.
+    // A click on the board with the text tool: what was typed set, and a caret put where clicked, for more; where what
+    // was typed doesn't set, it is kept, its caret where it was.
     private void clickedToType(Point at) {
-        if (typingAt != null && !typing().isBlank() && !placed()) {
+        if (clicked != null && !typing().isBlank() && !placed()) {
             return;
         }
         stopTyping();
-        typingAt = editor.letteringPlace(at);
+        clicked = at;
     }
 
     // Escape while typing on the board: what was typed set, and typing over. Where it doesn't set it is kept, and the

@@ -183,17 +183,46 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     }
 
     /**
-     * Where a click puts the top left of text typed on the board: the point moved by as little as keeps a line of the
-     * letters' height, and its style's descenders ({@link Lettering#depth}), within the grid, the next tube's reach in
-     * from its edges, or onto the grid where it is lower.
+     * Where the text typed on the board has its first line's top left, asked for at a point, worked out afresh from
+     * the point, the text and its look: moved across by as little as keeps that corner the next tube's reach in from
+     * the grid's sides, and up or down by as little as keeps all of it within the grid, that reach in from its top and
+     * bottom: each line's capitals, and the key points of what is typed, its descenders and its marks above the
+     * capitals among them. Text taller than the grid hangs from its top.
      */
     public Point letteringPlace(Point at) {
         Design design = design();
         int inset = thickness.reach();
         int left = Math.min(inset, design.pixelsAcross());
-        int foot = Math.min(line.height() + Lettering.depth(line.style(), line.height()) + inset, design.pixelsUp());
-        return new Point(Math.clamp(at.x(), left, Math.max(left, design.pixelsAcross() - inset)),
-            Math.clamp(at.y(), foot, Math.max(foot, design.pixelsUp() - inset)), at.sharp());
+        int x = Math.clamp(at.x(), left, Math.max(left, design.pixelsAcross() - inset));
+        int[] span = letteringSpan(new Point(x, at.y(), at.sharp()));
+        return new Point(x, at.y() + heldUp(span[0], span[1], design.pixelsUp(), inset), at.sharp());
+    }
+
+    /** Whether the text typed on the board reaches further up and down than the grid, so no place keeps it within. */
+    public boolean letteringTallerThanGrid() {
+        int[] span = letteringSpan(Point.sharp(0, 0));
+        return span[1] - span[0] > design().pixelsUp();
+    }
+
+    // How low and how high the text typed reaches, its first line's top left at a point: each line's capitals, and the
+    // key points of what is typed.
+    private int[] letteringSpan(Point at) {
+        int rows = Typing.of(line.text()).lines().size();
+        Optional<Lettering.Bounds> box = letteringBox(at);
+        int low = lineTop(at, rows - 1) - line.height();
+        int high = at.y();
+        return box.map(reached -> new int[] {Math.min(low, reached.bottom()), Math.max(high, reached.top())})
+            .orElse(new int[] {low, high});
+    }
+
+    // How far a span from low to high moves up or down to lie an inset in from 0 and the most: by as little as brings
+    // it there, onto the grid alone where it is too tall for the inset, its top to the most where it is taller still.
+    private static int heldUp(int low, int high, int most, int inset) {
+        if (high - low > most) {
+            return most - high;
+        }
+        int keep = high - low <= most - 2 * inset ? inset : 0;
+        return low < keep ? keep - low : Math.min(0, most - keep - high);
     }
 
     /**
