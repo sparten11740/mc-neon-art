@@ -46,9 +46,8 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
     public static final int NAMED_RAIL = 640;
     // The room between two trays: each one's reach and the panel's gap of two between.
     private static final int APART = 2 * TRAY + 2;
-    // The font's line height, and the least a text button keeps round its label.
+    // The font's line height.
     private static final int LINE = 9;
-    private static final int LABEL_ROOM = 10;
     // The narrowest a text button at the foot is, and the size button.
     private static final int FOOT_BUTTON = 56;
     private static final int SIZE_BUTTON = 36;
@@ -83,9 +82,10 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
     }
 
     /**
-     * The widths a layout leaves room for, in the screen's units, in the player's language: the size button's widest
-     * label, Done's and Cancel's, Save's, the rail's with a tool's icon and its name, which it takes on a screen at
-     * least {@link #NAMED_RAIL} wide, and elsewhere a button's side, the icon alone; and the library's wider tab's.
+     * The labels' widths a layout leaves room for, in the screen's units, in the player's language, each button as
+     * wide as its face shows them ({@link ButtonFace#width}): the size button's widest label, Done's and Cancel's,
+     * Save's, the widest tool's name, which the rail shows beside its icon on a screen at least {@link #NAMED_RAIL}
+     * wide, and elsewhere a button's side, the icon alone; and the library's wider tab's.
      */
     public record Widths(int size, int done, int cancel, int save, int rail, int tab) {
     }
@@ -96,16 +96,16 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
      */
     public static DesignerLayout fit(int width, int height, Widths widths, IntUnaryOperator statusRows) {
         int top = PAD;
-        int rail = width >= NAMED_RAIL ? Math.max(BUTTON, widths.rail()) : BUTTON;
-        Box size = new Box(PAD, top, Math.max(SIZE_BUTTON, widths.size() + LABEL_ROOM), BUTTON);
+        int rail = width >= NAMED_RAIL ? ButtonFace.width(true, widths.rail()) : BUTTON;
+        Box size = new Box(PAD, top, Math.max(SIZE_BUTTON, ButtonFace.width(false, widths.size())), BUTTON);
         Box board = new Box(size.right() + GAP, top, BUTTON, BUTTON);
         Box redstone = new Box(board.right() + GAP, top, BUTTON, BUTTON);
         Box library = new Box(width - PAD - BUTTON, top, BUTTON, BUTTON);
         Box redo = new Box(library.x() - APART - BUTTON, top, BUTTON, BUTTON);
         Box undo = new Box(redo.x() - GAP - BUTTON, top, BUTTON, BUTTON);
         int footTop = height - PAD - BUTTON;
-        int cancelWidth = Math.max(FOOT_BUTTON, widths.cancel() + LABEL_ROOM);
-        int doneWidth = Math.max(FOOT_BUTTON, widths.done() + LABEL_ROOM);
+        int cancelWidth = Math.max(FOOT_BUTTON, ButtonFace.width(false, widths.cancel()));
+        int doneWidth = Math.max(FOOT_BUTTON, ButtonFace.width(false, widths.done()));
         Box cancel = new Box(width - PAD - cancelWidth, footTop, cancelWidth, BUTTON);
         Box done = new Box(cancel.x() - GAP - doneWidth, footTop, doneWidth, BUTTON);
         int statusWidth = done.x() - APART - PAD;
@@ -136,12 +136,12 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         int roomLeft = PAD + rail + TRAY + 2;
         Box room = new Box(roomLeft, middleTop - TRAY, inspectorLeft - TRAY - 2 - roomLeft,
             middleBottom - middleTop + 2 * TRAY);
-        int tabWidth = Math.max(SIZE_BUTTON, widths.tab() + LABEL_ROOM);
+        int tabWidth = Math.max(SIZE_BUTTON, ButtonFace.width(false, widths.tab()));
         Box templates = new Box(room.x() + TRAY, room.y() + TRAY, tabWidth, BUTTON);
         Box saved = new Box(templates.right() + GAP, templates.y(), tabWidth, BUTTON);
         Box templateShelf = new Box(room.x(), templates.bottom() + SECTION, room.width(),
             room.bottom() - templates.bottom() - SECTION);
-        int saveWidth = Math.max(SIZE_BUTTON, widths.save() + LABEL_ROOM);
+        int saveWidth = Math.max(SIZE_BUTTON, ButtonFace.width(false, widths.save()));
         Box save = new Box(room.right() - TRAY - saveWidth, templateShelf.y(), saveWidth, BUTTON);
         Box name = new Box(room.x() + TRAY, save.y() + (BUTTON - FIELD) / 2, save.x() - GAP - room.x() - TRAY, FIELD);
         Box shelf = new Box(room.x(), save.bottom() + SECTION, room.width(), room.bottom() - save.bottom() - SECTION);

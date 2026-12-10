@@ -13,6 +13,7 @@ import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.rules.Chrome;
+import dev.neonart.designer.rules.ButtonFace;
 import dev.neonart.designer.rules.ChromeIcons;
 import dev.neonart.designer.rules.ChromeIcons.Icon;
 import dev.neonart.designer.rules.DesignerLayout;
@@ -105,10 +106,6 @@ public final class DesignerScreen extends Screen {
     private static final int LINE_LENGTH = 32;
     // How far the canvas keeps within the stage, its bezel between, in the screen's units.
     private static final int STAGE = 4;
-    // How far a menu option's words keep from its sides, at least; and the room a rail button's name takes beside, its
-    // icon and the keeps between and round them, its shadow's unit.
-    private static final int MENU_INSET = 6;
-    private static final int RAIL_ROOM = 3 + ChromeIcons.CELL + 3 + 1 + 3;
 
     // The designer open now, for the play tests' report; null while none is.
     private static DesignerScreen showing;
@@ -475,7 +472,7 @@ public final class DesignerScreen extends Screen {
     private DesignerLayout laidOut() {
         int sizeWidth = font.width(Component.translatable(KEY + "size", Limits.MAX_WIDTH, Limits.MAX_HEIGHT));
         int named = Stream.of(label(Tool.DRAW.name()), label(Tool.EDIT.name()), label("shapes"), label("text"),
-            label("clear")).mapToInt(font::width).max().orElse(0) + RAIL_ROOM;
+            label("clear")).mapToInt(font::width).max().orElse(0);
         int tab = Math.max(font.width(label("library.tab.templates")), font.width(label("library.tab.saved")));
         DesignerLayout.Widths widths = new DesignerLayout.Widths(sizeWidth, font.width(label("done")),
             font.width(label("cancel")), font.width(label("save")), named, tab);
@@ -871,8 +868,8 @@ public final class DesignerScreen extends Screen {
         if (again) {
             return;
         }
-        int across = Math.max(button.getWidth(), offers.stream().mapToInt(offer -> font.width(offer.words())).max()
-            .orElse(0) + 2 * MENU_INSET);
+        int across = Math.max(button.getWidth(), ButtonFace.width(false, offers.stream()
+            .mapToInt(offer -> font.width(offer.words())).max().orElse(0)));
         Box at = new Box(button.getX(), button.getY(), button.getWidth(), button.getHeight());
         menu = below ? Menu.below(at, across, offers.size(), layout.room())
             : Menu.beside(at, across, offers.size(), layout.room());
