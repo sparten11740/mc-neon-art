@@ -262,6 +262,28 @@ class TubeMeshTest {
     }
 
     /**
+     * The fullest sign, 64 bold tubes zigzagging over 8 by 3 blocks, draws its tubes within their own allowance, as
+     * it was drawn while its glow shared their budget: sampled at the coarsest, each crossing bent, its glow's cells a
+     * pixel apart, as no coarser glow makes room for tubes.
+     */
+    @Test
+    void theFullestSignsTubesKeepToTheirAllowanceAndItsGlowStaysFine() {
+        List<Tube> tubes = new ArrayList<>();
+        for (int tube = 0; tube < 64; tube++) {
+            int first = tube;
+            tubes.add(new Tube(IntStream.range(0, 16).mapToObj(i -> new Point(i % 2 == 1 ? 127 : 1,
+                2 + ((i / 2) * 7 + first) % 44, false)).toList(), false, PINK, Thickness.BOLD, Effect.STEADY));
+        }
+        Design full = Design.blank(8, 3).withBacking(Backing.BOARD).withTubes(tubes);
+        TubeMesh mesh = TubeMesh.of(full);
+        int drawn = mesh.layer(Layer.SOLID).count() + mesh.layer(Layer.GLASS).count();
+        assertTrue(drawn <= 8_529, drawn + " tube quads, no more than while its glow shared their budget");
+        assertEquals(1_629 * 5, drawn, "each piece one line, bent at its first 64 crossings, as it was");
+        assertTrue(mesh.layer(Layer.GLOW).count() > mesh.layer(Layer.GLASS).count(),
+            "its glow summed a pixel apart, not coarsened for tubes no coarser glow helps");
+    }
+
+    /**
      * A tube ending buried in another, as an E's middle bar starts on its stem and a P's bowl ends on its own, is left
      * open there: a rounded end inside the other's glass showed through it as a dark notch. A free end stays rounded.
      */
@@ -479,15 +501,16 @@ class TubeMeshTest {
     }
 
     /**
-     * A design's budget is 1,024 quads a block for its tubes, 16,384 at most, a 1×1 a sixteenth of a 6×4; and a cell
-     * of glow for each pixel of it and the 10 round it its glow reaches.
+     * A design's budget is 356 quads a block for its tubes, a 1×1 a 24th of a 6×4; a cell of glow for each pixel of it
+     * and the 10 round it its glow reaches; and its board's quads, where it has one.
      */
     @Test
-    void theBudgetGrowsWithTheBlocksUpToTheMost() {
-        assertEquals(1_024 + 36 * 36, TubeMesh.budget(Design.blank(1, 1)));
-        assertEquals(4_096 + 52 * 52, TubeMesh.budget(Design.blank(2, 2)));
-        assertEquals(TubeMesh.MOST_QUADS + 116 * 84, TubeMesh.budget(Design.blank(6, 4)));
-        assertEquals(TubeMesh.MOST_QUADS + 148 * 68, TubeMesh.budget(Design.blank(8, 3)));
+    void theBudgetGrowsWithTheBlocks() {
+        assertEquals(356 + 36 * 36, TubeMesh.budget(Design.blank(1, 1)));
+        assertEquals(1_424 + 52 * 52, TubeMesh.budget(Design.blank(2, 2)));
+        assertEquals(8_544 + 116 * 84, TubeMesh.budget(Design.blank(6, 4)));
+        assertEquals(8_544 + 148 * 68, TubeMesh.budget(Design.blank(8, 3)));
+        assertEquals(8_544, TubeMesh.tubeAllowance(Design.blank(8, 3)));
     }
 
     /**
@@ -539,17 +562,20 @@ class TubeMeshTest {
     }
 
     /**
-     * A design that passes its budget at its finest sampling, its glow's points a pixel apart, is sampled coarser
-     * before they are spaced wider: eight bold curls crowding a block.
+     * A design whose tubes pass their allowance at their finest sampling, its glow's points a pixel apart, is sampled
+     * coarser before they are spaced wider: two bold curls crowding a block, at their finest on a sign of 4 by 4.
      */
     @Test
     void aCrowdedDesignIsSampledCoarserBeforeItsGlowIsSpacedWider() {
-        TubeMesh finest = TubeMesh.of(curls(), Integer.MAX_VALUE);
+        TubeMesh finest = TubeMesh.of(Design.blank(4, 4).withTubes(curls().tubes()));
         TubeMesh mesh = TubeMesh.of(curls());
-        assertTrue(finest.quads() > TubeMesh.budget(curls()), finest.quads() + " quads at its finest");
+        int tubes = finest.layer(Layer.SOLID).count() + finest.layer(Layer.GLASS).count();
+        assertTrue(tubes > TubeMesh.tubeAllowance(curls()), tubes + " tube quads at its finest");
+        int drawn = mesh.layer(Layer.SOLID).count() + mesh.layer(Layer.GLASS).count();
+        assertTrue(drawn <= TubeMesh.tubeAllowance(curls()), drawn + " tube quads");
         assertTrue(mesh.quads() <= TubeMesh.budget(curls()), mesh.quads() + " quads");
         assertTrue(mesh.layer(Layer.GLASS).count() < finest.layer(Layer.GLASS).count(), "sampled coarser");
-        assertTrue(mesh.layer(Layer.GLASS).count() > 8 * 7 * 3, "finer than each piece one line");
+        assertTrue(mesh.layer(Layer.GLASS).count() > 2 * 7 * 3, "finer than each piece one line");
         assertCells(mesh.layer(Layer.GLOW), 1);
     }
 
@@ -562,10 +588,10 @@ class TubeMeshTest {
         assertCells(mesh.layer(Layer.GLOW), 2);
     }
 
-    // Eight bold curls crowding one block.
+    // Two bold curls crowding one block.
     private static Design curls() {
         List<Tube> tubes = new ArrayList<>();
-        for (int tube = 0; tube < 8; tube++) {
+        for (int tube = 0; tube < 2; tube++) {
             List<Point> points = new ArrayList<>();
             for (int i = 0; i < 8; i++) {
                 points.add(Point.smooth(i % 2 == 0 ? 2 : 14, 1 + tube + i % 3));

@@ -30,13 +30,13 @@ import java.util.stream.IntStream;
  * <p>Each quad's corners wind counterclockwise seen from the side it faces, which is the side drawn.
  */
 public final class TubeMesh {
-    /** The most quads a design's tubes are drawn with, however many points they hold, its glow besides. */
-    public static final int MOST_QUADS = 16_384;
     /**
      * The most quads a design's tubes are drawn with for each of its blocks, its glow besides, so a single block cannot
-     * cost what a 6×4 does.
+     * cost what a 6×4 does: a cap for designs past what anyone draws, not a mark of quality. What the fullest sign drew
+     * its tubes with while its glow still shared their budget, 8,529 quads over its 24 blocks, which still draws it as
+     * it was: sampled at the coarsest, bent at its first 64 crossings. No template comes near it.
      */
-    public static final int QUADS_PER_BLOCK = 1_024;
+    public static final int QUADS_PER_BLOCK = 356;
     /** How far the board's face stands off the wall, in pixels. */
     public static final float BOARD = 0.5F;
     /** How far a tube's axis stands off the wall, in pixels: a bold tube's back at the board's face. */
@@ -138,7 +138,7 @@ public final class TubeMesh {
         List<List<Crossovers.Bend>> bends = Crossovers.of(design, crossings.subList(0, kept), glowAt);
         Glow[] glows = new Glow[SPACINGS.length];
         Fit fit = fitted(design, budget, bends, glows);
-        while (kept > 0 && fit.quads(design) > budget) {
+        while (kept > 0 && !fit.within(design, budget)) {
             kept /= 2;
             bends = Crossovers.of(design, crossings.subList(0, kept), glowAt);
             fit = fitted(design, budget, bends, glows);
@@ -173,13 +173,26 @@ public final class TubeMesh {
     }
 
     /**
-     * The most quads a design is drawn with: for its tubes {@value #QUADS_PER_BLOCK} for each of its blocks, and no
-     * more than {@value #MOST_QUADS} for any; and for its glow a cell for each pixel of it and round it as far as its
-     * glow reaches, so its glow is summed a pixel apart over the whole sign once.
+     * The most quads a design is drawn with: its tubes' allowance ({@link #tubeAllowance}); for its glow a cell for
+     * each pixel of it and round it as far as its glow reaches, so its glow is summed a pixel apart over the whole sign
+     * once; and its board's.
      */
     public static int budget(Design design) {
         int glow = (design.pixelsAcross() + 2 * GLOW_MARGIN) * (design.pixelsUp() + 2 * GLOW_MARGIN);
-        return Math.min(MOST_QUADS, QUADS_PER_BLOCK * design.width() * design.height()) + glow;
+        return tubeAllowance(design) + glow + boardQuads(design);
+    }
+
+    /**
+     * The most quads a design's tubes are drawn with, cores and glass, whatever budget it is drawn within:
+     * {@value #QUADS_PER_BLOCK} for each of its blocks, never more where its glow takes less than its share.
+     */
+    public static int tubeAllowance(Design design) {
+        return QUADS_PER_BLOCK * design.width() * design.height();
+    }
+
+    // The quads of a design's board, where it has one.
+    private static int boardQuads(Design design) {
+        return design.backing() == Backing.BOARD ? boardQuads(design.width(), design.height()) : 0;
     }
 
     /** The bytes its quads take as held: their arrays' contents. */
@@ -223,17 +236,24 @@ public final class TubeMesh {
         return board.count() + solid.count() + glass.count() + glow.count();
     }
 
-    /** Each tube's path as sampled, and the design's glow. */
-    private record Fit(float[][] paths, Glow glow) {
-        // The quads the design's tubes are drawn with along these paths, its glow, and its board.
-        int quads(Design design) {
-            int quads = design.backing() == Backing.BOARD ? boardQuads(design.width(), design.height()) : 0;
+    /** Each tube's path as sampled, the design's glow, and the quads its tubes are drawn with along those paths. */
+    private record Fit(float[][] paths, Glow glow, int tubeQuads) {
+        // Tubes along paths with a glow: their cores and glass, and a rounded end where an end is free, as drawn.
+        static Fit of(Design design, float[][] paths, Glow glow) {
+            boolean[][] buried = BuriedEnds.of(design.tubes(), paths);
+            int quads = 0;
             for (int i = 0; i < paths.length; i++) {
                 boolean closed = design.tubes().get(i).closed();
                 int samples = paths[i].length / 2;
-                quads += (closed ? samples : samples - 1) * (GLASS_FACES + CORE_FACES) + (closed ? 0 : 2 * CAP_QUADS);
+                int free = closed ? 0 : (buried[i][0] ? 0 : 1) + (buried[i][1] ? 0 : 1);
+                quads += (closed ? samples : samples - 1) * (GLASS_FACES + CORE_FACES) + free * CAP_QUADS;
             }
-            return quads + glow.cells();
+            return new Fit(paths, glow, quads);
+        }
+
+        // Whether it is drawn within a budget, its board and glow with its tubes, its tubes within their allowance.
+        boolean within(Design design, int budget) {
+            return tubeQuads <= tubeAllowance(design) && boardQuads(design) + tubeQuads + glow.cells() <= budget;
         }
     }
 
@@ -244,7 +264,7 @@ public final class TubeMesh {
      */
     private static Fit fitted(Design design, int budget, List<List<Crossovers.Bend>> bends, Glow[] glows) {
         Fit fit = null;
-        for (int spacing = 0; spacing < SPACINGS.length && (fit == null || fit.quads(design) > budget); spacing++) {
+        for (int spacing = 0; spacing < SPACINGS.length && (fit == null || !fit.within(design, budget)); spacing++) {
             if (glows[spacing] == null) {
                 glows[spacing] = Glow.of(design, SPACINGS[spacing]);
             }
@@ -254,13 +274,13 @@ public final class TubeMesh {
     }
 
     // Each tube's path sampled as finely as keeps the design within a budget with a glow, short of the coarsest unless
-    // asked; the last tried, where none does.
+    // asked or the tubes pass their own allowance finer, which no coarser glow helps; the last tried, where none does.
     private static Fit sampled(Design design, int budget, List<List<Crossovers.Bend>> bends, Glow glow,
         boolean coarsest) {
         Fit fit = null;
-        for (int i = 0; i < TOLERANCES.length && (fit == null || fit.quads(design) > budget); i++) {
-            if (TOLERANCES[i] < Double.MAX_VALUE || coarsest) {
-                fit = new Fit(paths(design, TOLERANCES[i], bends), glow);
+        for (int i = 0; i < TOLERANCES.length && (fit == null || !fit.within(design, budget)); i++) {
+            if (TOLERANCES[i] < Double.MAX_VALUE || coarsest || fit.tubeQuads() > tubeAllowance(design)) {
+                fit = Fit.of(design, paths(design, TOLERANCES[i], bends), glow);
             }
         }
         return fit;
