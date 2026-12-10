@@ -240,10 +240,11 @@ public final class DesignerScreen extends Screen {
     }
 
     /**
-     * A setting a menu offers: its label, the words its button shows, what it does, said under the mouse, what picking
-     * it does, and whether it holds.
+     * A setting a menu offers: its label, the words its button shows, beside its icon where it has one, what it does,
+     * said under the mouse, what picking it does, and whether it holds.
      */
-    private record Option(Component label, String words, Component about, Runnable pick, BooleanSupplier holds) {
+    private record Option(Component label, String words, @Nullable Icon icon, Component about, Runnable pick,
+        BooleanSupplier holds) {
     }
 
     /**
@@ -425,7 +426,8 @@ public final class DesignerScreen extends Screen {
                 .chosenWhile(() -> gestures.editor().thickness() == thickness));
         }
         effectButton = addRenderableWidget(button(effectLabel(), this::effectMenu, at.effect())
-            .icon(Icon.EFFECT, chromeIcons).showing(() -> effectWords(gestures.editor().effect())));
+            .icon(() -> ChromeIcons.of(gestures.editor().effect()), chromeIcons)
+            .showing(() -> effectWords(gestures.editor().effect())));
         lineBox = addRenderableWidget(field(at.line(), label("text"))
             .litWhile(() -> gestures.editor().tool() == Tool.TEXT));
         lineBox.setMaxLength(LINE_LENGTH);
@@ -474,8 +476,9 @@ public final class DesignerScreen extends Screen {
         int named = Stream.of(label(Tool.DRAW.name()), label(Tool.EDIT.name()), label("shapes"), label("text"),
             label("clear")).mapToInt(font::width).max().orElse(0);
         int tab = Math.max(font.width(label("library.tab.templates")), font.width(label("library.tab.saved")));
+        int effect = Arrays.stream(Effect.values()).mapToInt(each -> font.width(effectWords(each))).max().orElse(0);
         DesignerLayout.Widths widths = new DesignerLayout.Widths(sizeWidth, font.width(label("done")),
-            font.width(label("cancel")), font.width(label("save")), named, tab);
+            font.width(label("cancel")), font.width(label("save")), named, tab, effect);
         List<Component> hints = hints();
         return DesignerLayout.fit(width, height, widths,
             across -> hints.stream().mapToInt(hint -> font.split(hint, across).size()).max().orElse(1));
@@ -840,7 +843,8 @@ public final class DesignerScreen extends Screen {
     // selected tube's while editing.
     private void effectMenu() {
         toggleMenu(effectButton, Arrays.stream(Effect.values()).map(effect -> new Option(
-            label("effect." + effect.name()), effectWords(effect), label("effect." + effect.name() + ".about"),
+            label("effect." + effect.name()), effectWords(effect), ChromeIcons.of(effect),
+            label("effect." + effect.name() + ".about"),
             () -> picked(gestures.editor().animated(effect)), () -> gestures.editor().effect() == effect)).toList(),
             false);
     }
@@ -848,7 +852,7 @@ public final class DesignerScreen extends Screen {
     // The ways of answering redstone in a menu under the redstone button, the design's selected: a pick sets it.
     private void switchingMenu() {
         toggleMenu(switchingButton, Arrays.stream(Switching.values()).map(switching -> new Option(
-            label("switching." + switching.name()), label("switching." + switching.name()).getString(),
+            label("switching." + switching.name()), label("switching." + switching.name()).getString(), null,
             label("switching." + switching.name() + ".about"), () -> picked(gestures.editor().switched(switching)),
             () -> gestures.editor().design().switching() == switching)).toList(), true);
     }
@@ -858,9 +862,9 @@ public final class DesignerScreen extends Screen {
         return label("effect." + effect.name()).getString().substring(effectPrefix.length());
     }
 
-    // A menu opened from its button, or shut where it is the one open: its options as wide as the widest's words need,
-    // under the button or to its left, within the stage, the size picker and the panels shut; the keyboard's focus on
-    // the option holding now while the keyboard was used last.
+    // A menu opened from its button, or shut where it is the one open: its options as wide as the widest's words and
+    // any icons need, under the button or to its left, within the stage, the size picker and the panels shut; the
+    // keyboard's focus on the option holding now while the keyboard was used last.
     private void toggleMenu(Button button, List<Option> offers, boolean below) {
         boolean again = menuButton == button;
         picker = null;
@@ -868,7 +872,8 @@ public final class DesignerScreen extends Screen {
         if (again) {
             return;
         }
-        int across = Math.max(button.getWidth(), ButtonFace.width(false, offers.stream()
+        boolean icons = offers.stream().anyMatch(offer -> offer.icon() != null);
+        int across = Math.max(button.getWidth(), ButtonFace.width(icons, offers.stream()
             .mapToInt(offer -> font.width(offer.words())).max().orElse(0)));
         Box at = new Box(button.getX(), button.getY(), button.getWidth(), button.getHeight());
         menu = below ? Menu.below(at, across, offers.size(), layout.room())
@@ -878,8 +883,9 @@ public final class DesignerScreen extends Screen {
         List<NeonButton> options = new ArrayList<>();
         for (int i = 0; i < offers.size(); i++) {
             Option offer = offers.get(i);
-            options.add(addRenderableWidget(button(offer.label(), offer.pick(), menu.options().get(i))
-                .chosenWhile(offer.holds()).showing(offer::words)));
+            NeonButton option = button(offer.label(), offer.pick(), menu.options().get(i)).chosenWhile(offer.holds())
+                .showing(offer::words);
+            options.add(addRenderableWidget(offer.icon() == null ? option : option.icon(offer.icon(), chromeIcons)));
         }
         menuOptions = List.copyOf(options);
         if (keyboardLast()) {

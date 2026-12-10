@@ -1,5 +1,6 @@
 package dev.neonart.designer.rules;
 
+import dev.neonart.design.rules.Effect;
 import java.util.List;
 
 /**
@@ -42,8 +43,21 @@ public final class ChromeIcons implements Picture {
             "........."),
         BOARD("XXXXXXXXX", "X.......X", "X.X...X.X", "X.......X", "X.......X", "X.......X", "X.X...X.X", "X.......X",
             "XXXXXXXXX"),
-        EFFECT("....X....", "....X....", "...X.X...", ".XX...XX.", "X.......X", ".XX...XX.", "...X.X...", "....X....",
-            "....X...."),
+        // The effects, as each lights a tube: those over time a tube's brightness along the time, over a dotted line
+        // for dark, a pulse never down to it; those running along a tube an arrow, chase's in bands, write-on's lit
+        // up to its head and dark past it.
+        STEADY(".........", "XXXXXXXXX", ".........", ".........", ".........", ".........", ".........", "X.X.X.X.X",
+            "........."),
+        FLICKER(".........", "XXXXX.XXX", "....X.X..", "....X.X..", "....X.X..", "....X.X..", "....X.X..", "X.X.XXX.X",
+            "........."),
+        BLINK(".........", "XXX...XXX", "..X...X..", "..X...X..", "..X...X..", "..X...X..", "..X...X..", "X.XXXXX.X",
+            "........."),
+        PULSE(".........", "..XX.....", ".X..X....", "X...X....", ".....X..X", "......XX.", ".........", "X.X.X.X.X",
+            "........."),
+        CHASE(".........", ".........", "......X..", ".......X.", "XX.XX.XXX", ".......X.", "......X..", ".........",
+            "........."),
+        WRITE_ON(".........", ".........", "....X....", "....XX...", "XXXXXXX.X", "....XX...", "....X....", ".........",
+            "........."),
         REDSTONE(".X.....X.", "...XXX...", "X..XXX..X", "...XXX...", "....X....", "....X....", "....X....", "....X....",
             "....X...."),
         LIBRARY(".........", "XXXX.....", "X...X....", "X....XXXX", "X.......X", "X.......X", "X.......X", "X.......X",
@@ -74,6 +88,18 @@ public final class ChromeIcons implements Picture {
                 paint(icon, u(icon), tint * CELL, TINTS.get(tint));
             }
         }
+    }
+
+    /** The icon showing how an effect lights a tube. */
+    public static Icon of(Effect effect) {
+        return switch (effect) {
+            case STEADY -> Icon.STEADY;
+            case FLICKER -> Icon.FLICKER;
+            case BLINK -> Icon.BLINK;
+            case PULSE -> Icon.PULSE;
+            case CHASE -> Icon.CHASE;
+            case WRITE_ON -> Icon.WRITE_ON;
+        };
     }
 
     /** Every icon in every tint, painted once. */

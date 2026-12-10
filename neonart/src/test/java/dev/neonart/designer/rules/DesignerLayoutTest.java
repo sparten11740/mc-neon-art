@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Test;
  */
 class DesignerLayoutTest {
     // The widths of the labels, and the longest hint, in each language, as the game's font measures them.
-    private static final Widths ENGLISH = new Widths(30, 24, 34, 22, 32, 49);
-    private static final Widths GERMAN = new Widths(30, 32, 51, 50, 44, 60);
+    private static final Widths ENGLISH = new Widths(30, 24, 34, 22, 32, 49, 42);
+    private static final Widths GERMAN = new Widths(30, 32, 51, 50, 44, 60, 51);
     private static final int ENGLISH_HINT = 430;
     private static final int GERMAN_HINT = 560;
     private static final List<int[]> SCREENS = List.of(new int[] {320, 240}, new int[] {427, 240},
@@ -57,6 +57,8 @@ class DesignerLayoutTest {
             screen + "the stage " + layout.room() + " holds 8 by 6 blocks at a pixel's scale of one");
         assertFalse(layout.status().overlaps(layout.room()), screen + "the status line clear of the stage");
         assertTrue(layout.status().bottom() <= height - DesignerLayout.PAD, screen + "the status line on the screen");
+        assertEquals(layout.palette().x() - layout.strokes().get(0).x(),
+            layout.strokes().get(2).right() - layout.palette().right(), screen + "the palette centered in its column");
     }
 
     @Test
@@ -112,6 +114,8 @@ class DesignerLayoutTest {
         DesignerLayout layout = DesignerLayout.fit(320, 240, GERMAN, wrapping(GERMAN_HINT));
         assertTrue(layout.cancel().width() >= GERMAN.cancel() + 8, "Abbrechen fits Cancel");
         assertTrue(layout.save().width() >= GERMAN.save() + 8, "Speichern fits Save");
+        assertTrue(layout.effect().width() >= ButtonFace.width(true, GERMAN.effect()),
+            "Dauerlicht fits the effect button beside its icon");
         assertTrue(layout.titleFrom() > layout.redstone().right() && layout.titleTo() < layout.undo().x()
             && layout.titleFrom() < layout.titleTo(), "the title between the sign's tray and the history's");
         assertTrue(layout.statusRows() >= 2, "German's longest hint wraps");

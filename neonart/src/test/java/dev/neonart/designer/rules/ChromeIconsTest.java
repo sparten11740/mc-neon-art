@@ -1,9 +1,11 @@
 package dev.neonart.designer.rules;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.neonart.design.rules.Effect;
 import dev.neonart.designer.rules.ChromeIcons.Icon;
 import java.util.HashSet;
 import java.util.Set;
@@ -30,6 +32,16 @@ class ChromeIconsTest {
                 && row.chars().allMatch(c -> c == 'X' || c == '.')), icon.name());
             assertTrue(seen.add(String.join("", icon.rows())), icon + " is like another");
         }
+    }
+
+    /** Each effect shows an icon of its own, none another control's. */
+    @Test
+    void eachEffectHasItsOwnIcon() {
+        Set<Icon> shown = new HashSet<>();
+        for (Effect effect : Effect.values()) {
+            assertTrue(shown.add(ChromeIcons.of(effect)), effect + " shares an icon");
+        }
+        assertFalse(shown.contains(Icon.THIN));
     }
 
     @Test

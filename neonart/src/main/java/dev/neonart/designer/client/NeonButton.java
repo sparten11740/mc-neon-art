@@ -27,7 +27,7 @@ final class NeonButton extends Button implements Glowing {
     private BooleanSupplier chosen = () -> false;
     private BooleanSupplier on = () -> false;
     @Nullable
-    private ChromeIcons.Icon icon;
+    private Supplier<ChromeIcons.Icon> icon;
     @Nullable
     private DesignerTexture icons;
     @Nullable
@@ -57,6 +57,11 @@ final class NeonButton extends Button implements Glowing {
 
     /** The button showing an icon from the chrome's icons' texture in place of its label. */
     NeonButton icon(ChromeIcons.Icon shown, DesignerTexture texture) {
+        return icon(() -> shown, texture);
+    }
+
+    /** The button showing whichever icon from the chrome's icons' texture is now so, as the effect in hand's. */
+    NeonButton icon(Supplier<ChromeIcons.Icon> shown, DesignerTexture texture) {
         icon = shown;
         icons = texture;
         return this;
@@ -97,9 +102,9 @@ final class NeonButton extends Button implements Glowing {
             Chrome.textTop(getY(), getHeight(), font.lineHeight), Chrome.label(state));
     }
 
-    // The icon at a place, tinted for the state.
+    // The icon shown now at a place, tinted for the state.
     private void drawIcon(GuiGraphics graphics, int x, int y, Chrome.State state) {
-        icons.draw(graphics, x, y, ChromeIcons.CELL, ChromeIcons.CELL, ChromeIcons.u(icon), ChromeIcons.v(state),
+        icons.draw(graphics, x, y, ChromeIcons.CELL, ChromeIcons.CELL, ChromeIcons.u(icon.get()), ChromeIcons.v(state),
             ChromeIcons.CELL, ChromeIcons.CELL);
     }
 

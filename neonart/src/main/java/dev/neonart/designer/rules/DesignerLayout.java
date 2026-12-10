@@ -51,7 +51,7 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
     // The narrowest a text button at the foot is, and the size button.
     private static final int FOOT_BUTTON = 56;
     private static final int SIZE_BUTTON = 36;
-    // The letters' buttons' side, and the inspector's least width, which shows the effect's and thicknesses' labels.
+    // The letters' buttons' side, and the inspector's least width, which shows the thicknesses' icons.
     private static final int SMALL = 16;
     private static final int INSPECTOR = 70;
     // The inspector's controls under the palette, as high as they stand: the thicknesses, the effect, the line and the
@@ -85,9 +85,10 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
      * The labels' widths a layout leaves room for, in the screen's units, in the player's language, each button as
      * wide as its face shows them ({@link ButtonFace#width}): the size button's widest label, Done's and Cancel's,
      * Save's, the widest tool's name, which the rail shows beside its icon on a screen at least {@link #NAMED_RAIL}
-     * wide, and elsewhere a button's side, the icon alone; and the library's wider tab's.
+     * wide, and elsewhere a button's side, the icon alone; the library's wider tab's; and the widest effect's name,
+     * shown beside its icon on the effect button.
      */
-    public record Widths(int size, int done, int cancel, int save, int rail, int tab) {
+    public record Widths(int size, int done, int cancel, int save, int rail, int tab, int effect) {
     }
 
     /**
@@ -119,7 +120,9 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
         int middleBottom = Math.min(footTop, status.y()) - APART;
         int swatch = swatch(inspectorBottom - middleTop);
         int swatches = SWATCHES_ACROSS * swatch + (SWATCHES_ACROSS - 1) * GAP;
-        int across = Math.max(INSPECTOR, swatches);
+        int widest = Math.max(Math.max(INSPECTOR, ButtonFace.width(true, widths.effect())), swatches);
+        // A unit wider where the palette would leave an odd unit over, so it stands in the column's middle exactly.
+        int across = widest + (widest - swatches) % 2;
         int inspectorLeft = width - PAD - across;
         Box palette = new Box(inspectorLeft + (across - swatches) / 2, middleTop, swatches,
             SWATCH_ROWS * swatch + (SWATCH_ROWS - 1) * GAP);
