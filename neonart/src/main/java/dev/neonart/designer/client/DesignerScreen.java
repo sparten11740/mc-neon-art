@@ -170,6 +170,15 @@ public final class DesignerScreen extends Screen {
     private Editor.OffGrid offGrid = Editor.OffGrid.SIDE;
     @Nullable
     private Editor offGridEditor;
+    // Where a click would put a caret, as last worked out, and the editor, mouse's place and text's place it was
+    // worked out for: text that doesn't set is laid out whole to place it.
+    @Nullable
+    private Point mark;
+    @Nullable
+    private Editor markEditor;
+    @Nullable
+    private Point markFrom;
+    private Optional<Point> markTyped = Optional.empty();
     // Whether what was last said refuses something, as Done waiting on the bill does.
     private boolean noticeRefusing;
     // Whether Enter is held since it saved from the name field: its repeats save nothing, so holding it never confirms
@@ -1337,15 +1346,24 @@ public final class DesignerScreen extends Screen {
 
     // Where a click would put a caret on the board: the point snapped under the mouse, finely with Shift, placed as the
     // text typed that doesn't set would be, moved there, or as a new line would be, while the text tool is in hand and
-    // nothing lies over the grid; null otherwise.
+    // nothing lies over the grid; null otherwise. Worked out again only for another editor, point or text's place.
     @Nullable
     private Point letteringAt(Grid grid, double mouseX, double mouseY) {
         Editor editor = gestures.editor();
         boolean over = editor.tool() == Tool.TEXT && picker == null && !shapesOpen && !library.isOpen()
             && grid.contains(mouseX, mouseY, REACH);
-        Editor placing = refusedAt(editor).isPresent() ? editor : editor.writing("");
-        return over ? placing.letteringPlace(Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY),
-            hasShift())) : null;
+        if (!over) {
+            return null;
+        }
+        Point at = Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), hasShift());
+        Optional<Point> typed = gestures.typedAt();
+        if (editor != markEditor || !at.equals(markFrom) || !typed.equals(markTyped)) {
+            mark = (refusedAt(editor).isPresent() ? editor : editor.writing("")).letteringPlace(at);
+            markEditor = editor;
+            markFrom = at;
+            markTyped = typed;
+        }
+        return mark;
     }
 
     // Where a click would put a caret on the board, marked; and the text typed there, the box its key points reach
