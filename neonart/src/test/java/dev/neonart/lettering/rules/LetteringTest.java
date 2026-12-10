@@ -14,6 +14,7 @@ import dev.neonart.tube.rules.Crossings;
 import dev.neonart.tube.rules.TubePath;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -72,8 +73,9 @@ class LetteringTest {
         List<Tube> open = Lettering.set(WIDE, "open", 12, 2, 14, PINK, Thickness.BOLD);
         assertEquals(1 + 1 + 2 + 1, open.size(), "O, P, E's two and N");
         assertTrue(open.stream().allMatch(tube -> tube.color() == PINK && tube.thickness() == Thickness.BOLD));
-        assertEquals(List.of(Point.sharp(35, 2), Point.sharp(35, 16), Point.sharp(43, 0), Point.sharp(43, 14)),
-            open.get(4).points(), "the N's four corners, three past the E's eight, its pointed two overshooting");
+        assertEquals(List.of(Point.sharp(35, 2), Point.sharp(35, 14), Point.sharp(36, 14), Point.sharp(42, 2),
+            Point.sharp(43, 2), Point.sharp(43, 14)), open.get(4).points(),
+            "the N's six corners, three past the E's eight, flat a step where its diagonal meets the lines");
         assertTrue(open.get(0).closed(), "the O a loop");
     }
 
@@ -94,59 +96,51 @@ class LetteringTest {
     }
 
     /**
-     * A pointed letter's sharp corners on the line's top and baseline overshoot them, so once bent round, as a hung
-     * sign bends them, its tube reaches each line within half a pixel, as an O's or an E's does: an N's, an M's, a V's
-     * and a W's, at heights from 12 up, in every thickness. A Z's corners, along its bars, stay on the lines; and a
-     * corner on the grid's edge is not pushed off it.
+     * Every glyph, at every height from 6 to 32 pixels and in every thickness, once bent as a hung sign bends it
+     * ({@link TubePath#rounded}), reaches exactly as high and as low as its highest and lowest points: no corner
+     * pointed into a line and no curve bulging past one. So each letter and digit, its points on both lines, stands as
+     * tall as every other, as an E does.
      */
     @Test
-    void aPointedLettersCornersOvershootSoTheyReachTheLinesOnceBent() {
-        Design sign = Design.blank(6, 4);
-        for (int height : List.of(12, 16, 24, 32)) {
+    void everyGlyphReachesItsLinesExactlyOnceBent() {
+        Design room = Design.blank(6, 4);
+        List<String> off = new ArrayList<>();
+        for (int height : Lettering.HEIGHTS.stream().filter(height -> height >= 6 && height <= 32).toList()) {
             for (Thickness thickness : Thickness.values()) {
-                assertCornersReach("NMVW".chars().mapToObj(letter -> Lettering.set(sign, String.valueOf((char) letter),
-                    height, 2, height + 8, PINK, thickness)).flatMap(List::stream).toList(), height + 8, 8);
+                GLYPHS.codePoints().mapToObj(Character::toString)
+                    .map(glyph -> offLines(room, glyph, height, thickness)).flatMap(Optional::stream).forEach(off::add);
             }
         }
-        List<Tube> z = Lettering.set(sign, "Z", 16, 2, 40, PINK, Thickness.BOLD);
-        assertTrue(z.stream().flatMap(tube -> tube.points().stream()).allMatch(at -> at.y() == 40 || at.y() == 24),
-            "a Z's corners on its lines");
-        List<Tube> low = Lettering.set(sign, "N", 16, 2, 16, PINK, Thickness.BOLD);
-        assertTrue(low.stream().flatMap(tube -> tube.points().stream()).allMatch(at -> at.y() >= 0), "on the grid");
+        assertEquals(List.of(), off);
+        for (int height : List.of(6, 12, 32)) {
+            assertTrue("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".codePoints().mapToObj(Character::toString)
+                .map(glyph -> Lettering.bounds(glyph, height, 2, 40).orElseThrow())
+                .allMatch(box -> box.top() == 40 && box.bottom() == 40 - height), "letters and digits on both lines");
+        }
     }
 
-    // Each sharp corner of a line's tubes at or past its top or baseline, its lines both leaving it inward, reaches the
-    // line within half a pixel once bent round; and there are some.
-    private static void assertCornersReach(List<Tube> tubes, int top, int baseline) {
-        int corners = 0;
+    // A glyph set alone at a height in a thickness, named with how far its bent axis reaches past its highest and
+    // lowest points, where either is off by a hundredth of a pixel or more; empty where it sets nothing.
+    private static Optional<String> offLines(Design room, String glyph, int height, Thickness thickness) {
+        int top = 10 + height;
+        List<Tube> tubes = Lettering.set(room, glyph, height, 2, top, PINK, thickness);
+        Optional<Bounds> box = Lettering.bounds(glyph, height, 2, top);
+        if (tubes.isEmpty() || box.isEmpty()) {
+            return Optional.empty();
+        }
+        float high = -Float.MAX_VALUE;
+        float low = Float.MAX_VALUE;
         for (Tube tube : tubes) {
             float[] bent = TubePath.rounded(TubePath.sample(tube, 0.1), tube.closed(), tube.thickness().pixels() / 2);
-            List<Point> points = tube.points();
-            for (int i = 1; i < points.size() - 1; i++) {
-                corners += assertCornerReaches(bent, points.subList(i - 1, i + 2), top, baseline);
+            for (int i = 1; i < bent.length; i += 2) {
+                high = Math.max(high, bent[i]);
+                low = Math.min(low, bent[i]);
             }
         }
-        assertTrue(corners >= 7, corners + " pointed corners");
-    }
-
-    // Whether a corner, with the points either side, is a pointed one past a line, 1, its bent axis reaching the line
-    // within half a pixel; else 0.
-    private static int assertCornerReaches(float[] bent, List<Point> three, int top, int baseline) {
-        Point before = three.get(0);
-        Point at = three.get(1);
-        Point after = three.get(2);
-        int way = at.y() >= top ? 1 : at.y() <= baseline ? -1 : 0;
-        int line = way > 0 ? top : baseline;
-        if (way == 0 || (before.y() - line) * way >= 0 || (after.y() - line) * way >= 0) {
-            return 0;
-        }
-        double reach = -Double.MAX_VALUE;
-        for (int i = 0; i < bent.length; i += 2) {
-            boolean near = Math.hypot(bent[i] - at.x(), bent[i + 1] - at.y()) < Math.abs(at.y() - line) + 4;
-            reach = near ? Math.max(reach, way * bent[i + 1]) : reach;
-        }
-        assertEquals(line, way * reach, 0.5, "the corner at " + at + " reaches " + way * reach);
-        return 1;
+        double over = high - box.get().top();
+        double under = box.get().bottom() - low;
+        return Math.abs(over) < 0.01 && Math.abs(under) < 0.01 ? Optional.empty()
+            : Optional.of(String.format(Locale.ROOT, "%s %d %s %+.2f %+.2f", glyph, height, thickness, over, under));
     }
 
     @Test

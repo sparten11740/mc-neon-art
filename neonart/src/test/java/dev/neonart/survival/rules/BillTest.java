@@ -68,9 +68,9 @@ class BillTest {
             panes.put(template.id(), glass(template.design()));
             hundredths.put(template.id(), Math.round(Bill.pixels(template.design().tubes()) * 100));
         }
-        assertEquals(Map.of("open", 23, "shop_frame", 20, "arrow", 4, "cocktail", 7, "beer", 9, "coffee", 7,
+        assertEquals(Map.of("open", 22, "shop_frame", 20, "arrow", 4, "cocktail", 7, "beer", 9, "coffee", 7,
             "pizza", 10, "heart", 6, "moon_and_stars", 8, "storm_cloud", 7), panes);
-        assertEquals(Map.of("open", 36602L, "shop_frame", 31389L, "arrow", 5944L, "cocktail", 9717L, "beer", 13566L,
+        assertEquals(Map.of("open", 35191L, "shop_frame", 31389L, "arrow", 5944L, "cocktail", 9717L, "beer", 13566L,
             "coffee", 10808L, "pizza", 15903L, "heart", 9039L, "moon_and_stars", 12549L, "storm_cloud", 10252L),
             hundredths);
     }
