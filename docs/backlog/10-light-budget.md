@@ -31,10 +31,10 @@ the player walks.
 - [x] The client's meshes held to a budget: a mesh not drawn for a few seconds is dropped once its sign is out of the
   renderers' 64 blocks (stamped each frame it is drawn, swept once a second), and their bytes held under a cap (about 64
   MiB, least recently drawn first, past which a sign is drawn from a mesh of a quarter of its quads), with a design's
-  tubes held to 356 quads a block (`TubeMesh.tubeAllowance`, what the fullest sign drew while its glow shared their
-  budget), so a single block cannot cost what a 6×4 does and no sign's tubes cost more than 8,544. A mesh used to live
-  as long as its block entity: a 1×1 of 512 points built 9,816 quads (0.60 MiB), and a chunk's budget held about 95 of
-  them. `SignMeshes` holds them so now. NeoForge draws only the signs in view, so
+  tubes held to 558 quads a block and 8,529 a sign (`TubeMesh.tubeAllowance`, what the most crowded block and the
+  fullest sign drew while their glow shared the budget), so a single block cannot cost what a 6×4 does. A mesh used to
+  live as long as its block entity: a 1×1 of 512 points built 9,816 quads (0.60 MiB), and a chunk's budget held about
+  95 of them. `SignMeshes` holds them so now. NeoForge draws only the signs in view, so
   a sign out of view keeps its mesh while in reach, and turning round pops none in.
 - [x] A billboard play test: a 6×4 sign of many parallel tubes and a lettering sign on a wall, screenshotted near and
   far for each layout Luminel asks about (one light on the middle segment, one lower, two at a quarter and three

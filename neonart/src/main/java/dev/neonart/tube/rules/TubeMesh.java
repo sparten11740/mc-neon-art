@@ -32,11 +32,16 @@ import java.util.stream.IntStream;
 public final class TubeMesh {
     /**
      * The most quads a design's tubes are drawn with for each of its blocks, its glow besides, so a single block cannot
-     * cost what a 6×4 does: a cap for designs past what anyone draws, not a mark of quality. What the fullest sign drew
-     * its tubes with while its glow still shared their budget, 8,529 quads over its 24 blocks, which still draws it as
-     * it was: sampled at the coarsest, bent at its first 64 crossings. No template comes near it.
+     * cost what a 6×4 does: what eight bold curls crowding one block were drawn with while their glow still shared
+     * their budget. A cap for designs past what anyone draws, not a mark of quality: no template comes near it.
      */
-    public static final int QUADS_PER_BLOCK = 356;
+    public static final int QUADS_PER_BLOCK = 558;
+    /**
+     * The most quads any design's tubes are drawn with, its glow besides: what the fullest sign, 64 bold tubes over 24
+     * blocks, drew its tubes with while its glow still shared their budget, which still draws it as it was: sampled
+     * at the coarsest, bent at its first 64 crossings.
+     */
+    public static final int MOST_TUBE_QUADS = 8_529;
     /** How far the board's face stands off the wall, in pixels. */
     public static final float BOARD = 0.5F;
     /** How far a tube's axis stands off the wall, in pixels: a bold tube's back at the board's face. */
@@ -184,10 +189,11 @@ public final class TubeMesh {
 
     /**
      * The most quads a design's tubes are drawn with, cores and glass, whatever budget it is drawn within:
-     * {@value #QUADS_PER_BLOCK} for each of its blocks, never more where its glow takes less than its share.
+     * {@value #QUADS_PER_BLOCK} for each of its blocks and no more than {@value #MOST_TUBE_QUADS}, never more where
+     * its glow takes less than its share.
      */
     public static int tubeAllowance(Design design) {
-        return QUADS_PER_BLOCK * design.width() * design.height();
+        return Math.min(MOST_TUBE_QUADS, QUADS_PER_BLOCK * design.width() * design.height());
     }
 
     // The quads of a design's board, where it has one.

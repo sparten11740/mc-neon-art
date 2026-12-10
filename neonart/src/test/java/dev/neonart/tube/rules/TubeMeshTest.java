@@ -284,6 +284,21 @@ class TubeMeshTest {
     }
 
     /**
+     * No size of sign is drawn along fewer lines than while its glow shared its tubes' budget: eight bold curls a
+     * block, over 1, 2, 4 and 8 blocks, along 102, 197, 404 and 628 lines then, five quads each, as their ends are
+     * buried in each other.
+     */
+    @Test
+    void noSizeOfSignIsDrawnAlongFewerLinesThanWhileItsGlowSharedTheBudget() {
+        int[][] sizes = {{1, 1, 102}, {2, 1, 197}, {2, 2, 404}, {4, 2, 628}};
+        for (int[] size : sizes) {
+            TubeMesh mesh = TubeMesh.of(curls(size[0], size[1]));
+            int drawn = mesh.layer(Layer.SOLID).count() + mesh.layer(Layer.GLASS).count();
+            assertTrue(drawn >= 5 * size[2], size[0] + "x" + size[1] + ": " + drawn + " tube quads");
+        }
+    }
+
+    /**
      * A tube ending buried in another, as an E's middle bar starts on its stem and a P's bowl ends on its own, is left
      * open there: a rounded end inside the other's glass showed through it as a dark notch. A free end stays rounded.
      */
@@ -501,16 +516,17 @@ class TubeMeshTest {
     }
 
     /**
-     * A design's budget is 356 quads a block for its tubes, a 1×1 a 24th of a 6×4; a cell of glow for each pixel of it
-     * and the 10 round it its glow reaches; and its board's quads, where it has one.
+     * A design's budget is 558 quads a block for its tubes, 8,529 at most; a cell of glow for each pixel of it and the
+     * 10 round it its glow reaches; and its board's quads, where it has one.
      */
     @Test
-    void theBudgetGrowsWithTheBlocks() {
-        assertEquals(356 + 36 * 36, TubeMesh.budget(Design.blank(1, 1)));
-        assertEquals(1_424 + 52 * 52, TubeMesh.budget(Design.blank(2, 2)));
-        assertEquals(8_544 + 116 * 84, TubeMesh.budget(Design.blank(6, 4)));
-        assertEquals(8_544 + 148 * 68, TubeMesh.budget(Design.blank(8, 3)));
-        assertEquals(8_544, TubeMesh.tubeAllowance(Design.blank(8, 3)));
+    void theBudgetGrowsWithTheBlocksUpToTheMost() {
+        assertEquals(558 + 36 * 36, TubeMesh.budget(Design.blank(1, 1)));
+        assertEquals(2_232 + 52 * 52, TubeMesh.budget(Design.blank(2, 2)));
+        assertEquals(8_529 + 116 * 84, TubeMesh.budget(Design.blank(6, 4)));
+        assertEquals(8_529 + 148 * 68, TubeMesh.budget(Design.blank(8, 3)));
+        assertEquals(4_464, TubeMesh.tubeAllowance(Design.blank(4, 2)));
+        assertEquals(8_529, TubeMesh.tubeAllowance(Design.blank(4, 4)));
     }
 
     /**
@@ -563,7 +579,7 @@ class TubeMeshTest {
 
     /**
      * A design whose tubes pass their allowance at their finest sampling, its glow's points a pixel apart, is sampled
-     * coarser before they are spaced wider: two bold curls crowding a block, at their finest on a sign of 4 by 4.
+     * coarser before they are spaced wider: eight bold curls crowding a block, at their finest on a sign of 4 by 4.
      */
     @Test
     void aCrowdedDesignIsSampledCoarserBeforeItsGlowIsSpacedWider() {
@@ -575,7 +591,7 @@ class TubeMeshTest {
         assertTrue(drawn <= TubeMesh.tubeAllowance(curls()), drawn + " tube quads");
         assertTrue(mesh.quads() <= TubeMesh.budget(curls()), mesh.quads() + " quads");
         assertTrue(mesh.layer(Layer.GLASS).count() < finest.layer(Layer.GLASS).count(), "sampled coarser");
-        assertTrue(mesh.layer(Layer.GLASS).count() > 2 * 7 * 3, "finer than each piece one line");
+        assertTrue(mesh.layer(Layer.GLASS).count() > 8 * 7 * 3, "finer than each piece one line");
         assertCells(mesh.layer(Layer.GLOW), 1);
     }
 
@@ -588,17 +604,27 @@ class TubeMeshTest {
         assertCells(mesh.layer(Layer.GLOW), 2);
     }
 
-    // Two bold curls crowding one block.
+    // Eight bold curls crowding one block.
     private static Design curls() {
+        return curls(1, 1);
+    }
+
+    // Eight bold curls crowding each block of a sign so many blocks across and up.
+    private static Design curls(int width, int height) {
         List<Tube> tubes = new ArrayList<>();
-        for (int tube = 0; tube < 2; tube++) {
-            List<Point> points = new ArrayList<>();
-            for (int i = 0; i < 8; i++) {
-                points.add(Point.smooth(i % 2 == 0 ? 2 : 14, 1 + tube + i % 3));
+        for (int block = 0; block < width * height; block++) {
+            for (int tube = 0; tube < 8; tube++) {
+                tubes.add(curl(16 * (block % width), 16 * (block / width), tube));
             }
-            tubes.add(new Tube(points, false, PINK, Thickness.BOLD, Effect.STEADY));
         }
-        return Design.blank(1, 1).withTubes(tubes);
+        return Design.blank(width, height).withTubes(tubes);
+    }
+
+    // The nth of eight bold curls crowding the block whose corner is at a place.
+    private static Tube curl(int x, int y, int nth) {
+        List<Point> points = IntStream.range(0, 8)
+            .mapToObj(i -> Point.smooth(x + (i % 2 == 0 ? 2 : 14), y + 1 + nth + i % 3)).toList();
+        return new Tube(points, false, PINK, Thickness.BOLD, Effect.STEADY);
     }
 
     /**
