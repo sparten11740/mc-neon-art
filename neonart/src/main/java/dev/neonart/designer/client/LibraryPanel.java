@@ -106,9 +106,10 @@ final class LibraryPanel {
         return tab;
     }
 
-    /** A tab picked: shown from its top, and opened on again while the game runs. */
+    /** A tab picked: shown from its top, and opened on again while the game runs; a Save's ask to replace dropped. */
     void show(Tab picking) {
         picked = picking;
+        replacing = null;
         turnTo(picking);
     }
 
