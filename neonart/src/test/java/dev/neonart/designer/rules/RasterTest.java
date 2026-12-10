@@ -97,6 +97,20 @@ class RasterTest {
     }
 
     /**
+     * Inside a thin loop, two long parts 8 pixels apart, the glow halfway between them is both parts' light added up:
+     * brighter than as far out on the loop's outside, where only one part's light falls, as a hung sign's glow is.
+     */
+    @Test
+    void theGlowInsideALoopIsBothItsPartsLightAddedUp() {
+        Design loop = Design.blank(3, 2).withTube(Tube.loop(PINK, List.of(Point.sharp(4, 12), Point.sharp(44, 12),
+            Point.sharp(44, 20), Point.sharp(4, 20))));
+        Raster raster = Raster.of(loop);
+        double inside = luma(at(raster, loop, 24, 16.1));
+        double outside = luma(at(raster, loop, 24, 7.9));
+        assertTrue(inside > outside + 8, inside + " halfway inside, " + outside + " as far outside");
+    }
+
+    /**
      * The designer's canvas paints each tube's glow its tight halo alone: near the glass, fainter than a picture's a
      * little out, then the wall where a picture's wide halo still glows.
      */

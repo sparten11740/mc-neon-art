@@ -7,6 +7,8 @@ import dev.neonart.design.rules.Tube;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.tube.rules.Crossings;
 import dev.neonart.tube.rules.Crossings.Crossing;
+import dev.neonart.tube.rules.GlowField;
+import dev.neonart.tube.rules.GlowField.Grid;
 import dev.neonart.tube.rules.TubeLook;
 import dev.neonart.tube.rules.TubePath;
 import java.util.ArrayList;
@@ -40,6 +42,8 @@ public final class Raster implements Picture {
     private static final double TRACED = 0.1;
     // How far along a tube in front, either way from a crossing, its stretch is kept to leave the gap by, in pixels.
     private static final double NEAR_CROSSING = 4;
+    // How far apart the points a tube's light is summed at lie, in pixels; each texel's is taken from those round it.
+    private static final float LIGHT_STEP = 0.5F;
 
     // Whether each tube's glow is painted its tight halo alone.
     private final boolean tight;
@@ -297,7 +301,8 @@ public final class Raster implements Picture {
                 skipped(behind, along[i], along[i + 1])));
         }
         int rgb = tube.color() & 0xFFFFFF;
-        Look look = new Look(rgb, TubeLook.core(rgb), tube.thickness().pixels() / 2, tight);
+        Look look = new Look(rgb, TubeLook.core(rgb), tube.thickness().pixels() / 2);
+        Grid light = light(path, tube.closed(), look.glass(), box);
         long seed = Effects.seed(0, index);
         float whole = Effects.at(tube.effect(), ticks, seed, 0, length);
         List<Cut> cuts = cuts(index);
@@ -307,9 +312,22 @@ public final class Raster implements Picture {
             float brightness = shares == null ? whole : Effects.at(tube.effect(), ticks, seed, shares[i], length);
             boolean shown = dirty[at] && distance[i] < reach * reach
                 && !cut(cuts, (box[0] + i % across + 0.5) / SCALE, up - (box[1] + i / across + 0.5) / SCALE);
+            float glow = GlowField.opacity(light.at((box[0] + i % across + 0.5F) / SCALE,
+                up - (box[1] + i / across + 0.5F) / SCALE));
             pixels[at] = shown
-                ? lit(pixels[at], look, offsets[2 * i], offsets[2 * i + 1], brightness) : pixels[at];
+                ? lit(pixels[at], look, offsets[2 * i], offsets[2 * i + 1], glow, brightness) : pixels[at];
         }
+    }
+
+    // The light a tube, along its path in pixels, of a glass's radius, casts over a box of texels, summed at points
+    // LIGHT_STEP pixels apart: as a hung sign casts it, or its tight halo alone.
+    private Grid light(float[] path, boolean closed, float glass, int[] box) {
+        int up = design.pixelsUp();
+        float[] pixelBox = {(float) box[0] / SCALE, up - (float) box[3] / SCALE, (float) box[2] / SCALE,
+            up - (float) box[1] / SCALE};
+        Grid grid = Grid.around(pixelBox, LIGHT_STEP, LIGHT_STEP);
+        (tight ? GlowField.TIGHT : GlowField.WHOLE).add(path, closed, glass, grid);
+        return grid;
     }
 
     /** A stretch of a tube in front of one crossing behind it, and how far from it the tube behind is left out. */
@@ -387,17 +405,16 @@ public final class Raster implements Picture {
 
     /**
      * A texel's color with a tube painted over it, so far right and up of the nearest place on the tube's curve, in
-     * pixels, as bright as its effect has it there, in the order the world draws it: its glow over what is behind,
-     * whole under the glass and fading out beyond it ({@link TubeLook#glow}, or its tight halo alone), faded by the
-     * brightness; its core, and its glass over it, round as {@link TubeLook#glass} shades it where it faces there, lit
-     * or unlit as bright as it is, both dulled by it ({@link TubeLook#dimmed}). Each edge is softened across a texel.
+     * pixels, as bright as its effect has it there, in the order the world draws it: its glow over what is behind, as
+     * opaque as given ({@link GlowField#opacity}), faded by the brightness; its core, and its glass over it, round as
+     * {@link TubeLook#glass} shades it where it faces there, lit or unlit as bright as it is, both dulled by it ({@link
+     * TubeLook#dimmed}). Each edge is softened across a texel.
      */
-    static int lit(int behind, Look look, double right, double up, float brightness) {
+    static int lit(int behind, Look look, double right, double up, float glow, float brightness) {
         int rgb = look.rgb();
         float glass = look.glass();
         double distance = Math.hypot(right, up);
-        float beyond = (float) (distance - glass);
-        int out = over(behind, rgb, (look.tight() ? TubeLook.tightGlow(beyond) : TubeLook.glow(beyond)) * brightness);
+        int out = over(behind, rgb, glow * brightness);
         if (distance >= glass + 0.5 / SCALE) {
             return out;
         }
@@ -409,11 +426,8 @@ public final class Raster implements Picture {
         return over(out, TubeLook.dimmed(shaded, brightness), (shaded >>> 24) / 255.0 * covered(glass, distance));
     }
 
-    /**
-     * A tube as painted: its color and its core's, as RGB, its glass's radius, in pixels, and whether its glow is its
-     * tight halo alone.
-     */
-    record Look(int rgb, int core, float glass, boolean tight) {
+    /** A tube as painted: its color and its core's, as RGB, and its glass's radius, in pixels. */
+    record Look(int rgb, int core, float glass) {
     }
 
     // How much of a texel a disc's edge covers, at a distance from its middle, softened across a texel.
