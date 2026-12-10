@@ -14,6 +14,7 @@ import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.effects.rules.Effects;
+import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.shapes.rules.Shape;
 import dev.neonart.shapes.rules.Shapes;
 import dev.neonart.sign.rules.SignCells;
@@ -261,6 +262,29 @@ class TubeMeshTest {
     }
 
     /**
+     * A tube ending buried in another, as an E's middle bar starts on its stem and a P's bowl ends on its own, is left
+     * open there: a rounded end inside the other's glass showed through it as a dark notch. A free end stays rounded.
+     */
+    @Test
+    void aTubeEndingInsideAnotherIsLeftOpenThere() {
+        Tube stem = Tube.open(PINK, List.of(Point.sharp(8, 4), Point.sharp(8, 28)));
+        Tube bar = Tube.open(PINK, List.of(Point.sharp(8, 16), Point.sharp(20, 16)));
+        Quads glass = TubeMesh.of(Design.blank(2, 2).withTubes(List.of(stem, bar))).layer(Layer.GLASS);
+        double[] across = IntStream.range(0, 4 * glass.count()).filter(corner -> glass.tubes()[corner / 4] == 1)
+            .mapToDouble(corner -> glass.corners()[3 * corner] / PX).sorted().toArray();
+        assertEquals(4 * (3 + 2 * 3), across.length, "the bar's glass: its three faces and its free end's two rings");
+        assertEquals(8, across[0], 1e-4, "the bar's glass stops at the stem's axis");
+        assertEquals(20 + 0.75 * Math.cos(Math.PI / 6), across[across.length - 1], 1e-4, "its free end rounded");
+        List<Tube> p = Lettering.set(Design.blank(4, 2), "P", 16, 8, 30, PINK, Thickness.REGULAR);
+        Quads letter = TubeMesh.of(Design.blank(4, 2).withTubes(p)).layer(Layer.GLASS);
+        assertTrue(IntStream.range(0, 4 * letter.count()).filter(corner -> letter.along()[corner] == 1)
+            .allMatch(corner -> letter.corners()[3 * corner] / PX >= 8 - 1e-4),
+            "the P's bowl stops at its stem's axis");
+        assertTrue(IntStream.range(0, 4 * letter.count()).filter(corner -> letter.along()[corner] == 0)
+            .anyMatch(corner -> letter.corners()[3 * corner + 1] / PX < 14 - 0.6), "the P's stem's foot rounded");
+    }
+
+    /**
      * An open tube's core is rounded off inside its glass's rounded end, each its own radius past the tube's end, so
      * the two never meet, nor fight each other for depth.
      */
@@ -281,40 +305,6 @@ class TubeMeshTest {
     // How far off its axis a layer of so many faces across stands at a face's middle, for each pixel of its radius.
     private static float flats(int faces) {
         return (float) Math.cos(Math.PI / 2 / faces);
-    }
-
-    /**
-     * An open tube ending on the axis of another as thick, as a P's bowl ends on its stem, stays inside that tube's
-     * glass with its rounded end: no corner of it stands out of the other's faces past the axis.
-     */
-    @Test
-    void anOpenTubeEndingOnAnotherTubesAxisStaysInsideItsGlass() {
-        TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 2),
-            Point.sharp(4, 14)))).withTube(Tube.open(PINK, List.of(Point.sharp(12, 8), Point.sharp(4, 8)))));
-        Quads glass = mesh.layer(Layer.GLASS);
-        float radius = Thickness.REGULAR.pixels() / 2;
-        List<float[]> beyond = IntStream.range(0, 4 * glass.count()).mapToObj(at -> corner(glass, at / 4, at % 4))
-            .filter(at -> at[0] < 4 * PX - 1e-6F && Math.abs(at[1] / PX - 8) < 2).toList();
-        assertFalse(beyond.isEmpty(), "the end reaches past the axis");
-        for (float[] at : beyond) {
-            assertTrue(insideFaces(4 - at[0] / PX, at[2] / PX - TubeMesh.AXIS, radius, 3),
-                "a corner at " + at[0] / PX + ", " + at[1] / PX + ", " + at[2] / PX + " px");
-        }
-    }
-
-    // Whether a place so far across a tube's axis and so far out in front of it lies inside its faces, so many across
-    // its front, of a radius.
-    private static boolean insideFaces(float across, float out, float radius, int faces) {
-        for (int face = 0; face < faces; face++) {
-            double from = Math.PI * face / faces;
-            double to = Math.PI * (face + 1) / faces;
-            double[] a = {radius * Math.cos(from), radius * Math.sin(from)};
-            double[] b = {radius * Math.cos(to), radius * Math.sin(to)};
-            if ((b[0] - a[0]) * (out - a[1]) - (b[1] - a[1]) * (across - a[0]) < -1e-4) {
-                return false;
-            }
-        }
-        return true;
     }
 
     // The least and the most x of a layer's corners, in blocks.

@@ -152,6 +152,7 @@ public final class TubeMesh {
             board(board, design.width(), design.height());
         }
         float[] lengths = new float[paths.length];
+        boolean[][] buried = BuriedEnds.of(design.tubes(), paths);
         for (int i = 0; i < paths.length; i++) {
             float[] along = TubePath.along(paths[i], design.tubes().get(i).closed());
             lengths[i] = along[along.length - 1];
@@ -164,7 +165,7 @@ public final class TubeMesh {
             for (int sample = 0; sample < axes.length; sample++) {
                 axes[sample] += AXIS;
             }
-            tube(design.tubes().get(i), new Line(paths[i], along, axes), solid, glass);
+            tube(design.tubes().get(i), new Line(paths[i], along, axes), buried[i], solid, glass);
         }
         fit.glow().draw(glow, glowAt);
         return new TubeMesh(board.build(design), solid.build(design), glass.build(design), glow.build(design),
@@ -471,9 +472,10 @@ public final class TubeMesh {
         }
     }
 
-    // One tube along its path: its glass, its core and its glow, each line by line, and its ends where it is open;
-    // each corner as far along it as the sample it stands at, as a share of its length.
-    private static void tube(Tube tube, Line line, Builder solid, Builder glass) {
+    // One tube along its path: its glass, its core and its glow, each line by line, and its ends where it is open and
+    // not buried in another tube, first and last as given ({@link BuriedEnds}); each corner as far along it as the
+    // sample it stands at, as a share of its length.
+    private static void tube(Tube tube, Line line, boolean[] buried, Builder solid, Builder glass) {
         float[] path = line.path();
         float[] along = line.along();
         float[] axes = line.axes();
@@ -497,14 +499,14 @@ public final class TubeMesh {
             ring(glass, path, axes, i, j, joins, glassRadius, GLASS_FACES, glassLooks, span);
             ring(solid, path, axes, i, j, joins, coreRadius, CORE_FACES, coreLooks, span);
         }
-        if (!closed) {
-            for (int i : new int[] {0, samples - 1}) {
-                int facing = i == 0 ? -1 : 1;
-                glass.at(i == 0 ? 0 : 1);
-                solid.at(i == 0 ? 0 : 1);
-                end(glass, new Line(path, along, axes), i, joins[i], facing, glassRadius, GLASS_FACES, glassLooks);
-                end(solid, new Line(path, along, axes), i, joins[i], facing, coreRadius, CORE_FACES, coreLooks);
-            }
+        int[] rounded = closed ? new int[0]
+            : IntStream.of(0, samples - 1).filter(i -> !buried[i == 0 ? 0 : 1]).toArray();
+        for (int i : rounded) {
+            int facing = i == 0 ? -1 : 1;
+            glass.at(i == 0 ? 0 : 1);
+            solid.at(i == 0 ? 0 : 1);
+            end(glass, new Line(path, along, axes), i, joins[i], facing, glassRadius, GLASS_FACES, glassLooks);
+            end(solid, new Line(path, along, axes), i, joins[i], facing, coreRadius, CORE_FACES, coreLooks);
         }
     }
 
@@ -587,8 +589,8 @@ public final class TubeMesh {
      * last), at a radius: rounded off as a bent tube's sealed end is, and as the designer paints it, the front half of
      * a half ball on the end of its axis, in rings of faces from the last ring of the tube's own over to its tip, each
      * face shaded as the way it faces has it and wound as the tube's own faces are, seen from outside. Past that last
-     * ring the ball is only as big as the tube's faces stand off its axis at their middles, so an end on the axis of a
-     * tube as thick, as a P's bowl ends on its stem, stays inside that tube's faces, as a flat end did.
+     * ring the ball is only as big as the tube's faces stand off its axis at their middles, so an end near the axis of
+     * a tube as thick stays inside that tube's faces, as a flat end did.
      */
     private static void end(Builder to, Line line, int i, float[] join, int facing, float radius, int faces,
         Looks looks) {
