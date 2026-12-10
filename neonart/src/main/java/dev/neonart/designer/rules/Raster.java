@@ -56,6 +56,9 @@ public final class Raster implements Picture {
     // Where the design last found its crossings had them.
     private Design crossed;
     private Crossings crossings;
+    // Each tube's curve followed and how far along it each sample lies, as the cuts at its crossings are found from
+    // them, for the design the crossings were found for; filled as asked.
+    private final Map<Integer, float[][]> traced = new HashMap<>();
 
     private Raster(Design design, boolean tight) {
         this.tight = tight;
@@ -211,6 +214,7 @@ public final class Raster implements Picture {
         if (crossed != design) {
             crossings = Crossings.withoutClashes(design);
             crossed = design;
+            traced.clear();
         }
         for (int[] box : boxes) {
             written += mark(box, dirty, bounds, behind);
@@ -305,13 +309,12 @@ public final class Raster implements Picture {
         Grid light = light(path, tube.closed(), look.glass(), box);
         long seed = Effects.seed(0, index);
         float whole = Effects.at(tube.effect(), ticks, seed, 0, length);
-        List<Cut> cuts = cuts(index);
+        boolean[] away = cutAway(cuts(index), box);
         int up = design.pixelsUp();
         for (int i = 0; i < distance.length; i++) {
             int at = (box[1] + i / across) * width + box[0] + i % across;
             float brightness = shares == null ? whole : Effects.at(tube.effect(), ticks, seed, shares[i], length);
-            boolean shown = dirty[at] && distance[i] < reach * reach
-                && !cut(cuts, (box[0] + i % across + 0.5) / SCALE, up - (box[1] + i / across + 0.5) / SCALE);
+            boolean shown = dirty[at] && distance[i] < reach * reach && !away[i];
             float glow = GlowField.opacity(light.at((box[0] + i % across + 0.5F) / SCALE,
                 up - (box[1] + i / across + 0.5F) / SCALE));
             pixels[at] = shown
@@ -332,6 +335,40 @@ public final class Raster implements Picture {
 
     /** A stretch of a tube in front of one crossing behind it, and how far from it the tube behind is left out. */
     private record Cut(Piece piece, double reach) {
+        // Whether a place, in pixels, lies within the cut's reach of its stretch.
+        boolean covers(double x, double y) {
+            double t = piece.nearest(x, y);
+            double ox = x - piece.ax() - t * (piece.bx() - piece.ax());
+            double oy = y - piece.ay() - t * (piece.by() - piece.ay());
+            return ox * ox + oy * oy < reach * reach;
+        }
+    }
+
+    // Which texels of a box, row by row from its top, lie within a cut's reach, their middles tried: those round each
+    // cut alone gone over, so it costs as much as the cuts are many, not as much again for each texel.
+    private boolean[] cutAway(List<Cut> cuts, int[] box) {
+        boolean[] away = new boolean[(box[2] - box[0]) * (box[3] - box[1])];
+        for (Cut cut : cuts) {
+            cutRound(cut, box, away);
+        }
+        return away;
+    }
+
+    // Marks the texels of a box within a cut's reach.
+    private void cutRound(Cut cut, int[] box, boolean[] away) {
+        Piece piece = cut.piece();
+        int up = design.pixelsUp();
+        int x0 = Math.max(box[0], (int) Math.floor((Math.min(piece.ax(), piece.bx()) - cut.reach()) * SCALE));
+        int x1 = Math.min(box[2], (int) Math.ceil((Math.max(piece.ax(), piece.bx()) + cut.reach()) * SCALE));
+        int y0 = Math.max(box[1], (int) Math.floor((up - Math.max(piece.ay(), piece.by()) - cut.reach()) * SCALE));
+        int y1 = Math.min(box[3], (int) Math.ceil((up - Math.min(piece.ay(), piece.by()) + cut.reach()) * SCALE));
+        int across = box[2] - box[0];
+        for (int y = y0; y < y1; y++) {
+            for (int x = x0; x < x1; x++) {
+                int at = (y - box[1]) * across + x - box[0];
+                away[at] = away[at] || cut.covers((x + 0.5) / SCALE, up - (y + 0.5) / SCALE);
+            }
+        }
     }
 
     // The stretches of the other tubes a tube crosses behind, near each crossing; where it crosses itself, its earlier
@@ -370,33 +407,41 @@ public final class Raster implements Picture {
         return behind.isEmpty() ? List.of() : behind.stream().flatMap(at -> at.of(start, end).stream()).toList();
     }
 
-    // The stretch of the tube in front at a crossing, within NEAR_CROSSING along it either way.
+    // The stretch of the tube in front at a crossing, within NEAR_CROSSING along it either way: its pieces from the
+    // last starting before that stretch, found by halving, to the last starting within it.
     private List<Cut> cutsAt(Crossing crossing) {
         Tube over = design.tubes().get(crossing.over());
-        float[] path = TubePath.sample(over, TRACED);
-        float[] along = TubePath.along(path, over.closed());
+        float[][] followed = traced.computeIfAbsent(crossing.over(), this::followed);
+        float[] path = followed[0];
+        float[] along = followed[1];
         int samples = path.length / 2;
         int pieces = over.closed() ? samples : samples - 1;
         double reach = over.thickness().pixels() / 2 + GAP;
+        int found = Arrays.binarySearch(along, 0, pieces, (float) (crossing.overAlong() - NEAR_CROSSING));
         List<Cut> cuts = new ArrayList<>();
-        for (int i = 0; i < pieces; i++) {
+        for (int i = Math.max(0, (found < 0 ? -found - 1 : found) - 1); i < pieces; i++) {
             int j = (i + 1) % samples;
-            boolean near = along[i + 1] >= crossing.overAlong() - NEAR_CROSSING
-                && along[i] <= crossing.overAlong() + NEAR_CROSSING;
+            if (along[i] > crossing.overAlong() + NEAR_CROSSING) {
+                break;
+            }
+            boolean near = along[i + 1] >= crossing.overAlong() - NEAR_CROSSING;
             cuts.addAll(!near ? List.of() : List.of(new Cut(new Piece(path[2 * i], path[2 * i + 1], path[2 * j],
                 path[2 * j + 1], 0, 0), reach)));
         }
         return cuts;
     }
 
-    // Whether a place, in pixels, lies within a cut's reach of its stretch.
+    // A tube's curve followed, and how far along it each sample lies.
+    private float[][] followed(int index) {
+        Tube tube = design.tubes().get(index);
+        float[] path = TubePath.sample(tube, TRACED);
+        return new float[][] {path, TubePath.along(path, tube.closed())};
+    }
+
+    // Whether a place, in pixels, lies within any cut's reach of its stretch.
     private static boolean cut(List<Cut> cuts, double x, double y) {
         for (Cut cut : cuts) {
-            Piece piece = cut.piece();
-            double t = piece.nearest(x, y);
-            double ox = x - piece.ax() - t * (piece.bx() - piece.ax());
-            double oy = y - piece.ay() - t * (piece.by() - piece.ay());
-            if (ox * ox + oy * oy < cut.reach() * cut.reach()) {
+            if (cut.covers(x, y)) {
                 return true;
             }
         }
