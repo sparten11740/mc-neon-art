@@ -316,6 +316,11 @@ class SignDrawingTest {
         Held held = new Held(Lie.upright(Direction.SOUTH), Mount.WALL, 2, 1, false);
         assertEquals(List.of(0xFFFF2D95, 0xFF40E0FF), picturesDrawn(held, mesh, on), "on: both glows, whole");
         assertEquals(List.of(0xFF40E0FF), picturesDrawn(held, mesh, off), "off: the blinking glow gone");
+        assertEquals(List.of(), picturesDrawn(new Held(Lie.upright(Direction.SOUTH), Mount.HANGING, 2, 1, false), mesh,
+            on, false), "hung free without a board: nothing behind its tubes to glow on");
+        assertEquals(List.of(0xFFFF2D95, 0xFFFF2D95, 0xFF40E0FF, 0xFF40E0FF), picturesDrawn(new Held(
+            Lie.upright(Direction.SOUTH), Mount.HANGING, 2, 1, true), mesh, on, false), "hung free on a board: twice");
+        assertEquals(List.of(), picturesDrawn(held, mesh, on, true), "drawn over a light renderer's light instead");
         assertEquals(0xFF4D0E2D, TubeLook.dimmed(0xFFFF2D95, 0), "unlit glass: three tenths of its color");
         List<Integer> halo = new ArrayList<>();
         SignDrawing.drawFaded(batch(Integer.MAX_VALUE, halo), new Matrix4f(), mesh.layer(Layer.GLOW), quad -> 1, off);
@@ -417,9 +422,13 @@ class SignDrawingTest {
 
     // The colors a sign's pictures are drawn in, a picture a quad, on whatever texture.
     private static List<Integer> picturesDrawn(Held held, TubeMesh mesh, Brightness lit) {
+        return picturesDrawn(held, mesh, lit, false);
+    }
+
+    private static List<Integer> picturesDrawn(Held held, TubeMesh mesh, Brightness lit, boolean glowOverLight) {
         List<Corner> corners = new ArrayList<>();
         SignDrawing.drawPictures((picture, writing) -> writing.write(new Matrix4f(), recording(corners)), held, mesh,
-            false, lit);
+            glowOverLight, lit);
         return IntStream.range(0, corners.size() / 4).mapToObj(quad -> corners.get(4 * quad).argb()).toList();
     }
 
