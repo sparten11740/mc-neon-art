@@ -117,9 +117,11 @@ final class MenuPart {
         menuOptions.forEach(option -> Paint.fill(graphics, option.glow()));
     }
 
-    // A menu opened from its button, or shut where it is the one open: its options as wide as the widest's words and
-    // any icons need, under the button or to its left, within the stage, the size picker and the panels shut; the
-    // keyboard's focus on the option holding now while the keyboard was used last.
+    /**
+     * A menu opened from its button, or shut where it is the one open: its options as wide as the widest's words and
+     * any icons need, under the button or to its left, within the stage, the size picker and the panels shut; the
+     * keyboard's focus on the option holding now while the keyboard was used last.
+     */
     void toggle(Button button, List<Option> offers, boolean below) {
         boolean again = menuButton == button;
         host.allShut();
@@ -137,8 +139,10 @@ final class MenuPart {
         }
     }
 
-    // A menu opened where it lies, from its button or none: its options among the widgets, greyed where they would do
-    // nothing.
+    /**
+     * A menu opened where it lies, from its button or none: its options among the widgets, greyed where they would do
+     * nothing.
+     */
     void open(Menu opened, @Nullable Button from, List<Option> offers) {
         menu = opened;
         menuButton = from;
@@ -154,9 +158,11 @@ final class MenuPart {
         menuOptions = List.copyOf(options);
     }
 
-    // A key while a menu is open: Up and Down, and Tab and Shift+Tab, step the keyboard's focus among its live options,
-    // round the ends; Enter presses the one with the focus, the screen taking it, and nothing else; Left and Right do
-    // nothing. The focus never leaves the menu for a button behind it, which Enter would press.
+    /**
+     * A key while a menu is open: Up and Down, and Tab and Shift+Tab, step the keyboard's focus among its live options,
+     * round the ends; Enter presses the one with the focus, the screen taking it, and nothing else; Left and Right do
+     * nothing. The focus never leaves the menu for a button behind it, which Enter would press.
+     */
     boolean keyed(String name, boolean shift) {
         GuiEventListener focused = host.focused();
         int at = focused == null ? -1 : menuOptions.indexOf(focused);
@@ -172,14 +178,16 @@ final class MenuPart {
         return true;
     }
 
-    // A setting picked from the menu: the design changed, and the menu shut before the next frame is drawn, as the
-    // click that picked it is still being handled among the widgets.
+    /**
+     * A setting picked from the menu: the design changed, and the menu shut before the next frame is drawn, as the
+     * click that picked it is still being handled among the widgets.
+     */
     void picked(Editor changed) {
         host.edit(changed);
         menuPicked = true;
     }
 
-    // The menu shut, its options taken off the screen, the keyboard's focus back on its button where it was on one.
+    /** The menu shut, its options taken off the screen, the keyboard's focus back on its button where it was on one. */
     void shut() {
         // List.of's lists refuse to look for null, which the focus is while nothing has it.
         boolean focused = host.focused() != null && menuOptions.contains(host.focused());
@@ -194,14 +202,16 @@ final class MenuPart {
         menuPicked = false;
     }
 
-    // The open menu's options by their words, the one holding marked *, split by |, for the play tests.
+    /** The open menu's options by their words, the one holding marked *, split by |, for the play tests. */
     String report() {
         return menuOffers.stream().map(offer -> offer.words() + (offer.holds().getAsBoolean() ? "*" : "")
             + (offer.live() ? "" : "~")).collect(Collectors.joining("|"));
     }
 
-    // What the menu's option under the mouse does, or the one with the keyboard's focus while the keyboard was used
-    // last.
+    /**
+     * What the menu's option under the mouse does, or the one with the keyboard's focus while the keyboard was used
+     * last.
+     */
     Optional<Component> aboutUnderMouse() {
         boolean keyboard = host.keyboardLast();
         for (int i = 0; i < menuOptions.size(); i++) {

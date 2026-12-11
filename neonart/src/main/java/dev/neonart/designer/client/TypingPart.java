@@ -147,7 +147,7 @@ final class TypingPart {
             Limits.MAX_TUBES, Limits.MAX_POINTS) : Labels.of("hint.text.waiting." + fit.name());
     }
 
-    // The design shown while text is typed on the board at a place, the text set in it where it sets.
+    /** The design shown while text is typed on the board at a place, the text set in it where it sets. */
     Design shown(Editor editor, Point at) {
         return typingLook(editor, at).shown();
     }
@@ -201,10 +201,12 @@ final class TypingPart {
         return fit;
     }
 
-    // Where a click would put a caret on the board: the point snapped under the mouse, finely with Shift, placed as the
-    // text typed that doesn't set would be, moved there, or as a new line would be, while the text tool is in hand and
-    // nothing lies over the grid, a menu as little as a panel, as a click there would shut it; null otherwise. Worked
-    // out again only for another editor, point or text's place.
+    /**
+     * Where a click would put a caret on the board: the point snapped under the mouse, finely with Shift, placed as the
+     * text typed that doesn't set would be, moved there, or as a new line would be, while the text tool is in hand and
+     * nothing lies over the grid, a menu as little as a panel, as a click there would shut it; null otherwise. Worked
+     * out again only for another editor, point or text's place.
+     */
     @Nullable
     Point caretAt(Grid grid, double mouseX, double mouseY) {
         Editor editor = host.gestures().editor();
@@ -225,10 +227,12 @@ final class TypingPart {
         return mark;
     }
 
-    // Where a click would put a caret on the board, marked; and the text typed there, the box its key points reach
-    // outlined, in spark where it sets and dashed where it doesn't, kept within the grid's room, off the columns beside
-    // it, the text itself drawn unlit where it doesn't set, with its caret in the next tube's color, steady while
-    // typing and blinking after. Text waiting for the text tool while another is in hand is drawn unlit, without one.
+    /**
+     * Where a click would put a caret on the board, marked; and the text typed there, the box its key points reach
+     * outlined, in spark where it sets and dashed where it doesn't, kept within the grid's room, off the columns beside
+     * it, the text itself drawn unlit where it doesn't set, with its caret in the next tube's color, steady while
+     * typing and blinking after. Text waiting for the text tool while another is in hand is drawn unlit, without one.
+     */
     void draw(GuiGraphics graphics, Grid grid, Editor editor, @Nullable Point hovered) {
         Optional<Point> typedAt = host.gestures().typedAt();
         letteringSaid = typedAt.map(at -> at.x() + "," + at.y() + ","
@@ -274,8 +278,10 @@ final class TypingPart {
             0xFF000000 | editor.color())));
     }
 
-    // The line typed on the board read out once typing pauses, with how far into it the caret stands, as the game's
-    // fields are read.
+    /**
+     * The line typed on the board read out once typing pauses, with how far into it the caret stands, as the game's
+     * fields are read.
+     */
     void narrate() {
         if (typingNarrated || DesignerKeys.now() - typingChangedAt < NARRATION_PAUSE) {
             return;
@@ -288,15 +294,19 @@ final class TypingPart {
         }
     }
 
-    // The text typed on the board or its caret changed: the caret shows steady a while, and the narrator reads anew.
+    /**
+     * The text typed on the board or its caret changed: the caret shows steady a while, and the narrator reads anew.
+     */
     void changed() {
         typingChangedAt = DesignerKeys.now();
         typingNarrated = false;
     }
 
-    // A key while text is typed on the board: a typing key edits it or moves its caret, and Escape sets it and undo
-    // throws it away, as Gestures has them. Every other key but Tab is taken too, doing nothing, so a button in focus
-    // takes no Space or Enter; a key doing nothing, as Shift alone, leaves the caret's blink and the narrator be.
+    /**
+     * A key while text is typed on the board: a typing key edits it or moves its caret, and Escape sets it and undo
+     * throws it away, as Gestures has them. Every other key but Tab is taken too, doing nothing, so a button in focus
+     * takes no Space or Enter; a key doing nothing, as Shift alone, leaves the caret's blink and the narrator be.
+     */
     boolean keyed(int key, @Nullable String typed, boolean shortcut, boolean shift) {
         Optional<TypingKey> typing = shortcut ? Optional.empty() : Gestures.typingKeyOf(DesignerKeys.named(key));
         Optional<Key> gesture = Gestures.keyOf(DesignerKeys.named(key), typed, shortcut, shift);

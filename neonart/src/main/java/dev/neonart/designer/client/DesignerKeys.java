@@ -30,7 +30,7 @@ final class DesignerKeys {
     private DesignerKeys() {
     }
 
-    // The name Gestures.keyOf takes for a key, by the version's own key codes (SDL's from 26.3, GLFW's before).
+    /** The name Gestures.keyOf takes for a key, by the version's own key codes (SDL's from 26.3, GLFW's before). */
     static String named(int key) {
         return switch (key) {
             case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> "enter";
@@ -71,7 +71,7 @@ final class DesignerKeys {
     }
     *///?}
 
-    // The moment, in milliseconds, for Escape's asking: a steady clock, not the wall's.
+    /** The moment, in milliseconds, for Escape's asking: a steady clock, not the wall's. */
     static long now() {
         return System.nanoTime() / 1_000_000L;
     }

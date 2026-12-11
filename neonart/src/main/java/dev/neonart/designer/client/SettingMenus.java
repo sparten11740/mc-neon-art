@@ -29,8 +29,10 @@ final class SettingMenus {
         return host.gestures().editor();
     }
 
-    // The effects in a menu to the effect button's left, the next tube's selected: a pick sets the next tube's, and the
-    // selected tube's while editing.
+    /**
+     * The effects in a menu to the effect button's left, the next tube's selected: a pick sets the next tube's, and the
+     * selected tube's while editing.
+     */
     void effect(Button from) {
         menus.toggle(from, Arrays.stream(Effect.values()).map(effect -> new MenuPart.Option(
             Labels.of("effect." + effect.name()), SettingWords.effect(effect), ChromeIcons.of(effect),
@@ -38,9 +40,11 @@ final class SettingMenus {
             () -> editor().effect() == effect)).toList(), false);
     }
 
-    // The fonts in a menu to the font button's left, the text tool's selected: a pick takes up the text tool in it,
-    // text typed on the board taking it at once; where that raises the letters to the font's smallest height, the hint
-    // says so a while.
+    /**
+     * The fonts in a menu to the font button's left, the text tool's selected: a pick takes up the text tool in it,
+     * text typed on the board taking it at once; where that raises the letters to the font's smallest height, the hint
+     * says so a while.
+     */
     void font(Button from) {
         menus.toggle(from, Arrays.stream(Lettering.Style.values()).map(style -> new MenuPart.Option(
             Labels.of("font." + style.name()), SettingWords.font(style), ChromeIcons.of(style),
@@ -58,7 +62,7 @@ final class SettingMenus {
         }
     }
 
-    // The ways of answering redstone in a menu under the redstone button, the design's selected: a pick sets it.
+    /** The ways of answering redstone in a menu under the redstone button, the design's selected: a pick sets it. */
     void switching(Button from) {
         menus.toggle(from, Arrays.stream(Switching.values()).map(switching -> new MenuPart.Option(
             Labels.of("switching." + switching.name()), Labels.of("switching." + switching.name()).getString(),

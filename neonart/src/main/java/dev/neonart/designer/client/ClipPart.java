@@ -109,8 +109,10 @@ final class ClipPart {
         menus.pickedAfter();
     }
 
-    // The edit menu opened by the Menu key or Shift+F10, with Edit in hand: at the tubes selected, the middle of the
-    // box their points reach, or the grid's middle where none are.
+    /**
+     * The edit menu opened by the Menu key or Shift+F10, with Edit in hand: at the tubes selected, the middle of the
+     * box their points reach, or the grid's middle where none are.
+     */
     boolean menuKeyed() {
         Editor editor = host.gestures().editor();
         if (editor.tool() != Tool.EDIT) {
@@ -127,8 +129,10 @@ final class ClipPart {
         return true;
     }
 
-    // A right click on the board with Edit in hand: the tube under it selected first, unless it is among those
-    // selected, and the edit menu opened there.
+    /**
+     * A right click on the board with Edit in hand: the tube under it selected first, unless it is among those
+     * selected, and the edit menu opened there.
+     */
     void rightClicked(Grid grid, double x, double y) {
         Editor editor = host.gestures().editor();
         int under = Hits.selected(editor.design(), grid.pixelX(x), grid.pixelY(y), DesignerHost.REACH / grid.scale());
@@ -166,8 +170,10 @@ final class ClipPart {
         int[] reach) {
     }
 
-    // Tubes floating to be pasted: the box their points reach outlined, in spark where they paste and dashed where they
-    // don't, kept within the grid's room, the tubes drawn unlit where they don't, as typed text is.
+    /**
+     * Tubes floating to be pasted: the box their points reach outlined, in spark where they paste and dashed where they
+     * don't, kept within the grid's room, the tubes drawn unlit where they don't, as typed text is.
+     */
     void draw(GuiGraphics graphics, Grid grid, Editor editor) {
         Optional<Floating> floating = host.gestures().floating();
         if (floating.isEmpty()) {
@@ -182,8 +188,10 @@ final class ClipPart {
         Paint.fill(graphics, look.unlit());
     }
 
-    // What a clipboard key or a float last came to, said once: under the grid a while, in the refusing color where
-    // nothing could be done, and by the narrator. Tubes starting to float are only narrated, as the hint tells them.
+    /**
+     * What a clipboard key or a float last came to, said once: under the grid a while, in the refusing color where
+     * nothing could be done, and by the narrator. Tubes starting to float are only narrated, as the hint tells them.
+     */
     void said() {
         Optional<Clipping> clipped = host.gestures().clipped();
         if (clipped.isEmpty()) {
@@ -212,8 +220,10 @@ final class ClipPart {
         };
     }
 
-    // Why tubes don't paste, or don't float at all: pressing into a tube there, larger than the grid, past the limits,
-    // or none on the clipboard.
+    /**
+     * Why tubes don't paste, or don't float at all: pressing into a tube there, larger than the grid, past the limits,
+     * or none on the clipboard.
+     */
     static Component pasteRefusal(Fit fit) {
         return switch (fit) {
             case CLASHES -> Labels.of("hint.paste.clashes");

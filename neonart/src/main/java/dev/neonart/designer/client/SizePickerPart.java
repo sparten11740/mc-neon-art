@@ -90,25 +90,29 @@ final class SizePickerPart {
         return Optional.of(Labels.said(key + (dropped == 1 ? ".one" : ".many"), args));
     }
 
-    // Over a cell of the size picker too large for a sign, the most blocks a sign may have; nothing elsewhere.
+    /** Over a cell of the size picker too large for a sign, the most blocks a sign may have; nothing elsewhere. */
     Optional<Component> tooLarge(double x, double y) {
         return picker != null && picker.contains(x, y) && picker.sizeAt(x, y).isEmpty()
             ? Optional.of(Labels.said("size.at_most", Limits.MAX_AREA)) : Optional.empty();
     }
 
-    // The size picker's frame, round its cells and the size it names under them, as x0, y0, x1, y1: its left and top
-    // borders on the lines of the trays it opens over, the rail's left and the top tray's foot, as a menu's frame
-    // shares the stage's.
+    /**
+     * The size picker's frame, round its cells and the size it names under them, as x0, y0, x1, y1: its left and top
+     * borders on the lines of the trays it opens over, the rail's left and the top tray's foot, as a menu's frame
+     * shares the stage's.
+     */
     int[] frame() {
         return new int[] {picker.left() - PICKER_INSET, picker.top() - PICKER_INSET, picker.left() + picker.width()
             + PICKER_INSET, picker.top() + picker.height() + 14};
     }
 
-    // The size picker over the grid, a popup: the design's current size lit, its cells in the pool on ink and one
-    // light rim round them; the size under the mouse, which a click would pick, in the hovered button's tones with a
-    // muted outline, as a hovered card, a mark of what a click does taking no light; the current size over it where
-    // both cover a cell; the rest a raised face lit along its top, those too large only outlined, so they read apart
-    // by their shape. Under the cells, the size under the mouse, or else the current one, in blocks.
+    /**
+     * The size picker over the grid, a popup: the design's current size lit, its cells in the pool on ink and one
+     * light rim round them; the size under the mouse, which a click would pick, in the hovered button's tones with a
+     * muted outline, as a hovered card, a mark of what a click does taking no light; the current size over it where
+     * both cover a cell; the rest a raised face lit along its top, those too large only outlined, so they read apart
+     * by their shape. Under the cells, the size under the mouse, or else the current one, in blocks.
+     */
     void draw(GuiGraphics graphics, int mouseX, int mouseY) {
         if (picker == null) {
             return;
