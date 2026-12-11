@@ -538,6 +538,19 @@ class TubeMeshTest {
     }
 
     /**
+     * Where no tube's glow is a picture, as where every tube chases, its cells drawn as quads are its glow, held and
+     * counted once.
+     */
+    @Test
+    void aGlowWithoutPicturesIsHeldOnce() {
+        TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(BLUE, List.of(Point.sharp(4, 4),
+            Point.sharp(28, 4))).withEffect(Effect.CHASE)));
+        assertEquals(List.of(), mesh.pictures());
+        assertSame(mesh.layer(Layer.GLOW), mesh.glowCells());
+        assertEquals(mesh.quads() * 84L + mesh.layer(Layer.GLASS).count() * 4L * Integer.BYTES + 4, mesh.bytes());
+    }
+
+    /**
      * The glow of tubes lit alike in one color is one picture, its points' alphas those of its cells' corners, and is
      * left out of the cells drawn as quads; a chasing tube's glow, lit along it, stays cells.
      */

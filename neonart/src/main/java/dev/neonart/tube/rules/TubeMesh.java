@@ -199,9 +199,14 @@ public final class TubeMesh {
             tube(design.tubes().get(i), new Line(paths[i], along, axes), buried[i], solid, glass);
         }
         fit.glow().draw(glow, glowAt, true);
-        fit.glow().draw(glowCells, glowAt, false);
-        return new TubeMesh(new Quads[] {board.build(design), solid.build(design), glass.build(design),
-            glow.build(design)}, glowCells.build(design), fit.glow().pictures(glowAt),
+        List<Picture> pictures = fit.glow().pictures(glowAt);
+        Quads glowQuads = glow.build(design);
+        // Where no tube's glow is a picture its cells are all drawn as quads: the glow itself, held once.
+        if (!pictures.isEmpty()) {
+            fit.glow().draw(glowCells, glowAt, false);
+        }
+        return new TubeMesh(new Quads[] {board.build(design), solid.build(design), glass.build(design), glowQuads},
+            pictures.isEmpty() ? glowQuads : glowCells.build(design), pictures,
             design.tubes().stream().map(Tube::effect).toList(), lengths);
     }
 
@@ -232,7 +237,8 @@ public final class TubeMesh {
     /** The bytes its quads take as held: their arrays' contents. */
     public long bytes() {
         long pictured = pictures.stream().mapToLong(picture -> picture.alpha().length).sum();
-        return bytes(board) + bytes(solid) + bytes(glass) + bytes(glow) + bytes(glowCells) + pictured
+        return bytes(board) + bytes(solid) + bytes(glass) + bytes(glow) + (glowCells == glow ? 0 : bytes(glowCells))
+            + pictured
             + Float.BYTES * (long) lengths.length;
     }
 
