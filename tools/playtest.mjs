@@ -3285,7 +3285,7 @@ const CHECKS = {
   "sign-tab": { run: checkSignTab, about: "the Redstone tab lists the blank sign after the redstone lamp" },
   "sign-crafted": { run: checkSignCrafted, about: "a survival player crafts a sign from the recipe book" },
   "glow-close": { run: checkGlowClose,
-    about: "Shop Frame's glow up close, its corner from a block and the sign from eight, hung at midnight" },
+    about: "Shop Frame's glow up close, its corner from a block, the sign from eight and in fog, at midnight" },
   "glow-staggered": { run: checkGlowStaggered,
     about: "a sign's glow past its board in front of another sign, hung at midnight, for the order signs draw in" },
   "small-lettering": { run: checkSmallLettering,
@@ -3449,7 +3449,12 @@ function checkSmallLettering(node) {
 
 /**
  * Shop Frame hung at midnight on black concrete, a row of blocks 264 south, and its glow screenshotted up close: its
- * upper left corner from a block off, where the frame's two tubes' glows meet, and the whole sign from eight.
+ * upper left corner from a block off, where the frame's two tubes' glows meet, the whole sign from eight, and from
+ * three blinded, its glow fading into the fog as the tubes do. Up close its glow must fade out smoothly: along a row
+ * out from the frame and one inside it, clear of the tubes, no two neighboring pixels may differ by more than
+ * GLOW_STEP, as they do where the glow is cut off. With a light renderer, whose light the halo gives way to, the
+ * corner is shot too as soon as a frame writes the halo over the light as the sign is hung (neonart:halos), its
+ * halo held to the same; within 5 seconds, else not.
  */
 function checkGlowClose(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
@@ -3462,15 +3467,67 @@ function checkGlowClose(node) {
     const left = x - Math.floor(shop.size[0] / 2);
     hangSign(node, shop.item, shop.size, left, y + 1, row);
     const corner = `${left + 0.5},${y + 1 + shop.size[1] - 0.5}`;
-    must(node, `camera at ${corner},${row + 2} look ${corner},${row + 1}; wait 40t`);
+    const atCorner = `camera at ${corner},${row + 2} look ${corner},${row + 1} fov=70`;
+    const replies = send(node, `${atCorner}; wait neonart:halos until drawn>0 written>0 every=1t timeout=5s; `
+      + "screenshot 1280; neonart:halos");
+    if (replies.some((reply) => reply.err === "syntax")) {
+      throw new Error(`the halo's shot as Shop Frame is hung: ${replies.map((reply) => reply.err ?? "ok").join(", ")}`);
+    }
+    const [, fading, shot, halos] = replies;
+    if (fading.ok === false) {
+      console.log(`       no halo over a light as Shop Frame was hung: ${fading.err}`);
+    } else if (shot.ok !== false) {
+      const steps = glowSteps(keepShot(node, "glow-close-fading", shot.file));
+      expect(steps.most <= GLOW_STEP, "with a light renderer, Shop Frame's halo over its light fades out smoothly "
+        + "as it is hung, before the light shows whole", `${steps.text}; ${halos?.written} of ${halos?.whole} cells `
+        + "written then");
+    }
+    must(node, `${atCorner}; wait 40t`);
     screenshot(node, "glow-close-corner");
+    const steps = glowSteps(join(SHOTS, node, "glow-close-corner.png"));
+    expect(steps.most <= GLOW_STEP, "Shop Frame's glow fades out smoothly up close, never cut off", steps.text);
     const middle = `${left + shop.size[0] / 2},${y + 1 + shop.size[1] / 2}`;
     must(node, `camera at ${middle},${row + 9} look ${middle},${row + 1}; wait 40t`);
     screenshot(node, "glow-close-8-blocks");
+    must(node, `server effect give @a minecraft:blindness 30 0 true; camera at ${middle},${row + 4} look ${middle},`
+      + `${row + 1}; wait 60t`);
+    screenshot(node, "glow-close-fog");
   } finally {
+    send(node, "?server effect clear @a minecraft:blindness");
     send(node, "?camera reset");
     takeDown(node, [[[x - 4, y, row], [x + 4, y + 4, row + 1]]]);
   }
+}
+
+// The most a glow's color may change between neighboring pixels of a row, 0-255, seen from a block off: far past
+// what its fading gives (3 at most), far short of the step where a texel cutout or a nearest filter cuts it (19 on).
+const GLOW_STEP = 8;
+
+/**
+ * The steepest steps of Shop Frame's glow in a shot of its corner from a block off, at 70 degrees: along a row out
+ * from the frame, ending short of the board's edge, and one inside it, clear of the tubes; the most, and in words.
+ */
+function glowSteps(file) {
+  const shot = readPng(file);
+  const outer = steepest(shot, 0.7, 0, 0.28);
+  const inner = steepest(shot, 0.83, 0.48, 0.99);
+  return { most: Math.max(outer.step, inner.step), text: `steepest step between neighboring pixels ${outer.step} out `
+    + `from the frame (x ${outer.x}), ${inner.step} inside it (x ${inner.x}), of ${GLOW_STEP} at most` };
+}
+
+/**
+ * The steepest step along a row of a screenshot, a share of its height down, between shares of its width: the most
+ * any channel changes from a pixel to the next, and the x it does at.
+ */
+function steepest(shot, down, from, to) {
+  const y = Math.round(down * (shot.height - 1));
+  let most = { step: 0, x: 0 };
+  for (let x = Math.round(from * shot.width); x < Math.round(to * shot.width) - 1; x++) {
+    const [a, b] = [shot.rgb(x, y), shot.rgb(x + 1, y)];
+    const step = Math.max(...[16, 8, 0].map((shift) => Math.abs(((a >> shift) & 255) - ((b >> shift) & 255))));
+    most = step > most.step ? { step, x } : most;
+  }
+  return most;
 }
 
 /**
