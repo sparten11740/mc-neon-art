@@ -15,8 +15,10 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Speed;
 import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -41,7 +43,7 @@ class DesignCodecsTest {
     private static final Design HEART_AND_LINE = Design.blank(2, 1).withBacking(Backing.BOARD)
         .withSwitching(Switching.ON_WHILE_POWERED).withTubes(List.of(
         new Tube(List.of(Point.sharp(8, 2), Point.smooth(2, 9), Point.sharp(8, 11), Point.smooth(14, 9)), true,
-            0xFF2D95, Thickness.BOLD, Effect.STEADY),
+            0xFF2D95, Thickness.BOLD, Effect.STEADY, Timing.NONE),
         Tube.open(0x40E0FF, List.of(Point.sharp(18, 4), Point.smooth(32, 16)))));
 
     private static JsonObject saved(Design design) {
@@ -81,20 +83,23 @@ class DesignCodecsTest {
 
     /**
      * The largest design: 8 by 3 blocks, 64 closed tubes of 16 points making 1,024, every point far out on the grid,
-     * and every field that can be left out as its default set otherwise, each tube's effect and its switching the one
-     * with the longest name, as names are saved in full.
+     * and every field that can be left out as its default set otherwise, each tube's effect and speed and its switching
+     * the one with the longest name, as names are saved in full, and each tube's delay its longest.
      */
     private static Design largest() {
         List<Tube> tubes = new ArrayList<>();
         int perTube = Limits.MAX_POINTS / Limits.MAX_TUBES;
         Effect longest = Arrays.stream(Effect.values()).max(Comparator.comparingInt(effect -> effect.name().length()))
             .orElseThrow();
+        Speed fastest = Arrays.stream(Speed.values()).filter(speed -> speed != Speed.NORMAL)
+            .max(Comparator.comparingInt(speed -> speed.name().length())).orElseThrow();
+        Timing timing = new Timing(Timing.STEPS - 1, fastest);
         for (int tube = 0; tube < Limits.MAX_TUBES; tube++) {
             List<Point> points = new ArrayList<>();
             for (int i = 0; i < perTube; i++) {
                 points.add(Point.sharp(127 - i % 2, 47 - i / 2));
             }
-            tubes.add(new Tube(points, true, 0xFFFFFF - tube, Thickness.BOLD, longest));
+            tubes.add(new Tube(points, true, 0xFFFFFF - tube, Thickness.BOLD, longest, timing));
         }
         Switching switching = Arrays.stream(Switching.values())
             .max(Comparator.comparingInt(each -> each.name().length())).orElseThrow();
@@ -142,6 +147,34 @@ class DesignCodecsTest {
         assertFalse(tube(json, 0).has("effect"), "steady, the default, is left out");
         assertFalse(tube(json, 1).has("thickness"), "regular is left out");
         assertFalse(tube(json, 1).has("closed"), "open is left out");
+        assertFalse(tube(json, 0).has("delay") || tube(json, 0).has("speed"), "no timing is left out");
+    }
+
+    @Test
+    void everyTimingIsSavedAndLoadsAsItselfItsSpeedByName() {
+        for (Speed speed : Speed.values()) {
+            for (int delay = 0; delay < Timing.STEPS; delay++) {
+                Tube tube = HEART_AND_LINE.tubes().get(0).withEffect(Effect.BLINK).withTiming(new Timing(delay, speed));
+                Design design = HEART_AND_LINE.withTubes(List.of(tube));
+                JsonObject json = saved(design);
+                assertEquals(speed == Speed.NORMAL ? null : speed.name().toLowerCase(Locale.ROOT),
+                    tube(json, 0).has("speed") ? tube(json, 0).get("speed").getAsString() : null);
+                Integer saved = tube(json, 0).has("delay") ? tube(json, 0).get("delay").getAsInt() : null;
+                assertEquals(delay == 0 ? null : delay, saved);
+                assertEquals(design, DesignCodecs.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+                assertTrue(arrives(json), speed + " at " + delay + " over the network");
+            }
+        }
+    }
+
+    /** As an older version meets a newer one's design: a field it does not know is passed over, the rest loaded. */
+    @Test
+    void aFieldNotKnownIsPassedOver() {
+        JsonObject json = saved(HEART_AND_LINE);
+        tube(json, 0).addProperty("sparkle", 3);
+        json.addProperty("frame", "gold");
+        assertEquals(HEART_AND_LINE, DesignCodecs.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+        assertTrue(arrives(json));
     }
 
     @Test
@@ -174,11 +207,13 @@ class DesignCodecsTest {
         JsonObject json = saved(HEART_AND_LINE);
         tube(json, 0).addProperty("effect", "disco");
         tube(json, 0).addProperty("thickness", "enormous");
+        tube(json, 0).addProperty("speed", "warp");
         json.addProperty("backing", "velvet");
         json.addProperty("switching", "by_moonlight");
         Design loaded = DesignCodecs.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
         assertEquals(Effect.STEADY, loaded.tubes().get(0).effect());
         assertEquals(Thickness.REGULAR, loaded.tubes().get(0).thickness());
+        assertEquals(Speed.NORMAL, loaded.tubes().get(0).timing().speed());
         assertEquals(Backing.NONE, loaded.backing());
         assertEquals(Switching.ALWAYS_ON, loaded.switching());
         assertEquals(HEART_AND_LINE.tubes().get(0).points(), loaded.tubes().get(0).points());
@@ -206,6 +241,8 @@ class DesignCodecsTest {
             packed(List.of(Point.sharp(1, 1), Point.sharp(4, 1), Point.sharp(4, 4), Point.sharp(1, 1)))));
         broken.put("a color past 24 bits", json -> tube(json, 1).addProperty("color", 0x1000000));
         broken.put("a negative color", json -> tube(json, 1).addProperty("color", -1));
+        broken.put("a delay of a whole cycle", json -> tube(json, 1).addProperty("delay", Timing.STEPS));
+        broken.put("a negative delay", json -> tube(json, 1).addProperty("delay", -1));
         broken.put("a point off the grid",
             json -> tube(json, 1).add("points", packed(List.of(Point.sharp(1, 1), Point.smooth(33, 16)))));
         broken.put("a point with unknown bits",

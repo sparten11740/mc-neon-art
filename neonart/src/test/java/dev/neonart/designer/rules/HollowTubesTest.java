@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -21,7 +22,7 @@ class HollowTubesTest {
     @Test
     void aLevelTubeIsDashedAlongBothEdgesItsThicknessApartOverInk() {
         Tube tube = new Tube(List.of(Point.sharp(2, 8), Point.sharp(12, 8)), false, 0xFF3A1A, Thickness.BOLD,
-            Effect.STEADY);
+            Effect.STEADY, Timing.NONE);
         List<Chrome.Fill> fills = HollowTubes.of(GRID, List.of(tube));
         List<Chrome.Fill> dashes = fills.stream().filter(fill -> fill.argb() == Chrome.REFUSED).toList();
         List<Chrome.Fill> ink = fills.stream().filter(fill -> fill.argb() == Chrome.INK).toList();
@@ -42,7 +43,7 @@ class HollowTubesTest {
     @Test
     void theDashesRunOnRoundABendAndAThinTubesEdgesLieClose() {
         Tube bent = new Tube(List.of(Point.sharp(2, 2), Point.sharp(2, 12), Point.sharp(12, 12)), false, 0xFF3A1A,
-            Thickness.THIN, Effect.STEADY);
+            Thickness.THIN, Effect.STEADY, Timing.NONE);
         List<Chrome.Fill> dashes = HollowTubes.of(GRID, List.of(bent)).stream()
             .filter(fill -> fill.argb() == Chrome.REFUSED).toList();
         int x = GRID.screenX(2);

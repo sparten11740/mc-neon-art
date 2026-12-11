@@ -7,6 +7,7 @@ import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.lettering.rules.Lettering.Fit;
@@ -435,7 +436,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
             return this;
         }
         if (drawing.size() >= Limits.MIN_LOOP_POINTS && samePlace(point, drawing.get(0))) {
-            Tube loop = new Tube(drawing, true, color, thickness, effect);
+            Tube loop = new Tube(drawing, true, color, thickness, effect, Timing.NONE);
             return minding && presses(loop) ? this : done(loop);
         }
         if (drawing.size() >= 2 && samePlace(point, drawing.get(0))) {
@@ -447,7 +448,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
             return this;
         }
         boolean drawn = more.size() >= Limits.MIN_TUBE_POINTS;
-        if (minding && drawn && presses(new Tube(more, false, color, thickness, effect))) {
+        if (minding && drawn && presses(new Tube(more, false, color, thickness, effect, Timing.NONE))) {
             return this;
         }
         Editor next = new Editor(history, tool, shape, line, more, drawing.isEmpty() ? NONE : selected, color,
@@ -481,7 +482,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         if (drawing.size() < Limits.MIN_TUBE_POINTS) {
             return dropped();
         }
-        return done(new Tube(drawing, false, color, thickness, effect));
+        return done(new Tube(drawing, false, color, thickness, effect, Timing.NONE));
     }
 
     /** The tube being drawn dropped, the design as it was. */

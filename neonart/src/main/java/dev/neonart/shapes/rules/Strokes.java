@@ -4,6 +4,7 @@ import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -45,7 +46,7 @@ public final class Strokes {
         for (Stroke stroke : strokes) {
             List<Point> points = Tube.withoutRepeats(stroke.keys().stream().map(place).toList(), stroke.closed());
             if (points.size() >= (stroke.closed() ? Limits.MIN_LOOP_POINTS : Limits.MIN_TUBE_POINTS)) {
-                tubes.add(new Tube(points, stroke.closed(), color, thickness, Effect.STEADY));
+                tubes.add(new Tube(points, stroke.closed(), color, thickness, Effect.STEADY, Timing.NONE));
             }
         }
         return List.copyOf(tubes);

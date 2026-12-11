@@ -96,6 +96,31 @@ class DesignTest {
     }
 
     @Test
+    void aDelayIsATwelfthOfACycleFromNoneToElevenAndATimingHasASpeed() {
+        assertEquals(11, new Timing(Timing.STEPS - 1, Speed.FAST).delay());
+        assertThrows(IllegalArgumentException.class, () -> new Timing(Timing.STEPS, Speed.NORMAL));
+        assertThrows(IllegalArgumentException.class, () -> new Timing(-1, Speed.NORMAL));
+        assertThrows(IllegalArgumentException.class, () -> new Timing(0, null));
+        assertThrows(IllegalArgumentException.class,
+            () -> new Tube(List.of(Point.sharp(0, 0), Point.sharp(1, 1)), false, PINK, Thickness.REGULAR, Effect.BLINK,
+                null));
+    }
+
+    /** Every edit of a tube but its timing's own keeps its timing. */
+    @Test
+    void aTubeKeepsItsTimingThroughEveryOtherEdit() {
+        Timing timing = new Timing(5, Speed.SLOW);
+        Tube timed = line(0, 0, 4, 4).withEffect(Effect.BLINK).withTiming(timing);
+        assertEquals(timing, timed.timing());
+        assertEquals(timing, timed.withPoints(List.of(Point.sharp(1, 1), Point.sharp(3, 1))).timing());
+        assertEquals(timing, timed.withColor(0x40E0FF).timing());
+        assertEquals(timing, timed.withThickness(Thickness.BOLD).timing());
+        assertEquals(timing, timed.withEffect(Effect.PULSE).timing());
+        assertEquals(Timing.NONE, line(0, 0, 4, 4).timing(), "a new tube has none");
+        assertEquals(new Timing(5, Speed.FAST), timed.withTiming(timing.withSpeed(Speed.FAST)).timing());
+    }
+
+    @Test
     void atMostSixtyFourTubesAndAThousandAndTwentyFourPoints() {
         List<Tube> most = IntStream.range(0, Limits.MAX_TUBES).mapToObj(i -> line(0, 0, 4, 4)).toList();
         Design full = Design.blank(1, 1).withTubes(most);

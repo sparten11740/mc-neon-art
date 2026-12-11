@@ -5,6 +5,7 @@ import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.sign.Lie;
 import dev.neonart.sign.SignBlockEntity;
@@ -40,7 +41,7 @@ final class ChunkFiller {
             for (int i = 0; i < Limits.MAX_POINTS / Limits.MAX_TUBES; i++) {
                 points.add(Point.sharp(15 - i % 2, 15 - i / 2));
             }
-            tubes.add(new Tube(points, true, 0xFFFFFF - tube, Thickness.BOLD, Effect.STEADY));
+            tubes.add(new Tube(points, true, 0xFFFFFF - tube, Thickness.BOLD, Effect.STEADY, Timing.NONE));
         }
         return Design.blank(1, 1).withTubes(tubes);
     }

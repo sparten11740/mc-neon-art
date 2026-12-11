@@ -8,8 +8,10 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Speed;
 import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -27,7 +29,8 @@ import net.minecraft.network.codec.StreamCodec;
  * would no longer load. A tube's points are packed an int
  * each, its x in the low byte, its y in the next and whether it is sharp in the bit above. Sizes and kinds are saved by
  * name, lower case; a name this version does not know (a newer version's effect, say) reads as the default, so the rest
- * of the design still loads.
+ * of the design still loads. A field this version does not know is passed over, so an older version reads a tube's
+ * timing as none and saves it so. A field at its default is left out.
  */
 public final class DesignCodecs {
     /** The bits of a packed point that hold its x, its y, and whether it is sharp; no other bit may be set. */
@@ -40,7 +43,8 @@ public final class DesignCodecs {
     private static final Codec<int[]> PACKED = Codec.INT_STREAM.xmap(stream -> stream.toArray(), Arrays::stream);
 
     /** A tube as saved, before its checks. */
-    private record SavedTube(int[] points, boolean closed, int color, Thickness thickness, Effect effect) {
+    private record SavedTube(int[] points, boolean closed, int color, Thickness thickness, Effect effect, int delay,
+        Speed speed) {
     }
 
     /** A design as saved, before its checks. */
@@ -53,7 +57,9 @@ public final class DesignCodecs {
         Codec.INT.fieldOf("color").forGetter(SavedTube::color),
         byName(Thickness.class, Thickness.REGULAR).optionalFieldOf("thickness", Thickness.REGULAR)
             .forGetter(SavedTube::thickness),
-        byName(Effect.class, Effect.STEADY).optionalFieldOf("effect", Effect.STEADY).forGetter(SavedTube::effect)
+        byName(Effect.class, Effect.STEADY).optionalFieldOf("effect", Effect.STEADY).forGetter(SavedTube::effect),
+        Codec.INT.optionalFieldOf("delay", Timing.NONE.delay()).forGetter(SavedTube::delay),
+        byName(Speed.class, Speed.NORMAL).optionalFieldOf("speed", Speed.NORMAL).forGetter(SavedTube::speed)
     ).apply(fields, SavedTube::new)).comapFlatMap(DesignCodecs::tube, DesignCodecs::saved);
 
     /** A design, as a world, an item or a file keeps it. */
@@ -123,12 +129,14 @@ public final class DesignCodecs {
             return DataResult.error(() -> "a tube with a point that sets unknown bits");
         }
         List<Point> points = Arrays.stream(saved.points()).mapToObj(DesignCodecs::unpack).toList();
-        return made(() -> new Tube(points, saved.closed(), saved.color(), saved.thickness(), saved.effect()));
+        return made(() -> new Tube(points, saved.closed(), saved.color(), saved.thickness(), saved.effect(),
+            new Timing(saved.delay(), saved.speed())));
     }
 
     private static SavedTube saved(Tube tube) {
         int[] points = tube.points().stream().mapToInt(DesignCodecs::pack).toArray();
-        return new SavedTube(points, tube.closed(), tube.color(), tube.thickness(), tube.effect());
+        return new SavedTube(points, tube.closed(), tube.color(), tube.thickness(), tube.effect(),
+            tube.timing().delay(), tube.timing().speed());
     }
 
     private static DataResult<Design> design(SavedDesign saved) {

@@ -5,6 +5,7 @@ import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.lettering.rules.TubeFont.Glyph;
 import dev.neonart.shapes.rules.Strokes;
@@ -384,7 +385,7 @@ public final class Lettering {
         for (Placed run : off ? List.<Placed>of() : placed) {
             List<Point> points = Tube.withoutRepeats(run.points(), run.closed());
             if (points.size() >= (run.closed() ? Limits.MIN_LOOP_POINTS : Limits.MIN_TUBE_POINTS)) {
-                tubes.add(new Tube(points, run.closed(), color, thickness, Effect.STEADY));
+                tubes.add(new Tube(points, run.closed(), color, thickness, Effect.STEADY, Timing.NONE));
             }
         }
         return tubes;

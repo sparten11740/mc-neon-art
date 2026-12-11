@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.shapes.rules.Strokes.Key;
 import dev.neonart.shapes.rules.Strokes.Stroke;
@@ -50,8 +51,8 @@ class StrokesTest {
         List<Tube> doubled = Strokes.placed(strokes, key -> new Point(key.x() * 2, key.y() * 2, key.sharp()), PINK,
             Thickness.BOLD);
         assertEquals(List.of(new Tube(List.of(Point.sharp(0, 0), Point.smooth(4, 0), Point.sharp(8, 0)), false, PINK,
-            Thickness.BOLD, Effect.STEADY), new Tube(List.of(Point.sharp(0, 0), Point.sharp(2, 0), Point.sharp(2, 2)),
-            true, PINK, Thickness.BOLD, Effect.STEADY)), doubled);
+            Thickness.BOLD, Effect.STEADY, Timing.NONE), new Tube(List.of(Point.sharp(0, 0), Point.sharp(2, 0),
+            Point.sharp(2, 2)), true, PINK, Thickness.BOLD, Effect.STEADY, Timing.NONE)), doubled);
         List<Tube> flattened = Strokes.placed(strokes, key -> Point.sharp(key.x(), 0), PINK, Thickness.BOLD);
         assertEquals(1, flattened.size(), "the loop flattened onto a line, too few points for one");
     }

@@ -12,6 +12,7 @@ import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.lettering.rules.Lettering;
@@ -187,7 +188,7 @@ class TubeMeshTest {
     void eachQuadKnowsItsTubeAndHowFarAlongItItLies() {
         Tube line = Tube.open(PINK, List.of(Point.sharp(4, 8), Point.sharp(28, 8)));
         Tube square = new Tube(List.of(Point.sharp(36, 4), Point.sharp(44, 4), Point.sharp(44, 12),
-            Point.sharp(36, 12)), true, PINK, Thickness.REGULAR, Effect.BLINK);
+            Point.sharp(36, 12)), true, PINK, Thickness.REGULAR, Effect.BLINK, Timing.NONE);
         TubeMesh mesh = TubeMesh.of(Design.blank(3, 1).withBacking(Backing.BOARD).withTube(line).withTube(square));
         assertEquals(List.of(Effect.STEADY, Effect.BLINK), mesh.effects());
         assertEquals(24, mesh.lengths()[0], 1e-4);
@@ -291,7 +292,8 @@ class TubeMeshTest {
         for (int tube = 0; tube < 64; tube++) {
             int first = tube;
             tubes.add(new Tube(IntStream.range(0, 16).mapToObj(i -> new Point(i % 2 == 1 ? 127 : 1,
-                2 + ((i / 2) * 7 + first) % 44, false)).toList(), false, PINK, Thickness.BOLD, Effect.STEADY));
+                2 + ((i / 2) * 7 + first) % 44, false)).toList(), false, PINK, Thickness.BOLD, Effect.STEADY,
+                Timing.NONE));
         }
         Design full = Design.blank(8, 3).withBacking(Backing.BOARD).withTubes(tubes);
         TubeMesh mesh = TubeMesh.of(full);
@@ -399,7 +401,7 @@ class TubeMeshTest {
     @Test
     void everyQuadOfAStraightTubeFacesAwayFromIt() {
         TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(new Tube(List.of(Point.sharp(4, 8),
-            Point.sharp(28, 8)), false, PINK, Thickness.BOLD, Effect.STEADY)));
+            Point.sharp(28, 8)), false, PINK, Thickness.BOLD, Effect.STEADY, Timing.NONE)));
         float[] middle = {16 * PX, 8 * PX, TubeMesh.AXIS * PX};
         for (Layer layer : List.of(Layer.SOLID, Layer.GLASS)) {
             Quads quads = mesh.layer(layer);
@@ -414,7 +416,7 @@ class TubeMeshTest {
     @Test
     void everyQuadOfACorneredLoopFacesAwayFromItsAxis() {
         Tube square = new Tube(List.of(Point.sharp(4, 4), Point.sharp(28, 4), Point.sharp(28, 28),
-            Point.sharp(4, 28)), true, PINK, Thickness.REGULAR, Effect.STEADY);
+            Point.sharp(4, 28)), true, PINK, Thickness.REGULAR, Effect.STEADY, Timing.NONE);
         TubeMesh mesh = TubeMesh.of(Design.blank(2, 2).withTube(square));
         for (Layer layer : List.of(Layer.SOLID, Layer.GLASS)) {
             Quads quads = mesh.layer(layer);
@@ -479,13 +481,14 @@ class TubeMeshTest {
                     16 + (int) Math.round(radius * Math.sin(angle))));
             }
             for (Thickness thickness : Thickness.values()) {
-                Tube ring = new Tube(Tube.withoutRepeats(points, true), true, PINK, thickness, Effect.STEADY);
+                Tube ring = new Tube(Tube.withoutRepeats(points, true), true, PINK, thickness, Effect.STEADY,
+                    Timing.NONE);
                 assertEveryGlowFacesOut(TubeMesh.of(Design.blank(2, 2).withTube(ring)), "a " + thickness
                     + " ring of radius " + radius + ": ");
             }
         }
         Tube s = new Tube(List.of(Point.sharp(20, 4), Point.smooth(8, 6), Point.smooth(10, 14), Point.smooth(20, 18),
-            Point.smooth(22, 26), Point.sharp(10, 28)), false, PINK, Thickness.BOLD, Effect.STEADY);
+            Point.smooth(22, 26), Point.sharp(10, 28)), false, PINK, Thickness.BOLD, Effect.STEADY, Timing.NONE);
         assertEveryGlowFacesOut(TubeMesh.of(Design.blank(2, 2).withTube(s)), "an S: ");
     }
 
@@ -635,14 +638,14 @@ class TubeMeshTest {
     @Test
     void insideATightRingItsGlowAddsUpWithoutGoingSolid() {
         Tube ring = new Tube(List.of(Point.smooth(4, 8), Point.smooth(8, 12), Point.smooth(12, 8), Point.smooth(8, 4)),
-            true, PINK, Thickness.REGULAR, Effect.STEADY);
+            true, PINK, Thickness.REGULAR, Effect.STEADY, Timing.NONE);
         Quads glow = TubeMesh.of(Design.blank(1, 1).withTube(ring)).layer(Layer.GLOW);
         int middle = IntStream.range(0, glow.count()).filter(quad -> corner(glow, quad, 0)[0] == 0.5F
             && corner(glow, quad, 0)[1] == 0.5F).findFirst().orElseThrow();
         float straight = TubeLook.glow(4 - Thickness.REGULAR.pixels() / 2);
         assertTrue(glow.colors()[4 * middle] >>> 24 > 2 * 0xFF * straight, "the middle lit from all round");
         Tube dot = new Tube(List.of(Point.smooth(6, 8), Point.smooth(8, 10), Point.smooth(10, 8), Point.smooth(8, 6)),
-            true, PINK, Thickness.BOLD, Effect.STEADY);
+            true, PINK, Thickness.BOLD, Effect.STEADY, Timing.NONE);
         for (Tube each : List.of(ring, dot)) {
             int[] colors = TubeMesh.of(Design.blank(1, 1).withTube(each)).layer(Layer.GLOW).colors();
             assertTrue(Arrays.stream(colors).allMatch(argb -> argb >>> 24 <= Math.round(0.8F * 0xFF)), "not solid");
@@ -697,7 +700,7 @@ class TubeMeshTest {
     private static Tube curl(int x, int y, int nth) {
         List<Point> points = IntStream.range(0, 8)
             .mapToObj(i -> Point.smooth(x + (i % 2 == 0 ? 2 : 14), y + 1 + nth + i % 3)).toList();
-        return new Tube(points, false, PINK, Thickness.BOLD, Effect.STEADY);
+        return new Tube(points, false, PINK, Thickness.BOLD, Effect.STEADY, Timing.NONE);
     }
 
     /**
@@ -715,8 +718,10 @@ class TubeMeshTest {
 
     // The glow's cells of two tubes 4 pixels apart, lit with an effect, the first pink and the second in a color.
     private static int glowCells(Effect effect, int color) {
-        Tube low = new Tube(List.of(Point.sharp(4, 6), Point.sharp(28, 6)), false, PINK, Thickness.REGULAR, effect);
-        Tube high = new Tube(List.of(Point.sharp(4, 10), Point.sharp(28, 10)), false, color, Thickness.REGULAR, effect);
+        Tube low = new Tube(List.of(Point.sharp(4, 6), Point.sharp(28, 6)), false, PINK, Thickness.REGULAR, effect,
+            Timing.NONE);
+        Tube high = new Tube(List.of(Point.sharp(4, 10), Point.sharp(28, 10)), false, color, Thickness.REGULAR, effect,
+            Timing.NONE);
         return TubeMesh.of(Design.blank(2, 1).withTube(low).withTube(high)).layer(Layer.GLOW).count();
     }
 
@@ -741,7 +746,7 @@ class TubeMeshTest {
             for (int i = 0; i < Limits.MAX_POINTS / Limits.MAX_TUBES; i++) {
                 points.add(Point.smooth(i % 2 == 0 ? 1 : 127, 2 + (i / 2 * 7 + tube) % 44));
             }
-            tubes.add(new Tube(points, false, PINK, Thickness.BOLD, effect));
+            tubes.add(new Tube(points, false, PINK, Thickness.BOLD, effect, Timing.NONE));
         }
         return Design.blank(8, 3).withBacking(Backing.BOARD).withTubes(tubes);
     }

@@ -12,6 +12,7 @@ import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.tube.rules.TubeMesh;
 import java.util.ArrayList;
@@ -28,7 +29,7 @@ class HeldMeshTest {
     private static Design curls() {
         List<Point> points = List.of(Point.smooth(2, 2), Point.smooth(16, 30), Point.smooth(32, 2),
             Point.smooth(48, 30), Point.smooth(62, 2));
-        return Design.blank(4, 2).withTube(new Tube(points, false, PINK, Thickness.BOLD, Effect.STEADY));
+        return Design.blank(4, 2).withTube(new Tube(points, false, PINK, Thickness.BOLD, Effect.STEADY, Timing.NONE));
     }
 
     /**
