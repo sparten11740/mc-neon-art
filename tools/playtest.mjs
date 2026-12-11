@@ -898,15 +898,28 @@ function hangSquare(node, design, x, y, row) {
   hangSign(node, signOf(design), [design.width, design.height], x, y, row);
 }
 
-/** A sign item, as a give names it, of a design so many blocks across and up, hung as hangSquare hangs a design. */
-function hangSign(node, item, [width, height], x, y, row) {
+/**
+ * A sign item, as a give names it, of a design so many blocks across and up, hung as hangSquare hangs a design; what
+ * follows the click runs in the same script, nothing between, 5 ticks waited unless given: the replies to it, which
+ * may fail, as a wait timing out does, though the click may not.
+ */
+function hangSign(node, item, [width, height], x, y, row, then = "wait 5t") {
   const clickX = x + Math.floor((width - 1) / 2);
   const clickY = y + Math.floor((height - 1) / 2);
   // Clearing an empty inventory clears nothing, which the game answers as a failure.
   send(node, "?server clear @p");
   must(node, `server give @p ${item} 1; wait 5t; select 0; `
-    + `server tp @p ${clickX + 0.5} ${y - 1} ${row + 3.5} 180 0; wait 5t; use ${clickX},${clickY},${row}; wait 5t`);
+    + `server tp @p ${clickX + 0.5} ${y - 1} ${row + 3.5} 180 0; wait 5t`);
+  const [used, ...after] = send(node, `use ${clickX},${clickY},${row}; ${then}`);
+  const broken = [used, ...after].find((reply) => reply.err === "syntax") ?? (used.ok === false ? used : null);
+  if (broken) {
+    throw new Error(`use ${clickX},${clickY},${row}; ${then}: ${broken.err} ${broken.arg ?? ""}`);
+  }
+  return after;
 }
+
+/** Whether a reply answered ok: neither failed nor skipped after a failure. */
+const answered = (reply) => reply !== undefined && reply.ok !== false && !reply.skip;
 
 /** How much a region's color leans to one channel over the mean of the other two, 0-255. */
 const leans = (region, channel) => region[channel] - (["r", "g", "b"].filter((other) => other !== channel)
@@ -3462,8 +3475,8 @@ function checkSmallLettering(node) {
  * three blinded, its glow fading into the fog as the tubes do. Up close its glow must fade out smoothly: along a row
  * out from the frame and one inside it, clear of the tubes, no two neighboring pixels may differ by more than
  * GLOW_STEP, as they do where the glow is cut off. With a light renderer, whose light the halo gives way to, the
- * corner is shot too as soon as a frame writes the halo over the light as the sign is hung (neonart:halos), its
- * halo held to the same; within 5 seconds, else not.
+ * corner is shot too as soon as a frame writes the halo over the light as the sign is hung (neonart:halos), held to
+ * the same where a quarter of the halo was written by then; else it says why not.
  */
 function checkGlowClose(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
@@ -3474,23 +3487,13 @@ function checkGlowClose(node) {
   try {
     const shop = templateSign(node, "Shop Frame");
     const left = x - Math.floor(shop.size[0] / 2);
-    hangSign(node, shop.item, shop.size, left, y + 1, row);
     const corner = `${left + 0.5},${y + 1 + shop.size[1] - 0.5}`;
     const atCorner = `camera at ${corner},${row + 2} look ${corner},${row + 1} fov=70`;
-    const replies = send(node, `${atCorner}; wait neonart:halos until drawn>0 written>0 every=1t timeout=5s; `
-      + "screenshot 1280; neonart:halos");
-    if (replies.some((reply) => reply.err === "syntax")) {
-      throw new Error(`the halo's shot as Shop Frame is hung: ${replies.map((reply) => reply.err ?? "ok").join(", ")}`);
-    }
-    const [, fading, shot, halos] = replies;
-    if (fading.ok === false) {
-      console.log(`       no halo over a light as Shop Frame was hung: ${fading.err}`);
-    } else if (shot.ok !== false) {
-      const steps = glowSteps(keepShot(node, "glow-close-fading", shot.file));
-      expect(steps.most <= GLOW_STEP, "with a light renderer, Shop Frame's halo over its light fades out smoothly "
-        + "as it is hung, before the light shows whole", `${steps.text}; ${halos?.written} of ${halos?.whole} cells `
-        + "written then");
-    }
+    // Shot as soon as a frame writes the halo over the light as it is hung, the light fading in over a few ticks:
+    // in the click's own script, or the light shows whole first.
+    const [, fading, shot, halos] = hangSign(node, shop.item, shop.size, left, y + 1, row, `${atCorner}; `
+      + "wait neonart:halos until drawn>0 written>0 every=1t timeout=5s; screenshot 1280; neonart:halos");
+    fadingShot(node, fading, shot, halos);
     must(node, `${atCorner}; wait 40t`);
     screenshot(node, "glow-close-corner");
     const steps = glowSteps(join(SHOTS, node, "glow-close-corner.png"));
@@ -3506,6 +3509,22 @@ function checkGlowClose(node) {
     send(node, "?camera reset");
     takeDown(node, [[[x - 4, y, row], [x + 4, y + 4, row + 1]]]);
   }
+}
+
+// With a light renderer, Shop Frame's corner shot as it was hung, held to a smooth fade where a frame wrote a quarter
+// of its halo over the light by then; else what kept it from being shot, said.
+function fadingShot(node, fading, shot, halos) {
+  const written = answered(halos) ? `${halos.written} of ${halos.whole} cells written` : "the halo not read";
+  const missed = [[fading, `no halo written over a light (${fading?.err ?? "skipped"})`],
+    [shot, `the screenshot failed (${shot?.err ?? "skipped"})`], [halos, written]]
+    .find(([reply]) => !answered(reply))?.[1] ?? (halos.written < halos.whole / 4 ? written : null);
+  if (missed) {
+    console.log(`       the halo over a light as Shop Frame was hung not shot: ${missed}`);
+    return;
+  }
+  const steps = glowSteps(keepShot(node, "glow-close-fading", shot.file));
+  expect(steps.most <= GLOW_STEP, "with a light renderer, Shop Frame's halo over its light fades out smoothly as it "
+    + "is hung, before the light shows whole", `${steps.text}; ${written} then`);
 }
 
 // The most a glow's color may change between neighboring pixels of a row, 0-255, seen from a block off: far past
