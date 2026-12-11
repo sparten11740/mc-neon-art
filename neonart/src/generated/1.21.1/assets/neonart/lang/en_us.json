@@ -156,6 +156,8 @@
   "neonart.designer.shape.wave": "Wave",
   "neonart.designer.shape.zigzag": "Zigzag",
   "neonart.designer.shapes": "Shapes",
+  "neonart.designer.shortcut.mac": "Cmd",
+  "neonart.designer.shortcut.other": "Ctrl",
   "neonart.designer.size": "%s × %s",
   "neonart.designer.size.at_most": "At most %s blocks",
   "neonart.designer.size.blocks": "%s × %s blocks",

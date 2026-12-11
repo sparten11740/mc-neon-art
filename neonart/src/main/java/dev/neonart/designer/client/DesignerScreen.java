@@ -100,9 +100,11 @@ import net.minecraft.client.input.MouseButtonEvent;
  */
 public final class DesignerScreen extends Screen {
     private static final String KEY = NeonArt.MOD_ID + ".designer.";
-    // The shortcut modifier's name, as the hints say it: Cmd on a Mac, Ctrl elsewhere.
-    private static final String SHORTCUT = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("mac")
-        ? "Cmd" : "Ctrl";
+    // Whether the game runs on a Mac, where Cmd is the shortcut modifier and a Ctrl+click a right click.
+    private static final boolean MAC = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("mac");
+    // The shortcut modifier's name, as the hints say it and the keyboard labels it: Cmd on a Mac; elsewhere Ctrl, Strg
+    // in German.
+    private static final Component SHORTCUT = label(MAC ? "shortcut.mac" : "shortcut.other");
     // The top of the bill's icons, in the top row of buttons, in the screen's units.
     private static final int BILL_TOP = DesignerLayout.PAD + 2;
     // The size picker's cells, and how near a point a click finds it, in the screen's units.

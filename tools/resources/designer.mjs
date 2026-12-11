@@ -47,6 +47,9 @@ export function designerResources(out) {
     [`${key}.size.dropped.many`]: ["%s tubes didn't fit the new size; Undo brings them back",
       "%s Röhren passten nicht mehr; Rückgängig holt sie zurück"],
     [`${key}.undo`]: ["Undo", "Rückgängig"],
+    // The shortcut modifier, as the keyboard labels it, which the hints name.
+    [`${key}.shortcut.mac`]: ["Cmd", "Cmd"],
+    [`${key}.shortcut.other`]: ["Ctrl", "Strg"],
     [`${key}.redo`]: ["Redo", "Wiederholen"],
     [`${key}.clear`]: ["Clear", "Leeren"],
     [`${key}.draw`]: ["Draw", "Zeichnen"],
