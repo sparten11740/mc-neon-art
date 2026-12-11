@@ -2314,15 +2314,29 @@ function costWords(cost) {
 }
 
 /**
- * The tree's commit, short, and where it has changes not committed, marked dirty with a hash of them, so two trees
- * with changes of their own on one commit stay apart.
+ * The tree's commit, short, and where it has changes not committed, marked dirty with a hash of them, files not yet
+ * added among them, so two trees with changes of their own on one commit stay apart. Read once, as a run starts and
+ * builds the client it plays, so a tree changed while it plays is still told by what it built.
  */
-function treeCommit() {
-  const git = (...args) => spawnSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 }).stdout.trim();
-  const head = git("rev-parse", "--short", "HEAD");
-  const changes = git("status", "--porcelain");
-  return changes ? `${head}+dirty-${createHash("sha1").update(git("diff", "HEAD")).update(changes).digest("hex")
-    .slice(0, 7)}` : head;
+const treeCommit = (() => {
+  let read;
+  return () => {
+    read ??= treeRead();
+    return read;
+  };
+})();
+
+function treeRead() {
+  const git = (...args) => spawnSync("git", args, { cwd: ROOT, maxBuffer: 1 << 28 }).stdout;
+  const head = git("rev-parse", "--short", "HEAD").toString().trim();
+  const changes = git("status", "--porcelain").toString();
+  if (!changes) {
+    return head;
+  }
+  const hash = createHash("sha1").update(git("diff", "HEAD", "--binary")).update(changes);
+  const added = git("ls-files", "--others", "--exclude-standard", "-z").toString().split("\0").filter(Boolean);
+  added.forEach((file) => hash.update(file).update(readFileSync(join(ROOT, file))));
+  return `${head}+dirty-${hash.digest("hex").slice(0, 7)}`;
 }
 
 /**
@@ -2339,7 +2353,7 @@ function sceneCost(node, scene, eye, looks, seconds = 10) {
   for (const [name, at] of Object.entries(looks)) {
     // Each look shown, unmeasured, until what it draws is built and the drawing code warm, and what it no longer
     // draws let go: each sign's meshes and pictures made, shaders compiled, the code compiled as it runs; turned away,
-    // the meshes and textures undrawn 5 seconds dropped.
+    // the pictures' textures undrawn 5 seconds let go (the meshes are held while their signs are within reach).
     must(node, `camera at ${eye.join(",")} look ${at.join(",")}; wait ${WARM_UP}t`);
     costs[name] = { ...frameCost(node, `${scene}-${name}`, seconds), ...halosNow(node) };
   }
@@ -2437,13 +2451,15 @@ function nodeMedians(node, groups) {
 }
 
 // A look's median of a reading over its rounds, the rounds' spread, and its change from another tree's median, if
-// given: inconclusive where either has fewer than ROUNDS rounds of it or its rounds spread past STEADY.
+// given: inconclusive where either has fewer than ROUNDS rounds of it or its rounds spread past STEADY, as rounds
+// with a median of 0 do whenever they differ at all.
 function spreadOf(group, look, key, base) {
   const middle = (rounds) => {
     const values = rounds.map((run) => run.costs[look]?.[key]).filter((value) => value != null).sort((a, b) => a - b);
     const half = values.length >> 1;
     const median = values.length % 2 ? values[half] : (values[half - 1] + values[half]) / 2;
-    const spread = median ? (values.at(-1) - values[0]) / median : 0;
+    const apart = values.at(-1) - values[0];
+    const spread = median ? apart / median : apart && Infinity;
     return values.length === 0 ? null : { median, spread, rounds: values.length };
   };
   const now = middle(group);
@@ -3305,17 +3321,18 @@ function standBefore(node, x, y, row) {
 }
 
 /**
- * Waits up to two minutes until a node has built the meshes last asked for of so many signs, as they land off-thread;
- * fails where they have not.
+ * Waits up to two minutes until a node holds the meshes of so many signs at least, and has built every mesh it holds
+ * as last asked for, as they land off-thread; fails where it has not.
  */
 function meshesLanded(node, signs) {
-  const landed = () => must(node, "wait 20t; neonart:meshes").landed;
-  let now = landed();
-  for (let poll = 1; poll < 120 && now < signs; poll++) {
-    now = landed();
+  const meshes = () => must(node, "wait 20t; neonart:meshes");
+  const done = ({ held, landed }) => held >= signs && landed === held;
+  let now = meshes();
+  for (let poll = 1; poll < 120 && !done(now); poll++) {
+    now = meshes();
   }
-  if (now < signs) {
-    throw new Error(`only ${now} of ${signs} signs' meshes landed in two minutes`);
+  if (!done(now)) {
+    throw new Error(`${now.landed} of ${now.held} meshes held landed in two minutes, for ${signs} signs`);
   }
 }
 
@@ -4547,6 +4564,9 @@ function main() {
   if (args.includes("--costs")) {
     compareCosts(args.slice(args.indexOf("--costs") + 1));
     return 0;
+  }
+  if (!args.includes("--list")) {
+    treeCommit();
   }
   if (args.includes("--list")) {
     Object.entries(CHECKS).forEach(([name, check]) => console.log(
