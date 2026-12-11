@@ -3479,7 +3479,7 @@ function checkGlowClose(node) {
  * chains under a bar of stone, its glow reaching past its board over open air in front of Open's tubes. Screenshotted
  * from 8 blocks in front, from 8 at an angle and from 4: from 1.21.11 every sign's glow pictures are drawn before every
  * sign's glass and chase cells, so there the farther sign's tubes are drawn over the nearer one's glow past its board;
- * 1.21.1 draws each sign whole in turn, its shots the reference.
+ * a build drawing the glow as cells, in one batch with the glass sorted by distance, gives the reference shots on 26.3.
  */
 function checkGlowStaggered(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
