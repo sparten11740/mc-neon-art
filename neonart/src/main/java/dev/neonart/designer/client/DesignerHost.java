@@ -17,6 +17,8 @@ import net.minecraft.network.chat.Component;
 interface DesignerHost {
     /** How near the grid, in the screen's units, the mouse counts as on it. */
     double REACH = 6;
+    /** How far the canvas, and a panel over the stage, keep within the stage, its bezel between, in screen units. */
+    int STAGE = 4;
 
     /** The gestures on the design, which hold the editor. */
     Gestures gestures();

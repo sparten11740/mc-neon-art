@@ -106,10 +106,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 public final class DesignerScreen extends Screen implements DesignerHost {
     // The top of the bill's icons, in the top row of buttons, in the screen's units.
     private static final int BILL_TOP = DesignerLayout.PAD + 2;
-    // The largest side of a cell of the shapes panel, in the screen's units.
-    private static final int SHAPE_CELL = 24;
-    // How far the canvas keeps within the stage, its bezel between, in the screen's units.
-    private static final int STAGE = 4;
 
     // The designer open now, for the play tests' report; null while none is.
     private static DesignerScreen showing;
@@ -135,12 +131,8 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     private final Gestures gestures;
     private final Raster raster;
     private final DesignerTexture texture = new DesignerTexture("designer");
-    private final DesignerTexture icons = new DesignerTexture("shapes");
-    // The look the shapes panel's pictures were painted in, uploaded; null until the panel first shows.
-    @Nullable
-    private Look iconsLook;
-    // Whether the shapes panel is open.
-    private boolean shapesOpen;
+    // The shapes panel, over the stage while it is open.
+    private final ShapesPart shapes = new ShapesPart(this);
     // The bill, in survival, where the title is drawn otherwise.
     private final BillRow bill;
     // The library panel, over the grid while it is open.
@@ -233,10 +225,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         }
     }
 
-    /** A look the next tube is drawn in, as the shapes panel's pictures show it. */
-    private record Look(int color, Thickness thickness) {
-    }
-
     /**
      * What a play test reads of the designer open now, the screen's units GUI-scaled: the screen's size, the grid's top
      * left corner and the units a pixel takes, the design's size in pixels, the first swatch's top left and the step to
@@ -303,7 +291,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             editor.design().switching().name().toLowerCase(Locale.ROOT), showing.sizes.report(), showing.hintReport(),
             showing.titleReport(), showing.roomReport(), showing.sizeFixed,
             editor.shape().name().toLowerCase(Locale.ROOT),
-            showing.shapesShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.cell()).orElse(""),
+            showing.shapes.report(),
             showing.hintSaid, showing.covered.report(showing.children()), showing.widgetsReport(),
             showing.crowdedReport(), showing.menus.report(), editor.line().text(),
             editor.line().height(), editor.line().style().name().toLowerCase(Locale.ROOT),
@@ -328,7 +316,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
 
     /** The shapes panel of the designer open now, for a play test to find a shape's cell; none while it is shut. */
     public static Optional<ShapePicker> shapesPanel() {
-        return showing == null ? Optional.empty() : showing.shapesShown();
+        return showing == null ? Optional.empty() : showing.shapes.shown();
     }
 
     /** Opens the designer for the sign in a hand, carrying a design or blank, sending Done's design through that. */
@@ -405,13 +393,13 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         addRenderableWidget(NeonButton.of(Labels.of("open"), this::toggleLibrary, at.library())
             .icon(Icon.LIBRARY, chromeIcons).onWhile(library::isOpen));
         addRenderableWidget(railButton(Labels.of(Tool.DRAW.name()), () -> take(Tool.DRAW), at.tools().get(0), Icon.DRAW)
-            .chosenWhile(() -> !shapesOpen && gestures.editor().tool() == Tool.DRAW));
+            .chosenWhile(() -> !shapes.isOpen() && gestures.editor().tool() == Tool.DRAW));
         addRenderableWidget(railButton(Labels.of(Tool.EDIT.name()), () -> take(Tool.EDIT), at.tools().get(1), Icon.EDIT)
-            .chosenWhile(() -> !shapesOpen && gestures.editor().tool() == Tool.EDIT));
+            .chosenWhile(() -> !shapes.isOpen() && gestures.editor().tool() == Tool.EDIT));
         addRenderableWidget(railButton(Labels.of("shapes"), this::toggleShapes, at.tools().get(2), Icon.SHAPES)
-            .chosenWhile(() -> shapesOpen || gestures.editor().tool() == Tool.SHAPE));
+            .chosenWhile(() -> shapes.isOpen() || gestures.editor().tool() == Tool.SHAPE));
         addRenderableWidget(railButton(Labels.of("text"), () -> take(Tool.TEXT), at.tools().get(3), Icon.TEXT)
-            .chosenWhile(() -> !shapesOpen && gestures.editor().tool() == Tool.TEXT));
+            .chosenWhile(() -> !shapes.isOpen() && gestures.editor().tool() == Tool.TEXT));
         addRenderableWidget(railButton(Labels.of("clear"), () -> edit(gestures.editor().cleared()), at.clear(),
             Icon.CLEAR));
         List<Icon> strokes = List.of(Icon.THIN, Icon.REGULAR, Icon.BOLD);
@@ -709,13 +697,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         return layout.room().corners();
     }
 
-    // The shapes panel while it is open: on the stage against the inspector, within its bezel, as large as fits.
-    private Optional<ShapePicker> shapesShown() {
-        int[] room = room();
-        return shapesOpen ? Optional.of(ShapePicker.fit(room[0] + STAGE, room[1] + STAGE, room[2] - STAGE,
-            room[3] - STAGE, SHAPE_CELL)) : Optional.empty();
-    }
-
     // A change made by a button, a swatch or the size picker, rather than on the grid.
     @Override
     public void edit(Editor changed) {
@@ -738,7 +719,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     }
 
     private void toggleShapes() {
-        shapesOpen = !shapesOpen;
+        shapes.toggle();
         library.close();
         sizes.close();
         menus.shut();
@@ -747,7 +728,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     // The library panel opened, read afresh, or shut; the shapes panel, the size picker and the menu shut, and what was
     // said of the library let go, for the hint to name the design under the mouse.
     private void toggleLibrary() {
-        shapesOpen = false;
+        shapes.close();
         sizes.close();
         menus.shut();
         notice = null;
@@ -763,7 +744,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     // The shapes panel, the library panel and the menu shut.
     @Override
     public void panelsShut() {
-        shapesOpen = false;
+        shapes.close();
         library.close();
         menus.shut();
     }
@@ -869,11 +850,10 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             RefusedDrawing.keep(sign, opened, drawn);
         }
         texture.release();
-        icons.release();
+        shapes.release();
         chromeIcons.release();
         iconsUploaded = false;
         library.release();
-        iconsLook = null;
         showing = showing == this ? null : showing;
         super.removed();
     }
@@ -1033,8 +1013,8 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         typing.narrate();
         drawLetters(graphics, editor);
         Swatch hovered = palette.draw(graphics, editor.color(), mouseX, mouseY);
-        Optional<ShapePicker> shapes = shapesShown();
-        Shape hoveredShape = shapes.flatMap(panel -> panel.shapeAt(mouseX, mouseY)).orElse(null);
+        Optional<ShapePicker> shapesPanel = shapes.shown();
+        Shape hoveredShape = shapesPanel.flatMap(panel -> panel.shapeAt(mouseX, mouseY)).orElse(null);
         Optional<LibraryPicker> shelf = libraryShown();
         List<BillRow.Shown> billed = billed();
         int[] billSpan = billSpan();
@@ -1065,7 +1045,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             Paint.text(graphics, font, title.getString(), titleSpan[0], BILL_TOP + 4, Chrome.ACCENT);
         }
         sizes.draw(graphics, mouseX, mouseY);
-        shapes.ifPresent(panel -> drawShapes(graphics, panel, editor, hoveredShape));
+        shapesPanel.ifPresent(panel -> shapes.draw(graphics, panel, editor, hoveredShape));
         if (shelf.isPresent()) {
             Paint.fill(graphics, Chrome.popup(room()[0], room()[1], room()[2], room()[3]));
             library.draw(graphics, font, shelf.get(), mouseX, mouseY);
@@ -1152,39 +1132,10 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             Chrome.textTop(smaller.getY(), smaller.getHeight(), font.lineHeight), Chrome.TEXT);
     }
 
-    // The shapes panel over the grid: each shape's picture in the next tube's look, painted again where the look
-    // changed; the shape in hand ringed as a chosen swatch is while the shape tool is, the one under the mouse muted.
-    private void drawShapes(GuiGraphics graphics, ShapePicker panel, Editor editor, @Nullable Shape hovered) {
-        Look look = new Look(editor.color(), editor.thickness());
-        if (!look.equals(iconsLook)) {
-            icons.upload(ShapeIcons.of(look.color(), look.thickness()));
-            iconsLook = look;
-        }
-        Paint.fill(graphics, Chrome.popup(panel.left() - 3, panel.top() - 3, panel.left() + panel.width() + 3,
-            panel.top() + panel.height() + 3));
-        Shape held = editor.tool() == Tool.SHAPE ? editor.shape() : null;
-        for (Shape shape : Shape.values()) {
-            int x = panel.cellLeft(shape);
-            int y = panel.cellTop(shape);
-            icons.draw(graphics, x + 1, y + 1, panel.cell() - 2, panel.cell() - 2, ShapeIcons.u(shape),
-                ShapeIcons.v(shape), ShapeIcons.SIDE, ShapeIcons.SIDE);
-            Paint.fill(graphics, cellRings(x, y, panel.cell(), shape == held, shape == hovered));
-        }
-    }
-
-    // The rings round a picture's cell of a side at its top left: a chosen one's ink, spark and ink, inside the cell;
-    // muted round one under the mouse; none round the rest.
-    static List<Chrome.Fill> cellRings(int x, int y, int cell, boolean chosen, boolean hovered) {
-        if (chosen) {
-            return Chrome.rings(x + 2, y + 2, x + cell - 2, y + cell - 2, Chrome.INK, Chrome.SPARK, Chrome.INK);
-        }
-        return hovered ? Chrome.ring(x, y, x + cell, y + cell, Chrome.MUTED, false) : List.of();
-    }
-
     // Whether no picker, menu or panel lies over the stage.
     @Override
     public boolean stageClear() {
-        return !sizes.isOpen() && !menus.isOpen() && !shapesOpen && !library.isOpen();
+        return !sizes.isOpen() && !menus.isOpen() && !shapes.isOpen() && !library.isOpen();
     }
 
     // A mouse button let go: the left one ends a drag or places a shape clicked; the others, which start none, leave
@@ -1216,10 +1167,8 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         if (palette.pressed(x, y)) {
             return true;
         }
-        if (shapesOpen) {
-            shapesShown().flatMap(panel -> panel.shapeAt(x, y))
-                .ifPresent(shape -> edit(gestures.editor().holding(shape)));
-            shapesOpen = false;
+        if (shapes.isOpen()) {
+            shapes.pressed(x, y);
             return true;
         }
         Optional<LibraryPicker> shelf = libraryShown();
@@ -1296,7 +1245,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         if (nameBox.isFocused()) {
             return escape && leftField();
         }
-        if (escape && (sizes.isOpen() || shapesOpen || library.isOpen() || menus.isOpen())) {
+        if (escape && (sizes.isOpen() || shapes.isOpen() || library.isOpen() || menus.isOpen())) {
             allShut();
             return true;
         }
