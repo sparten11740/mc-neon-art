@@ -4,6 +4,7 @@
 //
 //   node tools/playtest.mjs [--node <node> | --nodes all] [--smoke] [--keep] [--blockpilot-jar <jar>]
 //     [--mods <Modrinth project>:<version> or <jar>,...] [--list] [check...]
+//   node tools/playtest.mjs --costs <costs.json> <costs.json>...
 //
 // --node names the node to play (default the checked-in 1.21.1-neoforge); --nodes all plays every node Blockpilot has a
 // jar for, one after another. --smoke plays only the smoke checks, which say a node starts and the mod works at all;
@@ -15,6 +16,11 @@
 // --mods brings it, and one that reads what is drawn without a mod only where it does not. The checks play
 // in a fresh flat world, made for them and deleted again once every check held; a failed run leaves it to be looked at.
 // The exit code is 0 when every check held, 1 when one failed, and 2 when a game could not be started or reached.
+//
+// A check that measures what a scene costs the frames (sceneCost, as wall-cost does) keeps its readings, with the
+// tree's commit, as build/playtest/<node>/<scene>.json. --costs sets such files side by side, the first as the base,
+// each reading's change from it in percent: the same scene played on two builds, say, from two worktrees, for a
+// change's cost; or on one, twice, for how far readings wander alone.
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -886,11 +892,16 @@ function takeDown(node, boxes) {
  * (SignCells.clicked), which is the anchor's own up to two blocks across and up.
  */
 function hangSquare(node, design, x, y, row) {
-  const clickX = x + Math.floor((design.width - 1) / 2);
-  const clickY = y + Math.floor((design.height - 1) / 2);
+  hangSign(node, signOf(design), [design.width, design.height], x, y, row);
+}
+
+/** A sign item, as a give names it, of a design so many blocks across and up, hung as hangSquare hangs a design. */
+function hangSign(node, item, [width, height], x, y, row) {
+  const clickX = x + Math.floor((width - 1) / 2);
+  const clickY = y + Math.floor((height - 1) / 2);
   // Clearing an empty inventory clears nothing, which the game answers as a failure.
   send(node, "?server clear @p");
-  must(node, `server give @p ${signOf(design)} 1; wait 5t; select 0; `
+  must(node, `server give @p ${item} 1; wait 5t; select 0; `
     + `server tp @p ${clickX + 0.5} ${y - 1} ${row + 3.5} 180 0; wait 5t; use ${clickX},${clickY},${row}; wait 5t`);
 }
 
@@ -1791,6 +1802,7 @@ function checkShapes(node) {
   must(node, "server time set noon");
 }
 
+/** Picks a size from the open size picker. */
 /** Picks a size for the open designer from its size picker, opened by the size button showing the size it has now. */
 function sizeTo(node, now, [across, up]) {
   clickButtons(node, now);
@@ -2250,23 +2262,173 @@ function checkSignDetail(node) {
     + `${left.join(",")} after ${waited} ticks`);
 }
 
-/**
- * What a street costs the frames over five seconds: frames a second and the slowest 1%, frame and GPU time, the signs'
- * drawing a frame and ticking a tick, their board and tube quads drawn a frame, and the meshes held then.
- */
+/** What a street costs the frames over five seconds, in words (frameCost, costWords). */
 function streetCost(node) {
+  return costWords(frameCost(node, "sign-detail", 5));
+}
+
+/**
+ * What the frames cost over so many seconds, captured as a Blockpilot perf capture of a name: frames a second and the
+ * slowest 1%, frame time and its 95th percentile, GPU time (null where untimed), the signs' drawing a frame and ticking
+ * a tick in ms, their board and tube quads drawn a frame, the ms a frame spent writing their halos over a light
+ * renderer's light (null where a build does not time it), and the meshes held then, their MiB and how many are coarse.
+ */
+function frameCost(node, name, seconds) {
   const meshes = () => send(node, "?neonart:meshes")[0];
+  const writing = () => send(node, "?neonart:halos")[0]?.writingNanos;
   const before = meshes().quads;
-  const { client } = must(node, "perf 5s sign-detail").summary;
+  const wrote = writing();
+  const { client } = must(node, `perf ${seconds}s ${name}`, seconds + REPLY_SECONDS).summary;
   const after = meshes();
-  const drawn = (after.quads - before) / Math.max(1, client.frames);
+  const written = writing();
   const signs = (rows = [], unit) => rows.filter((row) => row.type.includes("neonart")).map((row) => row[unit])
     .reduce((sum, each) => sum + each, 0);
-  return `${client.fps.avg} fps (1% low ${client.fps.low_1pct}), ${client.frame_ms.avg} ms a frame `
-    + `(p95 ${client.frame_ms.p95}), GPU ${client.gpu_ms?.avg ?? "untimed"} ms, signs drawn in `
-    + `${signs(client.block_entity_renderers, "ms_per_frame").toFixed(2)} ms a frame and ticked in `
-    + `${signs(client.block_entity_ticks, "ms_per_tick").toFixed(2)} ms a tick, ${Math.round(drawn)} quads a frame, `
-    + `${after.held} meshes held in ${(after.bytes / (1 << 20)).toFixed(2)} MiB, ${after.coarse} coarse`;
+  return {
+    fps: client.fps.avg, low1: client.fps.low_1pct, frameMs: client.frame_ms.avg, p95Ms: client.frame_ms.p95,
+    gpuMs: client.gpu_ms?.avg ?? null, drawMs: signs(client.block_entity_renderers, "ms_per_frame"),
+    tickMs: signs(client.block_entity_ticks, "ms_per_tick"),
+    quads: Math.round((after.quads - before) / Math.max(1, client.frames)), held: after.held,
+    haloMs: wrote == null || written == null ? null : (written - wrote) / 1e6 / Math.max(1, client.frames),
+    mib: after.bytes / (1 << 20), coarse: after.coarse,
+  };
+}
+
+/** A frame cost in words. */
+function costWords(cost) {
+  return `${cost.fps} fps (1% low ${cost.low1}), ${cost.frameMs} ms a frame (p95 ${cost.p95Ms}), `
+    + `GPU ${cost.gpuMs ?? "untimed"} ms, signs drawn in ${cost.drawMs.toFixed(2)} ms a frame and ticked in `
+    + `${cost.tickMs.toFixed(2)} ms a tick, ${cost.quads} quads a frame, `
+    + `${cost.haloMs == null ? "" : `halos written in ${cost.haloMs.toFixed(2)} ms a frame, `}`
+    + `${cost.held} meshes held in `
+    + `${cost.mib.toFixed(2)} MiB, ${cost.coarse} coarse`;
+}
+
+/** The tree's commit, short, marked dirty where it has changes not committed. */
+function treeCommit() {
+  const git = (...args) => spawnSync("git", args, { cwd: ROOT, encoding: "utf8" }).stdout.trim();
+  return `${git("rev-parse", "--short", "HEAD")}${git("status", "--porcelain") ? "+dirty" : ""}`;
+}
+
+/**
+ * What a scene costs the frames, read with the camera at an eye looking at each place in turn, each named: so many
+ * seconds a look (frameCost) and what the look's last frame wrote over a light renderer's light (halosNow), once the
+ * camera has rested 40 ticks, the game drawing as fast as it can (unlimited).
+ * Kept with the tree's commit, the node, the time and the frame limits lifted as build/playtest/<node>/<scene>.json,
+ * for --costs to set against another build's; given back, each look's cost by its name.
+ */
+function sceneCost(node, scene, eye, looks, seconds = 10) {
+  const lifted = unlimited(node);
+  const [first] = Object.values(looks);
+  // The scene shown, unmeasured, until what it draws is built and the drawing code warm: each sign's meshes and
+  // pictures made, shaders compiled, the code compiled as it runs.
+  must(node, `camera at ${eye.join(",")} look ${first.join(",")}; wait ${WARM_UP}t`);
+  const costs = {};
+  for (const [name, at] of Object.entries(looks)) {
+    must(node, `camera at ${eye.join(",")} look ${at.join(",")}; wait 40t`);
+    costs[name] = { ...frameCost(node, `${scene}-${name}`, seconds), ...halosNow(node) };
+  }
+  const kept = join(SHOTS, node, `${scene}.json`);
+  mkdirSync(dirname(kept), { recursive: true });
+  writeFileSync(kept, `${JSON.stringify({ scene, node, commit: treeCommit(), at: new Date().toISOString(), seconds,
+    lifted, costs }, null, 2)}\n`);
+  return costs;
+}
+
+/**
+ * The halo quads the last frame wrote over a light renderer's light, and the signs whose halos found no room there,
+ * drawn in the frame's pass instead; none where no light renderer draws over its light.
+ */
+function halosNow(node) {
+  const halos = send(node, "neonart:halos")[0];
+  return halos?.ok === false || !halos?.drawn ? {} : { haloQuads: halos.written, crowded: halos.crowded };
+}
+
+// How long a scene is shown before its costs are measured, in ticks: 15 seconds.
+const WARM_UP = 300;
+
+// The options that hold the game's frames back, each with the value that lifts its limit: vsync, the frame rate
+// limit (260 is the game's "unlimited"), and from 1.21.2 the 30 a second for a player idle a minute.
+const FRAME_LIMITS = [["enableVsync", "off"], ["maxFps", "260"], ["inactivityFpsLimit", "minimized"]];
+
+/**
+ * Lifts the limits on how fast a node's game draws for as long as the agent stays in the world (Blockpilot puts its
+ * options back as it leaves); the names of those the node has and lifted.
+ */
+function unlimited(node) {
+  return FRAME_LIMITS.filter(([name, value]) => send(node, `option ${name} ${value}`)[0]?.ok !== false)
+    .map(([name]) => name);
+}
+
+// The readings --costs sets side by side, each with its unit, and whether more of it is better.
+const COST_READINGS = [["fps", "fps", true], ["low1", "fps 1% low", true], ["frameMs", "ms a frame", false],
+  ["p95Ms", "ms p95", false], ["gpuMs", "ms GPU", false], ["drawMs", "ms drawing signs", false],
+  ["haloMs", "ms writing halos", false],
+  ["quads", "quads a frame", false], ["haloQuads", "halo quads over the light", false],
+  ["crowded", "signs crowded off the light", false]];
+// How wide --costs sets a reading's name: its longest and a space.
+const UNIT_WIDTH = Math.max(...COST_READINGS.map(([, unit]) => unit.length)) + 1;
+
+/** Kept scene costs side by side, the first as the base: each look's readings, and each other's change in percent. */
+function compareCosts(files) {
+  const runs = files.map((file) => ({ file, ...JSON.parse(readFileSync(file, "utf8")) }));
+  const [base] = runs;
+  runs.forEach((run, i) => console.log(`${i ? `${i}` : "base"}: ${run.scene} on ${run.node} at ${run.commit}, `
+    + `${run.at} (${run.file})`));
+  for (const look of Object.keys(base.costs)) {
+    console.log(`\n${look}`);
+    for (const [key, unit, more] of COST_READINGS) {
+      const of = (run) => run.costs[look]?.[key];
+      const shown = (run) => (of(run) == null ? "-" : Number(of(run).toFixed(2)));
+      const change = (run) => (of(run) == null || !of(base) ? ""
+        : ` (${of(run) >= of(base) ? "+" : ""}${(100 * (of(run) - of(base)) / of(base)).toFixed(1)}%)`);
+      console.log(`  ${unit.padEnd(UNIT_WIDTH)}${runs.map((run, i) => `${shown(run)}${i ? change(run) : ""}`)
+        .join("  ")}${more ? "" : "  (lower is better)"}`);
+    }
+  }
+  medians(runs);
+}
+
+// How far apart the rounds of one look may lie, as a share of their median, for a change between looks to be judged.
+const STEADY = 0.05;
+
+// Where several rounds of a look were kept, each by its commit: each look's median of each reading, the spread of its
+// rounds as a share of the median, and each later look's median's change from the first's, inconclusive where a
+// look's rounds of frame rate lie further apart than STEADY.
+function medians(runs) {
+  const groups = Object.values(Object.groupBy(runs, (run) => run.commit));
+  if (groups.every((group) => group.length < 2)) {
+    return;
+  }
+  console.log(`\nmedians over ${groups.map((group) => `${group.length} rounds of ${group[0].commit}`).join(", ")}`);
+  for (const look of Object.keys(runs[0].costs)) {
+    console.log(`\n${look}`);
+    COST_READINGS.forEach(([key, unit]) => console.log(`  ${unit.padEnd(UNIT_WIDTH)}${groups.map((group, i) =>
+      spreadOf(group, look, key, i ? groups[0] : null)).join("  ")}`));
+  }
+}
+
+// A look's median of a reading over its rounds, the rounds' spread, and its change from another look's median, if
+// given: inconclusive where either look's frame rate rounds spread past STEADY.
+function spreadOf(group, look, key, base) {
+  const middle = (rounds) => {
+    const values = rounds.map((run) => run.costs[look]?.[key]).filter((value) => value != null).sort((a, b) => a - b);
+    const half = values.length >> 1;
+    const median = values.length % 2 ? values[half] : (values[half - 1] + values[half]) / 2;
+    return values.length === 0 ? null : { median, low: values[0], high: values.at(-1) };
+  };
+  const now = middle(group);
+  if (!now) {
+    return "-";
+  }
+  const spread = now.median ? (now.high - now.low) / now.median : 0;
+  const shown = `${Number(now.median.toFixed(2))} ±${(100 * spread).toFixed(1)}%`;
+  const was = base && middle(base);
+  if (!was || !was.median) {
+    return shown;
+  }
+  const steady = !["fps", "low1"].includes(key) || (spread <= STEADY && (was.high - was.low) / was.median <= STEADY);
+  const change = (100 * (now.median - was.median)) / was.median;
+  return `${shown} (${change >= 0 ? "+" : ""}${change.toFixed(1)}%${steady ? "" : ", inconclusive"})`;
 }
 
 // Two 6×4 boards of eight parallel pink tubes, one of rows along it and one of columns up it, and a lettering sign,
@@ -3079,8 +3241,117 @@ const CHECKS = {
   "sign-picked": { run: checkSignPicked, about: "picking a sign in creative gives its design" },
   "sign-tab": { run: checkSignTab, about: "the Redstone tab lists the blank sign after the redstone lamp" },
   "sign-crafted": { run: checkSignCrafted, about: "a survival player crafts a sign from the recipe book" },
+  "wall-cost": { run: checkWallCost,
+    about: "what a wall of 24 signs, the templates twice and four of the most a design holds, costs the frames" },
 };
 
+// --- Frame cost ------------------------------------------------------------------------------------------------------
+
+/** The most a design holds, lit steady: 64 bold tubes of 16 smooth points each, zigzagging across an 8×3 board. */
+const MOST_STEADY = {
+  width: 8, height: 3, backing: "board", tubes: Array.from({ length: 64 }, (_, tube) => ({
+    points: Array.from({ length: 16 }, (_, i) => [i % 2 ? 127 : 1, 2 + ((Math.floor(i / 2) * 7 + tube) % 44), false]),
+    closed: false, color: PINK, thickness: "bold",
+  })),
+};
+
+/** A template's sign as a give names it, and its size, across and up, from neonart:template, by its TEMPLATES name. */
+function templateSign(node, name) {
+  const report = must(node, `neonart:template ${name.toLowerCase().replaceAll(" ", "_")}`);
+  expect(report.found, `the template ${name} is found`);
+  return { item: `${SIGN}[${MOD_ID}:design=${report.design}]`, size: report.size.split("x").map(Number) };
+}
+
+/**
+ * Takes the player a dozen blocks in front of a row of blocks at x y, facing it, and waits until the chunks round them
+ * have loaded and drawn, so a check can build there however far it lies from where every check starts, and however
+ * near the node's view distance reaches.
+ */
+function standBefore(node, x, y, row) {
+  must(node, `server tp @p ${x + 0.5} ${y} ${row + 12.5} 180 0; wait 20t; settle timeout=60s`, 60 + REPLY_SECONDS);
+}
+
+/** Waits up to two minutes until a node has built the meshes of so many signs, as they land off-thread. */
+function meshesLanded(node, signs) {
+  for (let poll = 0; poll < 120 && must(node, "wait 20t; neonart:meshes").landed < signs; poll++) {
+    // polled again
+  }
+}
+
+/**
+ * A wall of signs at midnight: rows of sign items, each with its size across and up as hangSign takes them, the first
+ * row lowest, hung a block apart and a block between rows, each row centered on x, the lowest a block over y, on black
+ * concrete at a row of blocks, the player brought before it first (standBefore). Waits for every sign's mesh to
+ * land, the camera at an eye 18 blocks off looking at the wall's middle. Where the wall reaches, its concrete and the
+ * air in front, for takeDown; the eye, the wall's middle, and a place as far behind the eye, turned away; how many
+ * signs hang; and where each hangs, row by row, its left, bottom and the face of the wall it hangs on.
+ */
+function signWall(node, rows, [x, y, row]) {
+  const widths = rows.map((signs) => signs.reduce((sum, { size: [across] }) => sum + across + 1, -1));
+  const tops = rows.map((signs) => Math.max(...signs.map(({ size: [, up] }) => up)));
+  const width = Math.max(...widths);
+  const height = tops.reduce((sum, up) => sum + up + 1, 1);
+  const box = [[x - Math.ceil(width / 2) - 1, y, row], [x + Math.ceil(width / 2) + 1, y + height, row + 1]];
+  standBefore(node, x, y, row);
+  must(node, `server fill ${box[0].join(" ")} ${box[1][0]} ${box[1][1]} ${row} minecraft:black_concrete; `
+    + "server time set midnight; server weather clear; fly on");
+  const hung = [];
+  try {
+    let bottom = y + 1;
+    rows.forEach((signs, i) => {
+      let left = x - Math.floor(widths[i] / 2);
+      for (const { item, size } of signs) {
+        hangSign(node, item, size, left, bottom, row);
+        hung.push([left, bottom, row + 1]);
+        left += size[0] + 1;
+      }
+      bottom += tops[i] + 1;
+    });
+  } catch (error) {
+    takeDown(node, [box]);
+    throw error;
+  }
+  const middle = y + height / 2;
+  const eye = [x + 0.5, middle, row + 18];
+  must(node, `camera at ${eye.join(",")} look ${x + 0.5},${middle},${row}`);
+  const count = rows.flat().length;
+  meshesLanded(node, count);
+  return { box, eye, toward: [x + 0.5, middle, row], away: [x + 0.5, middle, row + 36], count, hung };
+}
+
+// A wall of 24 signs (signWall): four of the most a design holds lit steady along the bottom, each 8×3, and the ten
+// templates twice above them, a row each. Once every mesh has landed, screenshotted, and what it costs the frames
+// read (sceneCost), the whole wall in view and then turned away from it; then taken down. Reported, not judged: kept as
+// wall-cost.json, to set against the same wall on another build with --costs.
+function checkWallCost(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const most = { item: signOf(MOST_STEADY), size: [MOST_STEADY.width, MOST_STEADY.height] };
+  const templates = TEMPLATES.map(([name]) => templateSign(node, name));
+  let wall;
+  try {
+    wall = signWall(node, [[most, most, most, most], templates, templates], [x, y, z - 248]);
+    must(node, "wait 40t");
+    screenshot(node, "wall-cost");
+    const costs = sceneCost(node, "wall-cost", wall.eye, { "in-view": wall.toward, away: wall.away });
+    // The first of the fullest signs from a block off its middle, once its costs are read: the detail they cost.
+    const [left, bottom, face] = wall.hung[0];
+    const middle = `${left + MOST_STEADY.width / 2},${bottom + MOST_STEADY.height / 2}`;
+    must(node, `camera at ${middle},${face + 1} look ${middle},${face}; wait 20t`);
+    screenshot(node, "wall-cost-most-close");
+    expect(true, `what a wall of ${wall.count} signs costs the frames`,
+      `in view: ${costWords(costs["in-view"])}; turned away: ${costWords(costs.away)}`);
+  } finally {
+    send(node, "?camera reset");
+    if (wall) {
+      takeDown(node, [wall.box]);
+    }
+  }
+}
+
+/**
+ * Shop Frame hung at midnight on black concrete, a row of blocks 264 south, and its glow screenshotted up close: its
+ * upper left corner from a block off, where the frame's two tubes' glows meet, and the whole sign from eight.
+ */
 // The designer's views that show every button between them: the text tool in hand, its letters' buttons shown, with
 // the effect menu open; the redstone menu open; the library open on Saved, its tabs and Save shown. Each opened by its
 // buttons' labels, and shut by Escape, which shuts a menu, or by its button.
@@ -3871,8 +4142,8 @@ function checkTemplates(node) {
     must(node, `camera at ${openLeft + 2},${openBottom + 1},${openZ + 4} look ${openLeft + 2},${openBottom + 1},`
       + `${openZ}; wait 20t`);
     screenshot(node, "templates-open-close");
-    for (const [name, sign, [px, py]] of [["op", "Open", [17, 16]], ["heart-dip", "Heart", [16, 20]],
-      ["cocktail-v", "Cocktail", [15, 20]]]) {
+    for (const [name, sign, [px, py]] of [["op", "Open", [17, 16]], ["e", "Open", [39, 16]],
+      ["heart-dip", "Heart", [16, 20]], ["cocktail-v", "Cocktail", [15, 20]]]) {
       const [left, bottom, front] = signs[sign];
       const at = `${left + px / 16},${bottom + py / 16}`;
       must(node, `camera at ${at},${front + 1.2} look ${at},${front}; wait 20t`);
@@ -4084,6 +4355,10 @@ function whyNot({ needs, without }, brought) {
 
 function main() {
   const args = process.argv.slice(2);
+  if (args.includes("--costs")) {
+    compareCosts(args.slice(args.indexOf("--costs") + 1));
+    return 0;
+  }
   if (args.includes("--list")) {
     Object.entries(CHECKS).forEach(([name, check]) => console.log(
       `${name.padEnd(20)}${check.smoke ? "smoke " : "      "}${check.about}`));
