@@ -199,7 +199,8 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      * bottom: the key points of what is typed, its descenders and its marks above the capitals among them, with the
      * capitals of the lines from the first typed on down to the last, and of as many lines after it, a new line not yet
      * typed on among them, as fit the grid; else what is typed alone; for nothing typed, the caret's line's capitals.
-     * Text taller than the grid hangs from its top.
+     * Text taller than the grid hangs from its top, though never above where the grid's top would move its corner off
+     * the grid.
      */
     public Point letteringPlace(Point at) {
         Design design = design();
@@ -207,7 +208,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         int left = Math.min(inset, design.pixelsAcross());
         int x = Math.clamp(at.x(), left, Math.max(left, design.pixelsAcross() - inset));
         int[] span = letteringSpan(new Point(x, at.y(), at.sharp()));
-        return new Point(x, at.y() + heldUp(span[0], span[1], design.pixelsUp(), inset), at.sharp());
+        return new Point(x, Math.max(0, at.y() + heldUp(span[0], span[1], design.pixelsUp(), inset)), at.sharp());
     }
 
     /**

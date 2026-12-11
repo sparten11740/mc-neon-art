@@ -459,6 +459,9 @@ class EditorTest {
         Editor dashes = Editor.of(Design.blank(3, 1)).lettersHigh(20).writing("--");
         assertEquals(Fit.SET, dashes.letteringFit(dashes.letteringPlace(Point.sharp(2, 8))));
         assertEquals(Editor.OffGrid.SIDE, dashes.writing("----------").letteringOffGrid());
+        Editor bracket = Editor.of(Design.blank(2, 1)).lettersHigh(96).writing("(").inStyle(Style.SCRIPT);
+        assertEquals(0, bracket.letteringPlace(Point.sharp(2, 8)).y(),
+            "a 96 pixel bracket on one block hangs no higher than the grid's top would take its corner");
     }
 
     /**
