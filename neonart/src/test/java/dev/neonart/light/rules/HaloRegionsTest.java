@@ -1,0 +1,130 @@
+package dev.neonart.light.rules;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Tube;
+import dev.neonart.light.rules.HaloRegions.Cut;
+import dev.neonart.light.rules.HaloRegions.Region;
+import dev.neonart.templates.rules.Templates;
+import dev.neonart.tube.rules.TubeMesh;
+import dev.neonart.tube.rules.TubeMesh.Layer;
+import dev.neonart.tube.rules.TubeMesh.Picture;
+import dev.neonart.tube.rules.TubeMesh.Quads;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.Test;
+
+/**
+ * A glow picture's halo is cut into rectangles of its cells, each standing in for the light its cells' quads stand in
+ * for, so it fades over a light renderer's light rectangle by rectangle exactly as it did cell by cell.
+ */
+class HaloRegionsTest {
+    private static final int PINK = 0xFF2D95;
+    private static final int BLUE = 0x2D6BFF;
+
+    /**
+     * A frame round a sign eight blocks wide, a light along each side: its one picture is cut by its four lights, in
+     * far fewer rectangles than its glow has cells.
+     */
+    @Test
+    void aFramesPictureIsCutByItsLights() {
+        Design frame = Design.blank(8, 2).withTube(Tube.loop(PINK, List.of(Point.sharp(4, 4), Point.sharp(124, 4),
+            Point.sharp(124, 28), Point.sharp(4, 28))));
+        List<Region> regions = cutOf(frame).regions().getFirst();
+        assertEquals(4, regions.stream().map(Region::light).distinct().count(), "standing in for its four lights");
+        int cells = TubeMesh.of(frame).layer(Layer.GLOW).count();
+        assertTrue(regions.size() * 10 < cells, regions.size() + " rectangles for " + cells + " cells");
+    }
+
+    /**
+     * Every template, and a design mixing colors, effects and a chasing tube: each cell drawn of a picture lies in
+     * exactly one of its rectangles, standing in for its quad's light; a chasing tube's cells are drawn as cells.
+     */
+    @Test
+    void everyCellOfAPictureLiesInOneRectangleStandingInForItsLight() {
+        List<Design> designs = new ArrayList<>(Templates.NAMED.stream().map(Templates.Template::design).toList());
+        designs.add(Design.blank(4, 2).withTubes(List.of(
+            Tube.open(PINK, List.of(Point.sharp(4, 6), Point.sharp(60, 6), Point.sharp(60, 26))),
+            Tube.open(BLUE, List.of(Point.sharp(4, 12), Point.sharp(40, 28))).withEffect(Effect.BLINK),
+            Tube.open(BLUE, List.of(Point.sharp(8, 20), Point.sharp(30, 20))).withEffect(Effect.CHASE))));
+        for (Design design : designs) {
+            assertCutMatchesCells(design);
+        }
+    }
+
+    /**
+     * A picture whose rectangles all stand at one strength is drawn as one quad over its whole grid, none at none;
+     * else each rectangle at any strength, a light standing in for none whole.
+     */
+    @Test
+    void aPictureAtOneStrengthIsDrawnWhole() {
+        List<Region> cut = List.of(new Region(0, 0, 3, 2, 0), new Region(3, 0, 6, 2, 1),
+            new Region(6, 0, 9, 2, HaloShares.NONE));
+        assertEquals(List.of(new Region(0, 0, 9, 4, 0)), HaloRegions.drawn(cut, new float[] {1, 1}, 10, 5),
+            "every light left out, as the light that stands for none: whole");
+        assertEquals(List.of(), HaloRegions.drawn(cut.subList(0, 2), new float[] {0, 0}, 10, 5), "all shown: none");
+        assertEquals(List.of(new Region(0, 0, 9, 4, 0)),
+            HaloRegions.drawn(cut.subList(0, 2), new float[] {0.4F, 0.4F}, 10, 5), "fading in together: whole");
+        assertEquals(List.of(cut.get(0), cut.get(2)), HaloRegions.drawn(cut, new float[] {0.5F, 0}, 10, 5),
+            "one fading, one shown, one standing in for none");
+        assertEquals(1, HaloRegions.strength(HaloShares.NONE, new float[0]));
+        assertEquals(1, HaloRegions.strength(0, new float[] {1.5F}), "never past whole");
+    }
+
+    private static Cut cutOf(Design design) {
+        TubeMesh mesh = TubeMesh.of(design);
+        Quads glow = mesh.layer(Layer.GLOW);
+        return HaloRegions.of(glow, HaloShares.of(glow, LightFit.fit(design), mesh.effects()), mesh.pictures());
+    }
+
+    private static void assertCutMatchesCells(Design design) {
+        TubeMesh mesh = TubeMesh.of(design);
+        Quads glow = mesh.layer(Layer.GLOW);
+        int[] lightOf = HaloShares.of(glow, LightFit.fit(design), mesh.effects());
+        Cut cut = HaloRegions.of(glow, lightOf, mesh.pictures());
+        List<Picture> pictures = mesh.pictures();
+        for (int quad = 0; quad < glow.count(); quad++) {
+            int tube = glow.tubes()[quad];
+            int p = IntStream.range(0, pictures.size()).filter(each -> pictures.get(each).tube() == tube).findFirst()
+                .orElse(-1);
+            assertEquals(p >= 0, cut.pictured()[quad], "quad " + quad + " drawn by a picture where its tube's is one");
+            if (p < 0) {
+                continue;
+            }
+            Picture picture = pictures.get(p);
+            int i = Math.round((least(glow, quad, 0) * 16 - picture.left()) / picture.step());
+            int j = Math.round((least(glow, quad, 1) * 16 - picture.bottom()) / picture.step());
+            List<Region> holding = cut.regions().get(p).stream().filter(region -> region.left() <= i
+                && i < region.right() && region.bottom() <= j && j < region.top()).toList();
+            assertEquals(1, holding.size(), "quad " + quad + "'s cell " + i + "," + j + " in one rectangle");
+            assertEquals(lightOf[quad], holding.getFirst().light(), "quad " + quad + " standing in for its light");
+        }
+        cut.regions().forEach(HaloRegionsTest::assertApart);
+    }
+
+    private static void assertApart(List<Region> regions) {
+        for (int a = 0; a < regions.size(); a++) {
+            for (int b = a + 1; b < regions.size(); b++) {
+                assertTrue(apart(regions.get(a), regions.get(b)), regions.get(a) + " and " + regions.get(b));
+            }
+        }
+    }
+
+    // The least of a quad's corners' coordinates along an axis, in blocks.
+    private static float least(Quads quads, int quad, int axis) {
+        float least = Float.MAX_VALUE;
+        for (int corner = 0; corner < 4; corner++) {
+            least = Math.min(least, quads.corners()[12 * quad + 3 * corner + axis]);
+        }
+        return least;
+    }
+
+    private static boolean apart(Region a, Region b) {
+        return a.right() <= b.left() || b.right() <= a.left() || a.top() <= b.bottom() || b.top() <= a.bottom();
+    }
+}

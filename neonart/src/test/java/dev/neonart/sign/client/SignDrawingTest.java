@@ -1,5 +1,6 @@
 package dev.neonart.sign.client;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -20,6 +21,7 @@ import dev.neonart.sign.client.SignDrawing.Held;
 import dev.neonart.sign.rules.Mount;
 import dev.neonart.sign.rules.MountParts;
 import dev.neonart.sign.rules.MountParts.Box;
+import dev.neonart.light.rules.HaloRegions;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.tube.rules.TubeLook;
 import dev.neonart.tube.rules.TubeMesh;
@@ -361,6 +363,58 @@ class SignDrawingTest {
             mirrored.stream().map(Corner::v).toList());
     }
 
+    /**
+     * A rectangle of a picture's grid drawn over a light renderer's light is one quad on the picture's texture from its
+     * first point to its last, at their texels' middles, as the whole picture's quad has them; in its color as bright
+     * as its strength; none where the batch has no room.
+     */
+    @Test
+    void aPicturesRectangleOverTheLightIsAQuadOnItsTexture() {
+        Picture picture = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8),
+            Point.sharp(28, 8))))).pictures().getFirst();
+        List<Corner> whole = new ArrayList<>();
+        SignDrawing.drawPicture(recording(whole), new Matrix4f(), picture, 0.5F);
+        List<float[]> over = new ArrayList<>();
+        List<String> textures = new ArrayList<>();
+        OverLight.Batch batch = new OverLight.Batch() {
+            @Override
+            public boolean room(int quads) {
+                return true;
+            }
+
+            @Override
+            public void corner(float dx, float dy, float dz, int argb) {
+                throw new AssertionError("a picture's quad is on its texture");
+            }
+
+            @Override
+            public OverLight.Textured on(String texture) {
+                textures.add(texture);
+                return (dx, dy, dz, u, v, argb) -> over.add(new float[] {dx, dy, dz, u, v, argb});
+            }
+        };
+        assertTrue(SignDrawing.drawRegionFaded(batch, new Matrix4f(), picture, "neonart:glow/0",
+            new HaloRegions.Region(0, 0, picture.across() - 1, picture.up() - 1, 0), 0.5F));
+        assertEquals(List.of("neonart:glow/0"), textures);
+        for (int corner = 0; corner < 4; corner++) {
+            Corner as = whole.get(corner);
+            assertArrayEquals(new float[] {as.x(), as.y(), as.z(), as.u(), as.v(), 0x80FF2D95}, over.get(corner),
+                "corner " + corner + " as the whole picture's");
+        }
+        over.clear();
+        SignDrawing.drawRegionFaded(batch, new Matrix4f(), picture, "neonart:glow/0",
+            new HaloRegions.Region(2, 1, 5, 3, 0), 1);
+        float step = picture.step() / 16;
+        assertEquals(picture.left() / 16 + 2 * step, over.get(0)[0], 1e-5F, "from its first point");
+        assertEquals(picture.bottom() / 16 + step, over.get(0)[1], 1e-5F);
+        assertEquals(3.5F / (picture.across() + 2), over.get(0)[3], 1e-6F, "at its texel's middle");
+        assertEquals((picture.up() - 0.5F) / (picture.up() + 2), over.get(0)[4], 1e-6F);
+        assertEquals(picture.left() / 16 + 5 * step, over.get(2)[0], 1e-5F, "to its last");
+        assertEquals(picture.bottom() / 16 + 3 * step, over.get(2)[1], 1e-5F);
+        assertFalse(SignDrawing.drawRegionFaded(batch(0, new ArrayList<>()), new Matrix4f(), picture, "neonart:glow/0",
+            new HaloRegions.Region(2, 1, 5, 3, 0), 1), "no room");
+    }
+
     // The colors a sign's pictures are drawn in, a picture a quad, on whatever texture.
     private static List<Integer> picturesDrawn(Held held, TubeMesh mesh, Brightness lit) {
         List<Corner> corners = new ArrayList<>();
@@ -413,6 +467,11 @@ class SignDrawingTest {
             @Override
             public void corner(float dx, float dy, float dz, int argb) {
                 written.add(argb);
+            }
+
+            @Override
+            public OverLight.Textured on(String texture) {
+                return (dx, dy, dz, u, v, argb) -> written.add(argb);
             }
         };
     }

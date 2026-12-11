@@ -28,6 +28,19 @@ public final class OverLight {
 
         /** The next corner of a quad. */
         void corner(float dx, float dy, float dz, int argb);
+
+        /**
+         * The batch's quads on a texture, by its id, as "namespace:path": the next quads written there are on it, each
+         * blended as the batch's are, its texels' alpha times its corners'.
+         */
+        Textured on(String texture);
+    }
+
+    /** Quads of a batch on a texture: each corner where it lies and where on the texture, as a {@link Batch}'s. */
+    @FunctionalInterface
+    public interface Textured {
+        /** The next corner of a quad, u and v from the texture's upper left, 0 to 1 each way. */
+        void corner(float dx, float dy, float dz, float u, float v, int argb);
     }
 
     /** What lays light on the picture of a frame and then adds the quads it is handed over that light. */

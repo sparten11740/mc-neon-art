@@ -7,6 +7,7 @@ import dev.neonart.design.rules.Limits;
 import dev.neonart.effects.rules.Brightness;
 import dev.neonart.light.client.OverLight;
 import dev.neonart.light.client.SignHalos;
+import dev.neonart.light.rules.HaloRegions;
 import dev.neonart.mc.Mc;
 import dev.neonart.sign.Lie;
 import dev.neonart.sign.SignBlock;
@@ -288,21 +289,54 @@ public final class SignDrawing {
      */
     public static void drawPicture(VertexConsumer to, Matrix4f frame, TubeMesh.Picture picture, float strength) {
         quadsDrawn++;
-        float[] x = {picture.left(), picture.left() + (picture.across() - 1) * picture.step()};
-        float[] y = {picture.bottom(), picture.bottom() + (picture.up() - 1) * picture.step()};
-        float[] u = {1.5F / (picture.across() + 2), (picture.across() + 0.5F) / (picture.across() + 2)};
-        float[] v = {(picture.up() + 0.5F) / (picture.up() + 2), 1.5F / (picture.up() + 2)};
-        int[][] corners = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
         int argb = TubeLook.faded(0xFF000000 | picture.color(), strength);
+        pictureQuad(frame, picture, 0, 0, picture.across() - 1, picture.up() - 1, (x, y, z, u, v) ->
+            to.addVertex(x, y, z).setColor(argb).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(LightTexture.FULL_BRIGHT).setNormal(TOWARD_LIGHT.x(), TOWARD_LIGHT.y(), TOWARD_LIGHT.z()));
+    }
+
+    /**
+     * Writes a rectangle of a picture's grid, from a point across and up to another, into a batch drawn over a light
+     * renderer's light on the picture's texture, by its id, as one quad placed by a pose from the camera, at the
+     * middles of the texels holding its corners' points, so the texture smooths between points as the rectangle's
+     * cells did; in the picture's color as bright as a strength from 0 to 1; whether the batch had room for it.
+     */
+    public static boolean drawRegionFaded(OverLight.Batch to, Matrix4f pose, TubeMesh.Picture picture, String texture,
+        HaloRegions.Region region, float strength) {
+        if (!to.room(1)) {
+            return false;
+        }
+        int argb = TubeLook.faded(0xFF000000 | picture.color(), strength);
+        OverLight.Textured on = to.on(texture);
+        pictureQuad(pose, picture, region.left(), region.bottom(), region.right(), region.top(),
+            (x, y, z, u, v) -> on.corner(x, y, z, u, v, argb));
+        return true;
+    }
+
+    /** A corner of a quad on a texture: where it lies, and where on it, 0 to 1 each way from its upper left. */
+    @FunctionalInterface
+    private interface TexturedCorner {
+        void corner(float x, float y, float z, float u, float v);
+    }
+
+    // The quad of a picture's grid from a point across and up to another, each corner placed by a frame and on the
+    // picture's texture at the middle of the texel holding its point, inside the clear texel round them; wound the
+    // other way where the frame mirrors.
+    private static void pictureQuad(Matrix4f frame, TubeMesh.Picture picture, int left, int bottom, int right, int top,
+        TexturedCorner to) {
+        int[] across = {left, right};
+        int[] up = {bottom, top};
+        int[][] corners = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
         boolean mirrored = mirrors(frame);
         Vector3f at = new Vector3f();
         for (int turn = 0; turn < 4; turn++) {
             int[] corner = corners[mirrored ? (4 - turn) % 4 : turn];
-            frame.transformPosition(x[corner[0]] / Limits.PIXELS, y[corner[1]] / Limits.PIXELS,
-                picture.at() / Limits.PIXELS, at);
-            to.addVertex(at.x, at.y, at.z).setColor(argb).setUv(u[corner[0]], v[corner[1]])
-                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
-                .setNormal(TOWARD_LIGHT.x(), TOWARD_LIGHT.y(), TOWARD_LIGHT.z());
+            int i = across[corner[0]];
+            int j = up[corner[1]];
+            frame.transformPosition((picture.left() + i * picture.step()) / Limits.PIXELS,
+                (picture.bottom() + j * picture.step()) / Limits.PIXELS, picture.at() / Limits.PIXELS, at);
+            to.corner(at.x, at.y, at.z, (i + 1.5F) / (picture.across() + 2),
+                (picture.up() - j + 0.5F) / (picture.up() + 2));
         }
     }
 

@@ -3,9 +3,11 @@ package dev.neonart.light.client;
 import dev.neonart.effects.rules.Brightness;
 import dev.neonart.light.SignLights;
 import dev.neonart.light.SignLights.Placed;
+import dev.neonart.light.rules.HaloRegions;
 import dev.neonart.light.rules.HaloShares;
 import dev.neonart.light.rules.LightFit.Segment;
 import dev.neonart.sign.SignBlockEntity;
+import dev.neonart.sign.client.GlowPictures;
 import dev.neonart.sign.client.SignDrawing;
 import dev.neonart.sign.client.SignMeshes;
 import dev.neonart.tube.rules.TubeMesh;
@@ -25,17 +27,20 @@ import org.joml.Matrix4f;
 
 /**
  * A casting sign's halo, its glow, blended over the light it casts rather than drawn in the frame's pass, as strongly
- * as its light does not show: each quad of it at {@code 1 - shown} of the light it stands in for ({@link HaloShares}),
+ * as its light does not show: each cell of it at {@code 1 - shown} of the light it stands in for ({@link HaloShares}),
  * whole where it stands in for none, so as a light fades in its halo fades out, and a light left out, past the light
- * renderer's cap or waiting, keeps its halo. Quads at no strength are skipped, so a sign whose light all shows writes
- * none. Only the signs drawn this frame with their glow left out are written, the nearest first, each whole or not at
- * all, as the batch holds only so many quads a frame: a sign that finds no room draws its glow in the pass from the
- * next frame, one frame without it, and goes back over the light once there is room again, no sooner than {@link
- * Crowding} lets it. Each quad is faded too by how bright its tube is in the frame, as its renderer drew it.
+ * renderer's cap or waiting, keeps its halo. The glow of tubes lit alike is drawn on its picture's texture ({@link
+ * GlowPictures}), a quad for each rectangle of it standing in for one light ({@link HaloRegions}), or one for the
+ * whole picture where its lights all stand at one strength; the rest of the glow, chasing or writing on, cell by
+ * cell. Quads at no strength are skipped, so a sign whose light all shows writes none. Only the signs drawn this frame
+ * with their glow left out are written, the nearest first, each whole or not at all, as the batch holds only so many
+ * quads a frame: a sign that finds no room draws its glow in the pass from the next frame, one frame without it, and
+ * goes back over the light once there is room again, no sooner than {@link Crowding} lets it. Each quad is faded too
+ * by how bright its tube is in the frame, as its renderer drew it.
  */
 public final class SignHalos {
-    /** Each mesh's quads' lights, for the lights they were worked out for. */
-    private record Shares(List<Segment> lights, int[] lightOf) {
+    /** Each mesh's quads' lights and its pictures cut by them, for the lights they were worked out for. */
+    private record Shares(List<Segment> lights, int[] lightOf, HaloRegions.Cut cut) {
     }
 
     /**
@@ -113,7 +118,7 @@ public final class SignHalos {
         int quads = 0;
         for (SignBlockEntity sign : leftOut) {
             Strengths strengths = halos.get(sign);
-            whole += strengths == null ? 0 : strengths.glow().count() * strengths.sides();
+            whole += strengths == null ? 0 : whole(strengths);
             quads += written.contains(sign) ? quads(strengths) : 0;
         }
         return new Frame(leftOut.size(), whole, quads, crowded);
@@ -128,7 +133,19 @@ public final class SignHalos {
         for (int quad = 0; quad < strengths.glow().count(); quad++) {
             quads += strengths.of(quad) > 0 ? 1 : 0;
         }
+        for (int p = 0; p < strengths.pictures().size(); p++) {
+            quads += strengths.drawn(p).size();
+        }
         return quads * strengths.sides();
+    }
+
+    // The quads a sign's halo holds whole, every light left out: a picture each, and the cells of the rest.
+    private static int whole(Strengths strengths) {
+        int cells = 0;
+        for (boolean pictured : strengths.pictured()) {
+            cells += pictured ? 0 : 1;
+        }
+        return (strengths.pictures().size() + cells) * strengths.sides();
     }
 
     // Writes a sign's halo at its strengths, which the batch has room for; the sign.
@@ -142,19 +159,52 @@ public final class SignHalos {
             (float) (anchor.getY() - camera.y), (float) (anchor.getZ() - camera.z));
         for (Matrix4f frame : SignDrawing.frames(pose, SignDrawing.Held.of(sign))) {
             SignDrawing.drawFaded(batch, frame, strengths.glow(), strengths, strengths.lit());
+            for (int p = 0; p < strengths.pictures().size(); p++) {
+                writePicture(strengths, p, batch, frame);
+            }
         }
         return sign;
     }
 
+    // Writes a sign's picture's rectangles drawn this frame, placed by a frame, each as strong as its light's halo and
+    // as bright as the picture's tubes, on the picture's texture.
+    private static void writePicture(Strengths strengths, int p, OverLight.Batch batch, Matrix4f frame) {
+        List<HaloRegions.Region> drawn = strengths.drawn(p);
+        if (drawn.isEmpty()) {
+            return;
+        }
+        TubeMesh.Picture picture = strengths.pictures().get(p);
+        String texture = GlowPictures.texture(picture).toString();
+        float bright = strengths.lit().steady() ? 1 : strengths.lit().of(picture.tube(), 0);
+        for (HaloRegions.Region region : drawn) {
+            SignDrawing.drawRegionFaded(batch, frame, picture, texture, region,
+                strengths.light(region.light()) * bright);
+        }
+    }
+
     /**
-     * A sign's glow, the strength each of its quads is drawn at this frame, how bright its tubes are, and on how many
+     * A sign's glow as cells, the light each stands in for and whether a picture draws it, its pictures and their
+     * rectangles, the strength each light's halo is drawn at this frame, how bright its tubes are, and on how many
      * sides it is drawn: two for a free sign.
      */
-    private record Strengths(TubeMesh.Quads glow, int[] lightOf, float[] strength, Brightness lit, int sides)
+    private record Strengths(TubeMesh.Quads glow, int[] lightOf, boolean[] pictured, List<TubeMesh.Picture> pictures,
+        List<List<HaloRegions.Region>> regions, float[] strength, Brightness lit, int sides)
         implements SignDrawing.Strength {
+        // The strength a cell is drawn at as a cell: none where a picture draws it.
         @Override
         public float of(int quad) {
-            return lightOf[quad] == HaloShares.NONE ? 1 : strength[lightOf[quad]];
+            return pictured[quad] ? 0 : light(lightOf[quad]);
+        }
+
+        // The strength the halo standing in for a light is drawn at: whole for none.
+        float light(int light) {
+            return HaloRegions.strength(light, strength);
+        }
+
+        // The rectangles of a picture drawn this frame, at any strength, or the whole picture as one.
+        List<HaloRegions.Region> drawn(int p) {
+            TubeMesh.Picture picture = pictures.get(p);
+            return HaloRegions.drawn(regions.get(p), strength, picture.across(), picture.up());
         }
     }
 
@@ -172,16 +222,20 @@ public final class SignHalos {
         for (int i = 0; i < strength.length; i++) {
             strength[i] = 1 - SignLights.shown(sign, lights.get(i));
         }
-        return new Strengths(mesh.layer(Layer.GLOW), sharesOf(mesh, SignLights.fittedBy(sign)), strength, lit,
-            held.mount().twoSided() ? 2 : 1);
+        Shares shares = sharesOf(mesh, SignLights.fittedBy(sign));
+        return new Strengths(mesh.layer(Layer.GLOW), shares.lightOf(), shares.cut().pictured(), mesh.pictures(),
+            shares.cut().regions(), strength, lit, held.mount().twoSided() ? 2 : 1);
     }
 
-    private static int[] sharesOf(TubeMesh mesh, List<Segment> lights) {
+    // A mesh's quads' lights and its pictures cut by them, worked out once for the lights a sign casts.
+    private static Shares sharesOf(TubeMesh mesh, List<Segment> lights) {
         Shares shares = SHARES.get(mesh);
         if (shares == null || shares.lights() != lights) {
-            shares = new Shares(lights, HaloShares.of(mesh.layer(Layer.GLOW), lights, mesh.effects()));
+            TubeMesh.Quads glow = mesh.layer(Layer.GLOW);
+            int[] lightOf = HaloShares.of(glow, lights, mesh.effects());
+            shares = new Shares(lights, lightOf, HaloRegions.of(glow, lightOf, mesh.pictures()));
             SHARES.put(mesh, shares);
         }
-        return shares.lightOf();
+        return shares;
     }
 }

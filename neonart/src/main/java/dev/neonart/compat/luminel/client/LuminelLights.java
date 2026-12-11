@@ -11,6 +11,7 @@ import dev.luminel.api.LitFrame;
 import dev.luminel.api.LitQuads;
 import dev.luminel.api.LuminelApi;
 import dev.luminel.api.SegmentLight;
+import dev.luminel.api.TexturedQuads;
 import dev.neonart.NeonArt;
 import dev.neonart.client.ClientPlatform;
 import dev.neonart.light.SignLights;
@@ -151,7 +152,10 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
         }
     }
 
-    /** A frame's quads Luminel blends over its light, taking corners from the camera, a quad dropped past its room. */
+    /**
+     * A frame's quads Luminel blends over its light, taking corners from the camera, on its white texture or on one
+     * named by its id, a quad dropped past its room.
+     */
     static OverLight.Batch blended(LitQuads quads) {
         return new OverLight.Batch() {
             @Override
@@ -162,6 +166,12 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
             @Override
             public void corner(float dx, float dy, float dz, int argb) {
                 quads.cornerFromCamera(dx, dy, dz, argb);
+            }
+
+            @Override
+            public OverLight.Textured on(String texture) {
+                TexturedQuads textured = quads.textured(texture);
+                return textured::cornerFromCamera;
             }
         };
     }
