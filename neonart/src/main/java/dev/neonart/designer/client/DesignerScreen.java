@@ -108,11 +108,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     private static final int BILL_TOP = DesignerLayout.PAD + 2;
     // The largest side of a cell of the shapes panel, in the screen's units.
     private static final int SHAPE_CELL = 24;
-    // How long the caret shows steady after typing, and then how long it shows and hides in turn, in milliseconds.
-    private static final long CARET_STEADY = 500;
-    private static final long CARET_BLINK = 500;
-    // How long typing pauses before the narrator reads the line, in milliseconds.
-    private static final long NARRATION_PAUSE = 400;
     // How far the canvas keeps within the stage, its bezel between, in the screen's units.
     private static final int STAGE = 4;
 
@@ -160,25 +155,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     private long noticeUntil;
     // Whether a click would lay nothing for the tube being drawn, its glass pressing into a tube's, as last drawn.
     private boolean drawRefused;
-    // The line in hand's fit last asked, and the editor and point it was asked for.
-    private Fit fit = Fit.SET;
-    @Nullable
-    private Editor fitEditor;
-    @Nullable
-    private Point fitPoint;
-    // Which way the text typed doesn't fit the grid, as last asked, and the editor it was asked for.
-    private Editor.OffGrid offGrid = Editor.OffGrid.SIDE;
-    @Nullable
-    private Editor offGridEditor;
-    // Where a click would put a caret, as last worked out, and the editor, mouse's place and text's place it was
-    // worked out for: text that doesn't set is laid out whole to place it.
-    @Nullable
-    private Point mark;
-    @Nullable
-    private Editor markEditor;
-    @Nullable
-    private Point markFrom;
-    private Optional<Point> markTyped = Optional.empty();
     // Whether what was last said refuses something, as Done waiting on the bill does.
     private boolean noticeRefusing;
     // Whether Enter is held since it saved from the name field: its repeats save nothing, so holding it never confirms
@@ -220,19 +196,11 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     // The buttons stepping the letters' height down and up.
     private Button smaller;
     private Button larger;
-    // Where text typed on the board stands and whether it sets there (x,y,fit), or else where a click would put a
-    // caret (x,y,caret), as last drawn, for the play tests.
-    private String letteringSaid = "";
-    // How text typed on the board shows, for the editor and the place it was worked out for, as finding where its
-    // glass would press takes a while on a full design.
-    private TypingLook typingLook;
     // The system's clipboard, which tubes are copied to and pasted from, and copying and pasting them.
     private final GameClipboard clipboard = new GameClipboard();
     private final ClipPart clip = new ClipPart(this, menus, clipboard);
-    // When the text typed on the board or its caret last changed, for the caret to show steady while typing and blink
-    // after, and for the narrator to read the line once typing pauses; whether it has read it since.
-    private long typingChangedAt;
-    private boolean typingNarrated = true;
+    // Text typed on the board, with the text tool.
+    private final TypingPart typing = new TypingPart(this, clipboard);
     // The tube a click would select with Edit in hand, under the mouse as last drawn; none else.
     private int hoveredTube = Editor.NONE;
     // How the tube selected showed as last drawn: dragged, handles, brackets, or empty for none.
@@ -339,8 +307,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             showing.hintSaid, showing.covered.report(showing.children()), showing.widgetsReport(),
             showing.crowdedReport(), showing.menus.report(), editor.line().text(),
             editor.line().height(), editor.line().style().name().toLowerCase(Locale.ROOT),
-            showing.letteringSaid, showing.gestures.typingAt().map(at -> at.x() + "," + at.y() + ","
-                + showing.gestures.typing().row() + "," + showing.gestures.typing().column()).orElse(""),
+            showing.typing.report(), showing.typing.caretReport(),
             editor.effect().name().toLowerCase(Locale.ROOT), editor.design().tubes().stream()
                 .map(tube -> tube.effect().name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(" ")),
             TimingWords.reported(editor.timing()), editor.design().tubes().stream()
@@ -562,18 +529,11 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     // and each font's raising the letters.
     private static List<Component> hints() {
         return Stream.concat(Stream.concat(Arrays.stream(Tool.values()).map(DesignerScreen::toolHint),
-            Stream.concat(Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(fit -> refusal(fit, Line.NONE,
-                Editor.OffGrid.SIDE)),
-                Arrays.stream(Fit.values()).map(DesignerScreen::waitingHint))),
+            TypingPart.hints()),
             Stream.concat(Stream.concat(Stream.of(Labels.of("hint.discard"), Labels.of("hint.done.unplaced"),
-                Labels.of("hint.done.floating"), Labels.of("clip.typing"),
-                Labels.of("clip.first_line"), Labels.said("clip.line_full", Typing.LINE_LENGTH),
-                Labels.of("brought_back"),
+                Labels.of("hint.done.floating"), Labels.of("brought_back"),
                 Labels.of("hint.edit.selected"), Labels.of("hint.edit.several"), Labels.of("hint.edit.older"),
-                Labels.of("hint.draw.clashes"), Labels.said("size.at_most", Limits.MAX_AREA),
-                Labels.of("hint.text.off_grid.smallest"), Labels.of("hint.text.off_grid.lines"),
-                Labels.of("hint.text.off_grid.lines.smallest"), Labels.of("hint.text.off_grid.letters"),
-                Labels.of("hint.text.off_grid.letters.smallest")),
+                Labels.of("hint.draw.clashes"), Labels.said("size.at_most", Limits.MAX_AREA)),
                 Stream.concat(Stream.concat(raisings(), libraryHints()), ClipPart.hints())),
                 BillRow.hints())).toList();
     }
@@ -591,32 +551,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             "template_kept", "hint.template", "hint.saved", "hint.asking", "hint.tab.templates", "hint.tab.saved",
             "opened", "wrong_size")
             .map(said -> LibraryPanel.said(said, name, 8, 6, 8, 6));
-    }
-
-    // Why the text typed on the board isn't set, said under the grid: off the grid, whether a line alone is too tall
-    // for it, the lines together, or a line too wide, and where that is in a font already at its smallest, above the
-    // lettering's, saying so, and to pick another font.
-    private static Component refusal(Fit fit, Line line, Editor.OffGrid way) {
-        boolean smallest = line.height() == line.style().smallest()
-            && line.style().smallest() > Lettering.HEIGHTS.get(0);
-        if (fit == Fit.OFF_GRID && way == Editor.OffGrid.LETTERS) {
-            return Labels.of(smallest ? "hint.text.off_grid.letters.smallest" : "hint.text.off_grid.letters");
-        }
-        if (fit == Fit.OFF_GRID && way == Editor.OffGrid.LINES) {
-            return Labels.of(smallest ? "hint.text.off_grid.lines.smallest" : "hint.text.off_grid.lines");
-        }
-        if (fit == Fit.OFF_GRID && smallest) {
-            return Labels.of("hint.text.off_grid.smallest");
-        }
-        return fit == Fit.PAST_LIMITS ? Labels.said("hint.text.past_limits", Limits.MAX_TUBES,
-            Limits.MAX_POINTS) : Labels.of("hint.text." + fit.name());
-    }
-
-    // Why the text typed on the board waiting for the text tool wasn't placed, or that it would be now, said under the
-    // grid.
-    private static Component waitingHint(Fit fit) {
-        return fit == Fit.PAST_LIMITS ? Labels.said("hint.text.waiting.past_limits",
-            Limits.MAX_TUBES, Limits.MAX_POINTS) : Labels.of("hint.text.waiting." + fit.name());
     }
 
     // A hint's lines, wrapped to the status line's width, so it never runs under Done.
@@ -1023,7 +957,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         Editor editor = gestures.editor();
         Optional<Point> typingAt = gestures.typingAt();
         if (typingAt.isPresent()) {
-            return typingShown(editor, typingAt.get());
+            return typing.shown(editor, typingAt.get());
         }
         Optional<Floating> floating = gestures.floating();
         if (floating.isPresent()) {
@@ -1032,32 +966,12 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         return drawingTo != null && !drawRefused ? editor.shownReaching(drawingTo) : editor.shown();
     }
 
-    // The design shown while text is typed on the board at a place, the text set in it where it sets.
-    private Design typingShown(Editor editor, Point at) {
-        return typingLook(editor, at).shown();
-    }
-
-    // How text typed on the board at a place shows: worked out again only for another editor or place.
-    private TypingLook typingLook(Editor editor, Point at) {
-        if (typingLook == null || editor != typingLook.editor() || !at.equals(typingLook.at())) {
-            typingLook = new TypingLook(editor, at, editor.typingShown(at), editor.typingTubes(at));
-        }
-        return typingLook;
-    }
-
-    /**
-     * How text typed on the board shows, for an editor and the place its first line's top left stands: the design
-     * with it set where it sets, and its tubes, drawn unlit where it doesn't.
-     */
-    private record TypingLook(Editor editor, Point at, Design shown, List<Tube> tubes) {
-    }
-
     // Where a click would lay the next point of the tube being drawn: the point snapped under the mouse, finely with
     // Shift, while a tube is being drawn and nothing lies over the grid; null otherwise.
     @Nullable
     private Point drawingTo(Grid grid, double mouseX, double mouseY) {
         Editor editor = gestures.editor();
-        boolean over = editor.tool() == Tool.DRAW && editor.isDrawing() && nothingOverStage()
+        boolean over = editor.tool() == Tool.DRAW && editor.isDrawing() && stageClear()
             && grid.contains(mouseX, mouseY, REACH);
         return over ? Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), hasShift()) : null;
     }
@@ -1089,14 +1003,14 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         menus.beforeFrame();
         Grid grid = grid();
         double[] mouse = exact(mouseX, mouseY);
-        boolean onBoard = grid.contains(mouse[0], mouse[1], REACH) && nothingOverStage();
+        boolean onBoard = grid.contains(mouse[0], mouse[1], REACH) && stageClear();
         if (onBoard) {
             gestures.pointed(grid.pixelX(mouse[0]), grid.pixelY(mouse[1]), hasShift());
         } else {
             gestures.pointerLeft();
         }
         clip.said();
-        Point letteringAt = letteringAt(grid, mouse[0], mouse[1]);
+        Point letteringAt = typing.caretAt(grid, mouse[0], mouse[1]);
         Point drawingTo = drawingTo(grid, mouse[0], mouse[1]);
         Editor editor = gestures.editor();
         drawRefused = drawingTo != null && editor.refusesReaching(drawingTo);
@@ -1120,9 +1034,9 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         texture.draw(graphics, grid.left(), grid.top(), grid.width(), grid.height());
         drawLines(graphics, grid);
         drawPoints(graphics, grid, editor, mouse[0], mouse[1]);
-        drawLettering(graphics, grid, editor, letteringAt);
+        typing.draw(graphics, grid, editor, letteringAt);
         clip.draw(graphics, grid, editor);
-        narrateTyping();
+        typing.narrate();
         drawLetters(graphics, editor);
         Swatch hovered = drawPalette(graphics, editor.color(), mouseX, mouseY);
         Optional<ShapePicker> shapes = shapesShown();
@@ -1216,41 +1130,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             return fit == Fit.SET ? Optional.empty() : Optional.of(ClipPart.pasteRefusal(fit));
         }
         return drawRefused || gestures.pressing() ? Optional.of(Labels.of("hint.draw.clashes"))
-            : refusedAt(editor).map(fit -> refusal(fit, editor.line(), offGridOf(editor))).or(() -> waiting(editor));
-    }
-
-    // Text typed on the board waiting for the text tool while another is in hand, said: why it wasn't placed, or that
-    // it would be now.
-    private Optional<Component> waiting(Editor editor) {
-        return gestures.isTyping() ? Optional.empty()
-            : gestures.typedAt().map(at -> waitingHint(fitAt(editor, at)));
-    }
-
-    // Why the text typed on the board won't set where it stands, if it won't: none while nothing but spaces is typed.
-    private Optional<Fit> refusedAt(Editor editor) {
-        Fit fit = gestures.typingAt().map(at -> fitAt(editor, at)).orElse(Fit.SET);
-        boolean refused = fit != Fit.SET && !(fit == Fit.EMPTY && gestures.typing().isBlank());
-        return refused ? Optional.of(fit) : Optional.empty();
-    }
-
-    // Which way the text typed doesn't fit the grid: asked again only for another editor, as it lays the text out.
-    private Editor.OffGrid offGridOf(Editor editor) {
-        if (editor != offGridEditor) {
-            offGrid = editor.letteringOffGrid();
-            offGridEditor = editor;
-        }
-        return offGrid;
-    }
-
-    // Whether the text typed sets with its top left at a point, or why not: asked again only for another editor or
-    // point, as finding where its glass would press takes a while on a full design and a frame asks more than once.
-    private Fit fitAt(Editor editor, Point at) {
-        if (editor != fitEditor || !at.equals(fitPoint)) {
-            fit = editor.letteringFit(at);
-            fitEditor = editor;
-            fitPoint = at;
-        }
-        return fit;
+            : typing.refusal(editor);
     }
 
     // The mouse's place for a preview: unrounded, from the pointer as a click reads it, where that is the place the
@@ -1265,98 +1145,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         double y = minecraft.mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight();
         boolean same = (int) Math.floor(x) == mouseX && (int) Math.floor(y) == mouseY;
         return same ? new double[] {x, y} : new double[] {mouseX, mouseY};
-    }
-
-    // Where a click would put a caret on the board: the point snapped under the mouse, finely with Shift, placed as the
-    // text typed that doesn't set would be, moved there, or as a new line would be, while the text tool is in hand and
-    // nothing lies over the grid, a menu as little as a panel, as a click there would shut it; null otherwise. Worked
-    // out again only for another editor, point or text's place.
-    @Nullable
-    private Point letteringAt(Grid grid, double mouseX, double mouseY) {
-        Editor editor = gestures.editor();
-        boolean over = editor.tool() == Tool.TEXT && nothingOverStage() && grid.contains(mouseX, mouseY, REACH);
-        if (!over) {
-            return null;
-        }
-        Point at = Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), hasShift());
-        Optional<Point> typed = gestures.typedAt();
-        if (editor != markEditor || !at.equals(markFrom) || !typed.equals(markTyped)) {
-            mark = refusedAt(editor).isPresent() ? editor.letteringPlace(at, gestures.typing().row())
-                : editor.writing("").letteringPlace(at);
-            markEditor = editor;
-            markFrom = at;
-            markTyped = typed;
-        }
-        return mark;
-    }
-
-    // Where a click would put a caret on the board, marked; and the text typed there, the box its key points reach
-    // outlined, in spark where it sets and dashed where it doesn't, kept within the grid's room, off the columns beside
-    // it, the text itself drawn unlit where it doesn't set, with its caret in the next tube's color, steady while
-    // typing and blinking after. Text waiting for the text tool while another is in hand is drawn unlit, without one.
-    private void drawLettering(GuiGraphics graphics, Grid grid, Editor editor, @Nullable Point hovered) {
-        Optional<Point> typedAt = gestures.typedAt();
-        letteringSaid = typedAt.map(at -> at.x() + "," + at.y() + ","
-            + fitAt(editor, at).name().toLowerCase(Locale.ROOT))
-            .orElse(hovered == null ? "" : hovered.x() + "," + hovered.y() + ",caret");
-        if (hovered != null) {
-            BoardMarks.marker(graphics, grid.screenX(hovered.x()), grid.screenY(hovered.y()), true);
-        }
-        if (typedAt.isEmpty()) {
-            return;
-        }
-        Point at = typedAt.get();
-        boolean typing = gestures.isTyping();
-        boolean sets = typing && fitAt(editor, at) == Fit.SET;
-        int pad = grid.scale() + 1;
-        editor.letteringBox(at).ifPresent(box -> BoardMarks.outlineWithin(graphics, room(),
-            new int[] {grid.screenX(box.left()) - pad, grid.screenY(box.top()) - pad, grid.screenX(box.right()) + pad,
-                grid.screenY(box.bottom()) + pad},
-            sets));
-        if (!sets) {
-            int[] room = room();
-            Paint.fill(graphics, HollowTubes.of(grid, typingLook(editor, at).tubes()).stream()
-                .filter(fill -> fill.x0() >= room[0] && fill.y0() >= room[1] && fill.x1() <= room[2]
-                    && fill.y1() <= room[3])
-                .toList());
-        }
-        long now = DesignerKeys.now();
-        if (typing && (now - typingChangedAt < CARET_STEADY || now / CARET_BLINK % 2 == 0)) {
-            drawCaret(graphics, grid, editor, at);
-        }
-    }
-
-    // The caret of text typed on the board, its first line's top left at a place: a line the letters' height, where
-    // Lettering puts it after the glyph before it ({@link Lettering#caret}), in the next tube's color.
-    private void drawCaret(GuiGraphics graphics, Grid grid, Editor editor, Point at) {
-        Typing typing = gestures.typing();
-        Lettering.Style style = editor.line().style();
-        int height = editor.line().height();
-        int top = at.y() - typing.row() * Lettering.leading(style, height);
-        double caret = Lettering.caret(style, typing.lines().get(typing.row()), typing.column(), height);
-        int x = grid.screenX(at.x() + caret);
-        Paint.fill(graphics, List.of(new Chrome.Fill(x, grid.screenY(top), x + 1, grid.screenY(top - height),
-            0xFF000000 | editor.color())));
-    }
-
-    // The line typed on the board read out once typing pauses, with how far into it the caret stands, as the game's
-    // fields are read.
-    private void narrateTyping() {
-        if (typingNarrated || DesignerKeys.now() - typingChangedAt < NARRATION_PAUSE) {
-            return;
-        }
-        typingNarrated = true;
-        if (gestures.isTyping()) {
-            Typing typing = gestures.typing();
-            String line = typing.lines().get(typing.row());
-            say(Labels.said("typing.narration", line, typing.column(), line.length()));
-        }
-    }
-
-    // The text typed on the board or its caret changed: the caret shows steady a while, and the narrator reads anew.
-    private void typingChanged() {
-        typingChangedAt = DesignerKeys.now();
-        typingNarrated = false;
     }
 
     // The line's letters' height, between the buttons stepping it, while they show.
@@ -1470,7 +1258,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             Paint.fill(graphics, brackets(grid, tube));
             return "carried";
         }
-        if (nothingOverStage() && inside(room(), mouseX, mouseY)) {
+        if (stageClear() && inside(room(), mouseX, mouseY)) {
             drawPoints(graphics, grid, tube.points(), Chrome.SPARK);
             return "handles";
         }
@@ -1502,14 +1290,15 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     }
 
     // Whether no picker, menu or panel lies over the stage.
-    private boolean nothingOverStage() {
+    @Override
+    public boolean stageClear() {
         return !sizes.isOpen() && !menus.isOpen() && !shapesOpen && !library.isOpen();
     }
 
     // The tube a click would select with Edit in hand, under the mouse while nothing lies over the grid and nothing
     // is dragged; none else.
     private int editTubeAt(Grid grid, Editor editor, double mouseX, double mouseY) {
-        boolean over = editor.tool() == Tool.EDIT && nothingOverStage() && !gestures.isDragging()
+        boolean over = editor.tool() == Tool.EDIT && stageClear() && !gestures.isDragging()
             && grid.contains(mouseX, mouseY, REACH);
         return over ? Hits.selected(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), REACH / grid.scale())
             : Editor.NONE;
@@ -1622,7 +1411,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         gestures.press(grid.pixelX(x), grid.pixelY(y), button == InputConstants.MOUSE_BUTTON_LEFT ? Gestures.Button.LEFT
             : Gestures.Button.RIGHT, shift, shortcut, REACH / grid.scale(), System.nanoTime() / 1_000_000);
         if (gestures.isTyping() && !gestures.typing().isBlank() && !gestures.typedAt().equals(typed)) {
-            typingChanged(); // text that doesn't set, moved by the click: its caret steady, and read anew
+            typing.changed(); // text that doesn't set, moved by the click: its caret steady, and read anew
         }
         return true;
     }
@@ -1680,7 +1469,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             return true;
         }
         if (gestures.isTyping()) {
-            return typingKeyed(key, typed, shortcut, shift);
+            return typing.keyed(key, typed, shortcut, shift);
         }
         Optional<Key> gesture = Gestures.keyOf(DesignerKeys.named(key), typed, shortcut, shift);
         if (menus.isOpen() && DesignerKeys.MENU_KEYS.contains(DesignerKeys.named(key))) {
@@ -1709,55 +1498,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             return false;
         }
         return gesture.isPresent() && keyGesture(gesture.get(), shift);
-    }
-
-    // A key while text is typed on the board: a typing key edits it or moves its caret, and Escape sets it and undo
-    // throws it away, as Gestures has them. Every other key but Tab is taken too, doing nothing, so a button in focus
-    // takes no Space or Enter; a key doing nothing, as Shift alone, leaves the caret's blink and the narrator be.
-    private boolean typingKeyed(int key, @Nullable String typed, boolean shortcut, boolean shift) {
-        Optional<TypingKey> typing = shortcut ? Optional.empty() : Gestures.typingKeyOf(DesignerKeys.named(key));
-        Optional<Key> gesture = Gestures.keyOf(DesignerKeys.named(key), typed, shortcut, shift);
-        if (gesture.equals(Optional.of(Key.PASTE))) {
-            typedFromClipboard();
-            return true;
-        }
-        boolean took = typing.isPresent() ? gestures.typingKey(typing.get())
-            : gesture.isPresent() && gestures.key(gesture.get(), shift);
-        if (took) {
-            typingChanged();
-        }
-        return key != InputConstants.KEY_TAB;
-    }
-
-    // Ctrl+V while text is typed on the board: as much of the clipboard's first line as the line has room for typed
-    // at the caret, the hint saying where some of it, or the lines after it, were left out; tubes copied type nothing,
-    // the hint saying to paste them with Edit.
-    private void typedFromClipboard() {
-        String text = clipboard.text();
-        if (DesignClips.unclip(text).isPresent()) {
-            refuse(Labels.of("clip.typing"));
-            return;
-        }
-        String[] lines = text.split("\\R", -1);
-        Typing before = gestures.typing();
-        int left = gestures.typePasted(lines[0]);
-        if (!gestures.typing().equals(before)) {
-            typingChanged();
-        }
-        if (left > 0) {
-            tell(Labels.said("clip.line_full", Typing.LINE_LENGTH));
-        } else if (Arrays.stream(lines).skip(1).anyMatch(line -> !line.isBlank())) {
-            tell(Labels.of("clip.first_line"));
-        }
-    }
-
-    // Characters typed: on the board while text is typed there, unless the name's field has the keyboard.
-    private boolean typedOnBoard(String characters) {
-        if (nameBox.isFocused() || !gestures.type(characters)) {
-            return false;
-        }
-        typingChanged();
-        return true;
     }
 
     // Whether a shown, active button has the keyboard's focus while the keyboard was used last, as after Tab: Enter
@@ -1846,7 +1586,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
-        return typedOnBoard(event.codepointAsString()) || super.charTyped(event);
+        return !nameBox.isFocused() && typing.typed(event.codepointAsString()) || super.charTyped(event);
     }
 
     @Override
@@ -1905,7 +1645,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
 
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
-        return typedOnBoard(String.valueOf(codePoint)) || super.charTyped(codePoint, modifiers);
+        return !nameBox.isFocused() && typing.typed(String.valueOf(codePoint)) || super.charTyped(codePoint, modifiers);
     }
 
     @Override

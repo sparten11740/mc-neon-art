@@ -42,6 +42,9 @@ interface DesignerHost {
     /** Something read out by the narrator. */
     void say(Component said);
 
+    /** Whether nothing lies over the stage: no size picker, menu or panel, which a click there would shut. */
+    boolean stageClear();
+
     /** Whether Shift is held. */
     boolean hasShift();
 

@@ -88,7 +88,7 @@ class LangFilesTest {
         Map.entry("DesignerScreen.java: style.name().toLowerCase(Locale.ROOT)",
             () -> names(Style.values()).stream().map(name -> name.toLowerCase(Locale.ROOT)).toList()),
         // A line set says nothing; every other fit says why the line isn't set.
-        Map.entry("DesignerScreen.java: fit.name()",
+        Map.entry("TypingPart.java: fit.name()",
             () -> Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(Enum::name).toList()),
         Map.entry("DesignerScreen.java: shape.name()", () -> names(Shape.values())),
         Map.entry("DesignerScreen.java: swatch.name()", () -> Palette.SWATCHES.stream().map(Swatch::name).toList()),
