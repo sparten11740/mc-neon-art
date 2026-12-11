@@ -88,6 +88,11 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
             return new int[] {x, y, right(), bottom()};
         }
 
+        /** Whether a place lies within it: on its left or top edge, short of its right and bottom. */
+        public boolean contains(double atX, double atY) {
+            return atX >= x && atX < right() && atY >= y && atY < bottom();
+        }
+
         /** Whether it overlaps another. */
         public boolean overlaps(Box other) {
             return x < other.right() && other.x < right() && y < other.bottom() && other.y < bottom();

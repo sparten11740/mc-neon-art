@@ -70,6 +70,17 @@ class DesignerLayoutTest {
     }
 
     @Test
+    void aBoxHoldsItsLeftAndTopEdgesButNotItsRightAndBottom() {
+        Box box = new Box(10, 20, 30, 40);
+        assertTrue(box.contains(10, 20), "its top left corner");
+        assertTrue(box.contains(39.9, 59.9), "just short of its bottom right");
+        assertFalse(box.contains(40, 30), "its right edge");
+        assertFalse(box.contains(20, 60), "its bottom edge");
+        assertFalse(box.contains(9.9, 30), "left of it");
+        assertFalse(box.contains(20, 19.9), "above it");
+    }
+
+    @Test
     void theSwatchesAreAsLargeAsTheHeightLeavesRoomFor() {
         assertEquals(DesignerLayout.SMALLEST_SWATCH, DesignerLayout.fit(320, 220, ENGLISH, wrapping(ENGLISH_HINT))
             .swatch(), "the smallest, the screen too low for more");

@@ -201,10 +201,10 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     private final ClipPart clip = new ClipPart(this, menus, clipboard);
     // Text typed on the board, with the text tool.
     private final TypingPart typing = new TypingPart(this, clipboard);
-    // The tube a click would select with Edit in hand, under the mouse as last drawn; none else.
-    private int hoveredTube = Editor.NONE;
-    // How the tube selected showed as last drawn: dragged, handles, brackets, or empty for none.
-    private String marked = "";
+    // The board's lines and the handles and brackets marking its tubes.
+    private final BoardView board = new BoardView(this);
+    // The palette's swatches, a click on one coloring the next tube and the selected ones.
+    private final PalettePart palette = new PalettePart(this);
 
     /**
      * The designer on a sign's design, or a blank one (a new design of two blocks across), its size fixed or not,
@@ -290,7 +290,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         }
         Editor editor = showing.gestures.editor();
         Grid grid = showing.grid();
-        int[] swatch = showing.swatchBox(0);
+        int[] swatch = showing.layout.swatchBox(0).corners();
         String points = editor.selected() == Editor.NONE ? "" : editor.design().tubes().get(editor.selected()).points()
             .stream().map(point -> point.x() + "," + point.y() + (point.sharp() ? "" : "~"))
             .collect(Collectors.joining(" "));
@@ -321,7 +321,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             BillRow.report(showing.billed()),
             BillRow.at(showing.billed(), showing.billSpan()[0], showing.billSpan()[1], BILL_TOP),
             (long) showing.raster.moment(), showing.shown == null ? 0 : showing.shown.pointCount(),
-            showing.hoveredTube, showing.marked,
+            showing.board.hoveredTube(), showing.board.marked(),
             editor.chosen().stream().map(String::valueOf).collect(Collectors.joining(",")), showing.facesReport(),
             showing.clip.report()));
     }
@@ -451,7 +451,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         addRenderableWidget(NeonButton.of(Labels.of("done"), this::done, at.done()).primary());
         addRenderableWidget(NeonButton.of(Labels.of("cancel"), this::onClose, at.cancel()));
     }
-
 
     // A tab of the library: picking it, chosen while the panel shows it.
     private NeonButton tabButton(Component label, LibraryPanel.Tab tab, Box box) {
@@ -820,10 +819,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         edit(gestures.editor().backed(now == Backing.BOARD ? Backing.NONE : Backing.BOARD));
     }
 
-    private void color(int rgb) {
-        edit(gestures.editor().colored(rgb));
-    }
-
     // Done: text typed on the board set, as a click elsewhere would, tubes floating pasted, as a click would, a tube
     // being drawn finished, as Enter would, and the design sent for the sign where it changed. Text typed that won't
     // set, or tubes that won't paste, make Done ask first, and a second Done soon after throws them away.
@@ -1032,13 +1027,12 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         switchingButton.setMessage(switchingLabel());
         drawChrome(graphics, grid);
         texture.draw(graphics, grid.left(), grid.top(), grid.width(), grid.height());
-        drawLines(graphics, grid);
-        drawPoints(graphics, grid, editor, mouse[0], mouse[1]);
+        board.draw(graphics, grid, editor, mouse[0], mouse[1], drawRefused);
         typing.draw(graphics, grid, editor, letteringAt);
         clip.draw(graphics, grid, editor);
         typing.narrate();
         drawLetters(graphics, editor);
-        Swatch hovered = drawPalette(graphics, editor.color(), mouseX, mouseY);
+        Swatch hovered = palette.draw(graphics, editor.color(), mouseX, mouseY);
         Optional<ShapePicker> shapes = shapesShown();
         Shape hoveredShape = shapes.flatMap(panel -> panel.shapeAt(mouseX, mouseY)).orElse(null);
         Optional<LibraryPicker> shelf = libraryShown();
@@ -1187,168 +1181,10 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         return hovered ? Chrome.ring(x, y, x + cell, y + cell, Chrome.MUTED, false) : List.of();
     }
 
-    // The blocks' edges, and every snapping line, over the picture: each a unit wide on the grid, the right and foot
-    // edges' a unit in, as the left and top edges' are, so the bezel frames them alike on every side.
-    private void drawLines(GuiGraphics graphics, Grid grid) {
-        int bottom = grid.top() + grid.height();
-        int right = grid.left() + grid.width();
-        for (int x = 0; x <= grid.pixelsAcross(); x += Editor.SNAP) {
-            int at = Math.min(grid.screenX(x), right - 1);
-            graphics.fill(at, grid.top(), at + 1, bottom, line(x));
-        }
-        for (int y = 0; y <= grid.pixelsUp(); y += Editor.SNAP) {
-            int at = Math.min(grid.screenY(y), bottom - 1);
-            graphics.fill(grid.left(), at, right, at + 1, line(y));
-        }
-    }
-
-    // The line at a pixel's edge: a block's, or a snapping line.
-    private static int line(int pixel) {
-        return pixel % Limits.PIXELS == 0 ? Chrome.BLOCK_LINE : Chrome.SNAP_LINE;
-    }
-
-    // The selected tube marked while editing, and muted, the points of the tube a click would select under the mouse;
-    // the drawn tube's while drawing and, there, where a click would lay one: where it would lay none, as the tube
-    // would press into one, a dashed line reaching there in place of the tube, under the points laid.
-    private void drawPoints(GuiGraphics graphics, Grid grid, Editor editor, double mouseX, double mouseY) {
-        hoveredTube = editTubeAt(grid, editor, mouseX, mouseY);
-        if (hoveredTube != Editor.NONE && hoveredTube != editor.selected()) {
-            drawPoints(graphics, grid, editor.design().tubes().get(hoveredTube).points(), Chrome.MUTED);
-        }
-        marked = drawSelection(graphics, grid, editor, mouseX, mouseY);
-        if (editor.tool() != Tool.DRAW) {
-            return;
-        }
-        boolean over = grid.contains(mouseX, mouseY, REACH);
-        Point next = Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), hasShift());
-        Point last = editor.drawing().isEmpty() ? next : editor.drawing().get(editor.drawing().size() - 1);
-        Paint.fill(graphics, !over || !drawRefused ? List.of() : Chrome.dashedLine(grid.screenX(last.x()),
-            grid.screenY(last.y()), grid.screenX(next.x()), grid.screenY(next.y()), Chrome.REFUSED));
-        drawPoints(graphics, grid, editor.drawing(), Chrome.LIGHT);
-        if (over) {
-            BoardMarks.marker(graphics, grid.screenX(next.x()), grid.screenY(next.y()), !drawRefused);
-        }
-    }
-
-    // The tubes selected in Edit marked, and a box being dragged round tubes drawn. The others selected with the one
-    // selected show brackets. The one selected: while a point of it is dragged, by that point's handle alone, the rest
-    // of the tube showing as it is shaped; while it is carried whole, by brackets that move with it; by its handles
-    // while the mouse is on the stage with nothing over it, so they are there to grab; elsewhere, as at the inspector,
-    // by brackets that leave the whole tube showing. How it is marked: dragged, carried, handles, brackets, or empty
-    // for none.
-    private String drawSelection(GuiGraphics graphics, Grid grid, Editor editor, double mouseX, double mouseY) {
-        if (editor.tool() != Tool.EDIT) {
-            return "";
-        }
-        gestures.boxingTubes().ifPresent(box -> drawBoxing(graphics, grid, box));
-        if (editor.selected() == Editor.NONE) {
-            return "";
-        }
-        for (int other : editor.also()) {
-            Paint.fill(graphics, brackets(grid, editor.design().tubes().get(other)));
-        }
-        Optional<Point> dragged = gestures.draggedPoint()
-            .map(hit -> editor.design().tubes().get(hit.tube()).points().get(hit.point()));
-        if (dragged.isPresent()) {
-            drawPoints(graphics, grid, List.of(dragged.get()), Chrome.SPARK);
-            return "dragged";
-        }
-        Tube tube = editor.design().tubes().get(editor.selected());
-        if (gestures.isCarrying()) {
-            Paint.fill(graphics, brackets(grid, tube));
-            return "carried";
-        }
-        if (stageClear() && inside(room(), mouseX, mouseY)) {
-            drawPoints(graphics, grid, tube.points(), Chrome.SPARK);
-            return "handles";
-        }
-        Paint.fill(graphics, brackets(grid, tube));
-        return "brackets";
-    }
-
-    // The box being dragged round tubes, from the corner pressed to the mouse: a ring in the accent over a faint wash.
-    private static void drawBoxing(GuiGraphics graphics, Grid grid, double[] box) {
-        int x0 = grid.screenX(Math.min(box[0], box[2]));
-        int x1 = grid.screenX(Math.max(box[0], box[2]));
-        int y0 = grid.screenY(Math.max(box[1], box[3]));
-        int y1 = grid.screenY(Math.min(box[1], box[3]));
-        graphics.fill(x0, y0, x1, y1, Chrome.BLOCK_LINE);
-        Paint.fill(graphics, Chrome.ring(x0, y0, x1, y1, Chrome.ACCENT, false));
-    }
-
-    // Brackets round a tube's box and its reach beyond its points, on the screen, held as far inside the grid as they
-    // stand outside their box, so a tube along the grid's edge keeps its brackets on the canvas.
-    private static List<Chrome.Fill> brackets(Grid grid, Tube tube) {
-        int reach = tube.thickness().reach();
-        int out = Chrome.BRACKET_OUT;
-        IntSummaryStatistics across = tube.points().stream().mapToInt(Point::x).summaryStatistics();
-        IntSummaryStatistics down = tube.points().stream().mapToInt(Point::y).summaryStatistics();
-        return Chrome.brackets(grid.heldAcross(grid.screenX(across.getMin() - reach), out),
-            grid.heldDown(grid.screenY(down.getMin() - reach), out),
-            grid.heldAcross(grid.screenX(across.getMax() + reach), out),
-            grid.heldDown(grid.screenY(down.getMax() + reach), out));
-    }
-
     // Whether no picker, menu or panel lies over the stage.
     @Override
     public boolean stageClear() {
         return !sizes.isOpen() && !menus.isOpen() && !shapesOpen && !library.isOpen();
-    }
-
-    // The tube a click would select with Edit in hand, under the mouse while nothing lies over the grid and nothing
-    // is dragged; none else.
-    private int editTubeAt(Grid grid, Editor editor, double mouseX, double mouseY) {
-        boolean over = editor.tool() == Tool.EDIT && stageClear() && !gestures.isDragging()
-            && grid.contains(mouseX, mouseY, REACH);
-        return over ? Hits.selected(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), REACH / grid.scale())
-            : Editor.NONE;
-    }
-
-    // Points as handles of a color, a corner's a solid square, a smooth point's a rounded window onto the tube.
-    private static void drawPoints(GuiGraphics graphics, Grid grid, List<Point> points, int argb) {
-        for (Point point : points) {
-            Paint.fill(graphics, Chrome.handle(grid.screenX(point.x()), grid.screenY(point.y()), argb, point.sharp()));
-        }
-    }
-
-    // The palette's swatches in ink, the color chosen ringed in ink, spark and ink, the one under the mouse muted
-    // round; the swatch under the mouse, if any.
-    private Swatch drawPalette(GuiGraphics graphics, int color, int mouseX, int mouseY) {
-        Swatch hovered = null;
-        for (int i = 0; i < Palette.SWATCHES.size(); i++) {
-            Swatch swatch = Palette.SWATCHES.get(i);
-            int[] box = swatchBox(i);
-            boolean over = inside(box, mouseX, mouseY);
-            Paint.fill(graphics, swatch(box, swatch.rgb(), swatch.rgb() == color, over));
-            hovered = over ? swatch : hovered;
-        }
-        return hovered;
-    }
-
-    // A swatch's fills in its box, as x0, y0, x1, y1: its color in ink, ringed in ink, spark and ink where it is
-    // chosen, muted round where it is under the mouse.
-    private static List<Chrome.Fill> swatch(int[] box, int rgb, boolean chosen, boolean hovered) {
-        List<Chrome.Fill> fills = new ArrayList<>();
-        fills.add(new Chrome.Fill(box[0], box[1], box[2], box[3], 0xFF000000 | rgb));
-        if (chosen) {
-            fills.addAll(Chrome.rings(box[0] + 1, box[1] + 1, box[2] - 1, box[3] - 1, Chrome.INK, Chrome.SPARK,
-                Chrome.INK));
-        } else {
-            fills.addAll(Chrome.ring(box[0], box[1], box[2], box[3], Chrome.INK, false));
-        }
-        if (hovered && !chosen) {
-            fills.addAll(Chrome.ring(box[0] - 1, box[1] - 1, box[2] + 1, box[3] + 1, Chrome.MUTED, false));
-        }
-        return fills;
-    }
-
-    // A swatch's box, as x0, y0, x1, y1.
-    private int[] swatchBox(int index) {
-        return layout.swatchBox(index).corners();
-    }
-
-    private static boolean inside(int[] box, double x, double y) {
-        return x >= box[0] && x < box[2] && y >= box[1] && y < box[3];
     }
 
     // A mouse button let go: the left one ends a drag or places a shape clicked; the others, which start none, leave
@@ -1377,12 +1213,8 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         if (sizes.isOpen()) {
             return sizes.pressed(x, y);
         }
-        for (int i = 0; i < Palette.SWATCHES.size(); i++) {
-            if (inside(swatchBox(i), x, y)) {
-                setFocused(null);
-                color(Palette.SWATCHES.get(i).rgb());
-                return true;
-            }
+        if (palette.pressed(x, y)) {
+            return true;
         }
         if (shapesOpen) {
             shapesShown().flatMap(panel -> panel.shapeAt(x, y))
