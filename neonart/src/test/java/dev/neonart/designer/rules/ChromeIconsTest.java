@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.Speed;
 import dev.neonart.design.rules.Switching;
+import dev.neonart.design.rules.Timing;
 import dev.neonart.designer.rules.ChromeIcons.Icon;
 import dev.neonart.lettering.rules.Lettering;
 import java.util.Arrays;
@@ -48,6 +50,33 @@ class ChromeIconsTest {
             assertTrue(shown.add(ChromeIcons.of(effect)), effect + " shares an icon");
         }
         assertFalse(shown.contains(Icon.THIN) || shown.contains(Icon.SMALLER));
+    }
+
+    /**
+     * Each delay shows a dial of its own, none empty but no delay's, each lit wherever the one a twelfth shorter is and
+     * more; each speed a gauge of its own.
+     */
+    @Test
+    void eachDelayFillsItsDialFurtherThanTheOneBeforeAndEachSpeedHasItsOwnGauge() {
+        for (int twelfths = 1; twelfths < Timing.STEPS; twelfths++) {
+            Icon shorter = ChromeIcons.delay(twelfths - 1);
+            Icon longer = ChromeIcons.delay(twelfths);
+            assertTrue(lit(longer) > lit(shorter), twelfths + " twelfths fill more");
+            assertLitWherever(shorter, longer);
+        }
+        assertEquals(Speed.values().length, Arrays.stream(Speed.values()).map(ChromeIcons::of).distinct().count());
+    }
+
+    private static void assertLitWherever(Icon shorter, Icon longer) {
+        for (int y = 0; y < ChromeIcons.GLYPH; y++) {
+            for (int x = 0; x < ChromeIcons.GLYPH; x++) {
+                assertTrue(!shorter.lit(x, y) || longer.lit(x, y), longer + " keeps " + shorter + "'s " + x + "," + y);
+            }
+        }
+    }
+
+    private static long lit(Icon icon) {
+        return icon.rows().stream().mapToLong(row -> row.chars().filter(c -> c == 'X').count()).sum();
     }
 
     /**

@@ -94,18 +94,18 @@ class DesignerLayoutTest {
         DesignerLayout roomy = DesignerLayout.fit(640, 360, ENGLISH, wrapping(ENGLISH_HINT));
         List<Box> groups = roomy.groups();
         assertEquals(2, groups.size(), "Tube and Text");
-        assertEquals(List.of(groups.get(0).bottom() + 2, roomy.effect().bottom() + 10, groups.get(1).bottom() + 2,
-            roomy.font().bottom() + 2), List.of(roomy.palette().y(), groups.get(1).y(), roomy.font().y(),
-            roomy.smaller().y()), "the palette under Tube, Text 10 under the effect, the font under Text, the letters'"
-            + " size under the font");
+        assertEquals(List.of(groups.get(0).bottom() + 2, roomy.timing().get(0).bottom() + 10,
+            groups.get(1).bottom() + 2, roomy.font().bottom() + 2), List.of(roomy.palette().y(), groups.get(1).y(),
+            roomy.font().y(), roomy.smaller().y()), "the palette under Tube, Text 10 under the effect's delay and"
+            + " speed, the font under Text, the letters' size under the font");
         assertEquals(roomy.strokes().get(0).x(), groups.get(0).x(), "the labels at the column's left");
         groups.forEach(group -> assertTrue(roomy.controls().stream().noneMatch(group::overlaps), group + " clear"));
         assertEquals(DesignerLayout.LARGEST_SWATCH, roomy.swatch(), "the largest swatches still");
         DesignerLayout tight = DesignerLayout.fit(427, 230, ENGLISH, wrapping(ENGLISH_HINT));
         assertEquals(List.of(), tight.groups(), "no room for labels");
-        assertEquals(List.of(tight.effect().bottom() + DesignerLayout.SECTION, tight.font().bottom()
+        assertEquals(List.of(tight.timing().get(0).bottom() + DesignerLayout.SECTION, tight.font().bottom()
             + DesignerLayout.GAP), List.of(tight.font().y(), tight.smaller().y()),
-            "the font under the effect, the letters' size under the font");
+            "the font under the effect's delay and speed, the letters' size under the font");
     }
 
     /**
@@ -152,13 +152,37 @@ class DesignerLayoutTest {
         assertEquals(wide.room().x() - narrow.room().x(), named - DesignerLayout.BUTTON, "the stage giving way");
     }
 
+    /**
+     * The effect's delay and speed stand on a row under it, the two as wide as it, where the column holds that row with
+     * the smallest swatches, from 250 high, the effect then named beside its icon; on a lower screen the three share a
+     * row, each as wide as a thickness above, the effect's icon alone.
+     */
+    @Test
+    void theDelayAndSpeedStandUnderTheEffectWhereTheColumnHasRoomElseBesideIt() {
+        DesignerLayout roomy = DesignerLayout.fit(480, 250, GERMAN, wrapping(GERMAN_HINT));
+        assertTrue(roomy.effectNamed());
+        assertTrue(roomy.effect().width() >= ButtonFace.width(true, GERMAN.effect()),
+            "Dauerlicht fits the effect button beside its icon");
+        assertEquals(List.of(roomy.effect().bottom() + DesignerLayout.GAP, roomy.effect().x(), roomy.effect().right()),
+            List.of(roomy.timing().get(0).y(), roomy.timing().get(0).x(), roomy.timing().get(1).right()),
+            "the delay and the speed under the effect, as wide as it together");
+        assertEquals(DesignerLayout.SMALLEST_SWATCH, roomy.swatch(), "the smallest swatches, holding that row");
+        for (int[] screen : List.of(new int[] {480, 249}, new int[] {320, 240})) {
+            DesignerLayout low = DesignerLayout.fit(screen[0], screen[1], GERMAN, wrapping(GERMAN_HINT));
+            assertFalse(low.effectNamed(), screen[1] + " high");
+            assertEquals(List.of(low.effect().y(), low.effect().y()), List.of(low.timing().get(0).y(),
+                low.timing().get(1).y()), "beside the effect");
+            assertEquals(low.strokes().stream().map(Box::width).toList(), List.of(low.effect().width(),
+                low.timing().get(0).width(), low.timing().get(1).width()), "as wide as the thicknesses");
+            assertTrue(low.effect().width() >= DesignerLayout.BUTTON, "an icon fits");
+        }
+    }
+
     @Test
     void theLabelsHaveRoomAndTheTitleLiesBetweenTheTrays() {
         DesignerLayout layout = DesignerLayout.fit(320, 240, GERMAN, wrapping(GERMAN_HINT));
         assertTrue(layout.cancel().width() >= GERMAN.cancel() + 8, "Abbrechen fits Cancel");
         assertTrue(layout.save().width() >= GERMAN.save() + 8, "Speichern fits Save");
-        assertTrue(layout.effect().width() >= ButtonFace.width(true, GERMAN.effect()),
-            "Dauerlicht fits the effect button beside its icon");
         assertEquals(List.of(DesignerLayout.BUTTON, DesignerLayout.BUTTON), List.of(layout.smaller().width(),
             layout.smaller().height()), "the letters' buttons as high as the rest, their icons alone square");
         assertTrue(layout.titleFrom() > layout.redstone().right() && layout.titleTo() < layout.undo().x()

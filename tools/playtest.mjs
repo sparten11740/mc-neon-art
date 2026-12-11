@@ -3029,9 +3029,9 @@ function checkEffects(node) {
   must(node, "wait 15t");
   const still = designer(node);
   clickButtons(node, "Cancel");
-  expect(listed.menu === "Steady*|Flicker|Blink|Pulse|Chase|Write-on" && about.said === "On and off, once a second"
-    && picked.menu === "" && picked.open && escaped.menu === "" && escaped.open && clickedOff.menu === ""
-    && clickedOff.drawing === 0,
+  expect(listed.menu === "Steady*|Flicker|Blink|Pulse|Chase|Write-on"
+    && about.said === "On and off, once a second at normal speed" && picked.menu === "" && picked.open
+    && escaped.menu === "" && escaped.open && clickedOff.menu === "" && clickedOff.drawing === 0,
   "the effect button opens a menu of the effects, the next tube's selected, the hint saying what the one under the "
     + "mouse does, shut by a pick, by Escape and by a click off it, which lays no point",
   `listed ${listed.menu || "nothing"}; Blink under the mouse: "${about.said}"; after a pick ${picked.menu || "shut"}, `

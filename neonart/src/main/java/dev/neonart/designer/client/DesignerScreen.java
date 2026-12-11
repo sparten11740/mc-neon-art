@@ -9,8 +9,10 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Speed;
 import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.rules.Chrome;
 import dev.neonart.designer.rules.ButtonFace;
@@ -35,8 +37,10 @@ import dev.neonart.designer.rules.Raster;
 import dev.neonart.designer.rules.ShapeIcons;
 import dev.neonart.designer.rules.ShapePicker;
 import dev.neonart.designer.rules.SizePicker;
+import dev.neonart.designer.rules.TimingWords;
 import dev.neonart.designer.rules.Typing;
 import dev.neonart.designer.rules.Words;
+import dev.neonart.effects.rules.Effects;
 import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.lettering.rules.Lettering.Fit;
 import dev.neonart.lettering.rules.Lettering.Line;
@@ -219,6 +223,8 @@ public final class DesignerScreen extends Screen {
     private Button redoButton;
     private Button boardButton;
     private Button effectButton;
+    private NeonButton delayButton;
+    private NeonButton speedButton;
     private Button fontButton;
     private Button switchingButton;
     // Whether Escape closes now, or asks first, as something changed.
@@ -466,9 +472,16 @@ public final class DesignerScreen extends Screen {
                 at.strokes().get(thickness.ordinal())).icon(strokes.get(thickness.ordinal()), chromeIcons)
                 .chosenWhile(() -> gestures.editor().thickness() == thickness));
         }
-        effectButton = addRenderableWidget(button(effectLabel(), this::effectMenu, at.effect())
-            .icon(() -> ChromeIcons.of(gestures.editor().effect()), chromeIcons)
-            .showing(() -> effectWords(gestures.editor().effect())));
+        NeonButton effect = button(effectLabel(), this::effectMenu, at.effect())
+            .icon(() -> ChromeIcons.of(gestures.editor().effect()), chromeIcons);
+        // The effect named beside its icon where the column gives it its width, its icon alone beside its delay and
+        // speed elsewhere, named in the status line under the mouse as they are.
+        effectButton = addRenderableWidget(at.effectNamed() ? effect.showing(() -> effectWords(
+            gestures.editor().effect())) : effect);
+        delayButton = addRenderableWidget(button(delayLabel(), this::stepDelay, at.timing().get(0))
+            .icon(() -> ChromeIcons.delay(gestures.editor().timing().delay()), chromeIcons));
+        speedButton = addRenderableWidget(button(speedLabel(), this::stepSpeed, at.timing().get(1))
+            .icon(() -> ChromeIcons.of(gestures.editor().timing().speed()), chromeIcons));
         fontButton = addRenderableWidget(button(fontLabel(), this::fontMenu, at.font())
             .icon(() -> ChromeIcons.of(gestures.editor().line().style()), chromeIcons)
             .showing(() -> fontWords(gestures.editor().line().style())));
@@ -755,6 +768,33 @@ public final class DesignerScreen extends Screen {
     // The effect of the next tube, and of the selected one while editing, which the effect button shows.
     private Component effectLabel() {
         return label("effect." + gestures.editor().effect().name());
+    }
+
+    // The next tube's delay, and the selected tube's while editing, which the delay button's dial shows: in words, for
+    // the status line under the mouse and narration.
+    private Component delayLabel() {
+        int delay = gestures.editor().timing().delay();
+        return delay == 0 ? label("delay.none") : Component.translatable(KEY + "delay", TimingWords.share(delay));
+    }
+
+    // The next tube's speed, as the delay button its delay.
+    private Component speedLabel() {
+        Speed speed = gestures.editor().timing().speed();
+        return label("speed." + speed.name());
+    }
+
+    // The delay button pressed: the next twelfth of the cycle, or the one before with Shift, round from the last to
+    // none, for the next tube and every selected one, as the game's cycle buttons step.
+    private void stepDelay() {
+        int step = hasShift() ? Timing.STEPS - 1 : 1;
+        edit(gestures.editor().delayed((gestures.editor().timing().delay() + step) % Timing.STEPS));
+    }
+
+    // The speed button pressed: the next speed, or the one before with Shift, as the delay button steps.
+    private void stepSpeed() {
+        Speed[] speeds = Speed.values();
+        int step = hasShift() ? speeds.length - 1 : 1;
+        edit(gestures.editor().sped(speeds[(gestures.editor().timing().speed().ordinal() + step) % speeds.length]));
     }
 
     // How the design answers redstone, which the switching button shows.
@@ -1179,6 +1219,10 @@ public final class DesignerScreen extends Screen {
         sizeButton.setMessage(sizeLabel());
         boardButton.setMessage(boardLabel());
         effectButton.setMessage(effectLabel());
+        delayButton.setMessage(delayLabel());
+        delayButton.active = Effects.takesDelay(editor.effect());
+        speedButton.setMessage(speedLabel());
+        speedButton.active = Effects.takesSpeed(editor.effect());
         fontButton.setMessage(fontLabel());
         switchingButton.setMessage(switchingLabel());
         drawChrome(graphics, grid);

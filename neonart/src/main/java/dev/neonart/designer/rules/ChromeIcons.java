@@ -1,6 +1,7 @@
 package dev.neonart.designer.rules;
 
 import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.Speed;
 import dev.neonart.design.rules.Switching;
 import dev.neonart.lettering.rules.Lettering;
 import java.util.List;
@@ -22,6 +23,10 @@ public final class ChromeIcons implements Picture {
     // The tints, a row each: a label's, a selected control's, a disabled one's.
     private static final List<Integer> TINTS = List.of(Chrome.TEXT, Chrome.SPARK, Chrome.DISABLED);
     private static final ChromeIcons PAINTED = new ChromeIcons();
+    // The delays' dials, by the twelfths of the cycle each shows.
+    private static final List<Icon> DELAYS = List.of(Icon.DELAY_0, Icon.DELAY_1, Icon.DELAY_2, Icon.DELAY_3,
+        Icon.DELAY_4, Icon.DELAY_5, Icon.DELAY_6, Icon.DELAY_7, Icon.DELAY_8, Icon.DELAY_9, Icon.DELAY_10,
+        Icon.DELAY_11);
     private final int[] pixels = new int[width() * height()];
 
     /** An icon, by its glyph's rows from the top, a lit texel an X. */
@@ -62,6 +67,39 @@ public final class ChromeIcons implements Picture {
         CHASE(".........", ".........", "......X..", ".......X.", "XX.XX.XXX", ".......X.", "......X..", ".........",
             "........."),
         WRITE_ON(".........", ".........", "....X....", "....XX...", "XXXXXXX.X", "....XX...", "....X....", ".........",
+            "........."),
+        // A delay, the share of its cycle a tube is set back, as a dial filled clockwise from its top by that share:
+        // none an empty dial, eleven twelfths all but its last wedge.
+        DELAY_0("...XXX...", ".XX...XX.", ".X.....X.", "X.......X", "X.......X", "X.......X", ".X.....X.", ".XX...XX.",
+            "...XXX..."),
+        DELAY_1("...XXX...", ".XX.XXXX.", ".X..XX.X.", "X...X...X", "X...X...X", "X.......X", ".X.....X.", ".XX...XX.",
+            "...XXX..."),
+        DELAY_2("...XXX...", ".XX.XXXX.", ".X..XXXX.", "X...XX..X", "X...X...X", "X.......X", ".X.....X.", ".XX...XX.",
+            "...XXX..."),
+        DELAY_3("...XXX...", ".XX.XXXX.", ".X..XXXX.", "X...XXXXX", "X...XXXXX", "X.......X", ".X.....X.", ".XX...XX.",
+            "...XXX..."),
+        DELAY_4("...XXX...", ".XX.XXXX.", ".X..XXXX.", "X...XXXXX", "X...XXXXX", "X.....XXX", ".X.....X.", ".XX...XX.",
+            "...XXX..."),
+        DELAY_5("...XXX...", ".XX.XXXX.", ".X..XXXX.", "X...XXXXX", "X...XXXXX", "X....XXXX", ".X....XX.", ".XX...XX.",
+            "...XXX..."),
+        DELAY_6("...XXX...", ".XX.XXXX.", ".X..XXXX.", "X...XXXXX", "X...XXXXX", "X...XXXXX", ".X..XXXX.", ".XX.XXXX.",
+            "...XXX..."),
+        DELAY_7("...XXX...", ".XX.XXXX.", ".X..XXXX.", "X...XXXXX", "X...XXXXX", "X...XXXXX", ".X.XXXXX.", ".XXXXXXX.",
+            "...XXX..."),
+        DELAY_8("...XXX...", ".XX.XXXX.", ".X..XXXX.", "X...XXXXX", "X...XXXXX", "X..XXXXXX", ".XXXXXXX.", ".XXXXXXX.",
+            "...XXX..."),
+        DELAY_9("...XXX...", ".XX.XXXX.", ".X..XXXX.", "X...XXXXX", "XXXXXXXXX", "XXXXXXXXX", ".XXXXXXX.", ".XXXXXXX.",
+            "...XXX..."),
+        DELAY_10("...XXX...", ".XX.XXXX.", ".X..XXXX.", "XXX.XXXXX", "XXXXXXXXX", "XXXXXXXXX", ".XXXXXXX.", ".XXXXXXX.",
+            "...XXX..."),
+        DELAY_11("...XXX...", ".XX.XXXX.", ".XX.XXXX.", "XXXXXXXXX", "XXXXXXXXX", "XXXXXXXXX", ".XXXXXXX.", ".XXXXXXX.",
+            "...XXX..."),
+        // The speeds, as a gauge's needle: back for slow, up for normal, forward for fast.
+        SLOW(".........", ".........", "...XXX...", ".XX...XX.", ".XX....X.", "X..X....X", "X...X...X", ".........",
+            "........."),
+        NORMAL(".........", ".........", "...XXX...", ".XX.X.XX.", ".X..X..X.", "X...X...X", "X...X...X", ".........",
+            "........."),
+        FAST(".........", ".........", "...XXX...", ".XX...XX.", ".X....XX.", "X....X..X", "X...X...X", ".........",
             "........."),
         // The letters' height stepped down and up: shorter than the thin thickness's line, so the two never read alike.
         SMALLER(".........", ".........", ".........", ".........", "..XXXXX..", ".........", ".........", ".........",
@@ -122,6 +160,20 @@ public final class ChromeIcons implements Picture {
             case PULSE -> Icon.PULSE;
             case CHASE -> Icon.CHASE;
             case WRITE_ON -> Icon.WRITE_ON;
+        };
+    }
+
+    /** The dial showing a delay, in twelfths of a cycle, as the share of the cycle it sets a tube back. */
+    public static Icon delay(int twelfths) {
+        return DELAYS.get(twelfths);
+    }
+
+    /** The gauge showing a speed. */
+    public static Icon of(Speed speed) {
+        return switch (speed) {
+            case SLOW -> Icon.SLOW;
+            case NORMAL -> Icon.NORMAL;
+            case FAST -> Icon.FAST;
         };
     }
 

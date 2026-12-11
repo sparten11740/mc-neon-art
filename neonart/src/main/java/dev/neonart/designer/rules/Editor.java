@@ -5,6 +5,7 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Speed;
 import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Timing;
@@ -35,7 +36,7 @@ import java.util.stream.IntStream;
  * only a whole tube is: the points of one being drawn are not kept until it is done.
  */
 public record Editor(History history, Tool tool, Shape shape, Line line, List<Point> drawing, int selected,
-    List<Integer> also, int color, Thickness thickness, Effect effect) {
+    List<Integer> also, int color, Thickness thickness, Effect effect, Timing timing) {
     /** Which way text typed on the board doesn't fit the grid, where it doesn't ({@link #letteringOffGrid}). */
     public enum OffGrid {
         /** A line runs off the grid's side. */
@@ -77,8 +78,8 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
 
     /** An editor as given, no other tube selected with the one selected. */
     public Editor(History history, Tool tool, Shape shape, Line line, List<Point> drawing, int selected, int color,
-        Thickness thickness, Effect effect) {
-        this(history, tool, shape, line, drawing, selected, List.of(), color, thickness, effect);
+        Thickness thickness, Effect effect, Timing timing) {
+        this(history, tool, shape, line, drawing, selected, List.of(), color, thickness, effect, timing);
     }
 
     /** The tubes selected, the one selected and those with it, in the design's order; none where none is. */
@@ -96,7 +97,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      */
     public static Editor of(Design design) {
         return new Editor(History.of(design), Tool.DRAW, Shape.RECTANGLE, Line.NONE, List.of(), NONE, Palette.FIRST,
-            Thickness.REGULAR, Effect.STEADY);
+            Thickness.REGULAR, Effect.STEADY, Timing.NONE);
     }
 
     /**
@@ -106,7 +107,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     public Editor using(Tool newTool) {
         Editor done = finished();
         Editor next = new Editor(done.history, newTool, done.shape, done.line, List.of(), done.selected, done.also,
-            done.color, done.thickness, done.effect);
+            done.color, done.thickness, done.effect, done.timing);
         return newTool == Tool.EDIT && done.selected != NONE ? next.focusing(done.selected) : next;
     }
 
@@ -114,7 +115,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     public Editor holding(Shape newShape) {
         Editor next = using(Tool.SHAPE);
         return new Editor(next.history, next.tool, newShape, next.line, next.drawing, next.selected, next.also,
-            next.color, next.thickness, next.effect);
+            next.color, next.thickness, next.effect, next.timing);
     }
 
     /**
@@ -141,7 +142,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         Design grid = dragFrom.design();
         Box held = box.heldIn(grid.pixelsAcross(), grid.pixelsUp(), thickness.reach());
         List<Tube> placed = Shapes.filled(shape, held, color, thickness).stream()
-            .map(tube -> tube.withEffect(effect)).toList();
+            .map(tube -> tube.withEffect(effect).withTiming(timing)).toList();
         if (placed.isEmpty()) {
             return dragFrom;
         }
@@ -158,13 +159,13 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         }
         History next = history != dragFrom.history() ? history.amended(changed) : history.then(changed);
         return new Editor(next, tool, shape, line, List.of(), tubes.size() - 1, from(before.tubes().size(), tubes),
-            color, thickness, effect);
+            color, thickness, effect, timing);
     }
 
     /** The text typed for the text tool replaced, lines parted by a line break; the tool and all else kept. */
     public Editor writing(String text) {
         return new Editor(history, tool, shape, line.withText(text), drawing, selected, also, color, thickness,
-            effect);
+            effect, timing);
     }
 
     /**
@@ -190,7 +191,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     private Editor lettering(Line next) {
         Editor taken = using(Tool.TEXT);
         return new Editor(taken.history, taken.tool, taken.shape, next, taken.drawing, taken.selected, taken.also,
-            taken.color, taken.thickness, taken.effect);
+            taken.color, taken.thickness, taken.effect, taken.timing);
     }
 
     /**
@@ -292,7 +293,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      */
     public Editor lettered(Point at) {
         Design before = design();
-        Setting setting = setting(at, effect);
+        Setting setting = setting(at, effect, timing);
         if (setting.fit() != Fit.SET) {
             return this;
         }
@@ -303,7 +304,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
             return this;
         }
         return new Editor(history.then(changed), tool, shape, line, List.of(), tubes.size() - 1,
-            from(before.tubes().size(), tubes), color, thickness, effect);
+            from(before.tubes().size(), tubes), color, thickness, effect, timing);
     }
 
     /**
@@ -312,7 +313,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      * nothing to set where every line is blank; or its glass would press into a tube already there.
      */
     public Fit letteringFit(Point at) {
-        Fit fit = setting(at, effect).fit();
+        Fit fit = setting(at, effect, timing).fit();
         return fit == Fit.SET && lettered(at) == this ? Fit.CLASHES : fit;
     }
 
@@ -323,7 +324,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      */
     public Design typingShown(Point at) {
         Design before = design();
-        Setting setting = setting(at, Effect.STEADY);
+        Setting setting = setting(at, Effect.STEADY, Timing.NONE);
         List<Tube> tubes = new ArrayList<>(before.tubes());
         tubes.addAll(setting.tubes());
         boolean sets = setting.fit() == Fit.SET && !pressesInto(before.withTubes(tubes), before.tubes().size());
@@ -356,10 +357,10 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
                 other.bottom()), Math.max(one.right(), other.right()), Math.max(one.top(), other.top())));
     }
 
-    // What setting the text typed comes to, its first line's top left at a point, in an effect: the first refusal of a
-    // line not blank, each counted in the limits after the lines above it, with no tubes; or set, with every line's
-    // tubes; or empty, with none, where every line is blank.
-    private Setting setting(Point at, Effect in) {
+    // What setting the text typed comes to, its first line's top left at a point, in an effect and timing: the first
+    // refusal of a line not blank, each counted in the limits after the lines above it, with no tubes; or set, with
+    // every line's tubes; or empty, with none, where every line is blank.
+    private Setting setting(Point at, Effect in, Timing timed) {
         Design onto = design();
         List<Tube> set = new ArrayList<>();
         List<String> lines = Typing.of(line.text()).lines();
@@ -372,7 +373,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
                 return new Setting(fit, List.of());
             }
             List<Tube> one = Lettering.set(line.style(), onto, lines.get(i), line.height(), at.x(), lineTop(at, i),
-                color, thickness).stream().map(tube -> tube.withEffect(in)).toList();
+                color, thickness).stream().map(tube -> tube.withEffect(in).withTiming(timed)).toList();
             set.addAll(one);
             List<Tube> more = new ArrayList<>(onto.tubes());
             more.addAll(one);
@@ -436,7 +437,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
             return this;
         }
         if (drawing.size() >= Limits.MIN_LOOP_POINTS && samePlace(point, drawing.get(0))) {
-            Tube loop = new Tube(drawing, true, color, thickness, effect, Timing.NONE);
+            Tube loop = new Tube(drawing, true, color, thickness, effect, timing);
             return minding && presses(loop) ? this : done(loop);
         }
         if (drawing.size() >= 2 && samePlace(point, drawing.get(0))) {
@@ -448,11 +449,11 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
             return this;
         }
         boolean drawn = more.size() >= Limits.MIN_TUBE_POINTS;
-        if (minding && drawn && presses(new Tube(more, false, color, thickness, effect, Timing.NONE))) {
+        if (minding && drawn && presses(new Tube(more, false, color, thickness, effect, timing))) {
             return this;
         }
         Editor next = new Editor(history, tool, shape, line, more, drawing.isEmpty() ? NONE : selected, color,
-            thickness, effect);
+            thickness, effect, timing);
         return more.size() == Limits.MAX_TUBE_POINTS ? next.finished() : next;
     }
 
@@ -464,7 +465,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         if (drawing.size() < Limits.MIN_TUBE_POINTS) {
             return design();
         }
-        Tube drawn = Tube.open(color, drawing).withThickness(thickness).withEffect(effect);
+        Tube drawn = Tube.open(color, drawing).withThickness(thickness).withEffect(effect).withTiming(timing);
         return design().hasRoomFor(drawn) ? design().withTube(drawn) : design();
     }
 
@@ -482,12 +483,12 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         if (drawing.size() < Limits.MIN_TUBE_POINTS) {
             return dropped();
         }
-        return done(new Tube(drawing, false, color, thickness, effect, Timing.NONE));
+        return done(new Tube(drawing, false, color, thickness, effect, timing));
     }
 
     /** The tube being drawn dropped, the design as it was. */
     public Editor dropped() {
-        return new Editor(history, tool, shape, line, List.of(), selected, also, color, thickness, effect);
+        return new Editor(history, tool, shape, line, List.of(), selected, also, color, thickness, effect, timing);
     }
 
     private Editor done(Tube tube) {
@@ -496,17 +497,17 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         }
         Design drawn = design().withTube(tube);
         return new Editor(history.then(drawn), tool, shape, line, List.of(), drawn.tubes().size() - 1, color,
-            thickness, effect);
+            thickness, effect, timing);
     }
 
     /** A tube selected, its look now the next tube's; none where the index is no tube's. Drops a tube being drawn. */
     public Editor selecting(int tube) {
         if (tube < 0 || tube >= design().tubes().size()) {
-            return new Editor(history, tool, shape, line, List.of(), NONE, color, thickness, effect);
+            return new Editor(history, tool, shape, line, List.of(), NONE, color, thickness, effect, timing);
         }
         Tube chosen = design().tubes().get(tube);
         return new Editor(history, tool, shape, line, List.of(), tube, chosen.color(), chosen.thickness(),
-            chosen.effect());
+            chosen.effect(), chosen.timing());
     }
 
     /**
@@ -517,7 +518,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         List<Integer> others = alongWith(tube);
         Editor one = selecting(tube);
         return new Editor(one.history, one.tool, one.shape, one.line, one.drawing, one.selected, others, one.color,
-            one.thickness, one.effect);
+            one.thickness, one.effect, one.timing);
     }
 
     /**
@@ -533,7 +534,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         if (!chosen.remove(Integer.valueOf(tube))) {
             Editor one = selecting(tube);
             return new Editor(one.history, one.tool, one.shape, one.line, one.drawing, tube, chosen, one.color,
-                one.thickness, one.effect);
+                one.thickness, one.effect, one.timing);
         }
         return chosen.isEmpty() ? selecting(NONE) : selectingAll(chosen);
     }
@@ -562,7 +563,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         }
         Editor last = selecting(tubes.get(tubes.size() - 1));
         return new Editor(last.history, last.tool, last.shape, last.line, last.drawing, last.selected, tubes,
-            last.color, last.thickness, last.effect);
+            last.color, last.thickness, last.effect, last.timing);
     }
 
     /**
@@ -601,7 +602,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         boolean dragChanged = history != dragFrom.history();
         History next = !dragChanged ? history.then(changed)
             : changed.equals(dragFrom.design()) ? dragFrom.history() : history.amended(changed);
-        return new Editor(next, tool, shape, line, List.of(), tube, alongWith(tube), color, thickness, effect);
+        return new Editor(next, tool, shape, line, List.of(), tube, alongWith(tube), color, thickness, effect, timing);
     }
 
     /**
@@ -646,7 +647,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         History next = !dragChanged ? history.then(changed)
             : changed.equals(from) ? dragFrom.history() : history.amended(changed);
         return new Editor(next, tool, shape, line, List.of(), tube, dragFrom.alongWith(tube), color, thickness,
-            effect);
+            effect, timing);
     }
 
     /** A tube's point switched between smooth and sharp. */
@@ -676,7 +677,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      */
     public Editor colored(int rgb) {
         Editor next = new Editor(history, tool, shape, line, drawing, selected, also, rgb & 0xFFFFFF, thickness,
-            effect);
+            effect, timing);
         return !restylesSelected() ? next : next.changed(restyled(tube -> tube.withColor(rgb & 0xFFFFFF)), selected);
     }
 
@@ -685,7 +686,8 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      * press the selected tube into more tubes.
      */
     public Editor thickened(Thickness newThickness) {
-        Editor next = new Editor(history, tool, shape, line, drawing, selected, also, color, newThickness, effect);
+        Editor next = new Editor(history, tool, shape, line, drawing, selected, also, color, newThickness, effect,
+            timing);
         if (!restylesSelected()) {
             return next;
         }
@@ -695,8 +697,28 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
 
     /** The next tube's effect, the one being drawn's, and, editing, the selected tube's too. */
     public Editor animated(Effect newEffect) {
-        Editor next = new Editor(history, tool, shape, line, drawing, selected, also, color, thickness, newEffect);
+        Editor next = new Editor(history, tool, shape, line, drawing, selected, also, color, thickness, newEffect,
+            timing);
         return !restylesSelected() ? next : next.changed(restyled(tube -> tube.withEffect(newEffect)), selected);
+    }
+
+    /**
+     * The next tube's delay, in twelfths of its effect's cycle, the one being drawn's, and, editing, every selected
+     * tube's too, each keeping its own speed: one change.
+     */
+    public Editor delayed(int newDelay) {
+        Editor next = new Editor(history, tool, shape, line, drawing, selected, also, color, thickness, effect,
+            timing.withDelay(newDelay));
+        return !restylesSelected() ? next
+            : next.changed(restyled(tube -> tube.withTiming(tube.timing().withDelay(newDelay))), selected);
+    }
+
+    /** The next tube's speed, as {@link #delayed} sets its delay, each selected tube keeping its own delay. */
+    public Editor sped(Speed newSpeed) {
+        Editor next = new Editor(history, tool, shape, line, drawing, selected, also, color, thickness, effect,
+            timing.withSpeed(newSpeed));
+        return !restylesSelected() ? next
+            : next.changed(restyled(tube -> tube.withTiming(tube.timing().withSpeed(newSpeed))), selected);
     }
 
     // Whether a look picked restyles the selected tubes: only while editing, with one selected.
@@ -763,11 +785,11 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         int kept = selected == NONE || same ? selected : tubes.indexOf(selectedTube());
         List<Integer> others = same ? also : List.of();
         if (tool != Tool.EDIT || kept == NONE) {
-            return new Editor(moved, tool, shape, line, List.of(), kept, others, color, thickness, effect);
+            return new Editor(moved, tool, shape, line, List.of(), kept, others, color, thickness, effect, timing);
         }
         Tube look = tubes.get(kept);
         return new Editor(moved, tool, shape, line, List.of(), kept, others, look.color(), look.thickness(),
-            look.effect());
+            look.effect(), look.timing());
     }
 
     private Tube selectedTube() {
@@ -783,7 +805,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     // A change to the design, a tube selected after it, the others selected kept where it was selected.
     private Editor changed(Design design, int newSelected) {
         return new Editor(history.then(design), tool, shape, line, List.of(), newSelected, alongWith(newSelected),
-            color, thickness, effect);
+            color, thickness, effect, timing);
     }
 
     // The other tubes selected with one, where it is selected; none where it is not.

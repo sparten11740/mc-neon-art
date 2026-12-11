@@ -10,8 +10,10 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Speed;
 import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.rules.Editor.Tool;
 import dev.neonart.lettering.rules.Lettering;
@@ -143,6 +145,38 @@ class EditorTest {
         assertEquals(Effect.BLINK, chasing.undone().design().tubes().get(0).effect(), "undone in one step");
         Editor steady = drawn(Editor.of(BLANK), 4, 4, 28, 4).finished().animated(Effect.CHASE).using(Tool.EDIT);
         assertEquals(Effect.STEADY, steady.effect(), "taking up Edit shows the selected tube's own");
+    }
+
+    /**
+     * A delay or speed picked is the next tube's, drawn, shaped or lettered, as an effect is; editing, every selected
+     * tube takes it, each keeping its other half of its timing, undone in one step; taking up Edit or selecting a tube
+     * shows its own; text shown while typed is untimed, as it is steady.
+     */
+    @Test
+    void aDelayOrSpeedPickedIsTheNextTubesAndEditingEverySelectedTubes() {
+        Editor timed = Editor.of(BLANK).animated(Effect.BLINK).delayed(3).sped(Speed.FAST);
+        assertEquals(Timing.NONE, Editor.of(BLANK).timing(), "none to begin with");
+        Editor pen = drawn(timed, 4, 4, 28, 4).finished();
+        assertEquals(new Timing(3, Speed.FAST), pen.design().tubes().get(0).timing(), "drawn");
+        Editor holding = pen.holding(Shape.RECTANGLE);
+        assertEquals(new Timing(3, Speed.FAST), holding.shaped(new Box(0, 32, 16, 16), holding).design().tubes()
+            .get(1).timing(), "shaped");
+        Editor lettered = pen.writing("A").lettered(Point.sharp(4, 28));
+        assertTrue(lettered.design().tubes().stream().allMatch(tube -> tube.timing().equals(new Timing(3, Speed.FAST))),
+            "lettered");
+        assertTrue(pen.writing("A").typingShown(Point.sharp(4, 28)).tubes().stream().skip(1)
+            .allMatch(tube -> tube.timing().equals(Timing.NONE)), "shown untimed while typed");
+        Editor bars = threeBars().choosing(0).choosing(2).sped(Speed.SLOW);
+        Editor staggered = bars.delayed(6);
+        assertEquals(List.of(new Timing(6, Speed.SLOW), Timing.NONE, new Timing(6, Speed.SLOW)),
+            staggered.design().tubes().stream().map(Tube::timing).toList(), "both selected, the middle bar not");
+        Editor apart = staggered.selecting(0).delayed(0).selecting(2);
+        assertEquals(new Timing(6, Speed.SLOW), apart.timing(), "selecting a tube shows its own");
+        assertEquals(new Timing(0, Speed.SLOW), apart.design().tubes().get(0).timing(), "its speed kept");
+        assertEquals(bars.design(), staggered.undone().design(), "undone in one step");
+        assertEquals(new Timing(3, Speed.FAST), pen.delayed(9).design().tubes().get(0).timing(), "drawing: kept");
+        assertEquals(Timing.NONE, drawn(Editor.of(BLANK), 4, 4, 28, 4).finished().delayed(3).using(Tool.EDIT)
+            .timing(), "taking up Edit shows the selected tube's own");
     }
 
     /** A drag's moves after its first change amend it, so the whole drag is undone at once. */

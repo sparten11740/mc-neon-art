@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.Speed;
 import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.designer.rules.Editor.Tool;
@@ -70,6 +71,7 @@ class LangFilesTest {
         Map.entry("DesignerScreen.java: effect.name()", () -> names(Effect.values())),
         Map.entry("DesignerScreen.java: gestures.editor().effect().name()", () -> names(Effect.values())),
         Map.entry("DesignerScreen.java: switching.name()", () -> names(Switching.values())),
+        Map.entry("DesignerScreen.java: speed.name()", () -> names(Speed.values())),
         Map.entry("DesignerScreen.java: gestures.editor().design().switching().name()",
             () -> names(Switching.values())),
         Map.entry("DesignerScreen.java: tool.name()", () -> names(Tool.values())),
