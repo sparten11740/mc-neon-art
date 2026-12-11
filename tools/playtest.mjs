@@ -3270,6 +3270,8 @@ const CHECKS = {
   "sign-crafted": { run: checkSignCrafted, about: "a survival player crafts a sign from the recipe book" },
   "glow-close": { run: checkGlowClose,
     about: "Shop Frame's glow up close, its corner from a block and the sign from eight, hung at midnight" },
+  "glow-staggered": { run: checkGlowStaggered,
+    about: "a sign's glow past its board in front of another sign, hung at midnight, for the order signs draw in" },
   "small-lettering": { run: checkSmallLettering,
     about: "OPEN 24 set at 8 and 12 pixels high, hung at midnight and screenshotted up close for its counters" },
   "wall-cost": { run: checkWallCost,
@@ -3451,6 +3453,46 @@ function checkGlowClose(node) {
   } finally {
     send(node, "?camera reset");
     takeDown(node, [[[x - 4, y, row], [x + 4, y + 4, row + 1]]]);
+  }
+}
+
+/**
+ * Two signs staggered at midnight, for the order the glow of signs is drawn in (F04): the Open template, which chases,
+ * hung on black concrete a row of blocks 280 south, and 3 blocks in front of it the pink arrow on a board, hung on
+ * chains under a bar of stone, its glow reaching past its board over open air in front of Open's tubes. Screenshotted
+ * from 8 blocks in front, from 8 at an angle and from 4: from 1.21.11 every sign's glow pictures are drawn before every
+ * sign's glass and chase cells, so there the farther sign's tubes are drawn over the nearer one's glow past its board;
+ * 1.21.1 draws each sign whole in turn, its shots the reference.
+ */
+function checkGlowStaggered(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 280;
+  standBefore(node, x, y, row);
+  must(node, `server fill ${x - 4} ${y} ${row} ${x + 4} ${y + 4} ${row} minecraft:black_concrete; `
+    + `server fill ${x - 1} ${y + 4} ${row + 4} ${x + 1} ${y + 4} ${row + 4} minecraft:stone; `
+    + "server time set midnight; server weather clear; fly on");
+  try {
+    const open = templateSign(node, "Open");
+    hangSign(node, open.item, open.size, x - Math.floor(open.size[0] / 2), y + 1, row);
+    send(node, "?server clear @p");
+    must(node, `server give @p ${signOf(PINK_ARROW_BOARD)} 1; wait 5t; select 0; `
+      + `server tp @p ${x + 0.5} ${y + 1} ${row + 7.5} 180 0; wait 5t; use ${x},${y + 4},${row + 4} at 0.5,0,0.5; `
+      + "wait 5t");
+    const far = must(node, `block ${x},${y + 1},${row + 1}`).id === SIGN;
+    const near = must(node, `block ${x},${y + 3},${row + 4}`).id === SIGN;
+    const looked = `${x + 1},${y + 3},${row + 4}`;
+    must(node, `server tp @p ${x + 0.5} ${y} ${row + 14.5} 180 0; `
+      + `camera at ${x + 1},${y + 3.5},${row + 12} look ${looked}; wait 40t`);
+    screenshot(node, "glow-staggered-front");
+    must(node, `camera at ${x + 6.5},${y + 3.5},${row + 10.5} look ${looked}; wait 20t`);
+    screenshot(node, "glow-staggered-angle");
+    must(node, `camera at ${x + 3},${y + 3.2},${row + 7.5} look ${looked}; wait 20t`);
+    screenshot(node, "glow-staggered-near");
+    expect(far && near, "a sign hung on chains in front of another, both drawn at midnight for the shots",
+      `Open on the wall ${far ? "hung" : "missing"}, the arrow on chains ${near ? "hung" : "missing"}`);
+  } finally {
+    send(node, "?camera reset");
+    takeDown(node, [[[x - 4, y, row], [x + 4, y + 4, row + 4]]]);
   }
 }
 
