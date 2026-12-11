@@ -1340,8 +1340,8 @@ public final class DesignerScreen extends Screen {
     @Nullable
     private Point drawingTo(Grid grid, double mouseX, double mouseY) {
         Editor editor = gestures.editor();
-        boolean over = editor.tool() == Tool.DRAW && editor.isDrawing() && picker == null && menu == null
-            && !shapesOpen && !library.isOpen() && grid.contains(mouseX, mouseY, REACH);
+        boolean over = editor.tool() == Tool.DRAW && editor.isDrawing() && nothingOverStage()
+            && grid.contains(mouseX, mouseY, REACH);
         return over ? Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), hasShift()) : null;
     }
 
@@ -1374,8 +1374,7 @@ public final class DesignerScreen extends Screen {
         }
         Grid grid = grid();
         double[] mouse = exact(mouseX, mouseY);
-        boolean onBoard = grid.contains(mouse[0], mouse[1], REACH) && picker == null && menu == null && !shapesOpen
-            && !library.isOpen();
+        boolean onBoard = grid.contains(mouse[0], mouse[1], REACH) && nothingOverStage();
         if (onBoard) {
             gestures.pointed(grid.pixelX(mouse[0]), grid.pixelY(mouse[1]), hasShift());
         } else {
@@ -1575,12 +1574,12 @@ public final class DesignerScreen extends Screen {
 
     // Where a click would put a caret on the board: the point snapped under the mouse, finely with Shift, placed as the
     // text typed that doesn't set would be, moved there, or as a new line would be, while the text tool is in hand and
-    // nothing lies over the grid; null otherwise. Worked out again only for another editor, point or text's place.
+    // nothing lies over the grid, a menu as little as a panel, as a click there would shut it; null otherwise. Worked
+    // out again only for another editor, point or text's place.
     @Nullable
     private Point letteringAt(Grid grid, double mouseX, double mouseY) {
         Editor editor = gestures.editor();
-        boolean over = editor.tool() == Tool.TEXT && picker == null && !shapesOpen && !library.isOpen()
-            && grid.contains(mouseX, mouseY, REACH);
+        boolean over = editor.tool() == Tool.TEXT && nothingOverStage() && grid.contains(mouseX, mouseY, REACH);
         if (!over) {
             return null;
         }
