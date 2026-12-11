@@ -1803,6 +1803,11 @@ function checkShapes(node) {
 }
 
 /** Picks a size from the open size picker. */
+function pickSize(node, [across, up]) {
+  const [left, top, cell] = designer(node).picker.split(",").map(Number);
+  must(node, `click ${left + (across - 0.5) * cell},${top + (up - 0.5) * cell}; wait 3t`);
+}
+
 /** Picks a size for the open designer from its size picker, opened by the size button showing the size it has now. */
 function sizeTo(node, now, [across, up]) {
   clickButtons(node, now);
@@ -3210,6 +3215,8 @@ const CHECKS = {
     about: "several tubes selected: all at once, carried together, one alone, two boxed in" },
   "buttons-centered": { run: checkButtonsCentered,
     about: "every designer button's icon and words measured on screenshots, centered top to bottom, at GUI 2 and 3" },
+  "designer-views": { run: checkDesignerViews,
+    about: "the designer's canvas, size picker and Saved tab kept whole at GUI 2 and 3 for review" },
   palette: { run: checkPalette, about: "the designer's fifteen colors, and a sign in each hung lit and dark" },
   "sign-copy": { run: checkSignCopy, about: "a blank sign sneak-used on a hung sign copies its design" },
   "sign-edit": { run: checkSignEdit, about: "a hung sign sneak-used opens the designer, recolored, saved on the wall" },
@@ -3241,6 +3248,10 @@ const CHECKS = {
   "sign-picked": { run: checkSignPicked, about: "picking a sign in creative gives its design" },
   "sign-tab": { run: checkSignTab, about: "the Redstone tab lists the blank sign after the redstone lamp" },
   "sign-crafted": { run: checkSignCrafted, about: "a survival player crafts a sign from the recipe book" },
+  "glow-close": { run: checkGlowClose,
+    about: "Shop Frame's glow up close, its corner from a block and the sign from eight, hung at midnight" },
+  "small-lettering": { run: checkSmallLettering,
+    about: "OPEN 24 set at 8 and 12 pixels high, hung at midnight and screenshotted up close for its counters" },
   "wall-cost": { run: checkWallCost,
     about: "what a wall of 24 signs, the templates twice and four of the most a design holds, costs the frames" },
 };
@@ -3348,10 +3359,68 @@ function checkWallCost(node) {
   }
 }
 
+// The Open template's red.
+const NEON_RED = 0xFF3A1A;
+
+// At midnight on black concrete, "OPEN 24" set in red at 8 and at 12 pixels high, each on the smallest sign it fits
+// (neonart:lettered), hung one over the other and screenshotted up close, each filling the frame, where the counters of
+// its O, P and 4 should read as holes, dark between their tubes' glows; then taken down.
+function checkSmallLettering(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 256;
+  standBefore(node, x, y, row);
+  must(node, `server fill ${x - 5} ${y} ${row} ${x + 5} ${y + 4} ${row} minecraft:black_concrete; `
+    + "server time set midnight; server weather clear; fly on");
+  try {
+    const signs = [[12, y + 1], [8, y + 3]].map(([height, bottom]) => {
+      const report = must(node, `neonart:lettered ${height} OPEN 24`);
+      expect(report.fits, `OPEN 24 fits a sign at ${height} pixels high`, report.size);
+      const design = JSON.parse(report.design);
+      design.tubes.forEach((tube) => {
+        tube.color = NEON_RED;
+      });
+      const size = report.size.split("x").map(Number);
+      const left = x - Math.floor(size[0] / 2);
+      hangSign(node, `${SIGN}[${MOD_ID}:design=${JSON.stringify(design)}]`, size, left, bottom, row);
+      return { height, left, bottom, size };
+    });
+    for (const { height, left, bottom, size: [across, up] } of signs) {
+      const middle = `${left + across / 2},${bottom + up / 2}`;
+      must(node, `camera at ${middle},${row + 1 + 0.6 * across} look ${middle},${row + 1}; wait 40t`);
+      screenshot(node, `small-lettering-${height}`);
+    }
+  } finally {
+    send(node, "?camera reset");
+    takeDown(node, [[[x - 5, y, row], [x + 5, y + 4, row + 1]]]);
+  }
+}
+
 /**
  * Shop Frame hung at midnight on black concrete, a row of blocks 264 south, and its glow screenshotted up close: its
  * upper left corner from a block off, where the frame's two tubes' glows meet, and the whole sign from eight.
  */
+function checkGlowClose(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 264;
+  standBefore(node, x, y, row);
+  must(node, `server fill ${x - 4} ${y} ${row} ${x + 4} ${y + 4} ${row} minecraft:black_concrete; `
+    + "server time set midnight; server weather clear; fly on");
+  try {
+    const shop = templateSign(node, "Shop Frame");
+    const left = x - Math.floor(shop.size[0] / 2);
+    hangSign(node, shop.item, shop.size, left, y + 1, row);
+    const corner = `${left + 0.5},${y + 1 + shop.size[1] - 0.5}`;
+    must(node, `camera at ${corner},${row + 2} look ${corner},${row + 1}; wait 40t`);
+    screenshot(node, "glow-close-corner");
+    const middle = `${left + shop.size[0] / 2},${y + 1 + shop.size[1] / 2}`;
+    must(node, `camera at ${middle},${row + 9} look ${middle},${row + 1}; wait 40t`);
+    screenshot(node, "glow-close-8-blocks");
+  } finally {
+    send(node, "?camera reset");
+    takeDown(node, [[[x - 4, y, row], [x + 4, y + 4, row + 1]]]);
+  }
+}
+
 // The designer's views that show every button between them: the text tool in hand, its letters' buttons shown, with
 // the effect menu open; the redstone menu open; the library open on Saved, its tabs and Save shown. Each opened by its
 // buttons' labels, and shut by Escape, which shuts a menu, or by its button.
@@ -3360,6 +3429,15 @@ const BUTTON_VIEWS = [
   { name: "redstone", open: ["Always on"], shut: (node) => must(node, "key press escape; wait 3t") },
   { name: "library", open: ["Open", "Saved"], shut: (node) => clickButtons(node, "Open") },
 ];
+// The designer's views kept whole for review (designer-views), each opened from the canvas and shut back to it, the
+// mouse off every control but where a view puts it: the size picker's on a size of 8 × 6, too large for a sign.
+const DESIGNER_VIEWS = [
+  { name: "canvas", open: (node) => must(node, "cursor 1,1; wait 3t"), shut: () => {} },
+  { name: "picker", open: (node) => hoverSize(node, "2 × 1", [8, 6]), shut: (node) => pickSize(node, [2, 1]) },
+  { name: "saved", open: (node) => { clickButtons(node, "Open", "Saved"); must(node, "cursor 1,1; wait 3t"); },
+    shut: (node) => clickButtons(node, "Open") },
+];
+
 // A button's face's units clear of its top and bottom where nothing it shows is drawn: its ink border, a selected
 // one's rim and the bar of two along its foot.
 const FACE_EDGE = 2;
@@ -3426,6 +3504,42 @@ function wholeFrame(node, name) {
     `${name}-${side}`, must(node, `wait 5t; screenshot 1280 crop=${crop}`).file)));
   const rgb = (x, y) => (x < left.width ? left.rgb(x, y) : right.rgb(x - left.width, y));
   return { width: left.width + right.width, height: left.height, rgb };
+}
+
+/**
+ * The designer's views kept whole at GUI scales 2 and 3, for a reviewer's eye (DESIGNER_VIEWS): the canvas with its
+ * top bar and inspector, the size picker with a size too large under the mouse, and the library's Saved tab, each as
+ * build/playtest/<node>/designer-views-<view>-gui-<scale>-left.png and -right.png. Judged by what the hint says in the
+ * last two: the most blocks a sign may have, and how a design is saved.
+ */
+function checkDesignerViews(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  send(node, "?server clear @p");
+  must(node, `server give @p ${SIGN} 1; wait 5t; select 0`);
+  if (openDesigner(node, x, y, z - 280).open !== true) {
+    expect(false, "a blank Neon Sign opens the designer to show its views", "not open");
+    return;
+  }
+  const said = {};
+  try {
+    for (const gui of [2, 3]) {
+      must(node, `option guiScale ${gui}; wait 5t`);
+      for (const view of DESIGNER_VIEWS) {
+        view.open(node);
+        said[`${view.name} at ${gui}`] = designer(node).said;
+        wholeFrame(node, `designer-views-${view.name}-gui-${gui}`);
+        view.shut(node);
+      }
+    }
+  } finally {
+    send(node, "?option guiScale 0; wait 5t");
+    send(node, "?close");
+  }
+  expect([2, 3].every((gui) => said[`picker at ${gui}`] === "At most 24 blocks"
+    && said[`saved at ${gui}`]?.startsWith("Type a name and press Save.")),
+  "the designer's views kept whole at GUI scales 2 and 3: a size too large under the mouse says the most blocks a sign "
+    + "may have, and the Saved tab how a design is saved",
+  Object.entries(said).map(([view, words]) => `${view}: ${words}`).join("; "));
 }
 
 // What is off center in a button's face on a screenshot so many pixels a unit, the face as the designer reports it:
