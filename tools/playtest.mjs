@@ -1873,8 +1873,8 @@ function checkLettering(node) {
   must(node, `server fill ${x - 8} ${y} ${row} ${x + 8} ${y + 5} ${row} minecraft:white_concrete; `
     + "server time set midnight; server weather clear");
   send(node, "?server clear @p");
-  must(node, `server give @p ${SIGN} 1; server item replace entity @p hotbar.1 with ${SIGN}; wait 5t; select 0; `
-    + "option guiScale 2; wait 5t");
+  must(node, `server give @p ${SIGN} 1; server item replace entity @p hotbar.1 with ${SIGN}; `
+    + `server item replace entity @p hotbar.2 with ${SIGN}; wait 5t; select 0; option guiScale 2; wait 5t`);
   if (openDesigner(node, x, y, row).open !== true) {
     expect(false, "a blank Neon Sign used in the air opens the designer", "not open");
     return;
@@ -1997,14 +1997,51 @@ function checkLettering(node) {
   "Enter starts a second line, and the shortcut's Z throws the typing away, the history left be",
   `"${lines.line}", the caret at ${lines.typing || "none"}; then ${thrown.typing || "no typing"}, `
       + `${thrown.tubes} tubes`);
-  for (const [slot, left, up] of [[0, x - 4, y + 3], [1, x + 2, y + 1]]) {
+  must(node, "select 2");
+  if (openDesigner(node, x, y, row).open !== true) {
+    expect(false, "a third blank Neon Sign opens the designer", "not open");
+    return;
+  }
+  const wide = sizeTo(node, "2 × 1", [5, 2]);
+  clickButtons(node, "Font: Capitals");
+  clickOption(node, "Font: Script");
+  const script = designer(node);
+  clickPixels(node, [[4, 28]]);
+  must(node, "type Bar bar; wait 3t");
+  const wider = designer(node);
+  must(node, "key press backspace; key press backspace; key press backspace; key press backspace; wait 3t");
+  const bar = designer(node);
+  screenshot(node, "lettering-script");
+  must(node, "key press escape; wait 3t");
+  const scripted = designer(node);
+  clickButtons(node, "Font: Script");
+  clickOption(node, "Font: Capitals");
+  const capitals = designer(node);
+  clickButtons(node, "Done");
+  must(node, "wait 10t");
+  const third = held(node);
+  expect(wide.pixels === "80,32" && script.font === "script" && script.letters === 24
+    && script.said === "Script starts at 24 px" && script.tool === "text",
+  "the Font menu's Script takes up the text tool and raises 12-pixel letters to its smallest, 24, the hint saying so",
+  `${wide.pixels} pixels; ${script.font} at ${script.letters} pixels, ${script.tool} tool, the hint "${script.said}"`);
+  expect(wider.lettering.endsWith(",off_grid")
+    && wider.said.startsWith("A line is too wide, even at this font's smallest"),
+  "Bar bar in Script runs off the sign's side, the hint saying a line is too wide even at the font's smallest",
+  `${wider.lettering || "no fit"}; the hint "${wider.said}"`);
+  expect(bar.line === "Bar" && bar.lettering.endsWith(",set") && scripted.tubes === 3 && scripted.typing === ""
+    && capitals.font === "tube" && capitals.letters === 12 && third.tubes === 3,
+  "Bar typed in Script sets as its three welded tubes, and Capitals again brings back 12 pixels; Done saves it",
+  `"${bar.line}" ${bar.lettering || "no fit"}; ${scripted.tubes} tubes after Escape; then ${capitals.font} at `
+      + `${capitals.letters}; the sign carries ${third.tubes}`);
+  for (const [slot, left, up] of [[0, x - 4, y + 3], [1, x + 2, y + 1], [2, x + 2, y + 4]]) {
     must(node, `select ${slot}; server tp @p ${left + 0.5} ${y} ${row + 3.5} 180 0; wait 5t; use ${left},${up},${row}; `
       + "wait 10t");
   }
-  const hung = [placed(node, [x - 4, y + 3, row + 1]), placed(node, [x + 2, y + 1, row + 1])];
+  const hung = [placed(node, [x - 4, y + 3, row + 1]), placed(node, [x + 2, y + 1, row + 1]),
+    placed(node, [x + 2, y + 4, row + 1])];
   must(node, `server tp @p ${x + 0.5} ${y + 1} ${row + 8.5} 180 0; wait 40t`);
   screenshot(node, "lettering-hung");
-  expect(hung.every((one) => one.sign === true), "both lettered signs hang on the wall",
+  expect(hung.every((one) => one.sign === true), "the three lettered signs hang on the wall",
     hung.map((one) => (one.sign ? "hung" : "not hung")).join(", "));
   must(node, "server time set noon");
 }
