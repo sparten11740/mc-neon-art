@@ -95,7 +95,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("held", "the signs' meshes held now")
             .field("bytes", "the bytes those meshes take")
             .field("coarse", "how many of them are built coarser, for the cap on the meshes' bytes")
-            .field("landed", "how many of them have a mesh built, the rest still building their first"));
+            .field("landed", "how many of them have the mesh last asked for built, the rest still building one"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("designer", (context, args) -> designer())
             .help("where the open designer's grid and palette lie, GUI-scaled, and what its editor holds")
             .field("open", "whether the designer is open")

@@ -60,6 +60,30 @@ class HeldMeshTest {
     }
 
     /**
+     * It has landed once the mesh last asked for has: not while it builds its first, an edited design's, or a coarser
+     * one, though an older mesh is drawn meanwhile.
+     */
+    @Test
+    void itHasLandedOnceTheMeshLastAskedForHas() {
+        Later later = new Later();
+        HeldMesh held = new HeldMesh(later);
+        held.drawn(curls(), 1);
+        assertFalse(held.landed(), "its first building");
+        later.runAll();
+        assertTrue(held.landed());
+        held.drawn(curls(), 2);
+        held.budgeted();
+        held.hold(true);
+        assertFalse(held.landed(), "a coarser one building, the fine one drawn meanwhile");
+        later.runAll();
+        assertTrue(held.landed());
+        held.drawn(BAR, 3);
+        assertFalse(held.landed(), "an edited design's building");
+        later.runAll();
+        assertTrue(held.landed());
+    }
+
+    /**
      * Held coarse, it is built at a quarter of its own fine quads, drawn as it was until that lands, and weighed by its
      * fine bytes still; fine again, as it was.
      */

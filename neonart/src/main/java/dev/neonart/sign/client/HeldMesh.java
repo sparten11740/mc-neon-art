@@ -85,6 +85,14 @@ final class HeldMesh {
         return coarse;
     }
 
+    /**
+     * Whether the mesh it was last asked for has landed: of its design as last drawn, coarse or fine as last held;
+     * not while one for an older design, or at another detail, stands in for it.
+     */
+    boolean landed() {
+        return building != null && building.landed() != null;
+    }
+
     /** The bytes the mesh it is drawn with now takes; 0 before one lands. */
     long bytes() {
         TubeMesh mesh = building == null ? null : building.latest();
