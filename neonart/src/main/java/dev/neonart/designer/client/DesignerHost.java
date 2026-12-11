@@ -51,6 +51,9 @@ interface DesignerHost {
     /** The shapes panel, the library panel and any menu shut, as another control opens. */
     void panelsShut();
 
+    /** A key's gesture done, as by its key or a button: whether the designer took it. */
+    boolean keyGesture(Gestures.Key gesture);
+
     /** The size picker shut too, with the panels and any menu, as a menu opens. */
     void allShut();
 

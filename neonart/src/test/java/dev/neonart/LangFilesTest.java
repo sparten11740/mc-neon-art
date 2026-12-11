@@ -101,7 +101,7 @@ class LangFilesTest {
             "hint.tab.templates", "hint.tab.saved", "opened", "wrong_size")),
         Map.entry("LibraryPanel.java: about", () -> List.of("template", "asking", "saved")),
         // clipWords: what a clipboard key or a float came to, counting one tube or more.
-        Map.entry("DesignerScreen.java: clipping.clip().name().toLowerCase(Locale.ROOT) + counted",
+        Map.entry("ClipPart.java: clipping.clip().name().toLowerCase(Locale.ROOT) + counted",
             () -> Stream.of("copied", "cut", "floating", "pasted")
                 .flatMap(clip -> Stream.of(clip + ".one", clip + ".many")).toList()),
         Map.entry("BillRow.java: reason(item.item())",

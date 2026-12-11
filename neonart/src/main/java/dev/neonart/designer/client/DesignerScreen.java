@@ -226,10 +226,9 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     // How text typed on the board shows, for the editor and the place it was worked out for, as finding where its
     // glass would press takes a while on a full design.
     private TypingLook typingLook;
-    // The system's clipboard, which tubes are copied to and pasted from; how the tubes floating to be pasted showed as
-    // last drawn.
+    // The system's clipboard, which tubes are copied to and pasted from, and copying and pasting them.
     private final GameClipboard clipboard = new GameClipboard();
-    private FloatLook floatLook;
+    private final ClipPart clip = new ClipPart(this, menus, clipboard);
     // When the text typed on the board or its caret last changed, for the caret to show steady while typing and blink
     // after, and for the narrator to read the line once typing pauses; whether it has read it since.
     private long typingChangedAt;
@@ -357,8 +356,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             (long) showing.raster.moment(), showing.shown == null ? 0 : showing.shown.pointCount(),
             showing.hoveredTube, showing.marked,
             editor.chosen().stream().map(String::valueOf).collect(Collectors.joining(",")), showing.facesReport(),
-            showing.gestures.floating().map(floating -> floating.across() + "," + floating.up() + ","
-                + floating.fit().name().toLowerCase(Locale.ROOT) + "," + floating.tubes().tubes().size()).orElse("")));
+            showing.clip.report()));
     }
 
     /** The shapes panel of the designer open now, for a play test to find a shape's cell; none while it is shut. */
@@ -568,18 +566,15 @@ public final class DesignerScreen extends Screen implements DesignerHost {
                 Editor.OffGrid.SIDE)),
                 Arrays.stream(Fit.values()).map(DesignerScreen::waitingHint))),
             Stream.concat(Stream.concat(Stream.of(Labels.of("hint.discard"), Labels.of("hint.done.unplaced"),
-                Labels.of("hint.done.floating"), Labels.of("hint.paste"), Labels.of("hint.paste.clashes"),
-                Labels.of("clip.typing"),
+                Labels.of("hint.done.floating"), Labels.of("clip.typing"),
                 Labels.of("clip.first_line"), Labels.said("clip.line_full", Typing.LINE_LENGTH),
-                Labels.of("clip.not_written"), Labels.of("clip.none"), Labels.of("clip.too_large"),
-                Labels.of("clip.not_pasted"), pasteRefusal(Fit.PAST_LIMITS),
-                clipWords(new Clipping(Clip.FLOATING, Limits.MAX_TUBES, Fit.SET)),
                 Labels.of("brought_back"),
                 Labels.of("hint.edit.selected"), Labels.of("hint.edit.several"), Labels.of("hint.edit.older"),
                 Labels.of("hint.draw.clashes"), Labels.said("size.at_most", Limits.MAX_AREA),
                 Labels.of("hint.text.off_grid.smallest"), Labels.of("hint.text.off_grid.lines"),
                 Labels.of("hint.text.off_grid.lines.smallest"), Labels.of("hint.text.off_grid.letters"),
-                Labels.of("hint.text.off_grid.letters.smallest")), Stream.concat(raisings(), libraryHints())),
+                Labels.of("hint.text.off_grid.letters.smallest")),
+                Stream.concat(Stream.concat(raisings(), libraryHints()), ClipPart.hints())),
                 BillRow.hints())).toList();
     }
 
@@ -880,76 +875,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             shelf[3] - DesignerLayout.TRAY});
     }
 
-    // The edit menu at a place on the screen, from its frame's top left, held within the stage, the size picker and
-    // the panels shut: cut, copy, paste, duplicate and delete, each naming its key, greyed where it would do nothing.
-    // The narrator reads it alike however it opened; opened by a key, the keyboard's focus is on its first live option.
-    private void editMenu(int x, int y, boolean byKey) {
-        allShut();
-        Editor editor = gestures.editor();
-        boolean chosen = editor.tool() == Tool.EDIT && editor.selected() != Editor.NONE;
-        String shortcut = Labels.SHORTCUT.getString() + "+";
-        List<MenuPart.Option> offers = List.of(
-            menuDoing(Labels.of("menu.cut"), Labels.of("menu.cut.about"), shortcut + "X", Key.CUT, chosen),
-            menuDoing(Labels.of("menu.copy"), Labels.of("menu.copy.about"), shortcut + "C", Key.COPY, chosen),
-            menuDoing(Labels.of("menu.paste"), Labels.of("menu.paste.about"), shortcut + "V", Key.PASTE,
-                clipboard.tubes().isPresent()),
-            menuDoing(Labels.of("menu.duplicate"), Labels.of("menu.duplicate.about"), shortcut + "D", Key.DUPLICATE,
-                chosen),
-            menuDoing(Labels.of("menu.delete"), Labels.of("menu.delete.about"), Labels.DELETE_KEY.getString(),
-                Key.DELETE, chosen));
-        int across = ButtonFace.width(false, offers.stream().mapToInt(offer -> font.width(offer.words())).max()
-            .orElse(0));
-        menus.open(Menu.at(x, y, across, offers.size(), layout.room()), null, offers);
-        if (byKey) {
-            menus.focus(MenuPart.Option::live);
-        }
-        say(Labels.said("menu.narration", offers.stream().map(offer -> offer.live() ? offer.words()
-            : Labels.said("menu.greyed", offer.words()).getString())
-            .collect(Collectors.joining(", "))));
-    }
-
-    // Something the edit menu does, as its key does: its label and its key's name, what it does, and whether it would
-    // do anything.
-    private MenuPart.Option menuDoing(Component name, Component about, String key, Key gesture, boolean live) {
-        return new MenuPart.Option(name, name.getString() + "  " + key, null, about, () -> menuDid(gesture),
-            () -> false, live);
-    }
-
-    // Something picked from the edit menu, done as its key does it, the menu shut before the next frame is drawn.
-    private void menuDid(Key gesture) {
-        keyGesture(gesture);
-        menus.pickedAfter();
-    }
-
-    // The edit menu opened by the Menu key or Shift+F10, with Edit in hand: at the tubes selected, the middle of the
-    // box their points reach, or the grid's middle where none are.
-    private boolean editMenuKeyed() {
-        Editor editor = gestures.editor();
-        if (editor.tool() != Tool.EDIT) {
-            return false;
-        }
-        Grid grid = grid();
-        List<Point> points = editor.chosen().stream().flatMap(tube -> editor.design().tubes().get(tube).points()
-            .stream()).toList();
-        IntSummaryStatistics xs = points.stream().mapToInt(Point::x).summaryStatistics();
-        IntSummaryStatistics ys = points.stream().mapToInt(Point::y).summaryStatistics();
-        double middleX = points.isEmpty() ? grid.pixelsAcross() / 2.0 : (xs.getMin() + xs.getMax()) / 2.0;
-        double middleY = points.isEmpty() ? grid.pixelsUp() / 2.0 : (ys.getMin() + ys.getMax()) / 2.0;
-        editMenu(grid.screenX(middleX), grid.screenY(middleY), true);
-        return true;
-    }
-
-    // A right click on the board with Edit in hand: the tube under it selected first, unless it is among those
-    // selected, and the edit menu opened there.
-    private void rightClicked(Grid grid, double x, double y) {
-        Editor editor = gestures.editor();
-        int under = Hits.selected(editor.design(), grid.pixelX(x), grid.pixelY(y), REACH / grid.scale());
-        if (under != Editor.NONE && !editor.chosen().contains(under)) {
-            edit(editor.focusing(under));
-        }
-        editMenu((int) x, (int) y, false);
-    }
-
     // Whether a click at a place goes to the widgets: not while the size picker is open, and only on the menu while
     // one is, a click off it shutting it.
     private boolean widgetsTake(double x, double y) {
@@ -1102,7 +1027,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         }
         Optional<Floating> floating = gestures.floating();
         if (floating.isPresent()) {
-            return floatLook(editor, floating.get()).shown();
+            return clip.shown(editor, floating.get());
         }
         return drawingTo != null && !drawRefused ? editor.shownReaching(drawingTo) : editor.shown();
     }
@@ -1118,34 +1043,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             typingLook = new TypingLook(editor, at, editor.typingShown(at), editor.typingTubes(at));
         }
         return typingLook;
-    }
-
-    // How tubes floating to be pasted show: worked out again only for another editor or grid, or once they move.
-    private FloatLook floatLook(Editor editor, Floating floating) {
-        Grid grid = grid();
-        if (floatLook == null || editor != floatLook.editor() || !floating.equals(floatLook.floating())
-            || !grid.equals(floatLook.grid())) {
-            List<Tube> tubes = Editor.moved(floating.tubes(), floating.across(), floating.up());
-            IntSummaryStatistics xs = tubes.stream().flatMap(tube -> tube.points().stream()).mapToInt(Point::x)
-                .summaryStatistics();
-            IntSummaryStatistics ys = tubes.stream().flatMap(tube -> tube.points().stream()).mapToInt(Point::y)
-                .summaryStatistics();
-            boolean lands = floating.fit() == Fit.SET;
-            Design shown = lands ? editor.floatShown(floating.tubes(), floating.across(), floating.up())
-                : editor.shown();
-            floatLook = new FloatLook(editor, floating, grid, shown, lands ? List.of() : HollowTubes.of(grid, tubes),
-                new int[] {xs.getMin(), ys.getMin(), xs.getMax(), ys.getMax()});
-        }
-        return floatLook;
-    }
-
-    /**
-     * How tubes floating to be pasted show, for an editor, where they stand and the grid as drawn: the design with
-     * them pasted, steady, where they paste; their tubes drawn unlit where they don't, as fills on the screen; and the
-     * box their points reach, in the design's pixels (left, bottom, right, top).
-     */
-    private record FloatLook(Editor editor, Floating floating, Grid grid, Design shown, List<Chrome.Fill> unlit,
-        int[] reach) {
     }
 
     /**
@@ -1198,7 +1095,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         } else {
             gestures.pointerLeft();
         }
-        clipSaid();
+        clip.said();
         Point letteringAt = letteringAt(grid, mouse[0], mouse[1]);
         Point drawingTo = drawingTo(grid, mouse[0], mouse[1]);
         Editor editor = gestures.editor();
@@ -1224,7 +1121,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         drawLines(graphics, grid);
         drawPoints(graphics, grid, editor, mouse[0], mouse[1]);
         drawLettering(graphics, grid, editor, letteringAt);
-        drawFloating(graphics, grid, editor);
+        clip.draw(graphics, grid, editor);
         narrateTyping();
         drawLetters(graphics, editor);
         Swatch hovered = drawPalette(graphics, editor.color(), mouseX, mouseY);
@@ -1316,7 +1213,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         Optional<Floating> floating = gestures.floating();
         if (floating.isPresent()) {
             Fit fit = floating.get().fit();
-            return fit == Fit.SET ? Optional.empty() : Optional.of(pasteRefusal(fit));
+            return fit == Fit.SET ? Optional.empty() : Optional.of(ClipPart.pasteRefusal(fit));
         }
         return drawRefused || gestures.pressing() ? Optional.of(Labels.of("hint.draw.clashes"))
             : refusedAt(editor).map(fit -> refusal(fit, editor.line(), offGridOf(editor))).or(() -> waiting(editor));
@@ -1403,7 +1300,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             + fitAt(editor, at).name().toLowerCase(Locale.ROOT))
             .orElse(hovered == null ? "" : hovered.x() + "," + hovered.y() + ",caret");
         if (hovered != null) {
-            marker(graphics, grid.screenX(hovered.x()), grid.screenY(hovered.y()), true);
+            BoardMarks.marker(graphics, grid.screenX(hovered.x()), grid.screenY(hovered.y()), true);
         }
         if (typedAt.isEmpty()) {
             return;
@@ -1412,8 +1309,9 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         boolean typing = gestures.isTyping();
         boolean sets = typing && fitAt(editor, at) == Fit.SET;
         int pad = grid.scale() + 1;
-        editor.letteringBox(at).ifPresent(box -> outlineWithin(graphics, room(), new int[] {grid.screenX(box.left())
-            - pad, grid.screenY(box.top()) - pad, grid.screenX(box.right()) + pad, grid.screenY(box.bottom()) + pad},
+        editor.letteringBox(at).ifPresent(box -> BoardMarks.outlineWithin(graphics, room(),
+            new int[] {grid.screenX(box.left()) - pad, grid.screenY(box.top()) - pad, grid.screenX(box.right()) + pad,
+                grid.screenY(box.bottom()) + pad},
             sets));
         if (!sets) {
             int[] room = room();
@@ -1441,63 +1339,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             0xFF000000 | editor.color())));
     }
 
-    // Tubes floating to be pasted: the box their points reach outlined, in spark where they paste and dashed where they
-    // don't, kept within the grid's room, the tubes drawn unlit where they don't, as typed text is.
-    private void drawFloating(GuiGraphics graphics, Grid grid, Editor editor) {
-        Optional<Floating> floating = gestures.floating();
-        if (floating.isEmpty()) {
-            return;
-        }
-        FloatLook look = floatLook(editor, floating.get());
-        boolean lands = floating.get().fit() == Fit.SET;
-        int pad = grid.scale() + 1;
-        int[] reach = look.reach();
-        outlineWithin(graphics, room(), new int[] {grid.screenX(reach[0]) - pad, grid.screenY(reach[3]) - pad,
-            grid.screenX(reach[2]) + pad, grid.screenY(reach[1]) + pad}, lands);
-        Paint.fill(graphics, look.unlit());
-    }
-
-    // What a clipboard key or a float last came to, said once: under the grid a while, in the refusing color where
-    // nothing could be done, and by the narrator. Tubes starting to float are only narrated, as the hint tells them.
-    private void clipSaid() {
-        Optional<Clipping> clipped = gestures.clipped();
-        if (clipped.isEmpty()) {
-            return;
-        }
-        Clip clip = clipped.get().clip();
-        Component said = clipWords(clipped.get());
-        if (clip == Clip.NOT_WRITTEN || clip == Clip.NO_CLIP || clip == Clip.NO_ROOM) {
-            refuse(said);
-        } else if (clip != Clip.FLOATING) {
-            tell(said);
-        }
-        say(said);
-    }
-
-    // The words for what a clipboard key or a float came to, counting its tubes.
-    private static Component clipWords(Clipping clipping) {
-        String counted = clipping.tubes() == 1 ? ".one" : ".many";
-        return switch (clipping.clip()) {
-            case COPIED, CUT, FLOATING, PASTED -> Labels.said("clip."
-                + clipping.clip().name().toLowerCase(Locale.ROOT) + counted, clipping.tubes());
-            case NOT_WRITTEN -> Labels.of("clip.not_written");
-            case NO_CLIP -> Labels.of("clip.none");
-            case NO_ROOM -> pasteRefusal(clipping.why());
-            case NOT_PASTED -> Labels.of("clip.not_pasted");
-        };
-    }
-
-    // Why tubes don't paste, or don't float at all: pressing into a tube there, larger than the grid, past the limits,
-    // or none on the clipboard.
-    private static Component pasteRefusal(Fit fit) {
-        return switch (fit) {
-            case CLASHES -> Labels.of("hint.paste.clashes");
-            case OFF_GRID -> Labels.of("clip.too_large");
-            case PAST_LIMITS -> Labels.said("clip.past_limits", Limits.MAX_TUBES, Limits.MAX_POINTS);
-            case EMPTY, SET -> Labels.of("clip.none");
-        };
-    }
-
     // The line typed on the board read out once typing pauses, with how far into it the caret stands, as the game's
     // fields are read.
     private void narrateTyping() {
@@ -1516,24 +1357,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     private void typingChanged() {
         typingChangedAt = DesignerKeys.now();
         typingNarrated = false;
-    }
-
-    // Where a click lays a point or sets a line, centered on a place: a spark ring in ink, or a dashed one where it is
-    // refused.
-    private static void marker(GuiGraphics graphics, int x, int y, boolean taken) {
-        Paint.fill(graphics, taken ? Chrome.rings(x - 3, y - 3, x + 3, y + 3, Chrome.SPARK, Chrome.INK)
-            : Chrome.refusedMark(x - 4, y - 4, x + 4, y + 4));
-    }
-
-    // An outline kept within a box, each as x0, y0, x1, y1, a side past it drawn along its edge: in spark, or dashed
-    // where it is refused.
-    private static void outlineWithin(GuiGraphics graphics, int[] box, int[] outline, boolean taken) {
-        int x0 = Math.max(box[0], outline[0]);
-        int y0 = Math.max(box[1], outline[1]);
-        int x1 = Math.min(box[2], outline[2]);
-        int y1 = Math.min(box[3], outline[3]);
-        Paint.fill(graphics, taken ? Chrome.ring(x0, y0, x1, y1, Chrome.SPARK, false)
-            : Chrome.dashed(x0, y0, x1, y1, Chrome.REFUSED));
     }
 
     // The line's letters' height, between the buttons stepping it, while they show.
@@ -1615,7 +1438,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             grid.screenY(last.y()), grid.screenX(next.x()), grid.screenY(next.y()), Chrome.REFUSED));
         drawPoints(graphics, grid, editor.drawing(), Chrome.LIGHT);
         if (over) {
-            marker(graphics, grid.screenX(next.x()), grid.screenY(next.y()), !drawRefused);
+            BoardMarks.marker(graphics, grid.screenX(next.x()), grid.screenY(next.y()), !drawRefused);
         }
     }
 
@@ -1792,7 +1615,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         boolean menuClick = button == InputConstants.MOUSE_BUTTON_RIGHT && gestures.editor().tool() == Tool.EDIT
             && gestures.floating().isEmpty() && !gestures.isDragging();
         if (menuClick) {
-            rightClicked(grid, x, y);
+            clip.rightClicked(grid, x, y);
             return true;
         }
         Optional<Point> typed = gestures.typedAt();
@@ -1871,7 +1694,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         }
         boolean menuKey = DesignerKeys.named(key).equals("menu") || DesignerKeys.named(key).equals("f10") && shift;
         if (menuKey && gestures.floating().isEmpty() && !gestures.isDragging()) {
-            return editMenuKeyed();
+            return clip.menuKeyed();
         }
         if (escape && gestures.isDragging()) {
             return keyGesture(Key.ESCAPE);
@@ -1953,7 +1776,8 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     // A key's gesture, by a key or a button: whether the designer took it. Undo and Redo move the design off the one
     // last saved or opened, so a Save under its name asks again; not while text is typed on the board, which undo
     // throws away, nor while tubes float, which they only drop.
-    private boolean keyGesture(Key gesture) {
+    @Override
+    public boolean keyGesture(Key gesture) {
         return keyGesture(gesture, false);
     }
 
