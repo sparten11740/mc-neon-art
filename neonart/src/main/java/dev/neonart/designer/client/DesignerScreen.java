@@ -626,7 +626,8 @@ public final class DesignerScreen extends Screen {
                 Arrays.stream(Fit.values()).map(DesignerScreen::waitingHint))),
             Stream.concat(Stream.concat(Stream.of(label("hint.discard"), label("hint.done.unplaced"),
                 label("hint.done.floating"), label("hint.paste"), label("hint.paste.clashes"), label("clip.typing"),
-                label("clip.first_line"), label("clip.not_written"), label("clip.none"), label("clip.too_large"),
+                label("clip.first_line"), Component.translatable(KEY + "clip.line_full", Typing.LINE_LENGTH),
+                label("clip.not_written"), label("clip.none"), label("clip.too_large"),
                 label("clip.not_pasted"), pasteRefusal(Fit.PAST_LIMITS),
                 clipWords(new Clipping(Clip.FLOATING, Limits.MAX_TUBES, Fit.SET)),
                 label("brought_back"),
@@ -2182,8 +2183,9 @@ public final class DesignerScreen extends Screen {
         return key != InputConstants.KEY_TAB;
     }
 
-    // Ctrl+V while text is typed on the board: the clipboard's first line typed at the caret, the hint saying where
-    // lines after it were left out; tubes copied type nothing, the hint saying to paste them with Edit.
+    // Ctrl+V while text is typed on the board: as much of the clipboard's first line as the line has room for typed
+    // at the caret, the hint saying where some of it, or the lines after it, were left out; tubes copied type nothing,
+    // the hint saying to paste them with Edit.
     private void typedFromClipboard() {
         String text = clipboard.text();
         if (DesignClips.unclip(text).isPresent()) {
@@ -2191,10 +2193,14 @@ public final class DesignerScreen extends Screen {
             return;
         }
         String[] lines = text.split("\\R", -1);
-        if (!lines[0].isEmpty() && gestures.type(lines[0])) {
+        Typing before = gestures.typing();
+        int left = gestures.typePasted(lines[0]);
+        if (!gestures.typing().equals(before)) {
             typingChanged();
         }
-        if (Arrays.stream(lines).skip(1).anyMatch(line -> !line.isBlank())) {
+        if (left > 0) {
+            tell(Component.translatable(KEY + "clip.line_full", Typing.LINE_LENGTH));
+        } else if (Arrays.stream(lines).skip(1).anyMatch(line -> !line.isBlank())) {
             tell(label("clip.first_line"));
         }
     }

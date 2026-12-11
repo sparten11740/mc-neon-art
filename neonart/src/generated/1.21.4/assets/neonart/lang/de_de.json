@@ -30,6 +30,7 @@
   "neonart.designer.clip.first_line": "Nur die erste Zeile der Zwischenablage wurde getippt",
   "neonart.designer.clip.floating.many": "%s Röhren zum Setzen: bewege sie, dann Klick oder Enter",
   "neonart.designer.clip.floating.one": "Eine Röhre zum Setzen: bewege sie, dann Klick oder Enter",
+  "neonart.designer.clip.line_full": "Nur ein Teil der Zeile aus der Zwischenablage passte: eine Zeile fasst %s Zeichen",
   "neonart.designer.clip.none": "Die Zwischenablage enthält keine Röhren",
   "neonart.designer.clip.not_pasted": "Nichts eingefügt",
   "neonart.designer.clip.not_written": "Die Zwischenablage nahm nichts an, die Röhren bleiben",

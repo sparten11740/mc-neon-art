@@ -320,6 +320,33 @@ public final class Gestures {
         return isTyping() && typed(typing().typed(characters));
     }
 
+    /**
+     * A line pasted while text is typed on the board: as much of it, from its start, as the line typed has room for,
+     * typed at the caret, the characters the font lacks left out as typing leaves them. How many of its characters were
+     * left out for want of room: none where it all fit, or while no text is typed, as then it types nothing.
+     */
+    public int typePasted(String line) {
+        if (!isTyping()) {
+            return 0;
+        }
+        Typing now = typing();
+        // The longer the part typed, the longer the line it makes: the longest that fits is found by halves.
+        int fits = 0;
+        int refused = line.length() + 1;
+        while (refused - fits > 1) {
+            int tried = (fits + refused) >>> 1;
+            if (now.typed(line.substring(0, tried)) != now) {
+                fits = tried;
+            } else {
+                refused = tried;
+            }
+        }
+        if (fits > 0) {
+            typed(now.typed(line.substring(0, fits)));
+        }
+        return line.length() - fits;
+    }
+
     /** A typing key pressed: whether typing on the board took it, as it does only while text is being typed. */
     public boolean typingKey(TypingKey key) {
         if (!isTyping()) {

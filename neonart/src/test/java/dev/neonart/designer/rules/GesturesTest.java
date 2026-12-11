@@ -266,6 +266,24 @@ class GesturesTest {
         assertTrue(gestures.floating().isEmpty());
     }
 
+    /**
+     * A line pasted while text is typed types as much of it as the line has room for, saying how many characters were
+     * left out; while no text is typed it types nothing.
+     */
+    @Test
+    void aPastedLineTypesWhatFitsTheLine() {
+        Gestures gestures = new Gestures(Editor.of(Design.blank(4, 1)).using(Tool.TEXT));
+        assertEquals(0, gestures.typePasted("OPEN"), "nothing typed while no caret is on the board");
+        assertEquals("", gestures.typing().text());
+        gestures.press(4, 8, Button.LEFT, false, REACH, 0);
+        gestures.release();
+        assertEquals(0, gestures.typePasted("OPEN "));
+        String long_ = "WELCOME TO THE NEON BAR, HAVE FUN TONIGHT";
+        assertEquals(long_.length() - (Typing.LINE_LENGTH - 5), gestures.typePasted(long_));
+        assertEquals("OPEN " + long_.substring(0, Typing.LINE_LENGTH - 5), gestures.typing().text());
+        assertEquals(long_.length(), gestures.typePasted(long_), "a full line takes none of it");
+    }
+
     @Test
     void pointsAreLaidSnappedAndARightClickFinishesTheTube() {
         Gestures gestures = drawn(4.4, 3.8, 13.9, 6.1, 26, 10);

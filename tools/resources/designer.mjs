@@ -170,6 +170,8 @@ export function designerResources(out) {
       "Kein Platz für die Röhren: ein Schild fasst höchstens %s Röhren und %s Punkte"],
     [`${key}.clip.typing`]: ["The clipboard holds tubes: take Edit to paste them",
       "Die Zwischenablage enthält Röhren: nimm Bearbeiten, um sie einzufügen"],
+    [`${key}.clip.line_full`]: ["Only part of the clipboard's line fit: a line holds %s characters",
+      "Nur ein Teil der Zeile aus der Zwischenablage passte: eine Zeile fasst %s Zeichen"],
     [`${key}.clip.first_line`]: ["Only the clipboard's first line was typed",
       "Nur die erste Zeile der Zwischenablage wurde getippt"],
     [`${key}.typing.narration`]: ["Typed: %s. Caret after %s of %s characters",

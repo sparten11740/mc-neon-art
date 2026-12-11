@@ -30,6 +30,7 @@
   "neonart.designer.clip.first_line": "Only the clipboard's first line was typed",
   "neonart.designer.clip.floating.many": "%s tubes to place: move them, then click or press Enter",
   "neonart.designer.clip.floating.one": "A tube to place: move it, then click or press Enter",
+  "neonart.designer.clip.line_full": "Only part of the clipboard's line fit: a line holds %s characters",
   "neonart.designer.clip.none": "The clipboard holds no tubes",
   "neonart.designer.clip.not_pasted": "Nothing pasted",
   "neonart.designer.clip.not_written": "The clipboard took nothing, so the tubes stay",
