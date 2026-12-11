@@ -19,8 +19,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 //? if neoforge {
-/*import net.minecraft.world.entity.Mob;
-*///?}
+import net.minecraft.world.entity.Mob;
+//?}
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
@@ -460,11 +460,11 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
     }
 
     //? if neoforge {
-    /*@Override
+    @Override
     public @Nullable PathType getBlockPathType(BlockState state, BlockGetter level, BlockPos pos, @Nullable Mob mob) {
         return pathType(state, level, pos);
     }
-    *///?}
+    //?}
 
     /** The water it holds, or none. */
     @Override
