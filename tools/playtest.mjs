@@ -18,13 +18,16 @@
 // The exit code is 0 when every check held, 1 when one failed, and 2 when a game could not be started or reached.
 //
 // A check that measures what a scene costs the frames (sceneCost, as wall-cost does) keeps its readings, with the
-// tree's commit, as build/playtest/<node>/<scene>.json. --costs sets such files side by side, the first as the base,
-// each reading's change from it in percent: the same scene played on two builds, say, from two worktrees, for a
-// change's cost; or on one, twice, for how far readings wander alone.
+// tree's commit, as build/playtest/<node>/<scene>.json, and each round as build/playtest/<node>/rounds/<scene>-<time>
+// .json. --costs sets such files side by side, the first as the base, each reading's change from it in percent: the
+// same scene played on two builds, say, from two worktrees, for a change's cost; or on one, twice, for how far
+// readings wander alone. Given 3 rounds or more of each build, it judges each reading by its median, and calls a
+// change inconclusive where either build's rounds lie more than 5% apart.
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { inflateSync } from "node:zlib";
+import { createHash } from "node:crypto";
 import { answers, GameGone, launcher, must, mustAll, REPLY_SECONDS, send, USE_DELAY } from "./blockpilot.mjs";
 import {
   checkedIn, LOADED_ON, LOADER_NAMES, loaderOf, nodeDir, nodeProperties, nodes, ROOT, treeProperties,
@@ -2277,6 +2280,8 @@ function streetCost(node) {
  * slowest 1%, frame time and its 95th percentile, GPU time (null where untimed), the signs' drawing a frame and ticking
  * a tick in ms, their board and tube quads drawn a frame, the ms a frame spent writing their halos over a light
  * renderer's light (null where a build does not time it), and the meshes held then, their MiB and how many are coarse.
+ * Quads and halo time are counted from just before the capture to just after it, over the capture's frames: a frame
+ * or two more than it measured, alike on every build.
  */
 function frameCost(node, name, seconds) {
   const meshes = () => send(node, "?neonart:meshes")[0];
@@ -2308,34 +2313,43 @@ function costWords(cost) {
     + `${cost.mib.toFixed(2)} MiB, ${cost.coarse} coarse`;
 }
 
-/** The tree's commit, short, marked dirty where it has changes not committed. */
+/**
+ * The tree's commit, short, and where it has changes not committed, marked dirty with a hash of them, so two trees
+ * with changes of their own on one commit stay apart.
+ */
 function treeCommit() {
-  const git = (...args) => spawnSync("git", args, { cwd: ROOT, encoding: "utf8" }).stdout.trim();
-  return `${git("rev-parse", "--short", "HEAD")}${git("status", "--porcelain") ? "+dirty" : ""}`;
+  const git = (...args) => spawnSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 }).stdout.trim();
+  const head = git("rev-parse", "--short", "HEAD");
+  const changes = git("status", "--porcelain");
+  return changes ? `${head}+dirty-${createHash("sha1").update(git("diff", "HEAD")).update(changes).digest("hex")
+    .slice(0, 7)}` : head;
 }
 
 /**
  * What a scene costs the frames, read with the camera at an eye looking at each place in turn, each named: so many
  * seconds a look (frameCost) and what the look's last frame wrote over a light renderer's light (halosNow), once the
- * camera has rested 40 ticks, the game drawing as fast as it can (unlimited).
+ * look has been shown 15 seconds, the game drawing as fast as it can (unlimited).
  * Kept with the tree's commit, the node, the time and the frame limits lifted as build/playtest/<node>/<scene>.json,
- * for --costs to set against another build's; given back, each look's cost by its name.
+ * and as a round of its own under rounds/, for --costs to set against another build's; given back, each look's cost
+ * by its name.
  */
 function sceneCost(node, scene, eye, looks, seconds = 10) {
   const lifted = unlimited(node);
-  const [first] = Object.values(looks);
-  // The scene shown, unmeasured, until what it draws is built and the drawing code warm: each sign's meshes and
-  // pictures made, shaders compiled, the code compiled as it runs.
-  must(node, `camera at ${eye.join(",")} look ${first.join(",")}; wait ${WARM_UP}t`);
   const costs = {};
   for (const [name, at] of Object.entries(looks)) {
-    must(node, `camera at ${eye.join(",")} look ${at.join(",")}; wait 40t`);
+    // Each look shown, unmeasured, until what it draws is built and the drawing code warm, and what it no longer
+    // draws let go: each sign's meshes and pictures made, shaders compiled, the code compiled as it runs; turned away,
+    // the meshes and textures undrawn 5 seconds dropped.
+    must(node, `camera at ${eye.join(",")} look ${at.join(",")}; wait ${WARM_UP}t`);
     costs[name] = { ...frameCost(node, `${scene}-${name}`, seconds), ...halosNow(node) };
   }
-  const kept = join(SHOTS, node, `${scene}.json`);
-  mkdirSync(dirname(kept), { recursive: true });
-  writeFileSync(kept, `${JSON.stringify({ scene, node, commit: treeCommit(), at: new Date().toISOString(), seconds,
-    lifted, costs }, null, 2)}\n`);
+  const at = new Date().toISOString();
+  const round = `${JSON.stringify({ scene, node, commit: treeCommit(), at, seconds, lifted, costs }, null, 2)}\n`;
+  for (const kept of [join(SHOTS, node, `${scene}.json`),
+    join(SHOTS, node, "rounds", `${scene}-${at.replaceAll(":", "-")}.json`)]) {
+    mkdirSync(dirname(kept), { recursive: true });
+    writeFileSync(kept, round);
+  }
   return costs;
 }
 
@@ -2348,7 +2362,7 @@ function halosNow(node) {
   return halos?.ok === false || !halos?.drawn ? {} : { haloQuads: halos.written, crowded: halos.crowded };
 }
 
-// How long a scene is shown before its costs are measured, in ticks: 15 seconds.
+// How long each look of a scene is shown before its costs are measured, in ticks: 15 seconds.
 const WARM_UP = 300;
 
 // The options that hold the game's frames back, each with the value that lifts its limit: vsync, the frame rate
@@ -2393,47 +2407,58 @@ function compareCosts(files) {
   medians(runs);
 }
 
-// How far apart the rounds of one look may lie, as a share of their median, for a change between looks to be judged.
+// How far apart the rounds of one look may lie, as a share of their median, for a change between looks to be judged,
+// and how many rounds each must have.
 const STEADY = 0.05;
+const ROUNDS = 3;
 
-// Where several rounds of a look were kept, each by its commit: each look's median of each reading, the spread of its
-// rounds as a share of the median, and each later look's median's change from the first's, inconclusive where a
-// look's rounds of frame rate lie further apart than STEADY.
+// Where several rounds of a look were kept, each by its node and tree: on each node, each tree's median of each
+// reading, the spread of its rounds as a share of the median, and each later tree's change from the first's.
 function medians(runs) {
-  const groups = Object.values(Object.groupBy(runs, (run) => run.commit));
+  const groups = Object.values(Object.groupBy(runs, (run) => `${run.node} ${run.commit}`));
   if (groups.every((group) => group.length < 2)) {
+    console.log(`\na round of each tree on its node: no change is judged, for want of ${ROUNDS} rounds of each`);
     return;
   }
-  console.log(`\nmedians over ${groups.map((group) => `${group.length} rounds of ${group[0].commit}`).join(", ")}`);
-  for (const look of Object.keys(runs[0].costs)) {
+  for (const node of new Set(runs.map((run) => run.node))) {
+    nodeMedians(node, groups.filter(([run]) => run.node === node));
+  }
+}
+
+// One node's trees' medians, the first as the base.
+function nodeMedians(node, groups) {
+  const rounds = (group) => `${group.length} round${group.length === 1 ? "" : "s"} of ${group[0].commit}`;
+  console.log(`\n${node}: medians over ${groups.map(rounds).join(", ")}`);
+  for (const look of Object.keys(groups[0][0].costs)) {
     console.log(`\n${look}`);
     COST_READINGS.forEach(([key, unit]) => console.log(`  ${unit.padEnd(UNIT_WIDTH)}${groups.map((group, i) =>
       spreadOf(group, look, key, i ? groups[0] : null)).join("  ")}`));
   }
 }
 
-// A look's median of a reading over its rounds, the rounds' spread, and its change from another look's median, if
-// given: inconclusive where either look's frame rate rounds spread past STEADY.
+// A look's median of a reading over its rounds, the rounds' spread, and its change from another tree's median, if
+// given: inconclusive where either has fewer than ROUNDS rounds of it or its rounds spread past STEADY.
 function spreadOf(group, look, key, base) {
   const middle = (rounds) => {
     const values = rounds.map((run) => run.costs[look]?.[key]).filter((value) => value != null).sort((a, b) => a - b);
     const half = values.length >> 1;
     const median = values.length % 2 ? values[half] : (values[half - 1] + values[half]) / 2;
-    return values.length === 0 ? null : { median, low: values[0], high: values.at(-1) };
+    const spread = median ? (values.at(-1) - values[0]) / median : 0;
+    return values.length === 0 ? null : { median, spread, rounds: values.length };
   };
   const now = middle(group);
   if (!now) {
     return "-";
   }
-  const spread = now.median ? (now.high - now.low) / now.median : 0;
-  const shown = `${Number(now.median.toFixed(2))} ±${(100 * spread).toFixed(1)}%`;
+  const wander = now.rounds < 2 ? "(1 round)" : `±${(100 * now.spread).toFixed(1)}%`;
+  const shown = `${Number(now.median.toFixed(2))} ${wander}`;
   const was = base && middle(base);
   if (!was || !was.median) {
     return shown;
   }
-  const steady = !["fps", "low1"].includes(key) || (spread <= STEADY && (was.high - was.low) / was.median <= STEADY);
+  const judged = [now, was].every((one) => one.rounds >= ROUNDS && one.spread <= STEADY);
   const change = (100 * (now.median - was.median)) / was.median;
-  return `${shown} (${change >= 0 ? "+" : ""}${change.toFixed(1)}%${steady ? "" : ", inconclusive"})`;
+  return `${shown} (${change >= 0 ? "+" : ""}${change.toFixed(1)}%${judged ? "" : ", inconclusive"})`;
 }
 
 // Two 6×4 boards of eight parallel pink tubes, one of rows along it and one of columns up it, and a lettering sign,
@@ -3282,10 +3307,18 @@ function standBefore(node, x, y, row) {
   must(node, `server tp @p ${x + 0.5} ${y} ${row + 12.5} 180 0; wait 20t; settle timeout=60s`, 60 + REPLY_SECONDS);
 }
 
-/** Waits up to two minutes until a node has built the meshes of so many signs, as they land off-thread. */
+/**
+ * Waits up to two minutes until a node has built the meshes last asked for of so many signs, as they land off-thread;
+ * fails where they have not.
+ */
 function meshesLanded(node, signs) {
-  for (let poll = 0; poll < 120 && must(node, "wait 20t; neonart:meshes").landed < signs; poll++) {
-    // polled again
+  const landed = () => must(node, "wait 20t; neonart:meshes").landed;
+  let now = landed();
+  for (let poll = 1; poll < 120 && now < signs; poll++) {
+    now = landed();
+  }
+  if (now < signs) {
+    throw new Error(`only ${now} of ${signs} signs' meshes landed in two minutes`);
   }
 }
 
@@ -3326,7 +3359,12 @@ function signWall(node, rows, [x, y, row]) {
   const eye = [x + 0.5, middle, row + 18];
   must(node, `camera at ${eye.join(",")} look ${x + 0.5},${middle},${row}`);
   const count = rows.flat().length;
-  meshesLanded(node, count);
+  try {
+    meshesLanded(node, count);
+  } catch (error) {
+    takeDown(node, [box]);
+    throw error;
+  }
   return { box, eye, toward: [x + 0.5, middle, row], away: [x + 0.5, middle, row + 36], count, hung };
 }
 
