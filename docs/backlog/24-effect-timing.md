@@ -20,8 +20,7 @@ letter, blink two arrows in turn, ripple a pulse along a row, or run one tube sl
   forward and Shift-click back, for every selected tube as one change. Greyed, value kept, where the effect doesn't
   use one. New tubes take them as they take the effect. Icons: the delay a dial filled by its share, the speed a
   gauge's needle; the status line names each. Under 250 units high they share the effect's row, its icon alone.
-- On the board: Jan picks among the panel's options (a sequence tool, a sweep from the selection, the wheel over a
-  tube, pause and scrub); this file gains the pick.
+- Set per tube with those buttons only, no tool on the board (Jan, 2026-12-11).
 
 ## Acceptance criteria
 
