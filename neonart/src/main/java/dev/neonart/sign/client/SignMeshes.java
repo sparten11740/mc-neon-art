@@ -32,8 +32,8 @@ public final class SignMeshes {
     private static final Map<SignBlockEntity, HeldMesh> HELD = new WeakHashMap<>();
     private static long ticks;
 
-    /** What the client's meshes hold: how many, their bytes, and how many are coarse. */
-    public record Holding(int meshes, long bytes, int coarse) {
+    /** What the client's meshes hold: how many, their bytes, how many are coarse and how many have landed. */
+    public record Holding(int meshes, long bytes, int coarse, int landed) {
     }
 
     private SignMeshes() {
@@ -70,11 +70,13 @@ public final class SignMeshes {
     public static Holding holding() {
         long bytes = 0;
         int coarse = 0;
+        int landed = 0;
         for (HeldMesh held : HELD.values()) {
             bytes += held.bytes();
             coarse += held.coarse() ? 1 : 0;
+            landed += held.bytes() > 0 ? 1 : 0;
         }
-        return new Holding(HELD.size(), bytes, coarse);
+        return new Holding(HELD.size(), bytes, coarse, landed);
     }
 
     // Whether a sign is still hung in the client's level within the renderers' reach of the camera.

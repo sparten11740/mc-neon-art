@@ -1,5 +1,6 @@
 package dev.neonart.compat.blockpilot.client;
 
+import com.mojang.serialization.JsonOps;
 import dev.blockpilot.api.Action;
 import dev.blockpilot.api.ArgType;
 import dev.blockpilot.api.BlockpilotApi;
@@ -9,14 +10,18 @@ import dev.blockpilot.api.Position;
 import dev.blockpilot.api.Result;
 import dev.neonart.NeonArt;
 import dev.neonart.client.ClientPlatform;
+import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.Limits;
+import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.client.DesignerScreen;
 import dev.neonart.designer.rules.Palette;
 import dev.neonart.designer.rules.ShapePicker;
 import dev.neonart.effects.SignBuzz;
 import dev.neonart.effects.rules.Effects;
+import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.light.SignLights;
 import dev.neonart.light.client.SignHalos;
 import dev.neonart.light.rules.SignDetail;
@@ -27,6 +32,7 @@ import dev.neonart.sign.Signs;
 import dev.neonart.sign.client.SignDrawing;
 import dev.neonart.sign.client.SignMeshes;
 import dev.neonart.sign.client.SignPreview;
+import dev.neonart.templates.rules.Templates;
 import dev.neonart.tube.rules.TubePath;
 import java.util.Arrays;
 import java.util.List;
@@ -48,7 +54,9 @@ import net.minecraft.world.level.block.state.BlockState;
  * open designer's grid and palette lie and what its editor holds, so a play test can click a design's pixels, {@code
  * neonart:shape} where a shape's cell lies in the open shapes panel, so it can pick one, and {@code neonart:held} what
  * design the sign in hand carries, as the server saved it, and {@code neonart:placed} the design a hung sign holds, as
- * the server sent it, and {@code neonart:preview} where the sign in hand would go; {@code neonart:lights} lays a hung
+ * the server sent it, {@code neonart:template} a template's design and {@code neonart:lettered} a line set on the
+ * smallest sign it fits, so a play test can hang either without the designer,
+ * and {@code neonart:preview} where the sign in hand would go; {@code neonart:lights} lays a hung
  * sign's light another way, for the light renderer's billboard question ({@link LightTrials}), and {@code
  * neonart:language} switches the game's language, for a play of the words in German. Run on the client
  * thread, as the halos are written and the screen drawn. Entered by {@link dev.neonart.compat.Compat}'s client table
@@ -59,6 +67,11 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     private static final String AT = "at";
     // The lights action's argument: a layout's name, or the sign's own.
     private static final String LAYOUT = "layout";
+    // The lettered query's arguments: a height in pixels and a line of text.
+    private static final String HEIGHT = "height";
+    private static final String TEXT = "text";
+    // The color the lettered query sets a line in: white, for a play test to color as it likes.
+    private static final int WHITE = 0xFFFFFF;
     // The shape query's argument: a shape's name.
     private static final String NAME = "name";
     // The language action's argument, and the languages Neon Art speaks.
@@ -74,13 +87,15 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("drawn", "signs drawn with their glow left out of the frame's pass, for their halo over the light")
             .field("whole", "the quads those halos hold, whole")
             .field("written", "the quads written, at any strength: none once every light shows whole")
-            .field("crowded", "signs whose halos found no room, drawing their glow in the pass"));
+            .field("crowded", "signs whose halos found no room, drawing their glow in the pass")
+            .field("writingNanos", "the nanoseconds spent writing halos since the client started"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("meshes", (context, args) -> meshes())
             .help("what the signs' meshes have cost the frames so far")
             .field("quads", "the board and tube quads drawn in the frames' passes since the client started")
             .field("held", "the signs' meshes held now")
             .field("bytes", "the bytes those meshes take")
-            .field("coarse", "how many of them are built coarser, for the cap on the meshes' bytes"));
+            .field("coarse", "how many of them are built coarser, for the cap on the meshes' bytes")
+            .field("landed", "how many of them have a mesh built, the rest still building their first"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("designer", (context, args) -> designer())
             .help("where the open designer's grid and palette lie, GUI-scaled, and what its editor holds")
             .field("open", "whether the designer is open")
@@ -166,6 +181,30 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("colors", "its tubes' colors, as hex, in order")
             .field("backing", "none or board")
             .field("switching", "how it answers redstone: always_on, on_while_powered or off_while_powered"));
+        BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("template",
+            (context, args) -> template(args.word(NAME))).arg(NAME, ArgType.WORD)
+            .help("a template's design, by its id, as open or shop_frame, written as a give takes a Neon Sign's")
+            .field("found", "whether a template has that id")
+            .field("size", "its design's size in blocks, width x height; blank for none")
+            .field("tubes", "its design's tubes")
+            .field("points", "its design's points")
+            .field("colors", "its tubes' colors, as hex, in order")
+            .field("backing", "none or board")
+            .field("switching", "how it answers redstone: always_on, on_while_powered or off_while_powered")
+            .field("design", "the design as the sign's design component takes it, for a give; blank for none"));
+        BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("lettered",
+            (context, args) -> lettered(args.integer(HEIGHT, 0), args.text(TEXT)))
+            .arg(HEIGHT, ArgType.INT).arg(TEXT, ArgType.TEXT)
+            .help("a line of text set at a height, in pixels, in the middle of the smallest blank sign it fits held in "
+                + "from the edges as the text tool holds it, in white regular tubes, written as a give takes a design")
+            .field("fits", "whether the line fits any sign")
+            .field("size", "its design's size in blocks, width x height; blank for none")
+            .field("tubes", "its design's tubes")
+            .field("points", "its design's points")
+            .field("colors", "its tubes' colors, as hex, in order")
+            .field("backing", "none or board")
+            .field("switching", "how it answers redstone: always_on, on_while_powered or off_while_powered")
+            .field("design", "the design as the sign's design component takes it, for a give; blank for none"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("placed", (context, args) -> placed(args.position(AT)))
             .arg(AT, ArgType.POSITION)
             .help("the design of the Neon Sign hung at a block, by any of its cells")
@@ -327,6 +366,42 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         return Result.ok(described(new Fields().put("sign", sign), sign ? stack.get(Signs.designComponent()) : null));
     }
 
+    // A template's design by its id, written for a give.
+    private static Result template(String id) {
+        Optional<Design> design = Templates.NAMED.stream().filter(template -> template.id().equals(id)).findFirst()
+            .map(Templates.Template::design);
+        return Result.ok(given(new Fields().put("found", design.isPresent()), design));
+    }
+
+    // A line set at a height in the middle of the smallest blank sign it fits, held in by a regular tube's reach, as
+    // the text tool holds a line, written for a give.
+    private static Result lettered(int height, String line) {
+        Optional<Lettering.Bounds> box = Lettering.bounds(line, height, 0, height);
+        if (box.isEmpty()) {
+            return Result.ok(given(new Fields().put("fits", false), Optional.empty()));
+        }
+        int inset = Thickness.REGULAR.reach();
+        int wide = box.get().right() - box.get().left();
+        int high = box.get().top() - box.get().bottom();
+        int across = Math.max(1, (wide + 2 * inset + Limits.PIXELS - 1) / Limits.PIXELS);
+        int up = Math.max(1, (high + 2 * inset + Limits.PIXELS - 1) / Limits.PIXELS);
+        boolean within = across <= Limits.MAX_WIDTH && up <= Limits.MAX_HEIGHT && across * up <= Limits.MAX_AREA;
+        Design blank = within ? Design.blank(across, up) : Design.blank(1, 1);
+        int x = (blank.pixelsAcross() - wide) / 2 - box.get().left();
+        int y = height + (blank.pixelsUp() - high) / 2 - box.get().bottom();
+        Optional<Design> design = Optional.of(blank.withTubes(within
+            ? Lettering.set(blank, line, height, x, y, WHITE, Thickness.REGULAR) : List.of()))
+            .filter(each -> !each.tubes().isEmpty());
+        return Result.ok(given(new Fields().put("fits", design.isPresent()), design));
+    }
+
+    // A design put on fields as described has it, and written in JSON as the design component's value, which a give
+    // reads as it reads its own text; a blank one for none.
+    private static Fields given(Fields fields, Optional<Design> design) {
+        return described(fields, design.orElse(null)).put("design", design.map(each -> DesignCodecs.CODEC
+            .encodeStart(JsonOps.INSTANCE, each).getOrThrow().toString()).orElse(""));
+    }
+
     private static Result placed(Position at) {
         Minecraft minecraft = Minecraft.getInstance();
         BlockPos pos = blockAt(at);
@@ -433,12 +508,13 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     private static Result meshes() {
         SignMeshes.Holding holding = SignMeshes.holding();
         return Result.ok(new Fields().put("quads", SignDrawing.quadsDrawn()).put("held", holding.meshes())
-            .put("bytes", holding.bytes()).put("coarse", holding.coarse()));
+            .put("bytes", holding.bytes()).put("coarse", holding.coarse()).put("landed", holding.landed()));
     }
 
     private static Result halos() {
         SignHalos.Frame frame = SignHalos.lastFrame();
         return Result.ok(new Fields().put("drawn", frame.drawn()).put("whole", frame.whole())
-            .put("written", frame.written()).put("crowded", frame.crowded()));
+            .put("written", frame.written()).put("crowded", frame.crowded())
+            .put("writingNanos", SignHalos.writingNanos()));
     }
 }

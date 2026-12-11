@@ -51,6 +51,8 @@ public final class SignHalos {
     // Which signs' halos find room, frame by frame.
     private static final Crowding<SignBlockEntity> CROWDING = new Crowding<>();
     private static volatile Frame last = new Frame(0, 0, 0, 0);
+    // The time spent writing halos since the game started, in nanoseconds: written on the render thread only.
+    private static volatile long writingNanos;
 
     private SignHalos() {
     }
@@ -72,6 +74,7 @@ public final class SignHalos {
      * out once.
      */
     public static void write(OverLight.Batch batch, Vec3 camera) {
+        long start = System.nanoTime();
         Map<SignBlockEntity, Brightness> lit = new IdentityHashMap<>(DRAWN);
         List<SignBlockEntity> nearestFirst = lit.keySet().stream().sorted(Comparator.comparingDouble(
             (SignBlockEntity sign) -> Vec3.atCenterOf(sign.getBlockPos()).distanceToSqr(camera))).toList();
@@ -88,6 +91,15 @@ public final class SignHalos {
         int crowded = CROWDING.next(drawn, batch::room,
             sign -> written.add(write(sign, halos.get(sign), batch, camera))).size();
         last = frame(leftOut, halos, written, crowded);
+        writingNanos += System.nanoTime() - start;
+    }
+
+    /**
+     * The time spent writing halos over the light since the game started, in nanoseconds: read before and after a
+     * span of frames, what writing them took over it.
+     */
+    public static long writingNanos() {
+        return writingNanos;
     }
 
     /** What the last frame wrote over the light. */
