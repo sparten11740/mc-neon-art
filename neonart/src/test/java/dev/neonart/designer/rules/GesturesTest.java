@@ -284,6 +284,35 @@ class GesturesTest {
         assertEquals(long_.length(), gestures.typePasted(long_), "a full line takes none of it");
     }
 
+    /**
+     * Text waiting for the text tool sets as Done places it, the design changing under tubes floating since they last
+     * moved: where they now press into it, they paste nothing and float on, asked of afresh, rather than being dropped
+     * as though pasted. The text is an I clashing with a copy of itself, which is then deleted, and the tubes floating
+     * are that copy, pasted where the I will set.
+     */
+    @Test
+    void aDropAsksTheDesignAfresh() {
+        Gestures scratch = new Gestures(Editor.of(Design.blank(2, 1)).using(Tool.TEXT));
+        scratch.press(4, 14, Button.LEFT, false, REACH, 0);
+        scratch.type("I");
+        List<Tube> glyph = scratch.editor().typingTubes(scratch.typingAt().orElseThrow());
+        Held clipboard = new Held();
+        clipboard.held = Optional.of(Design.blank(2, 1).withTubes(glyph));
+        Gestures gestures = new Gestures(Editor.of(Design.blank(2, 1).withTubes(glyph)).using(Tool.TEXT), clipboard);
+        gestures.press(4, 14, Button.LEFT, false, REACH, 0);
+        gestures.type("I");
+        gestures.set(gestures.editor().using(Tool.EDIT));
+        assertTrue(gestures.typedAt().isPresent(), "the I waits, pressing into its copy");
+        gestures.key(Key.ALL);
+        gestures.key(Key.DELETE);
+        gestures.key(Key.PASTE);
+        assertEquals(Fit.SET, gestures.floating().orElseThrow().fit(), "nothing there yet");
+        assertTrue(gestures.placeTyping(), "the I sets now");
+        assertFalse(gestures.placeFloating());
+        assertEquals(Fit.CLASHES, gestures.floating().orElseThrow().fit());
+        assertEquals(glyph.size(), gestures.editor().design().tubes().size(), "the I alone");
+    }
+
     @Test
     void pointsAreLaidSnappedAndARightClickFinishesTheTube() {
         Gestures gestures = drawn(4.4, 3.8, 13.9, 6.1, 26, 10);

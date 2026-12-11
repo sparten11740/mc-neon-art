@@ -731,11 +731,15 @@ public final class Gestures {
     }
 
     // The tubes floating pasted where they stand, where they paste there: whether they were.
+    // The tubes floating pasted where they stand, where they paste there: whether they were. Where the design changed
+    // under them since they last moved, as text typed setting for Done, they are asked of afresh.
     private boolean pasteFloating() {
-        if (floatFit != Fit.SET) {
+        Editor pasted = floatFit == Fit.SET ? editor.pasted(floating, floatAt.across(), floatAt.up()) : editor;
+        if (pasted == editor) {
+            floatFit = editor.pasteFit(floating, floatAt.across(), floatAt.up());
             return false;
         }
-        editor = editor.pasted(floating, floatAt.across(), floatAt.up());
+        editor = pasted;
         unfloat(Clip.PASTED);
         return true;
     }
