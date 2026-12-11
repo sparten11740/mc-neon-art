@@ -187,8 +187,10 @@ public final class Gestures {
     private Fit floatFit;
     private Editor.Offset floatFrom;
     private double[] pointerFrom;
-    // Where the mouse last was over the board, in the design's pixels, unsnapped; null till it moves.
+    // Where the mouse last was over the board, in the design's pixels, unsnapped, null till it moves, and whether Shift
+    // was held.
     private double[] pointer;
+    private boolean pointerFine;
     // What a clipboard key or a float last came to, null once the designer has said it.
     private Clipping clipped;
     // The point being dragged, or the corner a shape's box was pressed at, and the editor as either drag began; null
@@ -665,8 +667,11 @@ public final class Gestures {
 
     // The tubes floating moved as far across and up as given, held on the grid.
     private void floatTo(Editor.Offset at) {
-        floatAt = editor.heldIn(floating, at.across(), at.up());
-        floatFit = editor.pasteFit(floating, floatAt.across(), floatAt.up());
+        Editor.Offset held = editor.heldIn(floating, at.across(), at.up());
+        if (!held.equals(floatAt) || floatFit == null) {
+            floatAt = held;
+            floatFit = editor.pasteFit(floating, held.across(), held.up());
+        }
     }
 
     // A press while tubes float: the left button pastes them where they paste, and does nothing where they don't; the
@@ -724,7 +729,11 @@ public final class Gestures {
      * Shift, held on the grid.
      */
     public void pointed(double x, double y, boolean fine) {
+        if (pointer != null && pointer[0] == x && pointer[1] == y && fine == pointerFine) {
+            return;
+        }
         pointer = new double[] {x, y};
+        pointerFine = fine;
         if (floating == null) {
             return;
         }

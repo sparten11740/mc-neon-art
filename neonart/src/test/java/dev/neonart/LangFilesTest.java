@@ -33,6 +33,7 @@ import java.util.TreeSet;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -92,6 +93,10 @@ class LangFilesTest {
             "no_library", "deleted", "not_deleted", "template_kept", "hint.template", "hint.saved", "hint.asking",
             "hint.tab.templates", "hint.tab.saved", "opened", "wrong_size")),
         Map.entry("LibraryPanel.java: about", () -> List.of("template", "asking", "saved")),
+        // clipWords: what a clipboard key or a float came to, counting one tube or more.
+        Map.entry("DesignerScreen.java: clipping.clip().name().toLowerCase(Locale.ROOT) + counted",
+            () -> Stream.of("copied", "cut", "floating", "pasted")
+                .flatMap(clip -> Stream.of(clip + ".one", clip + ".many")).toList()),
         Map.entry("BillRow.java: reason(item.item())",
             () -> List.of("copper", "glass", "concrete", "redstone", "dye")),
         Map.entry("DesignPackets.java: key", () -> List.of("edit_refused.gone", "edit_refused.changed",

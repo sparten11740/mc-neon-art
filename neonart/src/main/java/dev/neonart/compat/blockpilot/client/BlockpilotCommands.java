@@ -10,6 +10,7 @@ import dev.blockpilot.api.Position;
 import dev.blockpilot.api.Result;
 import dev.neonart.NeonArt;
 import dev.neonart.client.ClientPlatform;
+import dev.neonart.design.DesignClips;
 import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
@@ -36,7 +37,9 @@ import dev.neonart.sign.client.SignMeshes;
 import dev.neonart.sign.client.SignPreview;
 import dev.neonart.templates.rules.Templates;
 import dev.neonart.tube.rules.TubePath;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -162,7 +165,19 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("hoveredTube", "the tube a click would select with Edit in hand under the mouse, -1 for none")
             .field("marked", "how the tube selected shows: the dragged point's handle alone (dragged), carried, "
                 + "handles, brackets, or empty for none")
-            .field("chosen", "every tube selected, in order, as 0,2"));
+            .field("chosen", "every tube selected, in order, as 0,2")
+            .field("floating", "the tubes floating to be pasted: how far across and up from where they were copied, "
+                + "set or clashes, and how many, as across,up,fit,tubes; empty while none float"));
+        BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("clipboard", (context, args) -> clipboard())
+            .help("the system's clipboard, as the designer copies tubes to it and pastes them from it")
+            .field("text", "its text, in base64, to set again after a play test")
+            .field("tubes", "how many tubes a clip in it holds; -1 where it holds none"));
+        BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.action("clipboard_set",
+            (context, args) -> done(clipboardSet(args.word(TEXT))))
+            .arg(TEXT, ArgType.WORD)
+            .help("writes text to the system's clipboard, given in base64, - for none, as a play test sets it and puts "
+                + "back what it held")
+            .field("tubes", "how many tubes a clip in it holds now; -1 where it holds none"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("shape", (context, args) -> shape(args.word(NAME)))
             .arg(NAME, ArgType.WORD)
             .help("where a shape's cell lies in the open designer's shapes panel, by its name, as heart or arc")
@@ -267,6 +282,30 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("language", "the language switched to"));
     }
 
+    // The system's clipboard: its text in base64, and how many tubes a clip in it holds, or -1.
+    private static Result clipboard() {
+        String text = Minecraft.getInstance().keyboardHandler.getClipboard();
+        String encoded = Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8));
+        return Result.ok(new Fields().put("text", encoded).put("tubes", clipTubes()));
+    }
+
+    // Text given in base64 written to the system's clipboard, - for none; refused where it isn't base64.
+    private static Result clipboardSet(String encoded) {
+        try {
+            byte[] text = encoded.equals("-") ? new byte[0] : Base64.getDecoder().decode(encoded);
+            Minecraft.getInstance().keyboardHandler.setClipboard(new String(text, StandardCharsets.UTF_8));
+        } catch (IllegalArgumentException e) {
+            return Result.error("not_base64");
+        }
+        return Result.ok(new Fields().put("tubes", clipTubes()));
+    }
+
+    // How many tubes a clip on the system's clipboard holds; -1 where it holds none.
+    private static int clipTubes() {
+        return DesignClips.unclip(Minecraft.getInstance().keyboardHandler.getClipboard())
+            .map(tubes -> tubes.tubes().size()).orElse(-1);
+    }
+
     // The game's language switched as its language screen switches it, the resources reloading; refused for one Neon
     // Art doesn't speak.
     private static Result language(String code) {
@@ -334,7 +373,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("bill", report.bill())
             .put("billAt", report.billAt()).put("painted", report.painted()).put("shownPoints", report.shownPoints())
             .put("hoveredTube", report.hoveredTube()).put("marked", report.marked()).put("chosen", report.chosen())
-            .put("faces", report.faces()));
+            .put("faces", report.faces()).put("floating", report.floating()));
     }
 
     private static Result shape(String name) {
