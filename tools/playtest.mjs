@@ -3252,7 +3252,10 @@ function checkEffectsLit(node) {
     + "server time set midnight; server weather clear");
   hangSquare(node, BLINKING_BAR, x, y + 1, row);
   const sign = [x, y + 1, row + 1];
-  must(node, `server tp @p ${x + 1} ${y} ${row + 8.5} 180 0; `
+  // The player stands behind the camera, clear of the effects play's wall a row on (z - 128): inside it, the game
+  // draws the wall's face over the whole picture, and the signs before it, now solid, keep the player from being
+  // pushed out.
+  must(node, `server tp @p ${x + 1} ${y} ${row + 7.5} 180 0; `
     + `camera at ${x + 1},${y + 1.5},${row + 7} look ${x + 1},${y + 1.5},${row + 1}; wait 60t; server tick freeze`);
   const wall = `@${x - 0.5},${y + 1.5},${row + 1.02}`;
   const on = stepToPhase(node, sign, 2 * BLINK, 0);
