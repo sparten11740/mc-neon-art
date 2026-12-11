@@ -531,6 +531,23 @@ class GesturesTest {
     }
 
     /**
+     * Where the text typed stands follows the caret's line where nothing is typed before it: Enter on a sign one block
+     * high moves the new line onto the grid, and the up arrow brings the first back, its first letter typed there.
+     */
+    @Test
+    void typingFollowsTheCaretsLineOntoTheGrid() {
+        Gestures gestures = new Gestures(Editor.of(Design.blank(2, 1)).using(Tool.TEXT));
+        gestures.press(4, 8, Button.LEFT, false, REACH, 0);
+        gestures.release();
+        gestures.typingKey(TypingKey.NEW_LINE);
+        assertEquals(Point.sharp(4, 29), gestures.typingAt().orElseThrow(), "the new line on the grid");
+        gestures.typingKey(TypingKey.UP);
+        assertEquals(Point.sharp(4, 13), gestures.typingAt().orElseThrow(), "the first line back on it");
+        gestures.type("A");
+        assertEquals(Point.sharp(4, 13), gestures.typingAt().orElseThrow(), "and its first letter there");
+    }
+
+    /**
      * A click while the text typed doesn't set moves it there, its caret where it was in it, rather than doing nothing,
      * and Escape then sets it, one refused before the click counting no more: Script's jog running off the grid's
      * side, clicked further left.

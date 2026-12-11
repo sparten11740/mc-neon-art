@@ -159,8 +159,9 @@ public final class Gestures {
     private PointHit lastClicked;
     private long lastClickedAt;
     // Where the text typed on the board was clicked, null while none is typed, the caret's place in it, and whether an
-    // Escape was refused since it last changed, as it didn't set. Its place is worked out from the click, the text
-    // and its look ({@link Editor#letteringPlace}), kept for the editor and click it was last worked out for.
+    // Escape was refused since it last changed, as it didn't set. Its place is worked out from the click, the text,
+    // its look and the caret's line ({@link Editor#letteringPlace}), kept for the editor and click it was last worked
+    // out for: a caret moved takes another editor.
     private Point clicked;
     private int caret;
     private boolean escapeRefused;
@@ -215,7 +216,7 @@ public final class Gestures {
     // Where the text typed on the board has its first line's top left, as the editor now places it from the click.
     private Point place() {
         if (placedFor != editor || placedFrom != clicked) {
-            place = editor.letteringPlace(clicked);
+            place = editor.letteringPlace(clicked, typing().row());
             placedFor = editor;
             placedFrom = clicked;
         }

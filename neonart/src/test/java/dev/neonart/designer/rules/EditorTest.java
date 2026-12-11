@@ -425,7 +425,8 @@ class EditorTest {
         assertEquals(Point.sharp(4, 15), open.letteringPlace(click), "a pixel under the top");
         assertEquals(Point.sharp(4, 15), open.writing("OPEN\n").letteringPlace(click), "Enter leaves it there");
         Editor two = Editor.of(Design.blank(4, 2)).writing("HI\nYO");
-        assertEquals(two.letteringPlace(click), two.writing("HI\nYO\n").letteringPlace(click), "no room for a third");
+        assertEquals(Point.sharp(4, 29), two.letteringPlace(click), "both lines lifted onto the grid");
+        assertEquals(Point.sharp(4, 29), two.writing("HI\nYO\n").letteringPlace(click), "no room for a third");
         assertEquals(Point.sharp(4, 29), two.writing("HI\n").letteringPlace(Point.sharp(4, 14)),
             "lifted for the second line's caret");
         assertEquals(Point.sharp(4, 29), two.writing("HI\n\n").letteringPlace(Point.sharp(4, 14)),
@@ -435,10 +436,35 @@ class EditorTest {
             "the second line's capitals on the grid, the blank first line above it");
         assertEquals(Point.sharp(4, 29), blankFirst.writing("\nH").letteringPlace(Point.sharp(4, 8)),
             "its first letter leaves it there");
+        Editor between = Editor.of(Design.blank(4, 2)).writing("\nHI\n");
+        assertEquals(Point.sharp(4, 45), between.letteringPlace(Point.sharp(4, 14)),
+            "HI and the line after it on the grid, the blank line before above it");
         Editor tall = Editor.of(Design.blank(2, 3)).lettersHigh(20).writing("A\nB");
         assertEquals(Point.sharp(2, 47), tall.letteringPlace(Point.sharp(2, 20)),
             "47 pixels of lines in 48, lifted onto the grid alone");
         assertEquals(Point.sharp(2, 48), tall.letteringPlace(Point.sharp(2, 48)), "and kept there at its top");
+    }
+
+    /**
+     * The caret's line shows on the grid where there's room for it: on a blank line before the text, the text is
+     * moved down for it, and with nothing typed the place follows the caret, so its first letter leaves it put. Moving
+     * the caret within or after what is typed leaves the text where it is.
+     */
+    @Test
+    void theCaretsLineShowsOnTheGridAndMovingItLeavesTypedTextPut() {
+        Editor blank = Editor.of(Design.blank(2, 1)).writing("\n");
+        Point click = Point.sharp(4, 8);
+        assertEquals(Point.sharp(4, 13), blank.letteringPlace(click, 0), "the caret's first line on the grid");
+        assertEquals(Point.sharp(4, 13), blank.writing("A\n").letteringPlace(click, 0), "its first letter leaves it");
+        assertEquals(Point.sharp(4, 29), blank.letteringPlace(click, 1), "the caret's second line on the grid");
+        Editor hi = Editor.of(Design.blank(4, 2)).writing("HI\n");
+        assertEquals(hi.letteringPlace(Point.sharp(4, 14), 1), hi.letteringPlace(Point.sharp(4, 14), 0),
+            "the caret moved up from the new line leaves HI lifted");
+        Editor yo = Editor.of(Design.blank(4, 2)).writing("\nYO");
+        Point top = Point.sharp(4, 32);
+        assertEquals(Point.sharp(4, 31), yo.writing("HI\nYO").letteringPlace(top, 0), "a pixel under the top");
+        assertEquals(Point.sharp(4, 31), yo.letteringPlace(top, 0), "HI deleted, the caret where it stood: still");
+        assertEquals(Point.sharp(4, 32), yo.letteringPlace(top, 1), "the caret on YO: the blank line above takes none");
     }
 
     /**
@@ -460,6 +486,7 @@ class EditorTest {
         assertEquals(Fit.SET, dashes.letteringFit(dashes.letteringPlace(Point.sharp(2, 8))));
         assertEquals(Editor.OffGrid.SIDE, dashes.writing("----------").letteringOffGrid());
         Editor bracket = Editor.of(Design.blank(2, 1)).lettersHigh(96).writing("(").inStyle(Style.SCRIPT);
+        assertEquals(Editor.OffGrid.LETTERS, bracket.letteringOffGrid(), "too tall, wherever it is placed");
         assertEquals(0, bracket.letteringPlace(Point.sharp(2, 8)).y(),
             "a 96 pixel bracket on one block hangs no higher than the grid's top would take its corner");
     }

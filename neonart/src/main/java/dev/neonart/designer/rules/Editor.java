@@ -197,18 +197,25 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      * the point, the text and its look: moved across by as little as keeps that corner the next tube's reach in from
      * the grid's sides, and up or down by as little as keeps all of it within the grid, that reach in from its top and
      * bottom: the key points of what is typed, its descenders and its marks above the capitals among them, with the
-     * capitals of the lines from the first typed on down to the last, and of as many lines after it, a new line not yet
-     * typed on among them, as fit the grid; else what is typed alone; for nothing typed, the caret's line's capitals.
-     * Text taller than the grid hangs from its top, though never above where the grid's top would move its corner off
-     * the grid.
+     * capitals of the lines from the first typed on, or the caret's where it is on a blank line above, down to the
+     * last, and then of as many of the lines after, new lines not yet typed on, as fit the grid; else what is typed
+     * alone; for nothing typed, the caret's line's capitals. So the caret's line shows on the grid where there's room
+     * for it, and moving the caret moves text only from a blank line before it. Text taller than the grid hangs from
+     * its top, though never above where the grid's top would move its corner off the grid. The caret is on a row of
+     * the text, counted from the first.
      */
-    public Point letteringPlace(Point at) {
+    public Point letteringPlace(Point at, int caretRow) {
         Design design = design();
         int inset = thickness.reach();
         int left = Math.min(inset, design.pixelsAcross());
         int x = Math.clamp(at.x(), left, Math.max(left, design.pixelsAcross() - inset));
-        int[] span = letteringSpan(new Point(x, at.y(), at.sharp()));
+        int[] span = letteringSpan(new Point(x, at.y(), at.sharp()), caretRow);
         return new Point(x, Math.max(0, at.y() + heldUp(span[0], span[1], design.pixelsUp(), inset)), at.sharp());
+    }
+
+    /** As {@link #letteringPlace(Point, int)}, the caret on the last row, as typing on at the text's end puts it. */
+    public Point letteringPlace(Point at) {
+        return letteringPlace(at, Typing.of(line.text()).lines().size() - 1);
     }
 
     /**
@@ -229,23 +236,34 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         return box.top() - box.bottom();
     }
 
-    // How low and how high the text typed reaches as kept on the grid, its first line's top left at a point: the key
-    // points typed, with the capitals of the lines from the first typed on down to the last, and of as many lines after
-    // it as fit the grid; else the key points alone. For nothing typed, the last line's capitals, where the caret is.
-    private int[] letteringSpan(Point at) {
+    // How low and how high the text typed reaches as kept on the grid, its first line's top left at a point and its
+    // caret on a row: the key points typed, with the capitals of the lines from the first typed on, or the caret's
+    // above it, down to the last, and of as many lines after as fit the grid, those past the caret's given up first;
+    // else the key points alone. For nothing typed, the caret's line's capitals.
+    private int[] letteringSpan(Point at, int caretRow) {
         List<String> lines = Typing.of(line.text()).lines();
+        int caret = Math.clamp(caretRow, 0, lines.size() - 1);
         int[] typed = IntStream.range(0, lines.size()).filter(row -> !lines.get(row).isBlank()).toArray();
-        int last = lines.size() - 1;
-        int first = typed.length == 0 ? last : typed[0];
-        int lastTyped = typed.length == 0 ? last : typed[typed.length - 1];
+        int first = typed.length == 0 ? caret : typed[0];
+        int last = typed.length == 0 ? caret : typed[typed.length - 1];
         Optional<Lettering.Bounds> box = letteringBox(at);
-        for (int row = last; row >= lastTyped; row--) {
-            int[] span = capitals(at, first, row, box);
+        int from = Math.min(first, caret);
+        int to = lines.size() - 1;
+        while (true) {
+            int[] span = capitals(at, from, to, box);
             if (span[1] - span[0] <= design().pixelsUp()) {
                 return span;
             }
+            if (to > Math.max(last, caret)) {
+                to--;
+            } else if (from < first) {
+                from++;
+            } else if (to > last) {
+                to--;
+            } else {
+                return box.map(reached -> new int[] {reached.bottom(), reached.top()}).orElse(span);
+            }
         }
-        return box.map(reached -> new int[] {reached.bottom(), reached.top()}).orElse(capitals(at, first, last, box));
     }
 
     // How low and how high the key points typed reach with the capitals of the lines from one to another, the first

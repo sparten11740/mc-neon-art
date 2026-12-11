@@ -1358,7 +1358,8 @@ public final class DesignerScreen extends Screen {
         Point at = Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), hasShift());
         Optional<Point> typed = gestures.typedAt();
         if (editor != markEditor || !at.equals(markFrom) || !typed.equals(markTyped)) {
-            mark = (refusedAt(editor).isPresent() ? editor : editor.writing("")).letteringPlace(at);
+            mark = refusedAt(editor).isPresent() ? editor.letteringPlace(at, gestures.typing().row())
+                : editor.writing("").letteringPlace(at);
             markEditor = editor;
             markFrom = at;
             markTyped = typed;
