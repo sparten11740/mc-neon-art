@@ -1204,6 +1204,9 @@ function checkDesigner(node) {
   must(node, "server time set noon");
 }
 
+// The start of the hint the designer gives for a point that would lay a tube along another (8668ae4).
+const ALONG_HINT = "Too close along another tube";
+
 // Tubes pressing into each other refused in the designer: a tube drawn across the grid; a second begun a pixel from
 // it, with Shift, and reaching along it, its next point's marker dashed and the hint saying why, a click there laying
 // nothing; then reaching across it, at a slant, laid, and finished, the two tubes crossing. Cancel leaves the sign as
@@ -1234,10 +1237,10 @@ function checkClash(node) {
   screenshot(node, "clash-crossed");
   clickButtons(node, "Cancel");
   must(node, "wait 5t");
-  expect(along.said.startsWith("That would press") && along.drawing === 1 && clicked.drawing === 1,
+  expect(along.said.startsWith(ALONG_HINT) && along.drawing === 1 && clicked.drawing === 1,
     "a tube reaching along another a pixel from it is refused, said why, and a click there lays nothing",
     `the hint says "${along.said}"; ${along.drawing} point drawn, ${clicked.drawing} after the click`);
-  expect(!across.said.startsWith("That would press") && crossed.tubes === 2 && crossed.points === 4,
+  expect(!across.said.startsWith(ALONG_HINT) && crossed.tubes === 2 && crossed.points === 4,
     "the same tube reaching across the other at a slant is laid, and the two tubes cross",
     `the hint says "${across.said}"; ${crossed.tubes} tubes of ${crossed.points} points once finished`);
 }
