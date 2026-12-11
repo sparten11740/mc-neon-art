@@ -43,6 +43,12 @@ the dark board behind them where the design has one.
   the anchor's block entity, turned to the wall it hangs on by `SignDrawing`; `SignMeshes` keeps each sign's mesh.
 - The halo is drawn over Luminel's light once F08 casts it (`drawAfterLights`); until then, and wherever Luminel draws
   nothing, it is drawn in the frame's translucent pass.
+- Known limit, accepted: from 1.21.11 the glow pictures of all signs are drawn before the glass and chase cells of all
+  signs (render orders, a render type per picture's texture); 1.21.1 draws each sign whole in turn. So where a nearer
+  sign's glow reaches past its board over open air in front of a farther sign, the farther sign's glass and chase
+  cells are drawn over that fringe. A sign's own glass over its own glow is what every player sees. Sorting a picture
+  that covers its whole sign against that glass by its middle would turn the order with the view. The `glow-staggered`
+  play shows the case. If its shots show the fringe losing glow, draw such a pair's nearer sign after the farther.
 
 ## Tests
 
