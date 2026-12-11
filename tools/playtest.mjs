@@ -24,133 +24,36 @@
 // readings wander alone. Given 3 rounds or more of each build, it judges each reading by its median: a change holds
 // where neither build's rounds lie more than 5% apart, or where every round of one lies past every round of the other
 // by more than either's spread ("rounds apart"); it is inconclusive otherwise.
-import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { inflateSync } from "node:zlib";
-import { createHash } from "node:crypto";
-import { answers, GameGone, launcher, must, mustAll, REPLY_SECONDS, send, USE_DELAY } from "./blockpilot.mjs";
+import { GameGone, must, mustAll, REPLY_SECONDS, send, USE_DELAY } from "./blockpilot.mjs";
+import { checkedIn, LOADED_ON, LOADER_NAMES, loaderOf, nodeDir, nodeProperties, ROOT } from "./nodes.mjs";
 import {
-  checkedIn, LOADED_ON, LOADER_NAMES, loaderOf, nodeDir, nodeProperties, nodes, ROOT, treeProperties,
-} from "./nodes.mjs";
-
-// The Blockpilot release the dev clients run, from its GitHub releases (see neonart/blockpilot.gradle.kts).
-const BLOCKPILOT_VERSION = "1.8.0";
-// The test world the checks play in, made afresh for each run.
-const WORLD = "neonart-test";
-// How long a client may take to start, and a world to be made or left, in seconds.
-const START_SECONDS = 600;
-const WORLD_SECONDS = 120;
-
-const failures = [];
-
-/** Records a check's outcome and prints it, with what was seen. */
-function expect(held, what, seen = "") {
-  console.log(`  ${held ? "ok  " : "FAIL"} ${what}${seen ? `: ${seen}` : ""}`);
-  if (!held) {
-    failures.push(what);
-  }
-}
-
-/** The nodes Blockpilot has a jar for: those marked `blockpilot=true` in their gradle.properties. */
-function blockpilotNodes() {
-  return nodes().filter((node) => nodeProperties(node).blockpilot === "true");
-}
-
-/**
- * Whether a child process still runs. This script blocks Node's event loop, so a child that has exited is never reaped:
- * it stays a zombie, which still answers a signal, and only ps tells the two apart.
- */
-function alive(pid) {
-  const { stdout } = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" });
-  return stdout === null || (stdout.trim() !== "" && !stdout.trim().startsWith("Z"));
-}
-
-/**
- * Marks the game's tutorial done in a node's dev client options, keeping the rest, so its hints ("Move with W, A, S and
- * D") cover no corner of a screenshot. The game reads the options when it starts.
- */
-function tutorialDone(node) {
-  const file = join(nodeDir(node), "run", "options.txt");
-  const lines = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter((line) => line
-    && !line.startsWith("tutorialStep:")) : [];
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, [...lines, "tutorialStep:none", ""].join("\n"));
-}
-
-/**
- * Starts a node's dev client with Blockpilot and whatever else the client's Gradle properties ask for, unless one
- * answers; whether it did.
- */
-function reachGame(node, clientProperties) {
-  if (answers(node)) {
-    return false;
-  }
-  console.log(`  starting ${node}'s dev client`);
-  tutorialDone(node);
-  if (process.platform === "darwin") {
-    // With the display asleep a window cannot open, so keep it awake while the client runs.
-    spawn("caffeinate", ["-u", "-t", "3600"], { detached: true, stdio: "ignore" }).unref();
-  }
-  const gradle = spawn("./gradlew", [`:neonart:${node}:runClient`, ...clientProperties, "--console=plain"],
-    { cwd: ROOT, detached: true, stdio: "ignore" });
-  gradle.unref();
-  const deadline = Date.now() + START_SECONDS * 1000;
-  while (Date.now() < deadline) {
-    spawnSync("sleep", ["5"]);
-    if (!alive(gradle.pid)) {
-      throw new GameGone(`${node}'s dev client closed as it started: `
-        + `run ./gradlew :neonart:${node}:runClient to see why`);
-    }
-    const ready = existsSync(launcher(node))
-      && spawnSync(launcher(node), ["--json", "--wait-ready", "5", "status"], { encoding: "utf8" }).status === 0;
-    if (ready) {
-      return true;
-    }
-  }
-  throw new GameGone(`${node}'s dev client did not come up within ${START_SECONDS} s`);
-}
-
-// The game rules the test world is made with, by the names 1.21.11 gave them, which Blockpilot maps to the old ones on
-// older versions: the day and the weather stand still, no animal spawns, none grazes, and nothing grows by random
-// ticks, so the world changes only where a check changes it. The animals a flat world is made with are taken away once
-// it is, so none wanders through a check's scene: killed, then what they dropped.
-const WORLD_RULES = "rule:advance_time=false rule:advance_weather=false rule:spawn_mobs=false rule:mob_griefing=false"
-  + " rule:random_tick_speed=0";
-
-/**
- * A fresh flat world, the player standing in it, with the chunks in view arrived and drawn, so the first check finds
- * the ground where it clicks; a world already open is saved and left first. Where the player stands in it: where every
- * check starts.
- */
-function freshWorld(node) {
-  send(node, "?leave", WORLD_SECONDS);
-  send(node, `?delete world ${WORLD}`);
-  must(node, `create world ${WORLD} flat peaceful ${WORLD_RULES}`, WORLD_SECONDS);
-  const { pos } = must(node, `wait 40t; settle timeout=${WORLD_SECONDS}s; status`, WORLD_SECONDS + REPLY_SECONDS);
-  send(node, "?server kill @e[type=!minecraft:player]; wait 2t; ?server kill @e[type=!minecraft:player]");
-  return pos;
-}
-
-/**
- * Puts the player back where every check starts, whatever the check before left: on the spot they joined the world on,
- * standing on the ground in creative mode, not flying, with nothing in their inventory, the camera their own, the
- * game's ticks running, the clock at noon and the HUD hidden, so what a check reads is never covered by the chat, the
- * crosshair or the hand. A check that stops halfway leaves the clock where it set it, and from 26.3 on setting the
- * clock to the time it is at already fails.
- */
-function backToStart(node, [x, y, z]) {
-  send(node, "?server clear @p; ?fly off; ?camera reset; ?server tick unfreeze; ?server time set noon");
-  must(node, `option hud off; server gamemode creative @p; server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
-}
-
-/** Leaves the test world, and deletes it when every check on the node held. */
-function leaveWorld(node, held) {
-  send(node, "?leave", WORLD_SECONDS);
-  if (held) {
-    send(node, `?delete world ${WORLD}`);
-  }
-}
+  backToStart, BLOCKPILOT_VERSION, blockpilotNodes, closeGame, expect, failures, freshWorld, leaveWorld, reachGame,
+  WORLD, WORLD_SECONDS,
+} from "./playtest/harness.mjs";
+import { keepShot, screenshot, SHOTS, shotsKept } from "./playtest/shots.mjs";
+import { readPng } from "./playtest/png.mjs";
+import {
+  hangSign, hangSquare, itemsIn, MOD_ID, now, onSign, placed, said, SIGN, signOf, standBefore, standing, takeDown,
+} from "./playtest/sign.mjs";
+import {
+  faceWallWithFramedStar, FRAMED_STAR, framedStarCells, hangFramedStar, useFramedStar,
+} from "./playtest/framed-star.mjs";
+import {
+  BLUE, BLUE_ARROW, PINK, PINK_ARROW, PINK_ARROW_BOARD, PINK_EIGHT, PINK_HEART, PINK_TWO,
+} from "./playtest/designs.mjs";
+import { glow, leans, LIT_LEANS, luminelOwned } from "./playtest/light.mjs";
+import { BLINK, stepToPhase, WRITE_ON, WRITING } from "./playtest/phases.mjs";
+import {
+  BLUE_SWATCH, cellMiddle, clickButtons, clickOption, clickPixels, clickSwatch, CYAN_SWATCH, designer, GREEN_SWATCH,
+  held, hoverOption, hoverPixel, hoverSize, onGrid, openDesigner, overlaps, pickSize, RED_SWATCH, SHORTCUT, sizeTo,
+  swatchMiddle, tabTo, typeField,
+} from "./playtest/designer-ui.mjs";
+import { costWords, frameCost, sceneCost, treeCommit } from "./playtest/costs.mjs";
+import { compareCosts } from "./playtest/compare.mjs";
+import { against, billboard, FAR, LAYOUTS, mean, PINK_COLUMNS, PINK_OPEN, PINK_ROWS } from "./playtest/billboards.mjs";
+import { TEMPLATES, templateSign } from "./playtest/template-signs.mjs";
 
 /** Plays a check from where every check starts: one that throws has failed, but the others still play. */
 function runCheck(name, node, start) {
@@ -162,17 +65,6 @@ function runCheck(name, node, start) {
       throw error;
     }
     expect(false, `${name} could not finish`, error.message);
-  }
-}
-
-/** Quits a node's client, which saves the world and waits for the game to exit. */
-function closeGame(node) {
-  try {
-    send(node, "quit");
-  } catch (error) {
-    if (!(error instanceof GameGone)) {
-      throw error;
-    }
   }
 }
 
@@ -198,126 +90,6 @@ function checkInWorld(node) {
 
 // --- The sign --------------------------------------------------------------------------------------------------------
 
-const MOD_ID = treeProperties().mod_id;
-const SIGN = `${MOD_ID}:neon_sign`;
-// Where a run keeps the checks' screenshots, a folder for each node, each named for its check, until the next run.
-const SHOTS = join(ROOT, "build", "playtest");
-const shotsKept = [];
-
-/** Keeps the frame the game draws next as a check's screenshot, build/playtest/<node>/<name>.png. */
-function screenshot(node, name) {
-  keepShot(node, name, must(node, "wait 5t; screenshot 1280").file);
-}
-
-/** Keeps a screenshot Blockpilot took as build/playtest/<node>/<name>.png; where it is kept. */
-function keepShot(node, name, file) {
-  const kept = join(SHOTS, node, `${name}.png`);
-  mkdirSync(dirname(kept), { recursive: true });
-  copyFileSync(file, kept);
-  shotsKept.push(kept);
-  return kept;
-}
-
-/**
- * A PNG as the game's screenshots are written, 8 bits a channel, RGB or RGBA, not interlaced: its size, and its
- * pixels' colors as 0xRRGGBB by x and y from the top left, for checks that measure what a frame shows.
- */
-function readPng(file) {
-  const bytes = readFileSync(file);
-  const chunks = [];
-  let header;
-  for (let at = 8; at < bytes.length; at += 12 + bytes.readUInt32BE(at)) {
-    const type = bytes.toString("latin1", at + 4, at + 8);
-    const data = bytes.subarray(at + 8, at + 8 + bytes.readUInt32BE(at));
-    header = type === "IHDR" ? data : header;
-    chunks.push(...(type === "IDAT" ? [data] : []));
-  }
-  const [width, height] = [header.readUInt32BE(0), header.readUInt32BE(4)];
-  const channels = { 2: 3, 6: 4 }[header[9]];
-  if (header[8] !== 8 || !channels || header[12] !== 0) {
-    throw new Error(`${file} is not an 8 bit RGB or RGBA PNG without interlacing`);
-  }
-  const raw = inflateSync(Buffer.concat(chunks));
-  const stride = width * channels;
-  const pixels = Buffer.alloc(height * stride);
-  for (let y = 0; y < height; y++) {
-    unfilterRow(raw, y, stride, channels, pixels);
-  }
-  const rgb = (x, y) => pixels.readUIntBE(y * stride + x * channels, 3);
-  return { width, height, rgb };
-}
-
-// A PNG's row undone from its filter into the pixels, by the row above it, already undone.
-function unfilterRow(raw, y, stride, channels, pixels) {
-  const filter = raw[y * (stride + 1)];
-  for (let i = 0; i < stride; i++) {
-    const left = i >= channels ? pixels[y * stride + i - channels] : 0;
-    const up = y > 0 ? pixels[(y - 1) * stride + i] : 0;
-    const corner = y > 0 && i >= channels ? pixels[(y - 1) * stride + i - channels] : 0;
-    pixels[y * stride + i] = (raw[y * (stride + 1) + 1 + i] + predicted(filter, left, up, corner)) & 0xff;
-  }
-}
-
-// What a PNG filter predicts a byte from the byte left of it, the one above and the one above that left.
-function predicted(filter, left, up, corner) {
-  const guess = left + up - corner;
-  const nearest = [left, up, corner].reduce((best, each) => (Math.abs(guess - each) < Math.abs(guess - best) ? each
-    : best));
-  return [0, left, up, (left + up) >> 1, nearest][filter];
-}
-
-/** A point of a tube as the design's codec packs it: x, then y and whether the point is sharp above it. */
-const packed = ([x, y, sharp = true]) => x | (y << 8) | ((sharp ? 1 : 0) << 16);
-
-/** A five-pointed star's corners round a middle. */
-function star(x, y, outer, inner) {
-  return Array.from({ length: 10 }, (_, corner) => {
-    const angle = Math.PI / 2 + corner * Math.PI / 5;
-    const radius = corner % 2 === 0 ? outer : inner;
-    return [Math.round(x + radius * Math.cos(angle)), Math.round(y + radius * Math.sin(angle))];
-  });
-}
-
-// A framed star, as the mod once came with: three blocks across and two up, on a board, every block of it lit.
-const FRAMED_STAR = {
-  width: 3, height: 2, backing: "board", tubes: [
-    { points: [[2, 2], [46, 2], [46, 30], [2, 30]], closed: true, color: 0xFFD8A8 },
-    { points: star(24, 16, 12, 5), closed: true, color: 0xFFE14D },
-  ],
-};
-
-// A pink heart and a blue arrow, two blocks square each on a board, to light a wall in two colors. The arrow runs
-// along the upper row alone, so its lower cells, the anchor among them, have no tube through them.
-const PINK = 0xFF2D95;
-const BLUE = 0x2D6BFF;
-// How far a white surface lit by a sign must lean to its color, 0-255 over the mean of the other channels.
-const LIT_LEANS = 30;
-const PINK_HEART = {
-  width: 2, height: 2, backing: "board", tubes: [
-    { points: [[16, 5], [5, 17, false], [10, 27, false], [16, 23], [22, 27, false], [27, 17, false]], closed: true,
-      color: PINK },
-  ],
-};
-const BLUE_ARROW = {
-  width: 2, height: 2, backing: "board", tubes: [
-    { points: [[4, 24], [26, 24]], closed: false, color: BLUE },
-    { points: [[20, 18], [27, 24], [20, 30]], closed: false, color: BLUE },
-  ],
-};
-
-// Two pink signs two blocks across, to tell lights sharing a cell's light from one light standing in for it: four
-// tubes in each cell, run so none merge (8 lights, each its share by length), and one tube in each (each whole).
-const PINK_EIGHT = {
-  width: 2, height: 1, backing: "board", tubes: [
-    [[2, 2], [13, 2]], [[3, 8], [12, 8]], [[4, 14], [11, 14]], [[1, 3], [1, 13]],
-    [[19, 2], [30, 2]], [[20, 8], [29, 8]], [[21, 14], [28, 14]], [[31, 3], [31, 13]],
-  ].map((points) => ({ points, closed: false, color: PINK })),
-};
-const PINK_TWO = {
-  width: 2, height: 1, backing: "board", tubes: [[[2, 8], [13, 8]], [[19, 8], [30, 8]]]
-    .map((points) => ({ points, closed: false, color: PINK })),
-};
-
 // A pink sign two blocks high with one tube along the edge between its rows, which lights both.
 const PINK_EDGE = {
   width: 1, height: 2, backing: "board", tubes: [{ points: [[2, 16], [14, 16]], closed: false, color: PINK }],
@@ -326,78 +98,6 @@ const PINK_EDGE = {
 const PINK_BOTTOM = {
   width: 1, height: 1, backing: "board", tubes: [{ points: [[2, 0], [14, 0]], closed: false, color: PINK }],
 };
-
-/**
- * A sign carrying a design, as a command names the item: the design written out as its component, each tube's points
- * a list of ints, as the `[I;` of an int array would end a Blockpilot command at its `;`.
- */
-function signOf({ width, height, backing, switching, tubes }) {
-  const tube = ({ points, closed, color, effect, thickness, delay, speed }) => `{points:[${points.map(packed)
-    .join(",")}],closed:${closed},color:${color}${effect ? `,effect:"${effect}"` : ""}`
-    + `${thickness ? `,thickness:"${thickness}"` : ""}${delay ? `,delay:${delay}` : ""}`
-    + `${speed ? `,speed:"${speed}"` : ""}}`;
-  return `${SIGN}[${MOD_ID}:design={width:${width},height:${height},backing:"${backing}",`
-    + `${switching ? `switching:"${switching}",` : ""}tubes:[${tubes.map(tube).join(",")}]}]`;
-}
-
-/** How many items matching an item predicate a command's target holds in its slots, as `execute if items` counts. */
-function itemsIn(node, target, slots, item) {
-  const [reply] = send(node, `?server execute if items ${target} ${slots} ${item}`);
-  return reply.ok ? reply.result : 0;
-}
-
-/** The game's tick now, as Blockpilot counts the messages it hears. */
-function now(node) {
-  return must(node, "messages limit=1").tick;
-}
-
-/**
- * The messages matching a pattern said since a tick, in any part of the screen, after a moment for any to come; the
- * pattern a word, as a space would end the command's argument.
- */
-function said(node, since, match) {
-  return must(node, `wait 5t; messages since=${since} match=${match}`).rows ?? [];
-}
-
-/**
- * A stone wall across a row north of the player, nine blocks wide and four high, and a player in a game mode with a
- * framed star in hand, standing three blocks south of it, facing it: in the overworld, or in the dimension named.
- */
-function faceWallWithFramedStar(node, x, y, row, mode, dimension = "minecraft:overworld") {
-  const there = `server execute in ${dimension} run`;
-  must(node, `${there} fill ${x - 4} ${y} ${row} ${x + 4} ${y + 3} ${row} minecraft:stone; server gamemode ${mode} @p; `
-    + `server give @p ${signOf(FRAMED_STAR)} 1; wait 5t; select 0; ${there} tp @p ${x + 0.5} ${y} ${row + 3.5} 180 0; `
-    + "wait 5t");
-}
-
-/**
- * The framed star in hand used on the middle of the wall faceWallWithFramedStar built. The sign faces south and runs
- * east (to the player's right) and up from its anchor, one block west of the block clicked; its cells, anchor first.
- */
-function useFramedStar(node, x, y, row) {
-  must(node, `use ${x},${y + 1},${row}; wait 5t`);
-  return framedStarCells(x, y, row);
-}
-
-/** The cells of a framed star used on the wall block at x y+1 row, as useFramedStar hangs it, anchor first. */
-function framedStarCells(x, y, row) {
-  return [0, 1].flatMap((up) => [0, 1, 2].map((across) => ({ at: `${x - 1 + across},${y + 1 + up},${row + 1}`,
-    col: String(across), row: String(up) })));
-}
-
-/**
- * A framed star hung on a wall by a player in a game mode, standing three blocks south of it, in the overworld or in
- * the dimension named; its cells.
- */
-function hangFramedStar(node, x, y, row, mode, dimension) {
-  faceWallWithFramedStar(node, x, y, row, mode, dimension);
-  return useFramedStar(node, x, y, row);
-}
-
-/** How many of a sign's cells are still Neon Sign blocks. */
-function standing(node, cells) {
-  return cells.filter(({ at }) => must(node, `block ${at}`).id === SIGN).length;
-}
 
 // A survival player hangs a framed star on a wall from its item: its six blocks stand facing them, running to their
 // right and up from the lower left, which holds the design, every block lit and giving light 10, and the sign is used
@@ -462,17 +162,6 @@ function checkSignRefused(node) {
 }
 
 // --- Mounts (F15) ----------------------------------------------------------------------------------------------------
-
-// A pink arrow two blocks across with no board, pointing to its right, and the same on a board, so a free sign's back
-// shows how it reads: on a board it points to the viewer's right from either side, two faces back to back; with none
-// it is its tubes alone, pointing the other way from behind, as glass does.
-const PINK_ARROW = {
-  width: 2, height: 1, backing: "none", tubes: [
-    { points: [[4, 8], [26, 8]], closed: false, color: PINK },
-    { points: [[19, 3], [27, 8], [19, 13]], closed: false, color: PINK },
-  ],
-};
-const PINK_ARROW_BOARD = { ...PINK_ARROW, backing: "board" };
 
 /**
  * The pink arrow in a hotbar slot used by a creative player standing at a place on a point of a block (each from 0 to
@@ -859,11 +548,6 @@ function checkSignPicked(node) {
     `${picked} such signs in hand`);
 }
 
-/** A point a fraction of a block off the face of a south-facing sign's wall, at pixels across and up its grid. */
-function onSign(x, y, row, px, py, out) {
-  return `${(x - 1 + px / 16).toFixed(3)},${(y + 1 + py / 16).toFixed(3)},${(row + 1 + out / 16).toFixed(3)}`;
-}
-
 /**
  * The framed star hung at x y row, seen from in front of it at a time of day (or whatever time it is, given none),
  * screenshotted: the luma of its frame's
@@ -927,58 +611,8 @@ function seenInNether(node, x, row, [backX, backY, backZ]) {
   return seen;
 }
 
-/**
- * Takes a check's build down so that none stands in a later check's sight, as every check starts from the same place:
- * each box, from one corner to the other, filled in turn with a block, air unless given (a sign's cells before the wall
- * it hangs on), then every item lying in the world taken away, as a sign's cells drop it when their wall goes. A box
- * holding only that block already fills nothing, which the game answers as a failure, so each fill may fail; that
- * each box's first corner then holds its block is checked, so a build left standing ends the check.
- */
-function takeDown(node, boxes) {
-  for (const [from, to, block = "minecraft:air"] of boxes) {
-    send(node, `?server fill ${from.join(" ")} ${to.join(" ")} ${block}`);
-  }
-  send(node, "?server kill @e[type=minecraft:item]");
-  for (const [from, , block = "minecraft:air"] of boxes) {
-    must(node, `server execute if block ${from.join(" ")} ${block}`);
-  }
-}
-
-/**
- * A design hung by a creative player with its anchor, its lower left cell, in front of the wall block at x y row, its
- * cells running east and up: clicked from three blocks south on the wall block its middle cell takes, as a sign lands
- * (SignCells.clicked), which is the anchor's own up to two blocks across and up.
- */
-function hangSquare(node, design, x, y, row) {
-  hangSign(node, signOf(design), [design.width, design.height], x, y, row);
-}
-
-/**
- * A sign item, as a give names it, of a design so many blocks across and up, hung as hangSquare hangs a design; what
- * follows the click runs in the same script, nothing between, 5 ticks waited unless given: the replies to it, which
- * may fail, as a wait timing out does, though the click may not.
- */
-function hangSign(node, item, [width, height], x, y, row, then = "wait 5t") {
-  const clickX = x + Math.floor((width - 1) / 2);
-  const clickY = y + Math.floor((height - 1) / 2);
-  // Clearing an empty inventory clears nothing, which the game answers as a failure.
-  send(node, "?server clear @p");
-  must(node, `server give @p ${item} 1; wait 5t; select 0; `
-    + `server tp @p ${clickX + 0.5} ${y - 1} ${row + 3.5} 180 0; wait 5t`);
-  const [used, ...after] = send(node, `use ${clickX},${clickY},${row}; ${then}`);
-  const broken = [used, ...after].find((reply) => reply.err === "syntax") ?? (used.ok === false ? used : null);
-  if (broken) {
-    throw new Error(`use ${clickX},${clickY},${row}; ${then}: ${broken.err} ${broken.arg ?? ""}`);
-  }
-  return after;
-}
-
 /** Whether a reply answered ok: neither failed nor skipped after a failure. */
 const answered = (reply) => reply !== undefined && reply.ok !== false && !reply.skip;
-
-/** How much a region's color leans to one channel over the mean of the other two, 0-255. */
-const leans = (region, channel) => region[channel] - (["r", "g", "b"].filter((other) => other !== channel)
-  .reduce((sum, other) => sum + region[other], 0) / 2);
 
 // With Luminel, a pink heart and a blue arrow hung five blocks apart on a white concrete wall at midnight light it in
 // their own colors: the wall a block left of the heart reads pink and a block right of the arrow blue, as the sign's
@@ -1115,82 +749,6 @@ function standIns(node) {
   return { lights: Number(lights), blocks: Number(blocks), text: said_ ?? "" };
 }
 
-/** What Neon Art's Blockpilot command says of the open designer: where its grid and palette lie, what it holds. */
-function designer(node) {
-  const [report] = send(node, "?neonart:designer");
-  return report.ok === false ? { open: false, err: report.err } : report;
-}
-
-/** What Neon Art's Blockpilot command says of the design the sign in the main hand carries. */
-function held(node) {
-  const [report] = send(node, "?neonart:held");
-  return report;
-}
-
-/** Where a pixel of the open design lies on the screen, from the designer's report: pixels count up from the bottom. */
-function onGrid(report, [px, py]) {
-  const [left, top] = report.grid.split(",").map(Number);
-  const up = Number(report.pixels.split(",")[1]);
-  return [left + px * report.scale, top + (up - py) * report.scale];
-}
-
-/** Clicks the designer's buttons by their labels, each in turn. */
-function clickButtons(node, ...labels) {
-  for (const label of labels) {
-    const rows = must(node, "screen").rows ?? [];
-    const button = rows.find((row) => row.kind === "button" && row.label === label);
-    if (!button) {
-      const shown = rows.filter((row) => row.kind === "button").map((row) => row.label).join(", ");
-      throw new Error(`no ${label} button on the screen, which shows ${shown || "none"}`);
-    }
-    must(node, `click ${button.key}; wait 3t`);
-  }
-}
-
-/**
- * Clicks an option of the designer's open menu by its label: the last button of the label, as a menu's options come
- * after the button it opened from, which may show the same.
- */
-function clickOption(node, label) {
-  must(node, `click ${menuOption(node, label).key}; wait 3t`);
-}
-
-/** Puts the mouse on the open menu's option with a label and reads the designer, the hint saying what it does. */
-function hoverOption(node, label) {
-  const [left, top, across, up] = menuOption(node, label).bounds;
-  must(node, `cursor ${left + Math.floor(across / 2)},${top + Math.floor(up / 2)}; wait 3t`);
-  return designer(node);
-}
-
-// The open menu's option with a label: the last button with it, as the menu is added after its own button.
-function menuOption(node, label) {
-  const rows = must(node, "screen").rows ?? [];
-  const option = rows.filter((row) => row.kind === "button" && row.label === label).at(-1);
-  if (!option) {
-    throw new Error(`no ${label} option on the screen, which shows ${rows.map((row) => row.label).join(", ")}`);
-  }
-  return option;
-}
-
-/** Presses Tab until the designer's hint names a control, 40 times at most: how many it took, or 0 if it never did. */
-function tabTo(node, name) {
-  for (let tabs = 1; tabs <= 40; tabs++) {
-    must(node, "key press tab; wait 2t");
-    if (designer(node).said.startsWith(name)) {
-      return tabs;
-    }
-  }
-  return 0;
-}
-
-/** Clicks the designer's grid at pixels of the design, each in turn. */
-function clickPixels(node, points) {
-  const report = designer(node);
-  for (const point of points) {
-    must(node, `click ${onGrid(report, point).join(",")}; wait 3t`);
-  }
-}
-
 // The designer (docs/backlog/05-designer.md), played: a blank Neon Sign used in the air opens it; a diamond drawn by
 // clicking its corners and the first again closes into a loop, its tube shown reaching the mouse before the fourth
 // corner's click; a swatch picked, a zigzag drawn in it and finished
@@ -1300,19 +858,6 @@ function checkClash(node) {
 }
 
 /**
- * The platform's shortcut modifier as the game names it: Cmd (the game's left.win) on a Mac, Ctrl elsewhere. A chord
- * with it presses keys by the game's names, their places on a US keyboard, while the designer reads the letter the
- * host's layout types: `z` undoes only where the layout types Z at the US Z (US and UK; not German or French).
- */
-const SHORTCUT = process.platform === "darwin" ? "left.win" : "left.control";
-
-/** Opens the designer for the sign in hand by using it in the air, looking straight up; what it then reports. */
-function openDesigner(node, x, y, row) {
-  must(node, `server tp @p ${x + 0.5} ${y} ${row + 4.5} 180 -90; wait 5t; mouse click right; wait 10t`);
-  return designer(node);
-}
-
-/**
  * The labels of the open designer's widgets that reach past an edge of its screen or into its padding, and of each two
  * that overlap, as one+other.
  */
@@ -1326,11 +871,6 @@ function offScreen(node, report) {
   const pairs = rows.flatMap((row, i) => rows.slice(i + 1).filter((other) => overlaps(row.bounds, other.bounds))
     .map((other) => `${name(row)}+${name(other)}`));
   return [...off, ...pairs];
-}
-
-/** Whether two boxes on the screen, each as [left, top, across, up], overlap. */
-function overlaps(a, b) {
-  return a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
 }
 
 /**
@@ -1695,11 +1235,6 @@ const PINK_AND_WHITE = {
   ],
 };
 
-/** What Neon Art's Blockpilot command says of the sign hung at a block, by any of its cells. */
-function placed(node, [x, y, z]) {
-  return must(node, `neonart:placed ${x},${y},${z}`);
-}
-
 // Editing a hung sign (F17), at midnight on a white wall: a sneak-use with both hands empty opens the designer on its
 // design, its size fixed (the size button opens no picker); its pink tube, in a color the palette no longer offers,
 // selected, the hint saying so, and recolored blue, Done saves it on the wall. Opened again, cleared and cancelled, the
@@ -1850,26 +1385,6 @@ function checkPalette(node) {
   `lit: ${lit.tubes} tubes in ${lit.colors}, on ${litGlow.on}; dark: ${dark.tubes}, on ${darkGlow.on}`);
 }
 
-// The palette's swatches to a row, as DesignerLayout lays them, and those the checks pick by their place in it.
-const SWATCHES_ACROSS = 3;
-const RED_SWATCH = 1;
-const GREEN_SWATCH = 6;
-const CYAN_SWATCH = 8;
-const BLUE_SWATCH = 9;
-
-/** Clicks one of the open designer's swatches, by its place in the palette. */
-function clickSwatch(node, report, index) {
-  must(node, `click ${swatchMiddle(report, index)}; wait 3t`);
-}
-
-/** The middle of one of the open designer's swatches, by its place in the palette, as x,y. */
-function swatchMiddle(report, index) {
-  const [left, top] = report.palette.split(",").map(Number);
-  const half = Math.floor((report.step - 2) / 2);
-  return `${left + (index % SWATCHES_ACROSS) * report.step + half},`
-    + `${top + Math.floor(index / SWATCHES_ACROSS) * report.step + half}`;
-}
-
 /**
  * Picks each of the shapes from the panel and drags its box on the open designer's 8 × 3 grid, 12 pixels a side, eight
  * to a row from the top left, each in a swatch of its own (skipping blue), the arrow dragged leftward: what went
@@ -2018,51 +1533,6 @@ function checkShapes(node) {
     + `server tp @p ${x + 0.5} ${y + 1} ${row + 8.5} 180 0; wait 40t`);
   screenshot(node, "shapes-hung");
   must(node, "server time set noon");
-}
-
-/** Picks a size from the open size picker. */
-function pickSize(node, [across, up]) {
-  const [left, top, cell] = designer(node).picker.split(",").map(Number);
-  must(node, `click ${left + (across - 0.5) * cell},${top + (up - 0.5) * cell}; wait 3t`);
-}
-
-/** Picks a size for the open designer from its size picker, opened by the size button showing the size it has now. */
-function sizeTo(node, now, [across, up]) {
-  clickButtons(node, now);
-  const [left, top, cell] = designer(node).picker.split(",").map(Number);
-  must(node, `click ${left + (across - 0.5) * cell},${top + (up - 0.5) * cell}; wait 3t`);
-  return designer(node);
-}
-
-/**
- * Opens the size picker from its button, labeled with the size now, and puts the mouse on a size: the designer read
- * there, and the place, to click.
- */
-function hoverSize(node, now, [across, up]) {
-  clickButtons(node, now);
-  const [left, top, cell] = designer(node).picker.split(",").map(Number);
-  const at = `${left + (across - 0.5) * cell},${top + (up - 0.5) * cell}`;
-  must(node, `cursor ${at}; wait 3t`);
-  return { shown: designer(node), at };
-}
-
-/** Types into one of the open designer's fields, by its label, clearing what it held first: up to 40 letters. */
-function typeField(node, label, text) {
-  const rows = must(node, "screen").rows ?? [];
-  // A field before a button of the same label.
-  const field = rows.find((one) => one.label === label && one.kind === "text")
-    ?? rows.find((one) => one.label === label);
-  if (!field) {
-    throw new Error(`no ${label} field among ${rows.map((one) => `${one.kind}:${one.label}`).join(", ")}`);
-  }
-  must(node, `click ${field.key}; wait 2t; key press end; ${"key press backspace; ".repeat(40)}type ${text}; wait 3t`);
-  return designer(node);
-}
-
-/** Moves the mouse over a pixel of the open designer's grid: what the designer says then. */
-function hoverPixel(node, report, point) {
-  must(node, `cursor ${onGrid(report, point).join(",")}; wait 3t`);
-  return designer(node);
 }
 
 /**
@@ -2345,12 +1815,6 @@ function checkSignCrafted(node) {
     crafted.ok === false ? `craft said ${crafted.err} ${crafted.arg ?? ""}` : `${blank} blank signs made`);
 }
 
-// The tubes' effects (F09), whose phases follow the game's clock: blink on for ten ticks and off for ten, write-on
-// writing over forty of every ninety.
-const BLINK = 10;
-const WRITING = 40;
-const WRITE_ON = 90;
-
 /** A sign three blocks square of six pink bars, from the top: steady, flicker, blink, pulse, chase and write-on. */
 const SIX_EFFECTS = {
   width: 3, height: 3, backing: "none",
@@ -2386,12 +1850,6 @@ function levelOf(level) {
   const [stretches, counts, standsFor] = level.split(":");
   return { stretches: Number(stretches), counts: counts.split(",").filter(Boolean).map(Number),
     standsFor: Number(standsFor) };
-}
-
-/** What Neon Art's Blockpilot command says of how bright a hung sign's tubes are now, and its lights. */
-function glow(node, x, y, z) {
-  const [report] = send(node, `?neonart:glow ${x},${y},${z}`);
-  return report;
 }
 
 // With Luminel, a wall of 40 signs of eight lights each, ten across and four high, 320 lights against Luminel's 256 a
@@ -2491,327 +1949,6 @@ function streetCost(node) {
 }
 
 /**
- * What the frames cost over so many seconds, captured as a Blockpilot perf capture of a name: frames a second and the
- * slowest 1%, frame time and its 95th percentile, GPU time (null where untimed), the signs' drawing a frame and ticking
- * a tick in ms, their board and tube quads drawn a frame, the ms a frame spent writing their halos over a light
- * renderer's light (null where a build does not time it), and the meshes held then, their MiB and how many are coarse.
- * Quads and halo time are counted from just before the capture to just after it, over the capture's frames: a frame
- * or two more than it measured, alike on every build.
- */
-function frameCost(node, name, seconds) {
-  const meshes = () => send(node, "?neonart:meshes")[0];
-  const writing = () => send(node, "?neonart:halos")[0]?.writingNanos;
-  const before = meshes().quads;
-  const wrote = writing();
-  const { client } = must(node, `perf ${seconds}s ${name}`, seconds + REPLY_SECONDS).summary;
-  const after = meshes();
-  const written = writing();
-  const signs = (rows = [], unit) => rows.filter((row) => row.type.includes("neonart")).map((row) => row[unit])
-    .reduce((sum, each) => sum + each, 0);
-  return {
-    fps: client.fps.avg, low1: client.fps.low_1pct, frameMs: client.frame_ms.avg, p95Ms: client.frame_ms.p95,
-    gpuMs: client.gpu_ms?.avg ?? null, drawMs: signs(client.block_entity_renderers, "ms_per_frame"),
-    tickMs: signs(client.block_entity_ticks, "ms_per_tick"),
-    quads: Math.round((after.quads - before) / Math.max(1, client.frames)), held: after.held,
-    haloMs: wrote == null || written == null ? null : (written - wrote) / 1e6 / Math.max(1, client.frames),
-    mib: after.bytes / (1 << 20), coarse: after.coarse,
-  };
-}
-
-/** A frame cost in words. */
-function costWords(cost) {
-  return `${cost.fps} fps (1% low ${cost.low1}), ${cost.frameMs} ms a frame (p95 ${cost.p95Ms}), `
-    + `GPU ${cost.gpuMs ?? "untimed"} ms, signs drawn in ${cost.drawMs.toFixed(2)} ms a frame and ticked in `
-    + `${cost.tickMs.toFixed(2)} ms a tick, ${cost.quads} quads a frame, `
-    + `${cost.haloMs == null ? "" : `halos written in ${cost.haloMs.toFixed(2)} ms a frame, `}`
-    + `${cost.held} meshes held in `
-    + `${cost.mib.toFixed(2)} MiB, ${cost.coarse} coarse`;
-}
-
-/**
- * The tree's commit, short, and where it has changes not committed, marked dirty with a hash of them, files not yet
- * added among them, so two trees with changes of their own on one commit stay apart. Read once, as a run starts, so
- * every reading of a run carries one mark: a tree changed during a run, between nodes, is not told apart.
- */
-const treeCommit = (() => {
-  let read;
-  return () => {
-    read ??= treeRead();
-    return read;
-  };
-})();
-
-function treeRead() {
-  const git = (...args) => spawnSync("git", args, { cwd: ROOT, maxBuffer: 1 << 28 }).stdout;
-  const head = git("rev-parse", "--short", "HEAD").toString().trim();
-  const changes = git("status", "--porcelain").toString();
-  if (!changes) {
-    return head;
-  }
-  const hash = createHash("sha1").update(git("diff", "HEAD", "--binary")).update(changes);
-  const added = git("ls-files", "--others", "--exclude-standard", "-z").toString().split("\0").filter(Boolean);
-  added.forEach((file) => hash.update(file).update(contents(join(ROOT, file))));
-  return `${head}+dirty-${hash.digest("hex").slice(0, 7)}`;
-}
-
-// A file's bytes, or, for what can't be read as a file (a folder, a broken link, one just deleted), why not.
-function contents(file) {
-  try {
-    return readFileSync(file);
-  } catch (error) {
-    return error.code ?? "unreadable";
-  }
-}
-
-/**
- * What a scene costs the frames, read with the camera at an eye looking at each place in turn, each named: so many
- * seconds a look (frameCost) and what the look's last frame wrote over a light renderer's light (halosNow), once the
- * look has been shown 15 seconds, the game drawing as fast as it can (unlimited).
- * Kept with the tree's commit, the node, the time and the frame limits lifted as build/playtest/<node>/<scene>.json,
- * and as a round of its own under rounds/, for --costs to set against another build's; given back, each look's cost
- * by its name.
- */
-function sceneCost(node, scene, eye, looks, seconds = 10) {
-  const lifted = unlimited(node);
-  const costs = {};
-  for (const [name, at] of Object.entries(looks)) {
-    // Each look shown, unmeasured, until what it draws is built and the drawing code warm, and what it no longer
-    // draws let go: each sign's meshes and pictures made, shaders compiled, the code compiled as it runs; turned away,
-    // the pictures' textures undrawn 5 seconds let go (the meshes are held while their signs are within reach).
-    must(node, `camera at ${eye.join(",")} look ${at.join(",")}; wait ${WARM_UP}t`);
-    costs[name] = { ...frameCost(node, `${scene}-${name}`, seconds), ...halosNow(node) };
-  }
-  const at = new Date().toISOString();
-  const round = `${JSON.stringify({ scene, node, commit: treeCommit(), at, seconds, lifted, costs }, null, 2)}\n`;
-  for (const kept of [join(SHOTS, node, `${scene}.json`),
-    join(SHOTS, node, "rounds", `${scene}-${at.replaceAll(":", "-")}.json`)]) {
-    mkdirSync(dirname(kept), { recursive: true });
-    writeFileSync(kept, round);
-  }
-  return costs;
-}
-
-/**
- * The cells of the signs' glow the last frame wrote over a light renderer's light, and the signs whose halos found
- * no room there, drawn in the frame's pass instead; none where no light renderer draws over its light.
- */
-function halosNow(node) {
-  const halos = send(node, "neonart:halos")[0];
-  return halos?.ok === false || !halos?.drawn ? {} : { haloCells: halos.written, crowded: halos.crowded };
-}
-
-// How long each look of a scene is shown before its costs are measured, in ticks: 15 seconds.
-const WARM_UP = 300;
-
-// The options that hold the game's frames back, each with the value that lifts its limit: vsync, the frame rate
-// limit (260 is the game's "unlimited"), and from 1.21.2 the 30 a second for a player idle a minute.
-const FRAME_LIMITS = [["enableVsync", "off"], ["maxFps", "260"], ["inactivityFpsLimit", "minimized"]];
-
-/**
- * Lifts the limits on how fast a node's game draws for as long as the agent stays in the world (Blockpilot puts its
- * options back as it leaves); the names of those the node has and lifted.
- */
-function unlimited(node) {
-  return FRAME_LIMITS.filter(([name, value]) => send(node, `option ${name} ${value}`)[0]?.ok !== false)
-    .map(([name]) => name);
-}
-
-// The readings --costs sets side by side, each with its unit, and whether more of it is better.
-const COST_READINGS = [["fps", "fps", true], ["low1", "fps 1% low", true], ["frameMs", "ms a frame", false],
-  ["p95Ms", "ms p95", false], ["gpuMs", "ms GPU", false], ["drawMs", "ms drawing signs", false],
-  ["haloMs", "ms writing halos", false],
-  ["quads", "quads a frame", false], ["haloCells", "halo cells over the light", false],
-  ["crowded", "signs crowded off the light", false]];
-// How wide --costs sets a reading's name: its longest and a space.
-const UNIT_WIDTH = Math.max(...COST_READINGS.map(([, unit]) => unit.length)) + 1;
-
-/** Kept scene costs side by side, the first as the base: each look's readings, and each other's change in percent. */
-function compareCosts(files) {
-  const runs = files.map((file) => ({ file, ...JSON.parse(readFileSync(file, "utf8")) }));
-  const [base] = runs;
-  runs.forEach((run, i) => console.log(`${i ? `${i}` : "base"}: ${run.scene} on ${run.node} at ${run.commit}, `
-    + `${run.at} (${run.file})`));
-  for (const look of Object.keys(base.costs)) {
-    console.log(`\n${look}`);
-    for (const [key, unit, more] of COST_READINGS) {
-      const of = (run) => run.costs[look]?.[key];
-      const shown = (run) => (of(run) == null ? "-" : Number(of(run).toFixed(2)));
-      const change = (run) => (of(run) == null || !of(base) ? ""
-        : ` (${of(run) >= of(base) ? "+" : ""}${(100 * (of(run) - of(base)) / of(base)).toFixed(1)}%)`);
-      console.log(`  ${unit.padEnd(UNIT_WIDTH)}${runs.map((run, i) => `${shown(run)}${i ? change(run) : ""}`)
-        .join("  ")}${more ? "" : "  (lower is better)"}`);
-    }
-  }
-  medians(runs);
-}
-
-// How far apart the rounds of one look may lie, as a share of their median, for a change between looks to be judged,
-// and how many rounds each must have.
-const STEADY = 0.05;
-const ROUNDS = 3;
-
-// Where several rounds of a look were kept, each by its node and tree: on each node, each tree's median of each
-// reading, the spread of its rounds as a share of the median, and each later tree's change from the first's.
-function medians(runs) {
-  const groups = Object.values(Object.groupBy(runs, (run) => `${run.node} ${run.commit}`));
-  if (groups.every((group) => group.length < 2)) {
-    console.log(`\na round of each tree on its node: no change is judged, for want of ${ROUNDS} rounds of each`);
-    return;
-  }
-  for (const node of new Set(runs.map((run) => run.node))) {
-    nodeMedians(node, groups.filter(([run]) => run.node === node));
-  }
-}
-
-// One node's trees' medians, the first as the base.
-function nodeMedians(node, groups) {
-  const rounds = (group) => `${group.length} round${group.length === 1 ? "" : "s"} of ${group[0].commit}`;
-  console.log(`\n${node}: medians over ${groups.map(rounds).join(", ")}`);
-  console.log(`(rounds apart: every round of one lies past every round of the base, by more than either's spread)`);
-  for (const look of Object.keys(groups[0][0].costs)) {
-    console.log(`\n${look}`);
-    COST_READINGS.forEach(([key, unit]) => console.log(`  ${unit.padEnd(UNIT_WIDTH)}${groups.map((group, i) =>
-      spreadOf(group, look, key, i ? groups[0] : null)).join("  ")}`));
-  }
-}
-
-// A look's median of a reading over its rounds, the rounds' spread, and its change from another tree's median, if
-// given. The change is judged where both have ROUNDS rounds of it and neither's rounds spread past STEADY (as rounds
-// with a median of 0 do whenever they differ at all), or where every round of one lies past every round of the other
-// and the change is larger than either's spread: rounds apart, as when a noisy machine moves both trees alike but each
-// new round beats each old one (by chance 1 in 20 for three of each). Inconclusive otherwise.
-function spreadOf(group, look, key, base) {
-  const middle = (rounds) => {
-    const values = rounds.map((run) => run.costs[look]?.[key]).filter((value) => value != null).sort((a, b) => a - b);
-    const half = values.length >> 1;
-    const median = values.length % 2 ? values[half] : (values[half - 1] + values[half]) / 2;
-    const apart = values.at(-1) - values[0];
-    const spread = median ? apart / median : apart && Infinity;
-    const [least, most] = [values[0], values.at(-1)];
-    return values.length === 0 ? null : { median, spread, rounds: values.length, least, most };
-  };
-  const now = middle(group);
-  if (!now) {
-    return "-";
-  }
-  const wander = now.rounds < 2 ? "(1 round)" : `±${(100 * now.spread).toFixed(1)}%`;
-  const shown = `${Number(now.median.toFixed(2))} ${wander}`;
-  const was = base && middle(base);
-  if (!was || !was.median) {
-    return shown;
-  }
-  const enough = [now, was].every((one) => one.rounds >= ROUNDS);
-  const change = (100 * (now.median - was.median)) / was.median;
-  const apart = enough && (now.least > was.most || now.most < was.least)
-    && Math.abs(change) > 100 * Math.max(now.spread, was.spread);
-  const steady = enough && Math.max(now.spread, was.spread) <= STEADY;
-  const verdict = steady ? "" : apart ? ", rounds apart" : ", inconclusive";
-  return `${shown} (${change >= 0 ? "+" : ""}${change.toFixed(1)}%${verdict})`;
-}
-
-// Two 6×4 boards of eight parallel pink tubes, one of rows along it and one of columns up it, and a lettering sign,
-// "OPEN", for the light renderer's billboard question (F10): whether a large board of many tubes is lit as well by a
-// few lights across it as by its own, one to a tube.
-const PINK_ROWS = {
-  width: 6, height: 4, backing: "board", tubes: [...Array(8).keys()]
-    .map((k) => ({ points: [[3, 4 + 8 * k], [93, 4 + 8 * k]], closed: false, color: PINK })),
-};
-const PINK_COLUMNS = {
-  width: 6, height: 4, backing: "board", tubes: [...Array(8).keys()]
-    .map((k) => ({ points: [[6 + 12 * k, 3], [6 + 12 * k, 61]], closed: false, color: PINK })),
-};
-const PINK_OPEN = {
-  width: 4, height: 2, backing: "board", tubes: [
-    { points: [[4, 6], [14, 6], [14, 26], [4, 26]], closed: true, color: PINK },
-    { points: [[20, 6], [20, 26], [30, 26], [30, 16], [20, 16]], closed: false, color: PINK },
-    { points: [[46, 26], [36, 26], [36, 6], [46, 6]], closed: false, color: PINK },
-    { points: [[36, 16], [44, 16]], closed: false, color: PINK },
-    { points: [[50, 6], [50, 26], [60, 6], [60, 26]], closed: false, color: PINK },
-  ],
-};
-// The layouts tried: the sign's own lights, one to a stretch of its tubes, then the light renderer's candidates, one
-// light through each block row at full brightness, one along the edge between each pair of rows, one or two across
-// standing in for the sign's every cell (its box), and one upright through its middle doing so, by their count of
-// lights on a design.
-const LAYOUTS = {
-  own: () => 8, middle: () => 1, low: () => 1, two: () => 2, four: () => 4, rows: (design) => design.height,
-  edges: (design) => Math.ceil(design.height / 2), box1: () => 1, box2: () => 2, boxv: () => 1,
-};
-const FAR = [8, 16, 32];
-
-/**
- * The parts of a billboard's street read for its light, at world points in front of a sign x across and h high hung
- * a block up at y on the wall at row: the sidewalk one and three blocks out, every quarter block from two blocks
- * either side of it; the wall under it and the awning's underside over it, every half block.
- */
-function streetParts(x, y, row, width, height) {
-  const along = (from, to, step) => Array.from({ length: Math.round((to - from) / step) + 1 },
-    (_, i) => from + i * step);
-  return [
-    ...along(x - 2, x + width + 2, 0.25).map((at, i) => [`f1_${i}`, `${at},${y + 0.02},${row + 2}`]),
-    ...along(x - 2, x + width + 2, 0.25).map((at, i) => [`f3_${i}`, `${at},${y + 0.02},${row + 4}`]),
-    ...along(x - 2, x + width + 2, 0.5).map((at, i) => [`w_${i}`, `${at},${y + 0.5},${row + 1.02}`]),
-    ...along(x - 0.5, x + width - 0.5, 0.5).map((at, i) => [`a_${i}`, `${at},${y + height + 0.98},${row + 1.5}`]),
-  ];
-}
-
-/**
- * The face of a sign x across and h high hung a block up at y on the wall at row, read between its tubes: every three
- * quarters of a block across and half a block up, so between the rows and columns of the billboards' tubes; those in
- * its middle half each way named sc_, the rest se_.
- */
-function faceParts(x, y, row, width, height) {
-  const across = Array.from({ length: Math.floor((width - 0.2) / 0.75) }, (_, i) => x + 0.75 * (i + 1));
-  const up = Array.from({ length: 2 * height - 1 }, (_, j) => y + 1 + 0.5 * (j + 1));
-  const middle = (at, from, size) => Math.abs(at - (from + size / 2)) <= size / 4;
-  const name = (at, high) => (middle(at, x, width) && middle(high, y + 1, height) ? "sc" : "se");
-  return across.flatMap((at, i) => up.map((high, j) => [`${name(at, high)}_${i}_${j}`, `${at},${high},${row + 1.07}`]));
-}
-
-/**
- * A block on the wall beside the right edge of a sign x across hung a block up at y on the wall at row, a block above
- * the sign's foot, where the sign's light reaches round it: the command that builds it, a camera beside it, and what
- * that camera reads, its face turned from the sign (t_) and the wall in its lee, round its corner (c_).
- */
-function cornerScene(x, y, row, width) {
-  const block = x + width;
-  return {
-    build: `server setblock ${block} ${y + 2} ${row + 1} minecraft:white_concrete`,
-    camera: `camera at ${block + 5},${y + 2.5},${row + 5} look ${block + 1.5},${y + 2.5},${row + 1.5}`,
-    parts: [
-      ...[0.25, 0.5, 0.75].flatMap((up, i) => [0.25, 0.5, 0.75].map((out, j) => [`t_${i}_${j}`,
-        `${block + 1.02},${y + 2 + up},${row + 1 + out}`])),
-      ...[0.25, 0.75, 1.25].flatMap((past, i) => [0.25, 0.75].map((up, j) => [`c_${i}_${j}`,
-        `${block + 1 + past},${y + 2 + up},${row + 1.02}`])),
-    ],
-  };
-}
-
-/** Each part of the last frame by name: its luma, and how far it leans red over green and blue, 0-255. */
-function lumas(node, parts) {
-  const seen = must(node, `pixels ${parts.map(([name, at]) => `${name}=@${at}`).join(" ")} r=0.1`);
-  return Object.fromEntries(parts.map(([name]) => [name, { luma: seen[name]?.luma ?? NaN,
-    lean: seen[name] ? leans(seen[name], "r") : NaN }]));
-}
-
-const mean = (values) => values.reduce((sum, each) => sum + each, 0) / Math.max(1, values.length);
-
-/**
- * How far a layout's street reads from the sign's own, over the parts named so: its mean luma over the own's, its
- * mean lean to red against the own's, and its mean change in luma.
- */
-function against(own, other, prefix = "") {
-  const names = Object.keys(own).filter((name) => name.startsWith(prefix));
-  const of = (seen, field) => mean(names.map((name) => seen[name][field]));
-  return {
-    level: of(other, "luma") / Math.max(1, of(own, "luma")),
-    lean: of(other, "lean"),
-    ownLean: of(own, "lean"),
-    change: mean(names.map((name) => Math.abs(other[name].luma - own[name].luma))),
-  };
-}
-
-/**
  * How striped a row of the sidewalk reads: the mean luma each point stands off the line through its neighbors a
  * quarter block either side, so an even wash or a smooth band reads near 0 and stripes a block or less apart do not.
  */
@@ -2819,92 +1956,6 @@ function ripple(seen, prefix) {
   const row = Object.keys(seen).filter((name) => name.startsWith(prefix)).map((name) => seen[name].luma);
   const off = row.slice(1, -1).map((each, i) => Math.abs(each - (row[i] + row[i + 2]) / 2));
   return off.reduce((sum, each) => sum + each, 0) / Math.max(1, off.length);
-}
-
-/**
- * One billboard's street at midnight: a white facade, a light sidewalk six blocks deep, an awning two blocks out over
- * the sign, and, in the screenshots, armor stands a block and three blocks out. For each layout, the street read and
- * screenshotted near, ten blocks out at eye height, and from 8, 16 and 32 blocks out, where a sign swapping its own
- * lights for fewer would pop: each straight out in front of the sign, so every part read is in the picture. What each
- * layout casts is counted from Luminel's owners. Other layouts and distances may be named, and "dark" among the layouts
- * powers the wall behind the sign's anchor, switching off a sign hung off while powered, and "again" lays the finest
- * lights once more; and with a corner, the sign's face is read too, and a block stands on the wall beside the sign's
- * right edge, read near from beside it for each layout.
- */
-function billboard(node, design, x, y, row, name, { layouts = Object.keys(LAYOUTS), corner = false, far = FAR } = {}) {
-  const { width, height } = design;
-  const middle = x + width / 2;
-  must(node, `server fill ${x - 4} ${y} ${row} ${x + width + 3} ${y + height + 3} ${row} minecraft:white_concrete; `
-    + `server fill ${x - 4} ${y - 1} ${row + 1} ${x + width + 3} ${y - 1} ${row + 8} minecraft:smooth_quartz; `
-    + `server fill ${x - 1} ${y + height + 1} ${row + 1} ${x + width} ${y + height + 1} ${row + 2} `
-    + "minecraft:white_concrete; server time set midnight; server weather clear");
-  hangSquare(node, design, x, y + 1, row);
-  const side = corner ? cornerScene(x, y, row, width) : null;
-  if (side) {
-    must(node, side.build);
-  }
-  // The stands are summoned for the screenshots alone, so their shadows fall on no part read.
-  const shot = (shotName) => {
-    must(node, `server summon minecraft:armor_stand ${middle - 1.5} ${y} ${row + 1.5}; `
-      + `server summon minecraft:armor_stand ${middle + 1.5} ${y} ${row + 3.5}; wait 10t`);
-    screenshot(node, shotName);
-    must(node, "server kill @e[type=minecraft:armor_stand]");
-  };
-  const parts = [...streetParts(x, y, row, width, height), ...(corner ? faceParts(x, y, row, width, height) : [])];
-  const near = `server tp @p ${middle} ${y} ${row + 12} 180 0; `
-    + `camera at ${middle},${y + 1.7},${row + 11} look ${middle},${y + 1.7},${row + 1}`;
-  const out = (d) => `camera at ${middle},${y + 1.7},${row + 1 + d} look ${middle},${y + 1.5},${row + 1}`;
-  // A layout laid: "dark" powers the wall behind the sign's anchor, any other powers it no longer, each only where it
-  // changes, as setting a block to what it is fails; then the layout, but for the dark sign.
-  let powered = false;
-  const lay = (layout) => {
-    const wall = (layout === "dark") === powered ? ""
-      : `server setblock ${x} ${y + 1} ${row} minecraft:${powered ? "white_concrete" : "redstone_block"}; `;
-    powered = layout === "dark";
-    // "again" lays the finest lights a second time, for how far a reading strays with nothing changed.
-    const laid = layout === "again" ? "finest" : layout;
-    must(node, `${wall}${powered ? "" : `neonart:lights ${x},${y + 1},${row + 1} ${laid}; `}wait 60t`);
-  };
-  const report = { near: {}, far: {}, cast: {} };
-  must(node, `${near}; wait 40t`);
-  for (const layout of layouts) {
-    lay(layout);
-    report.near[layout] = lumas(node, parts);
-    report.cast[layout] = placedLights(node);
-    shot(`${name}-${layout}`);
-  }
-  if (side) {
-    report.side = {};
-    must(node, `${side.camera}; wait 40t`);
-    for (const layout of layouts) {
-      lay(layout);
-      report.side[layout] = lumas(node, side.parts);
-      screenshot(node, `${name}-${layout}-side`);
-    }
-  }
-  for (const d of far) {
-    must(node, `server tp @p ${middle} ${y} ${row + 2 + d}; ${out(d)}; wait 20t`);
-    report.far[d] = {};
-    for (const layout of layouts) {
-      lay(layout);
-      report.far[d][layout] = lumas(node, parts);
-      if (d === 16) {
-        shot(`${name}-${layout}-16`);
-      }
-    }
-  }
-  lay("own");
-  must(node, "camera reset; server time set noon");
-  return report;
-}
-
-/** How many lights Luminel says Neon Art has placed now. */
-function placedLights(node) {
-  const since = now(node);
-  must(node, "cmd luminel owners");
-  const owned = said(node, since, "*neonart:*").map((row) => row.text).join(" ");
-  // Luminel lists no row for an owner with no lights placed.
-  return owned === "" ? 0 : Number(owned.match(/(\d+) placed/)?.[1] ?? NaN);
 }
 
 /** A billboard's report in a line: each layout against the sign's own near, and the pop from it far. */
@@ -3087,45 +2138,6 @@ function checkCopies(node) {
   Object.entries(reports).forEach(([name, report]) => copiesLines(report).forEach((line) => console.log(
     `       ${name}: ${line}`)));
   console.log(`       ${luminelOwned(node)}`);
-}
-
-/** What Luminel says of Neon Art's lights (placed, drawn, waiting, set aside) and of the most it draws a frame. */
-function luminelOwned(node) {
-  const since = now(node);
-  must(node, "cmd luminel owners; cmd luminel status");
-  const owned = said(node, since, "*neonart:*").map((row) => row.text).join(" ");
-  const most = said(node, since, "*at*most*").map((row) => row.text.match(/at most \d+ lights[^(;]*/)?.[0])
-    .find(Boolean);
-  return `${owned || "nothing owned"}; ${most ?? "no cap read"}`;
-}
-
-/**
- * Steps the frozen game's clock on to the next tick at a phase of a cycle so many ticks long, as a sign hung at a block
- * keeps it; the glow command's report there then. The server sets the client's clock to its own once a second, frozen
- * or not, so a step that time lands in can end with the sign's ticker a tick off the clock then set. So the steps up
- * to the tick before are waited out past the server's time, and the last is stepped alone, its ticker reading the
- * clock as the server has it; stepped again should it land elsewhere, or its lights be set for another tick, and
- * thrown out after three tries. Frozen, the frames draw the tick after the clock (a whole tick's share), so a pixel
- * read here shows that tick: the phases asked for keep a tick inside an edge.
- */
-function stepToPhase(node, [x, y, z], cycle, phase) {
-  // Landed: the clock at the phase, and the sign's lights, where it casts any, set for that very tick.
-  const landed = (report) => report.tick % cycle === phase && (report.lights === "" || report.litFor === report.tick);
-  let report = glow(node, x, y, z);
-  for (let tries = 0; tries < 3 && !landed(report); tries++) {
-    const before = (((phase - 1 - report.tick) % cycle) + cycle) % cycle;
-    // The server steps at its own rate, 20 ticks a second, and sends its time each 20 ticks.
-    if (before > 0) {
-      must(node, `server tick step ${before}; wait ${before + 25}t`);
-    }
-    must(node, "server tick step 1; wait 20t");
-    report = glow(node, x, y, z);
-  }
-  if (!landed(report)) {
-    throw new Error(`the clock never landed on phase ${phase} of ${cycle}: tick ${report.tick}, lights set for `
-      + `${report.litFor}`);
-  }
-  return report;
 }
 
 /**
@@ -3670,22 +2682,6 @@ const MOST_STEADY = {
     closed: false, color: PINK, thickness: "bold",
   })),
 };
-
-/** A template's sign as a give names it, and its size, across and up, from neonart:template, by its TEMPLATES name. */
-function templateSign(node, name) {
-  const report = must(node, `neonart:template ${name.toLowerCase().replaceAll(" ", "_")}`);
-  expect(report.found, `the template ${name} is found`);
-  return { item: `${SIGN}[${MOD_ID}:design=${report.design}]`, size: report.size.split("x").map(Number) };
-}
-
-/**
- * Takes the player a dozen blocks in front of a row of blocks at x y, facing it, and waits until the chunks round them
- * have loaded and drawn, so a check can build there however far it lies from where every check starts, and however
- * near the node's view distance reaches.
- */
-function standBefore(node, x, y, row) {
-  must(node, `server tp @p ${x + 0.5} ${y} ${row + 12.5} 180 0; wait 20t; settle timeout=60s`, 60 + REPLY_SECONDS);
-}
 
 /**
  * Waits up to two minutes until a node holds the meshes of so many signs at least, and has built every mesh it holds
@@ -4727,15 +3723,6 @@ function saveAndList(node, folder) {
   clickButtons(node, "Cancel");
 }
 
-/**
- * The templates that come with the mod, by the names the library lists them by, with their size and the effects their
- * tubes light with, each once, in order: shop fronts in a row over food, drink and decor.
- */
-const TEMPLATES = [["Open", 4, 2, "chase steady"], ["Shop Frame", 4, 2, "steady"], ["Arrow", 3, 1, "chase"],
-  ["Cocktail", 2, 2, "blink steady"], ["Beer", 2, 2, "steady"], ["Coffee", 2, 2, "steady write_on"],
-  ["Pizza", 2, 2, "blink steady"], ["Heart", 2, 2, "pulse"], ["Moon and Stars", 2, 2, "flicker steady"],
-  ["Storm Cloud", 2, 2, "flicker steady"]];
-
 // The templates (docs/backlog/12-saved-designs.md). First the library's tabs, in English and then German: Templates
 // lists every template and hides the name and Save, Saved shows them, and the panel opens on the tab last picked.
 // Then, at midnight on a black wall, for each template a blank sign used in the air opens the designer, the template
@@ -4924,13 +3911,6 @@ function scrolledTo(node, report, index) {
   }
   must(node, `scroll ${up} ${cellMiddle(report, scroll * across)}; wait 3t`);
   return designer(node);
-}
-
-/** The middle of a design's card in the library panel, by its place among those listed, as the report has it. */
-function cellMiddle(report, index) {
-  const [left, top, card, scroll, , across, stepX, stepY] = report.libraryPanel.split(",").map(Number);
-  const row = Math.floor(index / across) - scroll;
-  return `${left + (index % across) * stepX + Math.floor(card / 2)},${top + row * stepY + Math.floor(stepY / 2)}`;
 }
 
 /** Whether the node's client log has a line saying something. */
