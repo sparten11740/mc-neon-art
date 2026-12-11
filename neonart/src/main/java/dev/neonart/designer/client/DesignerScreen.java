@@ -70,6 +70,7 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -102,16 +103,11 @@ import net.minecraft.client.input.MouseButtonEvent;
  * only the screen's own calls differ, in {@code //? if} blocks. Nothing reaches the server before Done, which sends the
  * design for the sign in that hand ({@link EditHeldSign}) where it changed.
  */
-public final class DesignerScreen extends Screen {
+public final class DesignerScreen extends Screen implements DesignerHost {
     // The top of the bill's icons, in the top row of buttons, in the screen's units.
     private static final int BILL_TOP = DesignerLayout.PAD + 2;
-    // The size picker's cells, and how near a point a click finds it, in the screen's units.
-    private static final int PICKER_CELL = 12;
-    // How far the size picker's cells stand in from its frame's outer edge.
-    private static final int PICKER_INSET = 2;
     // The largest side of a cell of the shapes panel, in the screen's units.
     private static final int SHAPE_CELL = 24;
-    private static final double REACH = 6;
     // How long the caret shows steady after typing, and then how long it shows and hides in turn, in milliseconds.
     private static final long CARET_STEADY = 500;
     private static final long CARET_BLINK = 500;
@@ -208,7 +204,7 @@ public final class DesignerScreen extends Screen {
     private final Set<AbstractWidget> covered = new HashSet<>();
     // The design the picture shows, uploaded; null until the first frame uploads it.
     private Design shown;
-    private SizePicker picker;
+    private final SizePickerPart sizes;
     // The menu of a setting open from its button, its options among the widgets while it is, what they offer, and
     // whether one was picked, to shut it before the next frame, the click that picked it still being handled.
     @Nullable
@@ -268,6 +264,7 @@ public final class DesignerScreen extends Screen {
         this.sizeFixed = sizeFixed;
         this.closing = closing;
         this.server = server;
+        sizes = new SizePickerPart(this, sizeFixed);
         Editor editor = Editor.of(opened);
         gestures = new Gestures(opened.tubes().isEmpty() ? editor : editor.using(Tool.EDIT), clipboard);
         raster = Raster.canvas(opened);
@@ -351,7 +348,6 @@ public final class DesignerScreen extends Screen {
         Editor editor = showing.gestures.editor();
         Grid grid = showing.grid();
         int[] swatch = showing.swatchBox(0);
-        SizePicker picker = showing.picker;
         String points = editor.selected() == Editor.NONE ? "" : editor.design().tubes().get(editor.selected()).points()
             .stream().map(point -> point.x() + "," + point.y() + (point.sharp() ? "" : "~"))
             .collect(Collectors.joining(" "));
@@ -361,8 +357,7 @@ public final class DesignerScreen extends Screen {
             editor.drawing().size(), editor.selected(), points, Palette.hex(editor.color()),
             editor.thickness().name().toLowerCase(Locale.ROOT),
             editor.design().backing().name().toLowerCase(Locale.ROOT),
-            editor.design().switching().name().toLowerCase(Locale.ROOT), picker == null ? ""
-                : picker.left() + "," + picker.top() + "," + picker.cell(), showing.hintReport(),
+            editor.design().switching().name().toLowerCase(Locale.ROOT), showing.sizes.report(), showing.hintReport(),
             showing.titleReport(), showing.roomReport(), showing.sizeFixed,
             editor.shape().name().toLowerCase(Locale.ROOT),
             showing.shapesShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.cell()).orElse(""),
@@ -458,7 +453,7 @@ public final class DesignerScreen extends Screen {
         fontPrefix = prefix(Arrays.stream(Lettering.Style.values()).map(style -> Labels.of("font." + style.name())));
         layout = laidOut();
         DesignerLayout at = layout;
-        sizeButton = addRenderableWidget(button(sizeLabel(), this::togglePicker, at.size()));
+        sizeButton = addRenderableWidget(button(sizeLabel(), () -> sizes.toggle(sizeButton), at.size()));
         sizeButton.active = !sizeFixed;
         boardButton = addRenderableWidget(worded(button(boardLabel(), this::toggleBoard, at.board())
             .icon(Icon.BOARD, chromeIcons).onWhile(() -> gestures.editor().design().backing() == Backing.BOARD),
@@ -822,7 +817,8 @@ public final class DesignerScreen extends Screen {
     }
 
     /** Where the design's grid lies now: on the stage between the columns, as large as fits within its bezel. */
-    private Grid grid() {
+    @Override
+    public Grid grid() {
         int[] room = room();
         return Grid.fit(gestures.editor().design(), room[0] + STAGE, room[1] + STAGE, room[2] - room[0] - 2 * STAGE,
             room[3] - room[1] - 2 * STAGE);
@@ -846,7 +842,8 @@ public final class DesignerScreen extends Screen {
     }
 
     // A change made by a button, a swatch or the size picker, rather than on the grid.
-    private void edit(Editor changed) {
+    @Override
+    public void edit(Editor changed) {
         gestures.set(changed);
     }
 
@@ -868,7 +865,7 @@ public final class DesignerScreen extends Screen {
     private void toggleShapes() {
         shapesOpen = !shapesOpen;
         library.close();
-        picker = null;
+        sizes.close();
         shutMenu();
     }
 
@@ -876,14 +873,15 @@ public final class DesignerScreen extends Screen {
     // said of the library let go, for the hint to name the design under the mouse.
     private void toggleLibrary() {
         shapesOpen = false;
-        picker = null;
+        sizes.close();
         shutMenu();
         notice = null;
         library.toggle();
     }
 
     // The shapes panel, the library panel and the menu shut.
-    private void panelsShut() {
+    @Override
+    public void panelsShut() {
         shapesOpen = false;
         library.close();
         shutMenu();
@@ -903,34 +901,16 @@ public final class DesignerScreen extends Screen {
     }
 
     // Something said of the library or of the letters, shown in the hint a while.
-    private void tell(Component said) {
+    @Override
+    public void tell(Component said) {
         notice = said;
         noticeRefusing = false;
         noticeUntil = DesignerKeys.now() + LibraryPanel.SAID_MILLIS;
     }
 
-    // A size picked: the design made that size, and where tubes didn't fit it and were dropped, the hint says so a
-    // while, and that Undo brings them back.
-    private void sized(SizePicker.Size size) {
-        Optional<Component> dropped = drops(size, "size.dropped", false);
-        edit(gestures.editor().resized(size.width(), size.height()));
-        dropped.ifPresent(this::tell);
-    }
-
-    // What making the design a size drops, said under a key: the tubes that don't lie wholly on its grid, one or how
-    // many, with the size where asked; none where every tube fits.
-    private Optional<Component> drops(SizePicker.Size size, String key, boolean naming) {
-        Design design = gestures.editor().design();
-        int dropped = design.tubes().size() - design.resized(size.width(), size.height()).tubes().size();
-        if (dropped == 0) {
-            return Optional.empty();
-        }
-        Object[] args = naming ? new Object[] {size.width(), size.height(), dropped} : new Object[] {dropped};
-        return Optional.of(Labels.said(key + (dropped == 1 ? ".one" : ".many"), args));
-    }
-
     // Something refused, shown in the hint a while in the refusal's off-white.
-    private void refuse(Component said) {
+    @Override
+    public void refuse(Component said) {
         tell(said);
         noticeRefusing = true;
     }
@@ -945,13 +925,6 @@ public final class DesignerScreen extends Screen {
         int[] shelf = corners(library.tab() == LibraryPanel.Tab.SAVED ? layout.shelf() : layout.templateShelf());
         return library.shown(new int[] {shelf[0] + DesignerLayout.TRAY, shelf[1], shelf[2] - DesignerLayout.TRAY,
             shelf[3] - DesignerLayout.TRAY});
-    }
-
-    private void togglePicker() {
-        panelsShut();
-        picker = picker != null || sizeFixed ? null
-            : new SizePicker(DesignerLayout.PAD - DesignerLayout.TRAY + PICKER_INSET, sizeButton.getY()
-                + sizeButton.getHeight() + DesignerLayout.TRAY - 1 + PICKER_INSET, PICKER_CELL);
     }
 
     // The effects in a menu to the effect button's left, the next tube's selected: a pick sets the next tube's, and the
@@ -1003,7 +976,7 @@ public final class DesignerScreen extends Screen {
     // keyboard's focus on the option holding now while the keyboard was used last.
     private void toggleMenu(Button button, List<Option> offers, boolean below) {
         boolean again = menuButton == button;
-        picker = null;
+        sizes.close();
         panelsShut();
         if (again) {
             return;
@@ -1041,7 +1014,7 @@ public final class DesignerScreen extends Screen {
     // the panels shut: cut, copy, paste, duplicate and delete, each naming its key, greyed where it would do nothing.
     // The narrator reads it alike however it opened; opened by a key, the keyboard's focus is on its first live option.
     private void editMenu(int x, int y, boolean byKey) {
-        picker = null;
+        sizes.close();
         panelsShut();
         Editor editor = gestures.editor();
         boolean chosen = editor.tool() == Tool.EDIT && editor.selected() != Editor.NONE;
@@ -1151,7 +1124,7 @@ public final class DesignerScreen extends Screen {
     // Whether a click at a place goes to the widgets: not while the size picker is open, and only on the menu while
     // one is, a click off it shutting it.
     private boolean widgetsTake(double x, double y) {
-        return picker == null && (menu == null || menu.contains(x, y));
+        return !sizes.isOpen() && (menu == null || menu.contains(x, y));
     }
 
     // The open menu's options by their words, the one holding marked *, split by |, for the play tests.
@@ -1247,6 +1220,21 @@ public final class DesignerScreen extends Screen {
     // Whether Done would wait on the bill: the design changed, and the player lacks some of what its bill takes.
     private boolean waitingOnBill() {
         return !gestures.editor().finished().design().equals(opened) && BillRow.waiting(billed());
+    }
+
+    @Override
+    public Gestures gestures() {
+        return gestures;
+    }
+
+    @Override
+    public DesignerLayout controls() {
+        return layout;
+    }
+
+    @Override
+    public Font font() {
+        return font;
     }
 
     /** The game goes on behind the designer, as it does behind a sign being written. */
@@ -1400,9 +1388,8 @@ public final class DesignerScreen extends Screen {
         int[] billSpan = billSpan();
         boolean asking = discard.asking(discarding(), DesignerKeys.now());
         boolean doneAsking = doneAsk.asking(typed(), DesignerKeys.now());
-        Optional<Component> dropping = picker == null ? Optional.empty()
-            : picker.sizeAt(mouseX, mouseY).flatMap(size -> drops(size, "size.drops", true));
-        Optional<Component> said = noticeNow().or(() -> dropping).or(() -> tooLarge(mouseX, mouseY))
+        Optional<Component> dropping = sizes.dropping(mouseX, mouseY);
+        Optional<Component> said = noticeNow().or(() -> dropping).or(() -> sizes.tooLarge(mouseX, mouseY))
             .or(() -> shelf.flatMap(panel -> library.hint(panel, mouseX, mouseY)))
             .or(() -> bill.hint(billed, billSpan[0], billSpan[1], BILL_TOP, mouseX, mouseY)).or(this::aboutUnderMouse)
             .or(this::namedUnderMouse);
@@ -1425,9 +1412,7 @@ public final class DesignerScreen extends Screen {
         } else if (titleSpan[1] > titleSpan[0]) {
             Paint.text(graphics, font, title.getString(), titleSpan[0], BILL_TOP + 4, Chrome.ACCENT);
         }
-        if (picker != null) {
-            drawPicker(graphics, mouseX, mouseY);
-        }
+        sizes.draw(graphics, mouseX, mouseY);
         shapes.ifPresent(panel -> drawShapes(graphics, panel, editor, hoveredShape));
         if (shelf.isPresent()) {
             Paint.fill(graphics, Chrome.popup(room()[0], room()[1], room()[2], room()[3]));
@@ -1863,15 +1848,9 @@ public final class DesignerScreen extends Screen {
             grid.heldDown(grid.screenY(down.getMax() + reach), out));
     }
 
-    // Over a cell of the size picker too large for a sign, the most blocks a sign may have; nothing elsewhere.
-    private Optional<Component> tooLarge(double x, double y) {
-        return picker != null && picker.contains(x, y) && picker.sizeAt(x, y).isEmpty()
-            ? Optional.of(Labels.said("size.at_most", Limits.MAX_AREA)) : Optional.empty();
-    }
-
     // Whether no picker, menu or panel lies over the stage.
     private boolean nothingOverStage() {
-        return picker == null && menu == null && !shapesOpen && !library.isOpen();
+        return !sizes.isOpen() && menu == null && !shapesOpen && !library.isOpen();
     }
 
     // The tube a click would select with Edit in hand, under the mouse while nothing lies over the grid and nothing
@@ -1930,19 +1909,11 @@ public final class DesignerScreen extends Screen {
         return x >= box[0] && x < box[2] && y >= box[1] && y < box[3];
     }
 
-    // The size picker's frame, round its cells and the size it names under them, as x0, y0, x1, y1: its left and top
-    // borders on the lines of the trays it opens over, the rail's left and the top tray's foot, as a menu's frame
-    // shares the stage's.
-    private int[] pickerFrame() {
-        return new int[] {picker.left() - PICKER_INSET, picker.top() - PICKER_INSET, picker.left() + picker.width()
-            + PICKER_INSET, picker.top() + picker.height() + 14};
-    }
-
     // The widgets the size picker or a menu lies over hidden while it is open, as a menu hides what it is over: the
     // screen draws its widgets after the popup, which would otherwise show through it. Clicks reach none of them
     // meanwhile. Only those it hid are shown again: a widget hidden for any other reason stays hidden.
     private void hideCovered() {
-        int[] frame = picker != null ? pickerFrame() : menu != null ? corners(menu.frame()) : null;
+        int[] frame = sizes.isOpen() ? sizes.frame() : menu != null ? corners(menu.frame()) : null;
         for (GuiEventListener child : children()) {
             if (child instanceof AbstractWidget widget && !menuOptions.contains(widget)) {
                 cover(widget, frame != null && overlaps(widget, frame));
@@ -1963,57 +1934,6 @@ public final class DesignerScreen extends Screen {
     private static boolean overlaps(AbstractWidget widget, int[] box) {
         return widget.getX() < box[2] && widget.getX() + widget.getWidth() > box[0] && widget.getY() < box[3]
             && widget.getY() + widget.getHeight() > box[1];
-    }
-
-    // The size picker over the grid, a popup: the design's current size lit, its cells in the pool on ink and one
-    // light rim round them; the size under the mouse, which a click would pick, in the hovered button's tones with a
-    // muted outline, as a hovered card, a mark of what a click does taking no light; the current size over it where
-    // both cover a cell; the rest a raised face lit along its top, those too large only outlined, so they read apart
-    // by their shape. Under the cells, the size under the mouse, or else the current one, in blocks.
-    private void drawPicker(GuiGraphics graphics, int mouseX, int mouseY) {
-        Optional<SizePicker.Size> hovered = picker.sizeAt(mouseX, mouseY);
-        Design design = gestures.editor().design();
-        SizePicker.Size current = new SizePicker.Size(design.width(), design.height());
-        int[] frame = pickerFrame();
-        Paint.fill(graphics, Chrome.popup(frame[0], frame[1], frame[2], frame[3]));
-        hovered.ifPresent(size -> Paint.fill(graphics, Chrome.ring(picker.left(), picker.top(), pickerRight(size),
-            pickerBottom(size), Chrome.MUTED, false)));
-        graphics.fill(picker.left(), picker.top(), pickerRight(current), pickerBottom(current), Chrome.INK);
-        Paint.fill(graphics, Chrome.ring(picker.left(), picker.top(), pickerRight(current), pickerBottom(current),
-            Chrome.LIGHT, false));
-        for (int row = 0; row < Limits.MAX_HEIGHT; row++) {
-            for (int col = 0; col < Limits.MAX_WIDTH; col++) {
-                int x = picker.left() + col * PICKER_CELL;
-                int y = picker.top() + row * PICKER_CELL;
-                Paint.fill(graphics, sizeCell(x + 1, y + 1, x + PICKER_CELL - 1, y + PICKER_CELL - 1,
-                    SizePicker.look(col, row, current, hovered)));
-            }
-        }
-        SizePicker.Size named = hovered.orElse(current);
-        Paint.text(graphics, font, Labels.said("size.blocks", named.width(), named.height())
-            .getString(), picker.left() + 1, picker.top() + picker.height() + 3, Chrome.TEXT);
-    }
-
-    // The right and bottom edges of the size picker's cells up to a size, on the screen.
-    private int pickerRight(SizePicker.Size size) {
-        return picker.left() + size.width() * PICKER_CELL;
-    }
-
-    private int pickerBottom(SizePicker.Size size) {
-        return picker.top() + size.height() * PICKER_CELL;
-    }
-
-    // A size picker's cell, from its top left up to its bottom right, as it looks: the current size's in the pool, the
-    // hovered size's in the hovered button's tones, an open one raised, one too large an outline in the rule's color.
-    private static List<Chrome.Fill> sizeCell(int x0, int y0, int x1, int y1, SizePicker.Look look) {
-        return switch (look) {
-            case CURRENT -> List.of(new Chrome.Fill(x0, y0, x1, y1, Chrome.POOL));
-            case HOVERED -> List.of(new Chrome.Fill(x0, y0, x1, y1, Chrome.HOVER),
-                new Chrome.Fill(x0, y0, x1, y0 + 1, Chrome.RULE_LIT));
-            case OPEN -> List.of(new Chrome.Fill(x0, y0, x1, y1, Chrome.RAISED),
-                new Chrome.Fill(x0, y0, x1, y0 + 1, Chrome.RULE));
-            case TOO_LARGE -> Chrome.ring(x0, y0, x1, y1, Chrome.RULE, false);
-        };
     }
 
     // A mouse button let go: the left one ends a drag or places a shape clicked; the others, which start none, leave
@@ -2039,10 +1959,8 @@ public final class DesignerScreen extends Screen {
             shutMenu();
             return true;
         }
-        if (picker != null) {
-            picker.sizeAt(x, y).ifPresent(this::sized);
-            picker = null;
-            return true;
+        if (sizes.isOpen()) {
+            return sizes.pressed(x, y);
         }
         for (int i = 0; i < Palette.SWATCHES.size(); i++) {
             if (inside(swatchBox(i), x, y)) {
@@ -2131,8 +2049,8 @@ public final class DesignerScreen extends Screen {
         if (nameBox.isFocused()) {
             return escape && leftField();
         }
-        if (escape && (picker != null || shapesOpen || library.isOpen() || menu != null)) {
-            picker = null;
+        if (escape && (sizes.isOpen() || shapesOpen || library.isOpen() || menu != null)) {
+            sizes.close();
             panelsShut();
             return true;
         }
@@ -2225,7 +2143,8 @@ public final class DesignerScreen extends Screen {
     }
 
     // Whether the keyboard was used last, as Tab moves the focus, rather than the mouse.
-    private boolean keyboardLast() {
+    @Override
+    public boolean keyboardLast() {
         return minecraft != null && minecraft.getLastInputType().isKeyboard();
     }
 
@@ -2258,7 +2177,8 @@ public final class DesignerScreen extends Screen {
     }
 
     //? if >=1.21.11 {
-    /*private boolean hasShift() {
+    /*@Override
+    public boolean hasShift() {
         return minecraft != null && minecraft.hasShiftDown();
     }
 
@@ -2303,13 +2223,15 @@ public final class DesignerScreen extends Screen {
         return typedOnBoard(event.codepointAsString()) || super.charTyped(event);
     }
 
-    private void say(Component said) {
+    @Override
+    public void say(Component said) {
         if (minecraft != null) {
             minecraft.getNarrator().saySystemNow(said);
         }
     }
     *///?} else {
-    private boolean hasShift() {
+    @Override
+    public boolean hasShift() {
         return hasShiftDown();
     }
 
@@ -2360,7 +2282,8 @@ public final class DesignerScreen extends Screen {
         return typedOnBoard(String.valueOf(codePoint)) || super.charTyped(codePoint, modifiers);
     }
 
-    private void say(Component said) {
+    @Override
+    public void say(Component said) {
         if (minecraft != null) {
             minecraft.getNarrator().sayNow(said);
         }

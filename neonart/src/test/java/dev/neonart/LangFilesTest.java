@@ -86,7 +86,7 @@ class LangFilesTest {
         Map.entry("DesignerScreen.java: shape.name()", () -> names(Shape.values())),
         Map.entry("DesignerScreen.java: swatch.name()", () -> Palette.SWATCHES.stream().map(Swatch::name).toList()),
         // drops: under size.drops as a size is under the mouse, size.dropped once picked; one tube or more.
-        Map.entry("DesignerScreen.java: key + (dropped == 1 ? \".one\" : \".many\")",
+        Map.entry("SizePickerPart.java: key + (dropped == 1 ? \".one\" : \".many\")",
             () -> List.of("size.drops.one", "size.drops.many", "size.dropped.one", "size.dropped.many")),
         // libraryHints: everything said of the library, for the room it takes.
         Map.entry("DesignerScreen.java: said", () -> List.of("saved", "replace", "replaced", "not_saved", "no_name",
