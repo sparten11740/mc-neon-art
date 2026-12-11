@@ -548,6 +548,7 @@ function checkSolid(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 240;
   const [half, body] = [3 / 16, 0.3];
+  standBefore(node, x, y, row);
   send(node, "?server time set midnight");
   send(node, "?server clear @p");
   must(node, `server gamemode creative @p; server weather clear; `
