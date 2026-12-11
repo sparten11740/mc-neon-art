@@ -15,7 +15,9 @@ import dev.neonart.tube.rules.TubeMesh.Layer;
 import dev.neonart.tube.rules.TubeMesh.Picture;
 import dev.neonart.tube.rules.TubeMesh.Quads;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
@@ -58,6 +60,26 @@ class HaloRegionsTest {
     }
 
     /**
+     * A tube by a sign's edge, its glow's points 4 pixels apart, as a coarse mesh has them: its grid reaches past the
+     * edge further than the glow's quads are held to, so an edge cell's quad is held in from its edge; each still lies
+     * in its own cell, standing in for its light.
+     */
+    @Test
+    void aCoarseEdgeCellLiesInItsOwnCell() {
+        Design edge = Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(1, 1), Point.sharp(30, 1),
+            Point.sharp(30, 14))));
+        int budget = TubeMesh.budget(edge);
+        while (TubeMesh.of(edge, budget).pictures().getFirst().step() < 4) {
+            budget = budget * 3 / 4;
+        }
+        TubeMesh coarse = TubeMesh.of(edge, budget);
+        Picture picture = coarse.pictures().getFirst();
+        assertEquals(4, picture.step(), "points 4 pixels apart");
+        assertTrue(picture.left() < -TubeMesh.REACH * 16, "its grid reaching past where the quads are held");
+        assertCutMatchesCells(coarse, LightFit.fit(edge));
+    }
+
+    /**
      * A picture whose rectangles all stand at one strength is drawn as one quad over its whole grid, none at none;
      * else each rectangle at any strength, a light standing in for none whole.
      */
@@ -83,11 +105,15 @@ class HaloRegionsTest {
     }
 
     private static void assertCutMatchesCells(Design design) {
-        TubeMesh mesh = TubeMesh.of(design);
+        assertCutMatchesCells(TubeMesh.of(design), LightFit.fit(design));
+    }
+
+    private static void assertCutMatchesCells(TubeMesh mesh, List<LightFit.Segment> lights) {
         Quads glow = mesh.layer(Layer.GLOW);
-        int[] lightOf = HaloShares.of(glow, LightFit.fit(design), mesh.effects());
+        int[] lightOf = HaloShares.of(glow, lights, mesh.effects());
         Cut cut = HaloRegions.of(glow, lightOf, mesh.pictures());
         List<Picture> pictures = mesh.pictures();
+        Set<String> taken = new HashSet<>();
         for (int quad = 0; quad < glow.count(); quad++) {
             int tube = glow.tubes()[quad];
             int p = IntStream.range(0, pictures.size()).filter(each -> pictures.get(each).tube() == tube).findFirst()
@@ -97,8 +123,9 @@ class HaloRegionsTest {
                 continue;
             }
             Picture picture = pictures.get(p);
-            int i = Math.round((least(glow, quad, 0) * 16 - picture.left()) / picture.step());
-            int j = Math.round((least(glow, quad, 1) * 16 - picture.bottom()) / picture.step());
+            int i = (int) Math.floor((mean(glow, quad, 0) * 16 - picture.left()) / picture.step());
+            int j = (int) Math.floor((mean(glow, quad, 1) * 16 - picture.bottom()) / picture.step());
+            assertTrue(taken.add(p + ":" + i + "," + j), "quad " + quad + " alone in its cell " + i + "," + j);
             List<Region> holding = cut.regions().get(p).stream().filter(region -> region.left() <= i
                 && i < region.right() && region.bottom() <= j && j < region.top()).toList();
             assertEquals(1, holding.size(), "quad " + quad + "'s cell " + i + "," + j + " in one rectangle");
@@ -115,13 +142,13 @@ class HaloRegionsTest {
         }
     }
 
-    // The least of a quad's corners' coordinates along an axis, in blocks.
-    private static float least(Quads quads, int quad, int axis) {
-        float least = Float.MAX_VALUE;
+    // The mean of a quad's corners along an axis, in blocks: inside its cell.
+    private static float mean(Quads quads, int quad, int axis) {
+        float sum = 0;
         for (int corner = 0; corner < 4; corner++) {
-            least = Math.min(least, quads.corners()[12 * quad + 3 * corner + axis]);
+            sum += quads.corners()[12 * quad + 3 * corner + axis];
         }
-        return least;
+        return sum / 4;
     }
 
     private static boolean apart(Region a, Region b) {

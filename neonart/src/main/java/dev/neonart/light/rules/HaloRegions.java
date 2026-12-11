@@ -61,14 +61,8 @@ public final class HaloRegions {
             }
             pictured[quad] = true;
             Picture picture = pictures.get(p);
-            float x = Float.MAX_VALUE;
-            float y = Float.MAX_VALUE;
-            for (int corner = 0; corner < 4; corner++) {
-                x = Math.min(x, corners[12 * quad + 3 * corner]);
-                y = Math.min(y, corners[12 * quad + 3 * corner + 1]);
-            }
-            int i = Math.round((x * Limits.PIXELS - picture.left()) / picture.step());
-            int j = Math.round((y * Limits.PIXELS - picture.bottom()) / picture.step());
+            int i = cell(middle(corners, quad, 0), picture.left(), picture.step());
+            int j = cell(middle(corners, quad, 1), picture.bottom(), picture.step());
             cells[p][j * (picture.across() - 1) + i] = lightOf[quad];
         }
         List<List<Region>> regions = new ArrayList<>();
@@ -101,6 +95,26 @@ public final class HaloRegions {
             return first > 0 ? List.of(new Region(0, 0, across - 1, up - 1, light)) : List.of();
         }
         return cut.stream().filter(region -> strength(region.light(), strengths) > 0).toList();
+    }
+
+    /**
+     * The middle of a quad's corners along an axis, in blocks: inside its cell however far its corners are held in
+     * from the cell's edges, as an edge cell's are where the grid reaches past the glow's reach
+     * ({@link dev.neonart.tube.rules.TubeMesh#REACH}).
+     */
+    private static float middle(float[] corners, int quad, int axis) {
+        float least = Float.MAX_VALUE;
+        float most = -Float.MAX_VALUE;
+        for (int corner = 0; corner < 4; corner++) {
+            least = Math.min(least, corners[12 * quad + 3 * corner + axis]);
+            most = Math.max(most, corners[12 * quad + 3 * corner + axis]);
+        }
+        return (least + most) / 2;
+    }
+
+    // The cell of a grid from its first point, its points so many pixels apart, a place in blocks lies in.
+    private static int cell(float at, float first, float step) {
+        return (int) Math.floor((at * Limits.PIXELS - first) / step);
     }
 
     // A grid's cells, so many across and up, each standing in for a light or empty, as rectangles: each row's runs of
