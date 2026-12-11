@@ -30,13 +30,16 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlockEntity, NeonSignRenderer.State> {
     /**
-     * The order the see-through layer is submitted at, after the solid one's (0): the game draws each order's custom
+     * The order the glow's pictures are submitted at, after the solid layer's (0): the game draws each order's custom
      * geometry by render type in its map's hash order, so submitted at one order, the solid board and cores might be
-     * drawn after the glow and glass, which write no depth, and cover them.
+     * drawn after the glow and glass, which write no depth, and cover them; and a picture, on a texture of its own,
+     * might be drawn over the glass.
      */
-    private static final int SEE_THROUGH_ORDER = 1;
+    private static final int PICTURES_ORDER = 1;
+    /** The order the see-through layer is submitted at, its glow's cells and its glass, over the pictures. */
+    private static final int SEE_THROUGH_ORDER = 2;
     /** The order the glass round a sign inside glass is submitted at: last, over the tubes and their glow. */
-    private static final int GLASS_ORDER = 2;
+    private static final int GLASS_ORDER = 3;
     /**
      * What a frame draws of a sign: its mesh, none where it carries no design or none is built yet, how it is held, the
      * light the world gives each of its cells, how bright its tubes are, and the glass round it inside glass.
@@ -110,6 +113,9 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         Brightness lit = state.brightness;
         collector.submitCustomGeometry(pose, RenderTypes.entityCutout(SignDrawing.WHITE), (last, consumer) ->
             SignDrawing.drawSolid(consumer, last.pose(), held, mesh, cellLights, lit));
+        SignDrawing.drawPictures((picture, writing) -> collector.order(PICTURES_ORDER).submitCustomGeometry(pose,
+            RenderTypes.entityTranslucentEmissive(GlowPictures.texture(picture)), (last, consumer) ->
+                writing.write(last.pose(), consumer)), held, mesh, glowOverLight, lit);
         collector.order(SEE_THROUGH_ORDER).submitCustomGeometry(pose,
             RenderTypes.entityTranslucentEmissive(SignDrawing.WHITE), (last, consumer) ->
                 SignDrawing.drawSeeThrough(consumer, last.pose(), held, mesh, glowOverLight, lit));

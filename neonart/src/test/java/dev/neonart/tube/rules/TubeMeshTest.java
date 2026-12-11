@@ -20,6 +20,7 @@ import dev.neonart.shapes.rules.Shapes;
 import dev.neonart.sign.rules.SignCells;
 import dev.neonart.templates.rules.Templates;
 import dev.neonart.tube.rules.TubeMesh.Layer;
+import dev.neonart.tube.rules.TubeMesh.Picture;
 import dev.neonart.tube.rules.TubeMesh.Quads;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -523,14 +524,55 @@ class TubeMeshTest {
 
     /**
      * A mesh's bytes are its quads' as held, each quad's four corners and how far along its tube each lies, their
-     * colors and its tube, 84 bytes, with each tube's length.
+     * colors and its tube, 84 bytes, the glow's cells drawn as quads among them, with each tube's length and a byte for
+     * each point of each glow picture.
      */
     @Test
     void aMeshsBytesAreItsQuadsAsHeld() {
         TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),
-            Point.sharp(28, 8)))));
-        assertEquals(mesh.quads() * 84L + mesh.layer(Layer.GLASS).count() * 4L * Integer.BYTES + 4, mesh.bytes(),
-            "its glass's unlit colors too");
+            Point.sharp(28, 8)))).withTube(Tube.open(BLUE, List.of(Point.sharp(4, 4), Point.sharp(28, 4)))
+            .withEffect(Effect.CHASE)));
+        Picture picture = mesh.pictures().getFirst();
+        assertEquals((mesh.quads() + mesh.glowCells().count()) * 84L + mesh.layer(Layer.GLASS).count() * 4L
+            * Integer.BYTES + 2 * 4 + picture.across() * picture.up(), mesh.bytes(), "its glass's unlit colors too");
+    }
+
+    /**
+     * The glow of tubes lit alike in one color is one picture, its points' alphas those of its cells' corners, and is
+     * left out of the cells drawn as quads; a chasing tube's glow, lit along it, stays cells.
+     */
+    @Test
+    void tubesLitAlikeGlowAsAPictureAndAChasingOneAsCells() {
+        TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),
+            Point.sharp(28, 8)))).withTube(Tube.open(PINK, List.of(Point.sharp(4, 12), Point.sharp(28, 12))))
+            .withTube(Tube.open(BLUE, List.of(Point.sharp(4, 4), Point.sharp(28, 4))).withEffect(Effect.CHASE)));
+        assertEquals(1, mesh.pictures().size(), "the two steady pink tubes' one picture");
+        Picture picture = mesh.pictures().getFirst();
+        assertEquals(0, picture.tube());
+        assertEquals(PINK & 0xFFFFFF, picture.color());
+        Quads glow = mesh.layer(Layer.GLOW);
+        Quads cells = mesh.glowCells();
+        assertTrue(cells.count() > 0 && IntStream.range(0, cells.count()).allMatch(quad -> cells.tubes()[quad] == 2),
+            "only the chasing tube's glow drawn as cells");
+        assertEquals(glow.count(), cells.count() + IntStream.range(0, glow.count())
+            .filter(quad -> glow.tubes()[quad] == 0).count(), "every cell either the picture's or drawn as one");
+        int matched = 0;
+        for (int quad = 0; quad < glow.count(); quad++) {
+            matched += glow.tubes()[quad] == 0 ? assertCellOnPicture(glow, quad, picture) : 0;
+        }
+        assertTrue(matched > 0);
+    }
+
+    // Each corner of one of the glow's cells as opaque as the picture's point there; one.
+    private static int assertCellOnPicture(Quads glow, int quad, Picture picture) {
+        for (int corner = 0; corner < 4; corner++) {
+            float[] at = corner(glow, quad, corner);
+            int i = Math.round((at[0] / PX - picture.left()) / picture.step());
+            int j = Math.round((at[1] / PX - picture.bottom()) / picture.step());
+            assertEquals(glow.colors()[4 * quad + corner] >>> 24, picture.alphaAt(i, j), "cell " + quad);
+            assertEquals(picture.at() * PX, at[2], 1e-6F);
+        }
+        return 1;
     }
 
     /**

@@ -55,6 +55,7 @@ public final class SignMeshes {
      */
     public static void clientTick() {
         ticks++;
+        GlowPictures.clientTick();
         if (ticks % SWEEP_EVERY != 0) {
             return;
         }

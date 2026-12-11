@@ -24,12 +24,14 @@ import dev.neonart.sign.SignSpace;
 import dev.neonart.tube.rules.TubeLook;
 import dev.neonart.tube.rules.TubeMesh;
 import dev.neonart.tube.rules.TubeMesh.Layer;
+import dev.neonart.tube.rules.TubeMesh.Picture;
 import dev.neonart.tube.rules.TubeMesh.Quads;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
@@ -245,7 +247,7 @@ class SignDrawingTest {
             "the cores at full brightness");
         List<Corner> seeThrough = new ArrayList<>();
         SignDrawing.drawSeeThrough(recording(seeThrough), new Matrix4f(), mesh, false, Brightness.STEADY);
-        assertEquals(4 * (mesh.layer(Layer.GLOW).count() + mesh.layer(Layer.GLASS).count()), seeThrough.size());
+        assertEquals(4 * (mesh.glowCells().count() + mesh.layer(Layer.GLASS).count()), seeThrough.size());
         assertTrue(seeThrough.stream().allMatch(corner -> corner.light() == FULL_BRIGHT), "glow and glass");
     }
 
@@ -297,18 +299,21 @@ class SignDrawingTest {
         SignDrawing.drawSeeThrough(recording(unlit), new Matrix4f(), mesh, false, off);
         List<Integer> built = new ArrayList<>();
         List<Integer> dimmed = new ArrayList<>();
-        for (Layer layer : List.of(Layer.SOLID, Layer.GLOW, Layer.GLASS)) {
+        assertEquals(0, mesh.glowCells().count(), "both tubes lit alike, their glows pictures");
+        for (Layer layer : List.of(Layer.SOLID, Layer.GLASS)) {
             Quads quads = mesh.layer(layer);
             for (int corner = 0; corner < 4 * quads.count(); corner++) {
                 int argb = quads.colors()[corner];
                 boolean blinking = quads.tubes()[corner / 4] == 0;
                 built.add(argb);
-                dimmed.add(!blinking ? argb : layer == Layer.GLOW ? TubeLook.faded(argb, 0)
-                    : TubeLook.dimmed(quads.unlit()[corner], 0));
+                dimmed.add(!blinking ? argb : TubeLook.dimmed(quads.unlit()[corner], 0));
             }
         }
         assertEquals(built, lit.stream().map(Corner::argb).toList(), "on: as built");
-        assertEquals(dimmed, unlit.stream().map(Corner::argb).toList(), "off: dulled, its glow gone");
+        assertEquals(dimmed, unlit.stream().map(Corner::argb).toList(), "off: dulled");
+        Held held = new Held(Lie.upright(Direction.SOUTH), Mount.WALL, 2, 1, false);
+        assertEquals(List.of(0xFFFF2D95, 0xFF40E0FF), picturesDrawn(held, mesh, on), "on: both glows, whole");
+        assertEquals(List.of(0xFF40E0FF), picturesDrawn(held, mesh, off), "off: the blinking glow gone");
         assertEquals(0xFF4D0E2D, TubeLook.dimmed(0xFFFF2D95, 0), "unlit glass: three tenths of its color");
         List<Integer> halo = new ArrayList<>();
         SignDrawing.drawFaded(batch(Integer.MAX_VALUE, halo), new Matrix4f(), mesh.layer(Layer.GLOW), quad -> 1, off);
@@ -319,8 +324,53 @@ class SignDrawingTest {
         }
     }
 
-    /** A corner written to a vertex consumer: where it lies, its light, and its color as ARGB. */
-    private record Corner(float x, float y, float z, int light, int argb) {
+    /**
+     * A sign's glow lit alike is one quad a picture, from its grid's first point to its last, on its texture from its
+     * first point's texel's middle to its last's, inside the clear texel round them, in its color, as bright as its
+     * tube, wound the other way in a mirroring frame.
+     */
+    @Test
+    void aPictureIsOneQuadOverItsGridOnItsTexelsMiddles() {
+        TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8),
+            Point.sharp(28, 8)))));
+        Picture picture = mesh.pictures().getFirst();
+        List<Corner> corners = new ArrayList<>();
+        SignDrawing.drawPicture(recording(corners), new Matrix4f(), picture, 0.5F);
+        float left = picture.left() / 16;
+        float right = (picture.left() + (picture.across() - 1) * picture.step()) / 16;
+        float bottom = picture.bottom() / 16;
+        float top = (picture.bottom() + (picture.up() - 1) * picture.step()) / 16;
+        float[] u = {1.5F / (picture.across() + 2), (picture.across() + 0.5F) / (picture.across() + 2)};
+        float[] v = {(picture.up() + 0.5F) / (picture.up() + 2), 1.5F / (picture.up() + 2)};
+        List<Corner> expected = List.of(new Corner(left, bottom, picture.at() / 16, FULL_BRIGHT, 0x80FF2D95, u[0],
+            v[0]), new Corner(right, bottom, picture.at() / 16, FULL_BRIGHT, 0x80FF2D95, u[1], v[0]),
+            new Corner(right, top, picture.at() / 16, FULL_BRIGHT, 0x80FF2D95, u[1], v[1]),
+            new Corner(left, top, picture.at() / 16, FULL_BRIGHT, 0x80FF2D95, u[0], v[1]));
+        assertEquals(expected, corners);
+        int[] first = GlowPictures.texel(picture.across(), picture.up(), 0, 0);
+        int[] last = GlowPictures.texel(picture.across(), picture.up(), picture.across() - 1, picture.up() - 1);
+        assertEquals(first[0] + 0.5F, u[0] * (picture.across() + 2), 1e-4F, "the first point's texel's middle");
+        assertEquals(first[1] + 0.5F, v[0] * (picture.up() + 2), 1e-4F);
+        assertEquals(last[0] + 0.5F, u[1] * (picture.across() + 2), 1e-4F, "the last point's");
+        assertEquals(last[1] + 0.5F, v[1] * (picture.up() + 2), 1e-4F);
+        List<Corner> mirrored = new ArrayList<>();
+        SignDrawing.drawPicture(recording(mirrored), new Matrix4f().scale(1, 1, -1), picture, 0.5F);
+        assertEquals(List.of(expected.get(0).u(), expected.get(3).u(), expected.get(2).u(), expected.get(1).u()),
+            mirrored.stream().map(Corner::u).toList(), "mirrored, wound the other way");
+        assertEquals(List.of(expected.get(0).v(), expected.get(3).v(), expected.get(2).v(), expected.get(1).v()),
+            mirrored.stream().map(Corner::v).toList());
+    }
+
+    // The colors a sign's pictures are drawn in, a picture a quad, on whatever texture.
+    private static List<Integer> picturesDrawn(Held held, TubeMesh mesh, Brightness lit) {
+        List<Corner> corners = new ArrayList<>();
+        SignDrawing.drawPictures((picture, writing) -> writing.write(new Matrix4f(), recording(corners)), held, mesh,
+            false, lit);
+        return IntStream.range(0, corners.size() / 4).mapToObj(quad -> corners.get(4 * quad).argb()).toList();
+    }
+
+    /** A corner written to a vertex consumer: where it lies, its light, its color as ARGB, and where on its texture. */
+    private record Corner(float x, float y, float z, int light, int argb, float u, float v) {
         Vector3f at() {
             return new Vector3f(x, y, z);
         }
@@ -337,13 +387,17 @@ class SignDrawingTest {
 
     private static Object written(List<Corner> corners, Object self, Method method, Object[] args) {
         if (method.getName().equals("addVertex") && args.length == 3) {
-            corners.add(new Corner((Float) args[0], (Float) args[1], (Float) args[2], -1, 0));
+            corners.add(new Corner((Float) args[0], (Float) args[1], (Float) args[2], -1, 0, 0, 0));
         } else if (method.getName().equals("setLight")) {
             Corner last = corners.remove(corners.size() - 1);
-            corners.add(new Corner(last.x(), last.y(), last.z(), (Integer) args[0], last.argb()));
+            corners.add(new Corner(last.x(), last.y(), last.z(), (Integer) args[0], last.argb(), last.u(), last.v()));
         } else if (method.getName().equals("setColor") && args.length == 1) {
             Corner last = corners.remove(corners.size() - 1);
-            corners.add(new Corner(last.x(), last.y(), last.z(), last.light(), (Integer) args[0]));
+            corners.add(new Corner(last.x(), last.y(), last.z(), last.light(), (Integer) args[0], last.u(), last.v()));
+        } else if (method.getName().equals("setUv")) {
+            Corner last = corners.remove(corners.size() - 1);
+            corners.add(new Corner(last.x(), last.y(), last.z(), last.light(), last.argb(), (Float) args[0],
+                (Float) args[1]));
         }
         return method.getReturnType() == VertexConsumer.class ? self : null;
     }

@@ -42,15 +42,20 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
             SignGlassDrawing.faces(sign, camera, NeonSignRenderer::uv));
     }
 
-    // The sign's board, cores and glass tubes, then their glow.
+    // The sign's board and cores, its glow's pictures, each on its texture, then the rest of its glow and its glass:
+    // asking for each texture's buffer ends the one before, so each is drawn in that order.
     private static void drawTubes(NeonSignBlockEntity sign, float partialTick, MultiBufferSource buffers,
         Matrix4f anchor, TubeMesh mesh) {
         SignDrawing.Held held = SignDrawing.Held.of(sign);
         Brightness lit = SignDrawing.brightness(sign, mesh, partialTick);
+        boolean glowOverLight = SignHalos.overLight(sign, lit);
         SignDrawing.drawSolid(buffers.getBuffer(RenderType.entityCutout(SignDrawing.WHITE)), anchor, held, mesh,
             SignDrawing.cellLights(sign), lit);
+        SignDrawing.drawPictures((picture, writing) -> writing.write(anchor,
+            buffers.getBuffer(RenderType.entityTranslucentEmissive(GlowPictures.texture(picture)))), held, mesh,
+            glowOverLight, lit);
         SignDrawing.drawSeeThrough(buffers.getBuffer(RenderType.entityTranslucentEmissive(SignDrawing.WHITE)), anchor,
-            held, mesh, SignHalos.overLight(sign, lit), lit);
+            held, mesh, glowOverLight, lit);
     }
 
     // Where a glass block's texture lies on the block atlas: its model's particle texture, as glass is one texture.

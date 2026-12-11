@@ -3,6 +3,7 @@ package dev.neonart.sign.client;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Limits;
 import dev.neonart.effects.rules.Brightness;
 import dev.neonart.light.client.OverLight;
 import dev.neonart.light.client.SignHalos;
@@ -64,6 +65,22 @@ public final class SignDrawing {
     @FunctionalInterface
     private interface Corners {
         void corner(float x, float y, float z, int argb);
+    }
+
+    /**
+     * Where a glow picture goes, as the frame's pass draws it: given the picture, has what writes its quads write them
+     * into a see-through render type's consumer on its texture ({@link GlowPictures#texture}), placed by the pose of
+     * the sign's anchor's block that the pass gives then.
+     */
+    @FunctionalInterface
+    public interface Textured {
+        void draw(TubeMesh.Picture picture, Writing writing);
+    }
+
+    /** What writes quads into a consumer, placed by the pose of a sign's anchor's block. */
+    @FunctionalInterface
+    public interface Writing {
+        void write(Matrix4f anchor, VertexConsumer to);
     }
 
     /** How a layer's color, as ARGB, shows at a brightness from 0 to 1. */
@@ -237,6 +254,58 @@ public final class SignDrawing {
         }
     }
 
+    /**
+     * Draws the glow of a sign's tubes lit alike, as it is held, each group's picture on its texture, in each of its
+     * frames, as bright as the group's first tube is: before its glass and the rest of
+     * its glow, which are drawn over it; none where its glow is drawn over a light renderer's light instead, it has
+     * nothing to glow on ({@link Held#glows}), or every tube is dark.
+     */
+    public static void drawPictures(Textured to, Held held, TubeMesh mesh, boolean glowOverLight, Brightness lit) {
+        if (glowOverLight || !held.glows() || lit.dark()) {
+            return;
+        }
+        for (TubeMesh.Picture picture : mesh.pictures()) {
+            float strength = lit.steady() ? 1 : lit.of(picture.tube(), 0);
+            if (strength > 0) {
+                to.draw(picture, (anchor, consumer) -> drawPicture(consumer, anchor, held, picture, strength));
+            }
+        }
+    }
+
+    // A picture drawn in each of a sign's frames, from the pose of its anchor's block.
+    private static void drawPicture(VertexConsumer to, Matrix4f anchor, Held held, TubeMesh.Picture picture,
+        float strength) {
+        for (Matrix4f frame : frames(anchor, held)) {
+            drawPicture(to, frame, picture, strength);
+        }
+    }
+
+    /**
+     * Writes a picture as one quad placed by a frame, from its grid's first point to its last, each corner on its
+     * texture at the middle of the texel holding that point, inside the clear texel round them, so the texture smooths
+     * between points as a cell of the grid did; in its color as bright as a strength from 0 to 1, at full brightness,
+     * wound the other way where the frame mirrors.
+     */
+    public static void drawPicture(VertexConsumer to, Matrix4f frame, TubeMesh.Picture picture, float strength) {
+        quadsDrawn++;
+        float[] x = {picture.left(), picture.left() + (picture.across() - 1) * picture.step()};
+        float[] y = {picture.bottom(), picture.bottom() + (picture.up() - 1) * picture.step()};
+        float[] u = {1.5F / (picture.across() + 2), (picture.across() + 0.5F) / (picture.across() + 2)};
+        float[] v = {(picture.up() + 0.5F) / (picture.up() + 2), 1.5F / (picture.up() + 2)};
+        int[][] corners = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+        int argb = TubeLook.faded(0xFF000000 | picture.color(), strength);
+        boolean mirrored = mirrors(frame);
+        Vector3f at = new Vector3f();
+        for (int turn = 0; turn < 4; turn++) {
+            int[] corner = corners[mirrored ? (4 - turn) % 4 : turn];
+            frame.transformPosition(x[corner[0]] / Limits.PIXELS, y[corner[1]] / Limits.PIXELS,
+                picture.at() / Limits.PIXELS, at);
+            to.addVertex(at.x, at.y, at.z).setColor(argb).setUv(u[corner[0]], v[corner[1]])
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
+                .setNormal(TOWARD_LIGHT.x(), TOWARD_LIGHT.y(), TOWARD_LIGHT.z());
+        }
+    }
+
     /** Whether a frame mirrors, so quads wound to face out are drawn wound the other way, to face out still. */
     static boolean mirrors(Matrix4f frame) {
         return frame.determinant() < 0;
@@ -315,15 +384,16 @@ public final class SignDrawing {
     }
 
     /**
-     * Draws a sign's see-through layers, placed by its frame, into a see-through render type's: glow, then glass, each
-     * as bright as its tube is; the glass alone where asked, as where the glow is drawn over a light renderer's light
-     * instead ({@link SignHalos}), or where every tube is dark, glowing not at all.
+     * Draws a sign's see-through layers, placed by its frame, into a see-through render type's: the glow drawn as
+     * cells ({@link TubeMesh#glowCells}), then glass, each as bright as its tube is; the glass alone where asked, as
+     * where the glow is drawn over a light renderer's light instead ({@link SignHalos}), or where every tube is dark,
+     * glowing not at all. The rest of the glow is drawn first, as pictures ({@link #drawPictures}).
      */
     public static void drawSeeThrough(VertexConsumer to, Matrix4f frame, TubeMesh mesh, boolean glassAlone,
         Brightness lit) {
         Corners corners = vertices(to, LightTexture.FULL_BRIGHT);
         if (!glassAlone && !lit.dark()) {
-            draw(mesh.layer(Layer.GLOW), frame, corners, lit, TubeLook::faded);
+            draw(mesh.glowCells(), frame, corners, lit, TubeLook::faded);
         }
         draw(mesh.layer(Layer.GLASS), frame, corners, lit, TubeLook::dimmed);
     }

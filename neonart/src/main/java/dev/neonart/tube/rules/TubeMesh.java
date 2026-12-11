@@ -95,7 +95,11 @@ public final class TubeMesh {
         SOLID,
         /** See-through, at full brightness: each tube's glass, over its core. */
         GLASS,
-        /** See-through, at full brightness, on the wall or the board: each tube's glow. */
+        /**
+         * See-through, at full brightness, on the wall or the board: each tube's glow, as cells. The frame's own pass
+         * draws only those of the tubes whose glow is no picture ({@link #glowCells}), the rest as {@link #pictures};
+         * a light renderer's light, which takes no textures, gets them all.
+         */
         GLOW
     }
 
@@ -112,19 +116,37 @@ public final class TubeMesh {
         }
     }
 
+    /**
+     * The glow of a group of tubes lit alike ({@link Effects#uniform}) in one color as one picture: its grid's points a
+     * step apart from its lower left, in pixels, so many across and up, each point's alpha a byte, first row lowest;
+     * on the wall or the board at a depth off the wall, in pixels; in its color, as bright as its first tube is. Drawn
+     * as one quad from its first point to its last, its alpha smoothed between points as a cell of the grid smooths it.
+     */
+    public record Picture(int tube, int color, float left, float bottom, float step, int across, int up, byte[] alpha,
+        float at) {
+        /** How opaque a point of the grid is, 0 to 255, by how far across and up it lies. */
+        public int alphaAt(int i, int j) {
+            return alpha[j * across + i] & 0xFF;
+        }
+    }
+
     private final Quads board;
     private final Quads solid;
     private final Quads glass;
     private final Quads glow;
+    private final Quads glowCells;
+    private final List<Picture> pictures;
     private final List<Effect> effects;
     private final float[] lengths;
     private final boolean steady;
 
-    private TubeMesh(Quads board, Quads solid, Quads glass, Quads glow, List<Effect> effects, float[] lengths) {
-        this.board = board;
-        this.solid = solid;
-        this.glass = glass;
-        this.glow = glow;
+    private TubeMesh(Quads[] layers, Quads glowCells, List<Picture> pictures, List<Effect> effects, float[] lengths) {
+        this.board = layers[0];
+        this.solid = layers[1];
+        this.glass = layers[2];
+        this.glow = layers[3];
+        this.glowCells = glowCells;
+        this.pictures = pictures;
         this.effects = effects;
         this.lengths = lengths;
         this.steady = effects.stream().allMatch(effect -> effect == Effect.STEADY);
@@ -156,6 +178,7 @@ public final class TubeMesh {
         Builder solid = new Builder();
         Builder glass = new Builder();
         Builder glow = new Builder();
+        Builder glowCells = new Builder();
         if (design.backing() == Backing.BOARD) {
             board(board, design.width(), design.height());
         }
@@ -175,8 +198,10 @@ public final class TubeMesh {
             }
             tube(design.tubes().get(i), new Line(paths[i], along, axes), buried[i], solid, glass);
         }
-        fit.glow().draw(glow, glowAt);
-        return new TubeMesh(board.build(design), solid.build(design), glass.build(design), glow.build(design),
+        fit.glow().draw(glow, glowAt, true);
+        fit.glow().draw(glowCells, glowAt, false);
+        return new TubeMesh(new Quads[] {board.build(design), solid.build(design), glass.build(design),
+            glow.build(design)}, glowCells.build(design), fit.glow().pictures(glowAt),
             design.tubes().stream().map(Tube::effect).toList(), lengths);
     }
 
@@ -206,7 +231,9 @@ public final class TubeMesh {
 
     /** The bytes its quads take as held: their arrays' contents. */
     public long bytes() {
-        return bytes(board) + bytes(solid) + bytes(glass) + bytes(glow) + Float.BYTES * (long) lengths.length;
+        long pictured = pictures.stream().mapToLong(picture -> picture.alpha().length).sum();
+        return bytes(board) + bytes(solid) + bytes(glass) + bytes(glow) + bytes(glowCells) + pictured
+            + Float.BYTES * (long) lengths.length;
     }
 
     private static long bytes(Quads quads) {
@@ -223,6 +250,16 @@ public final class TubeMesh {
             case GLASS -> glass;
             case GLOW -> glow;
         };
+    }
+
+    /** The glow's cells the frame's own pass draws as quads: those of the tubes whose glow is no picture. */
+    public Quads glowCells() {
+        return glowCells;
+    }
+
+    /** The glow of each group of tubes lit alike in one color, as a picture, in the design's order of their first. */
+    public List<Picture> pictures() {
+        return pictures;
     }
 
     /** Each tube's effect, in the design's order. */
@@ -304,7 +341,7 @@ public final class TubeMesh {
      * first of them) and its color; and how many cells between points any glow shows in, all grids' together.
      */
     private record Glow(List<Grid> grids, List<int[]> alphas, List<float[]> shares, int[] tubes, int[] colors,
-        int cells) {
+        boolean[] pictured, int cells) {
         // A design's glow, summed along its tubes' paths sampled finest, at points a spacing apart.
         static Glow of(Design design, float spacing) {
             List<Tube> tubes = design.tubes();
@@ -331,8 +368,13 @@ public final class TubeMesh {
                     .filter(cell -> shows(alpha, grid, cell % (grid.across() - 1), cell / (grid.across() - 1)))
                     .count();
             }
+            boolean[] pictured = new boolean[groups.size()];
+            for (int g = 0; g < pictured.length; g++) {
+                pictured[g] = Effects.uniform(tubes.get(groups.get(g).getFirst()).effect());
+            }
             return new Glow(grids, alphas, shares, groups.stream().mapToInt(List::getFirst).toArray(),
-                groups.stream().mapToInt(group -> tubes.get(group.getFirst()).color() & 0xFFFFFF).toArray(), cells);
+                groups.stream().mapToInt(group -> tubes.get(group.getFirst()).color() & 0xFFFFFF).toArray(), pictured,
+                cells);
         }
 
         // The design's tubes in groups glowing as one: those lit alike in each color and effect, and each other alone,
@@ -382,12 +424,37 @@ public final class TubeMesh {
             return (alpha[at] | alpha[at + 1] | alpha[at + grid.across()] | alpha[at + grid.across() + 1]) != 0;
         }
 
-        // Draws each grid's cells any glow shows in, on the wall or the board, a quad each.
-        void draw(Builder to, float at) {
+        // Draws each grid's cells any glow shows in, on the wall or the board, a quad each: every grid's, or only those
+        // of groups drawn as no picture.
+        void draw(Builder to, float at, boolean all) {
             for (int g = 0; g < grids.size(); g++) {
                 to.tube(tubes[g]);
-                drawGrid(to, g, at);
+                if (all || !pictured[g]) {
+                    drawGrid(to, g, at);
+                }
             }
+        }
+
+        // Each group lit alike's grid as a picture at a depth, in the groups' order.
+        List<Picture> pictures(float at) {
+            List<Picture> pictures = new ArrayList<>();
+            for (int g = 0; g < grids.size(); g++) {
+                if (pictured[g]) {
+                    pictures.add(picture(g, at));
+                }
+            }
+            return List.copyOf(pictures);
+        }
+
+        private Picture picture(int g, float at) {
+            Grid grid = grids.get(g);
+            int[] alpha = alphas.get(g);
+            byte[] bytes = new byte[alpha.length];
+            for (int point = 0; point < alpha.length; point++) {
+                bytes[point] = (byte) alpha[point];
+            }
+            return new Picture(tubes[g], colors[g], grid.left(), grid.bottom(), grid.step(), grid.across(), grid.up(),
+                bytes, at);
         }
 
         private void drawGrid(Builder to, int g, float at) {
