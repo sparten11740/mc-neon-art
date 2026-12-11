@@ -332,9 +332,10 @@ const PINK_BOTTOM = {
  * a list of ints, as the `[I;` of an int array would end a Blockpilot command at its `;`.
  */
 function signOf({ width, height, backing, switching, tubes }) {
-  const tube = ({ points, closed, color, effect, thickness }) => `{points:[${points.map(packed).join(",")}],`
-    + `closed:${closed},color:${color}${effect ? `,effect:"${effect}"` : ""}`
-    + `${thickness ? `,thickness:"${thickness}"` : ""}}`;
+  const tube = ({ points, closed, color, effect, thickness, delay, speed }) => `{points:[${points.map(packed)
+    .join(",")}],closed:${closed},color:${color}${effect ? `,effect:"${effect}"` : ""}`
+    + `${thickness ? `,thickness:"${thickness}"` : ""}${delay ? `,delay:${delay}` : ""}`
+    + `${speed ? `,speed:"${speed}"` : ""}}`;
   return `${SIGN}[${MOD_ID}:design={width:${width},height:${height},backing:"${backing}",`
     + `${switching ? `switching:"${switching}",` : ""}tubes:[${tubes.map(tube).join(",")}]}]`;
 }
