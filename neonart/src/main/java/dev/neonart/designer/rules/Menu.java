@@ -39,6 +39,24 @@ public record Menu(Box frame, List<Box> options) {
         return screenX >= frame.x() && screenX < frame.right() && screenY >= frame.y() && screenY < frame.bottom();
     }
 
+    /**
+     * The option the keyboard's focus steps to from one, by its place among the options (-1 for none), on to the next
+     * live one or back to the one before, round from the last to the first: the focus stays among the menu's live
+     * options, skipping the greyed. From none, on is the first live option and back the last. -1 where none is live.
+     */
+    public static int stepped(List<Boolean> live, int from, boolean back) {
+        int count = live.size();
+        int step = back ? count - 1 : 1;
+        int at = from < 0 ? (back ? 0 : count - 1) : from;
+        for (int i = 0; i < count; i++) {
+            at = (at + step) % count;
+            if (live.get(at)) {
+                return at;
+            }
+        }
+        return -1;
+    }
+
     // How high a column of so many options stands.
     private static int height(int count) {
         return count * DesignerLayout.BUTTON + (count - 1) * DesignerLayout.GAP;

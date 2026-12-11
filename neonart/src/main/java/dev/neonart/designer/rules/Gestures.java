@@ -730,7 +730,6 @@ public final class Gestures {
         pointerFrom = pointer == null ? null : pointer.clone();
     }
 
-    // The tubes floating pasted where they stand, where they paste there: whether they were.
     // The tubes floating pasted where they stand, where they paste there: whether they were. Where the design changed
     // under them since they last moved, as text typed setting for Done, they are asked of afresh.
     private boolean pasteFloating() {

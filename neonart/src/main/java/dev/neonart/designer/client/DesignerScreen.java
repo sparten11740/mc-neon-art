@@ -1084,6 +1084,24 @@ public final class DesignerScreen extends Screen {
             .collect(Collectors.joining(", "))));
     }
 
+    // A key while a menu is open: Up and Down, and Tab and Shift+Tab, step the keyboard's focus among its live options,
+    // round the ends; Enter presses the one with the focus, the screen taking it, and nothing else; Left and Right do
+    // nothing. The focus never leaves the menu for a button behind it, which Enter would press.
+    private boolean menuKeyed(String name, boolean shift) {
+        GuiEventListener focused = getFocused();
+        int at = focused == null ? -1 : menuOptions.indexOf(focused);
+        if (name.equals("enter")) {
+            return at < 0;
+        }
+        boolean back = name.equals("up") || name.equals("tab") && shift;
+        int next = name.equals("left") || name.equals("right") ? -1
+            : Menu.stepped(menuOptions.stream().map(option -> option.active).toList(), at, back);
+        if (next >= 0) {
+            setFocused(menuOptions.get(next));
+        }
+        return true;
+    }
+
     // Something the edit menu does, as its key does: its label and its key's name, what it does, and whether it would
     // do anything.
     private Option menuDoing(Component name, Component about, String key, Key gesture, boolean live) {
@@ -2140,7 +2158,7 @@ public final class DesignerScreen extends Screen {
         }
         Optional<Key> gesture = Gestures.keyOf(named(key), typed, shortcut, shift);
         if (menu != null && MENU_KEYS.contains(named(key))) {
-            return false; // the arrows, Enter and Tab move through a menu's options, as the screen moves its focus
+            return menuKeyed(named(key), shift);
         }
         if (menu != null && gesture.isPresent()) {
             shutMenu(); // a key's gesture leaves no menu open greyed as it was before

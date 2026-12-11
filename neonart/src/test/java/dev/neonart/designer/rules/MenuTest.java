@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.designer.rules.DesignerLayout.Box;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -50,6 +51,19 @@ class MenuTest {
         Box stage = new Box(35, 31, 312, 180);
         assertEquals(new Box(261, 97, 86, 114), Menu.at(300, 200, 80, 5, stage).frame(),
             "near the stage's foot and right: raised and moved left to keep within it");
+    }
+
+    /** The keyboard's focus steps among the live options alone, round the ends, never off the menu. */
+    @Test
+    void theFocusStepsAmongTheLiveOptionsRoundTheEnds() {
+        List<Boolean> live = List.of(false, true, true, false, false);
+        assertEquals(1, Menu.stepped(live, -1, false), "from none, on to the first live");
+        assertEquals(2, Menu.stepped(live, -1, true), "from none, back to the last live");
+        assertEquals(2, Menu.stepped(live, 1, false));
+        assertEquals(1, Menu.stepped(live, 2, false), "on past the greyed at the end, round to the first live");
+        assertEquals(2, Menu.stepped(live, 1, true), "back past the greyed at the start, round to the last live");
+        assertEquals(2, Menu.stepped(List.of(false, false, true), 2, false), "a lone live one stays");
+        assertEquals(-1, Menu.stepped(List.of(false, false), -1, false), "none live");
     }
 
     @Test
