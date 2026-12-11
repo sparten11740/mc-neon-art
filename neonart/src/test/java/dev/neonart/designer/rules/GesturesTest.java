@@ -52,6 +52,200 @@ class GesturesTest {
         return gestures.editor().design().tubes().get(tube).points();
     }
 
+    /** A clipboard in a test: what it holds, whether it takes what is written, and how often it was written. */
+    private static final class Held implements Clipboard {
+        private Optional<Design> held = Optional.empty();
+        private boolean takes = true;
+        private int writes;
+
+        @Override
+        public Optional<Design> tubes() {
+            return held;
+        }
+
+        @Override
+        public boolean write(Design tubes) {
+            writes++;
+            held = takes ? Optional.of(tubes) : held;
+            return takes;
+        }
+    }
+
+    // Two bars on a sign two blocks across, the lower one selected in Edit, the gestures on a clipboard.
+    private static Gestures twoBars(Clipboard clipboard) {
+        Design bars = Design.blank(2, 1).withTubes(List.of(Tube.open(0xFF2D95, List.of(Point.sharp(4, 4),
+            Point.sharp(12, 4))), Tube.open(0xFF2D95, List.of(Point.sharp(4, 12), Point.sharp(12, 12)))));
+        Gestures gestures = new Gestures(Editor.of(bars).using(Tool.EDIT).selecting(0), clipboard);
+        return gestures;
+    }
+
+    @Test
+    void clipboardKeysGoByTheLetterTheLayoutTypes() {
+        assertEquals(Optional.of(Key.COPY), Gestures.keyOf("c", "c", true, false));
+        assertEquals(Optional.of(Key.CUT), Gestures.keyOf("x", "x", true, false));
+        assertEquals(Optional.of(Key.PASTE), Gestures.keyOf("v", "v", true, false));
+        assertEquals(Optional.of(Key.DUPLICATE), Gestures.keyOf("d", "d", true, false));
+        assertEquals(Optional.of(Key.PASTE), Gestures.keyOf("period", "v", true, false), "Dvorak V, at US period");
+        assertEquals(Optional.empty(), Gestures.keyOf("c", "c", false, false), "no shortcut modifier");
+    }
+
+    /**
+     * Copy writes the tubes selected to the clipboard and changes nothing; cut writes them and takes them away, one
+     * undo step; where the clipboard takes nothing, cut leaves them. With nothing selected, or another tool in hand,
+     * the clipboard is left alone. Each says what it came to, once.
+     */
+    @Test
+    void copyAndCutWriteTheTubesSelected() {
+        Held clipboard = new Held();
+        Gestures gestures = twoBars(clipboard);
+        Design before = gestures.editor().design();
+        assertTrue(gestures.key(Key.COPY));
+        assertEquals(List.of(before.tubes().get(0)), clipboard.held.orElseThrow().tubes());
+        assertEquals(before, gestures.editor().design());
+        assertEquals(Optional.of(new Gestures.Clipping(Gestures.Clip.COPIED, 1, Fit.SET)), gestures.clipped());
+        assertEquals(Optional.empty(), gestures.clipped(), "said once");
+        clipboard.takes = false;
+        gestures.key(Key.CUT);
+        assertEquals(before, gestures.editor().design(), "the clipboard took nothing: the tube stays");
+        assertEquals(Gestures.Clip.NOT_WRITTEN, gestures.clipped().orElseThrow().clip());
+        clipboard.takes = true;
+        gestures.key(Key.CUT);
+        assertEquals(List.of(before.tubes().get(1)), gestures.editor().design().tubes());
+        assertEquals(Gestures.Clip.CUT, gestures.clipped().orElseThrow().clip());
+        gestures.key(Key.UNDO);
+        assertEquals(before, gestures.editor().design(), "one undo step");
+        int writes = clipboard.writes;
+        gestures.set(gestures.editor().selecting(Editor.NONE));
+        gestures.key(Key.COPY);
+        gestures.set(gestures.editor().using(Tool.DRAW).selecting(0));
+        gestures.key(Key.COPY);
+        assertEquals(writes, clipboard.writes, "nothing selected in Edit: left alone");
+    }
+
+    /**
+     * Pasted, the tubes float from where they were copied, moving as far as the mouse does, snapped, finely with Shift,
+     * and with the arrows, held on the grid; a click where they press into a tube does nothing, and one where they
+     * don't pastes them, one undo step, Edit in hand, them selected. Floating is no step.
+     */
+    @Test
+    void pastedTubesFloatWithTheMouseAndAClickDropsThem() {
+        Held clipboard = new Held();
+        Gestures gestures = twoBars(clipboard);
+        gestures.key(Key.COPY);
+        Design before = gestures.editor().design();
+        gestures.pointed(8, 8, false);
+        assertTrue(gestures.key(Key.PASTE));
+        assertEquals(Gestures.Clip.FLOATING, gestures.clipped().orElseThrow().clip());
+        Gestures.Floating floating = gestures.floating().orElseThrow();
+        assertEquals(List.of(0, 0, Fit.CLASHES), List.of(floating.across(), floating.up(), floating.fit()));
+        gestures.press(8.3, 8, Button.LEFT, false, REACH, 0);
+        gestures.release();
+        assertTrue(gestures.floating().isPresent(), "a click where it clashes does nothing");
+        gestures.pointed(17.1, 9.4, false);
+        assertEquals(List.of(8, 0), List.of(gestures.floating().orElseThrow().across(),
+            gestures.floating().orElseThrow().up()), "snapped");
+        gestures.pointed(17.1, 9.4, true);
+        assertEquals(List.of(9, 1), List.of(gestures.floating().orElseThrow().across(),
+            gestures.floating().orElseThrow().up()), "finely");
+        gestures.pointed(31, 8, false);
+        assertEquals(20, gestures.floating().orElseThrow().across(), "held on the grid");
+        assertTrue(gestures.key(Key.LEFT, false));
+        assertTrue(gestures.key(Key.UP, true));
+        assertEquals(List.of(16, 1, Fit.SET), List.of(gestures.floating().orElseThrow().across(),
+            gestures.floating().orElseThrow().up(), gestures.floating().orElseThrow().fit()));
+        assertEquals(before, gestures.editor().design(), "floating is no step");
+        gestures.pointed(35, 8, false);
+        assertEquals(20, gestures.floating().orElseThrow().across(), "the mouse moves it from the arrow's place");
+        gestures.press(35, 8, Button.LEFT, false, REACH, 0);
+        gestures.release();
+        assertTrue(gestures.floating().isEmpty());
+        assertEquals(List.of(Point.sharp(24, 5), Point.sharp(32, 5)), points(gestures, 2));
+        assertEquals(List.of(List.of(2), Tool.EDIT), List.of(gestures.editor().chosen(), gestures.editor().tool()));
+        assertEquals(Gestures.Clip.PASTED, gestures.clipped().orElseThrow().clip());
+        gestures.key(Key.UNDO);
+        assertEquals(before, gestures.editor().design(), "one undo step");
+    }
+
+    /**
+     * Escape, undo and a right click each drop the tubes floating, nothing pasted and nothing undone; Escape is taken,
+     * so the screen doesn't close. Enter pastes them where they paste.
+     */
+    @Test
+    void escapeUndoAndARightClickDropTheTubesFloating() {
+        Held clipboard = new Held();
+        Gestures gestures = twoBars(clipboard);
+        gestures.key(Key.COPY);
+        gestures.key(Key.ALL);
+        gestures.key(Key.RIGHT);
+        Editor moved = gestures.editor();
+        for (Runnable dropping : List.<Runnable>of(() -> assertTrue(gestures.key(Key.ESCAPE)),
+            () -> gestures.key(Key.UNDO), () -> gestures.press(8, 8, Button.RIGHT, false, REACH, 0))) {
+            gestures.key(Key.PASTE);
+            dropping.run();
+            assertTrue(gestures.floating().isEmpty());
+            assertEquals(moved, gestures.editor(), "nothing pasted or undone");
+            assertEquals(Gestures.Clip.NOT_PASTED, gestures.clipped().orElseThrow().clip());
+        }
+        gestures.key(Key.PASTE);
+        gestures.key(Key.DOWN);
+        gestures.key(Key.FINISH);
+        assertEquals(3, gestures.editor().design().tubes().size(), "Enter pastes");
+    }
+
+    /**
+     * Duplicate floats the tubes selected from where they stand, leaving the clipboard be. The clipboard holding no
+     * tubes, or tubes wider than the grid, nothing floats, saying why. Pasting while drawing finishes the tube first.
+     */
+    @Test
+    void duplicateFloatsTheSelectionAndPasteRefusesWhatHasNoRoom() {
+        Held clipboard = new Held();
+        Gestures gestures = twoBars(clipboard);
+        gestures.key(Key.PASTE);
+        assertEquals(Gestures.Clip.NO_CLIP, gestures.clipped().orElseThrow().clip());
+        assertTrue(gestures.floating().isEmpty());
+        gestures.key(Key.DUPLICATE);
+        assertEquals(0, clipboard.writes);
+        assertEquals(new Gestures.Floating(gestures.editor().copied().orElseThrow(), 0, 0, Fit.CLASHES),
+            gestures.floating().orElseThrow());
+        gestures.key(Key.ESCAPE);
+        clipboard.held = Optional.of(Design.blank(3, 1).withTubes(List.of(Tube.open(0xFF2D95,
+            List.of(Point.sharp(2, 4), Point.sharp(44, 4))))));
+        gestures.key(Key.PASTE);
+        assertEquals(new Gestures.Clipping(Gestures.Clip.NO_ROOM, 0, Fit.OFF_GRID), gestures.clipped().orElseThrow());
+        clipboard.held = Optional.of(Design.blank(1, 1).withTubes(List.of(Tube.open(0xFF2D95,
+            List.of(Point.sharp(2, 8), Point.sharp(6, 8))))));
+        gestures.set(gestures.editor().using(Tool.DRAW));
+        gestures.press(20, 8, Button.LEFT, false, REACH, 0);
+        gestures.press(28, 8, Button.LEFT, false, REACH, 0);
+        gestures.key(Key.PASTE);
+        assertEquals(3, gestures.editor().design().tubes().size(), "the tube drawn finished");
+        assertTrue(gestures.floating().isPresent());
+    }
+
+    /**
+     * Done pastes the tubes floating where they paste; where they don't, it says so, and the next drops them; another
+     * tool taken up drops them too.
+     */
+    @Test
+    void doneAndAnotherToolEndTheFloat() {
+        Held clipboard = new Held();
+        Gestures gestures = twoBars(clipboard);
+        gestures.key(Key.DUPLICATE);
+        assertFalse(gestures.placeFloating(), "on its original");
+        gestures.dropFloating();
+        assertTrue(gestures.floating().isEmpty());
+        assertTrue(gestures.placeFloating(), "nothing floating");
+        gestures.key(Key.DUPLICATE);
+        gestures.key(Key.RIGHT);
+        gestures.key(Key.RIGHT);
+        gestures.key(Key.RIGHT);
+        assertTrue(gestures.placeFloating());
+        assertEquals(3, gestures.editor().design().tubes().size());
+        gestures.key(Key.DUPLICATE);
+        gestures.set(gestures.editor().using(Tool.DRAW));
+        assertTrue(gestures.floating().isEmpty());
+    }
+
     @Test
     void pointsAreLaidSnappedAndARightClickFinishesTheTube() {
         Gestures gestures = drawn(4.4, 3.8, 13.9, 6.1, 26, 10);
@@ -170,7 +364,7 @@ class GesturesTest {
         assertEquals(Optional.of(Key.UNDO), Gestures.keyOf("z", "я", true, false), "Russian, at US Z");
         assertEquals(Optional.of(Key.UNDO), Gestures.keyOf("z", null, true, false), "a key with no name");
         assertEquals(Optional.empty(), Gestures.keyOf("z", "z", false, false), "no shortcut modifier");
-        assertEquals(Optional.empty(), Gestures.keyOf("", "x", true, false));
+        assertEquals(Optional.empty(), Gestures.keyOf("", "q", true, false));
     }
 
     /** Enter, Escape, Delete and Backspace go by name, with or without a modifier. */
