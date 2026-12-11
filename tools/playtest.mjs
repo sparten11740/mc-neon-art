@@ -906,16 +906,17 @@ function checkSignDrawn(node) {
 }
 
 /**
- * The framed star hung again in the Nether, in a room cleared high above its lava, and seen there as seenAt sees it,
- * screenshotted; the player back in the overworld after, where they were.
+ * The framed star hung again in the Nether, in a room high above its lava, walled in stone so none flows in, and seen
+ * there as seenAt sees it, screenshotted; the player back in the overworld after, where they were. The player waits
+ * above the Nether's roof while the room's chunks load, so they never stand in lava or catch fire, whose flames would
+ * cover the screen.
  */
 function seenInNether(node, x, row, [backX, backY, backZ]) {
   const y = 100;
   const there = "server execute in minecraft:the_nether run";
-  must(node, `${there} tp @p ${x + 0.5} ${y} ${row + 6.5} 180 0; wait 40t`);
-  // Clearing a room the Nether left open already fills no blocks, which the game answers as a failure.
-  send(node, `?${there} fill ${x - 5} ${y} ${row - 1} ${x + 5} ${y + 5} ${row + 8} minecraft:air`);
-  must(node, `${there} fill ${x - 5} ${y - 1} ${row - 1} ${x + 5} ${y - 1} ${row + 8} minecraft:stone; wait 5t`);
+  must(node, `${there} tp @p ${x + 0.5} 140 ${row + 6.5} 180 0; wait 40t`);
+  must(node, `${there} fill ${x - 6} ${y - 1} ${row - 2} ${x + 6} ${y + 6} ${row + 9} minecraft:stone hollow; `
+    + `${there} tp @p ${x + 0.5} ${y} ${row + 6.5} 180 0; wait 5t`);
   hangFramedStar(node, x, y, row, "creative", "minecraft:the_nether");
   // The Nether keeps no time of day of its own to set, from 26.1 on.
   const seen = seenAt(node, x, y, row, null, "sign-drawn-nether");
