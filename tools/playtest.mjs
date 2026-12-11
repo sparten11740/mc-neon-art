@@ -2315,8 +2315,8 @@ function costWords(cost) {
 
 /**
  * The tree's commit, short, and where it has changes not committed, marked dirty with a hash of them, files not yet
- * added among them, so two trees with changes of their own on one commit stay apart. Read once, as a run starts and
- * builds the client it plays, so a tree changed while it plays is still told by what it built.
+ * added among them, so two trees with changes of their own on one commit stay apart. Read once, as a run starts, so
+ * every reading of a run carries one mark: a tree changed during a run, between nodes, is not told apart.
  */
 const treeCommit = (() => {
   let read;
@@ -2335,8 +2335,17 @@ function treeRead() {
   }
   const hash = createHash("sha1").update(git("diff", "HEAD", "--binary")).update(changes);
   const added = git("ls-files", "--others", "--exclude-standard", "-z").toString().split("\0").filter(Boolean);
-  added.forEach((file) => hash.update(file).update(readFileSync(join(ROOT, file))));
+  added.forEach((file) => hash.update(file).update(contents(join(ROOT, file))));
   return `${head}+dirty-${hash.digest("hex").slice(0, 7)}`;
+}
+
+// A file's bytes, or, for what can't be read as a file (a folder, a broken link, one just deleted), why not.
+function contents(file) {
+  try {
+    return readFileSync(file);
+  } catch (error) {
+    return error.code ?? "unreadable";
+  }
 }
 
 /**
