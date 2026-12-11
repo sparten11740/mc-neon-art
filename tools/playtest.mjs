@@ -21,8 +21,9 @@
 // tree's commit, as build/playtest/<node>/<scene>.json, and each round as build/playtest/<node>/rounds/<scene>-<time>
 // .json. --costs sets such files side by side, the first as the base, each reading's change from it in percent: the
 // same scene played on two builds, say, from two worktrees, for a change's cost; or on one, twice, for how far
-// readings wander alone. Given 3 rounds or more of each build, it judges each reading by its median, and calls a
-// change inconclusive where either build's rounds lie more than 5% apart.
+// readings wander alone. Given 3 rounds or more of each build, it judges each reading by its median: a change holds
+// where neither build's rounds lie more than 5% apart, or where every round of one lies past every round of the other
+// by more than either's spread ("rounds apart"); it is inconclusive otherwise.
 import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -2465,6 +2466,7 @@ function medians(runs) {
 function nodeMedians(node, groups) {
   const rounds = (group) => `${group.length} round${group.length === 1 ? "" : "s"} of ${group[0].commit}`;
   console.log(`\n${node}: medians over ${groups.map(rounds).join(", ")}`);
+  console.log(`(rounds apart: every round of one lies past every round of the base, by more than either's spread)`);
   for (const look of Object.keys(groups[0][0].costs)) {
     console.log(`\n${look}`);
     COST_READINGS.forEach(([key, unit]) => console.log(`  ${unit.padEnd(UNIT_WIDTH)}${groups.map((group, i) =>
@@ -2473,8 +2475,10 @@ function nodeMedians(node, groups) {
 }
 
 // A look's median of a reading over its rounds, the rounds' spread, and its change from another tree's median, if
-// given: inconclusive where either has fewer than ROUNDS rounds of it or its rounds spread past STEADY, as rounds
-// with a median of 0 do whenever they differ at all.
+// given. The change is judged where both have ROUNDS rounds of it and neither's rounds spread past STEADY (as rounds
+// with a median of 0 do whenever they differ at all), or where every round of one lies past every round of the other
+// and the change is larger than either's spread: rounds apart, as when a noisy machine moves both trees alike but each
+// new round beats each old one (by chance 1 in 20 for three of each). Inconclusive otherwise.
 function spreadOf(group, look, key, base) {
   const middle = (rounds) => {
     const values = rounds.map((run) => run.costs[look]?.[key]).filter((value) => value != null).sort((a, b) => a - b);
@@ -2482,7 +2486,8 @@ function spreadOf(group, look, key, base) {
     const median = values.length % 2 ? values[half] : (values[half - 1] + values[half]) / 2;
     const apart = values.at(-1) - values[0];
     const spread = median ? apart / median : apart && Infinity;
-    return values.length === 0 ? null : { median, spread, rounds: values.length };
+    const [least, most] = [values[0], values.at(-1)];
+    return values.length === 0 ? null : { median, spread, rounds: values.length, least, most };
   };
   const now = middle(group);
   if (!now) {
@@ -2494,9 +2499,13 @@ function spreadOf(group, look, key, base) {
   if (!was || !was.median) {
     return shown;
   }
-  const judged = [now, was].every((one) => one.rounds >= ROUNDS && one.spread <= STEADY);
+  const enough = [now, was].every((one) => one.rounds >= ROUNDS);
   const change = (100 * (now.median - was.median)) / was.median;
-  return `${shown} (${change >= 0 ? "+" : ""}${change.toFixed(1)}%${judged ? "" : ", inconclusive"})`;
+  const apart = enough && (now.least > was.most || now.most < was.least)
+    && Math.abs(change) > 100 * Math.max(now.spread, was.spread);
+  const steady = enough && Math.max(now.spread, was.spread) <= STEADY;
+  const verdict = steady ? "" : apart ? ", rounds apart" : ", inconclusive";
+  return `${shown} (${change >= 0 ? "+" : ""}${change.toFixed(1)}%${verdict})`;
 }
 
 // Two 6×4 boards of eight parallel pink tubes, one of rows along it and one of columns up it, and a lettering sign,
