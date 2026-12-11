@@ -1,0 +1,126 @@
+// With Luminel, a wall of signs past the cap keeps its near signs whole and cuts its far ones (F10).
+
+import { must, send } from "../../blockpilot.mjs";
+import { expect } from "../harness.mjs";
+import { screenshot } from "../shots.mjs";
+import { hangSquare } from "../sign.mjs";
+import { PINK_EIGHT } from "../designs.mjs";
+import { glow, luminelOwned } from "../light.mjs";
+import { costWords, frameCost } from "../costs.mjs";
+
+/** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
+export const plays = {
+  "sign-detail": { run: checkSignDetail, needs: "luminel",
+    about: "with Luminel, a wall of signs past the cap keeps its near signs whole and cuts its far ones" },
+};
+
+/**
+ * A sign's lights at each detail, from the glow report: for each, how many stretches, each light's count, and their
+ * shares times their counts added up.
+ */
+function levelsOf(report) {
+  return (report.levels ?? "").split(" ").filter(Boolean).map(levelOf);
+}
+
+/** One detail of a sign's lights, from the glow report's 8:1.00,1.00:2.00. */
+function levelOf(level) {
+  const [stretches, counts, standsFor] = level.split(":");
+  return { stretches: Number(stretches), counts: counts.split(",").filter(Boolean).map(Number),
+    standsFor: Number(standsFor) };
+}
+
+// With Luminel, a wall of 40 signs of eight lights each, ten across and four high, 320 lights against Luminel's 256 a
+// frame, seen along it from its west end: after 300 ticks the signs nearest keep all eight (F10's sign detail), the
+// farthest are cut to fewer, and none of the near half's lights are left out for the cap; a far sign may be caught
+// probing up, some of its lights past the cap until it merges back. With the 28 nearest taken down, the 12 left come
+// back to eight, each probing up once its hold is over: the setup leaves no hold past 320 ticks, so 800 cover the climb
+// back. While the game's ticks are frozen, or the camera looks away from the street from past its lights' reach, no
+// sign's detail changes, and the street's signs keep their meshes, within the renderers' 64 blocks. Luminel's own
+// count of Neon Art's lights and what the street costs the frames are reported. Screenshotted both ways.
+function checkSignDetail(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 168;
+  must(node, `server fill ${x - 2} ${y} ${row} ${x + 30} ${y + 9} ${row} minecraft:white_concrete; `
+    + "server time set midnight; server weather clear; fly on");
+  const signs = [];
+  for (let column = 0; column < 10; column++) {
+    for (let up = 0; up < 4; up++) {
+      signs.push({ column, at: [x + 3 * column, y + 1 + 2 * up, row] });
+    }
+  }
+  signs.forEach(({ at: [sx, sy] }) => hangSquare(node, PINK_EIGHT, sx, sy, row));
+  const view = `server tp @p ${x - 5.5} ${y + 4} ${row + 7.5} 225 0; `
+    + `camera at ${x - 5},${y + 4.5},${row + 7} look ${x + 30},${y + 4.5},${row}`;
+  must(node, `${view}; wait 300t`);
+  const street = signs.map(({ column, at: [sx, sy, sz] }) => ({ column, ...glow(node, sx, sy, sz + 1) }));
+  const luminel = luminelOwned(node);
+  const inColumn = (rows, column, field) => rows.filter((each) => each.column === column).map((each) => each[field]);
+  const byColumn = (rows, field) => [...Array(10).keys()].map((column) => inColumn(rows, column, field).join(","))
+    .join(" ");
+  const cost = streetCost(node);
+  const details = () => signs.map(({ at: [sx, sy, sz] }) => glow(node, sx, sy, sz + 1).detail).join(",");
+  must(node, "server tick freeze; wait 20t");
+  const frozen = details();
+  must(node, "wait 200t");
+  const stillFrozen = details();
+  const heldBefore = send(node, "?neonart:meshes")[0].held;
+  must(node, `server tick unfreeze; camera at ${x - 25},${y + 4.5},${row + 20} look ${x - 60},${y + 4.5},${row + 40}; `
+    + "wait 20t");
+  const away = details();
+  must(node, "wait 300t");
+  const stillAway = details();
+  const heldAway = send(node, "?neonart:meshes")[0].held;
+  must(node, view);
+  const near = inColumn(street, 0, "detail");
+  const far = inColumn(street, 9, "detail");
+  const nearCapped = street.filter((each) => each.column < 5).reduce((sum, each) => sum + each.capped, 0);
+  screenshot(node, "sign-detail-street");
+  must(node, `server fill ${x - 1} ${y + 1} ${row + 1} ${x + 20} ${y + 9} ${row + 1} minecraft:air; ${view}`);
+  const detail = (column) => signs.filter((sign) => sign.column === column)
+    .map(({ at: [sx, sy, sz] }) => glow(node, sx, sy, sz + 1).detail);
+  let left = [];
+  let waited = 0;
+  while (waited < 800 && !(left.length > 0 && left.every((each) => each === 8))) {
+    must(node, "wait 100t");
+    waited += 100;
+    left = [7, 8, 9].flatMap(detail);
+  }
+  screenshot(node, "sign-detail-left");
+  must(node, "camera reset; server time set noon");
+  // At every detail a sign's lights count alike, as the lights they stand for: their shares times their counts add up
+  // to its finest lights' (one each), or they count one where their shares add up to more. What it casts now counts
+  // as its detail's lights do.
+  const counts = (each) => (each.counts ?? "").split(" ").filter(Boolean).map(Number);
+  const finest = (each) => levelsOf(each).find((level) => level.stretches === 8);
+  const standsIn = (each) => finest(each)?.counts.every((count) => count === 1) && levelsOf(each).every((level) =>
+    level.counts.every((count) => count === level.counts[0])
+    && (Math.abs(level.standsFor - finest(each).standsFor) <= 0.05
+      || level.standsFor > finest(each).standsFor && level.counts.every((count) => count === 1)));
+  const castAsLevel = (each) => counts(each).join() === levelsOf(each)
+    .find((level) => level.stretches === each.detail)?.counts.join();
+  const counted = street.some((each) => levelsOf(each).some((level) => level.counts[0] > 1));
+  const shown = levelsOf(street[0]).map((level) => `${level.stretches}: ${level.counts.length} lights each `
+    + `${level.counts[0] ?? "-"}, ${level.standsFor}`);
+  expect(street.every(standsIn) && street.every(castAsLevel) && counted,
+    "with Luminel, a sign's lights at every detail count as the lights they stand for, standing in as its finest do",
+    `a sign's details, its lights each counting so many, their shares times their counts: ${shown.join("; ")}; `
+      + `${street.filter(standsIn).length} of ${street.length} signs stand in alike at every detail, `
+      + `${street.filter(castAsLevel).length} cast as their detail counts`);
+  expect(near.every((each) => each === 8) && far.some((each) => each < 8) && nearCapped === 0
+    && frozen === stillFrozen && away === stillAway && heldAway >= heldBefore && left.every((each) => each === 8),
+  "with Luminel, a wall of signs past the cap keeps its near signs whole and cuts its far ones, back to whole once "
+    + "the near ones go",
+  `detail by column, nearest first: ${byColumn(street, "detail")}; capped: `
+    + `${byColumn(street, "capped")}; Luminel: ${luminel}; ${cost}; frozen 200 ticks, the detail `
+    + `${frozen === stillFrozen ? "held" : `went from ${frozen} to ${stillFrozen}`}; seen from behind 300 ticks, it `
+    + `${away === stillAway ? "held" : `went from ${away} to ${stillAway}`}, ${heldAway} of ${heldBefore} meshes still `
+    + "held; with the "
+    + "28 nearest taken down, the 12 "
+    + "left at "
+    + `${left.join(",")} after ${waited} ticks`);
+}
+
+/** What a street costs the frames over five seconds, in words (frameCost, costWords). */
+function streetCost(node) {
+  return costWords(frameCost(node, "sign-detail", 5));
+}
