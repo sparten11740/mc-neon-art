@@ -25,6 +25,11 @@ Each is a picture or a word or two, in the palette's colors, within one to four 
 - **Rocket**: a rocket, its exhaust chasing.
 - **Ramen**: a bowl, its steam written on.
 - **Planet**: a ringed planet and two stars.
+- **Pizza**, in place of today's Pizza template, which goes when this one lands: a whole pizza seen at a slant, its
+  rim and crust in yellow, red pepperoni rings, yellow pepper curls and green herb squiggles on it, a slice lifted at
+  one side, three white wisps of steam over it, written on, and PIZZA in pink capitals under it.
+- **Pizza slice**: one slice at a tilt, a warm yellow crust along its wide end and cheese dripping in three drips from
+  its tip, three red pepperoni rings and one green basil leaf on it.
 
 ## Acceptance criteria
 
