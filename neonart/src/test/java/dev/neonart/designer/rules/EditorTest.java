@@ -414,7 +414,9 @@ class EditorTest {
     /**
      * A new line not yet typed on takes room where there is room for it, so its caret shows on the grid, and none where
      * there isn't: Enter after a line on a sign one block high leaves it where it was, rather than lifting it onto the
-     * grid's top edge. Lines that fit only without the next tube's reach in from the edges keep onto the grid.
+     * grid's top edge, and a second Enter where only one fits leaves it lifted for the first. A blank line before the
+     * text takes none, so the caret's line shows and its first letter doesn't move it. Lines that fit only without the
+     * next tube's reach in from the edges keep onto the grid.
      */
     @Test
     void aNewLineNotYetTypedOnTakesRoomOnlyWhereThereIsSome() {
@@ -426,6 +428,13 @@ class EditorTest {
         assertEquals(two.letteringPlace(click), two.writing("HI\nYO\n").letteringPlace(click), "no room for a third");
         assertEquals(Point.sharp(4, 29), two.writing("HI\n").letteringPlace(Point.sharp(4, 14)),
             "lifted for the second line's caret");
+        assertEquals(Point.sharp(4, 29), two.writing("HI\n\n").letteringPlace(Point.sharp(4, 14)),
+            "a second Enter leaves it lifted");
+        Editor blankFirst = Editor.of(Design.blank(2, 1)).writing("\n");
+        assertEquals(Point.sharp(4, 29), blankFirst.letteringPlace(Point.sharp(4, 8)),
+            "the second line's capitals on the grid, the blank first line above it");
+        assertEquals(Point.sharp(4, 29), blankFirst.writing("\nH").letteringPlace(Point.sharp(4, 8)),
+            "its first letter leaves it there");
         Editor tall = Editor.of(Design.blank(2, 3)).lettersHigh(20).writing("A\nB");
         assertEquals(Point.sharp(2, 47), tall.letteringPlace(Point.sharp(2, 20)),
             "47 pixels of lines in 48, lifted onto the grid alone");
@@ -440,7 +449,13 @@ class EditorTest {
     @Test
     void whatIsTypedKeepsOnTheGridWhereItsCapitalsCant() {
         Editor gy = Editor.of(Design.blank(4, 2)).writing("gy").inStyle(Style.SCRIPT);
-        assertEquals(Fit.SET, gy.letteringFit(gy.letteringPlace(Point.sharp(2, 0))));
+        Point loops = gy.letteringPlace(Point.sharp(2, 0));
+        assertEquals(gy.thickness().reach(), gy.letteringBox(loops).orElseThrow().bottom(),
+            "its loops the next tube's reach off the foot");
+        assertEquals(Fit.SET, gy.letteringFit(loops));
+        Editor exactly = Editor.of(Design.blank(4, 2)).lettersHigh(32).writing("a").inStyle(Style.SCRIPT);
+        assertEquals(32, exactly.letteringPlace(Point.sharp(2, 0)).y(),
+            "32 pixels of capitals in 32 still kept on the grid with what is typed");
         Editor dashes = Editor.of(Design.blank(3, 1)).lettersHigh(20).writing("--");
         assertEquals(Fit.SET, dashes.letteringFit(dashes.letteringPlace(Point.sharp(2, 8))));
         assertEquals(Editor.OffGrid.SIDE, dashes.writing("----------").letteringOffGrid());
