@@ -19,6 +19,7 @@ import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.client.DesignerScreen;
 import dev.neonart.designer.rules.Palette;
 import dev.neonart.designer.rules.ShapePicker;
+import dev.neonart.designer.rules.TimingWords;
 import dev.neonart.effects.SignBuzz;
 import dev.neonart.effects.rules.Animation;
 import dev.neonart.effects.rules.Effects;
@@ -144,6 +145,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
                 + "x,y,row,column, while it is typed with the text tool; nothing else")
             .field("effect", "steady, flicker, blink, pulse, chase or write_on, of the next tube")
             .field("effects", "each tube's effect, in order")
+            .field("timing", "the next tube's delay in twelfths of its cycle and its speed, as 6:fast")
+            .field("timings", "each tube's delay and speed, as timing gives them, in order")
             .field("library", "the designs the library panel lists, by name, in order, a template's marked *, "
                 + "split by |; read as the panel opens")
             .field("libraryPanel", "the library panel's top left, a card's width, rows scrolled and rows shown, cards "
@@ -181,6 +184,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("tubes", "its design's tubes")
             .field("points", "its design's points")
             .field("colors", "its tubes' colors, as hex, in order")
+            .field("timings", "its tubes' delays in twelfths of their cycles and speeds, as 6:fast, in order")
             .field("backing", "none or board")
             .field("switching", "how it answers redstone: always_on, on_while_powered or off_while_powered"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("template",
@@ -191,6 +195,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("tubes", "its design's tubes")
             .field("points", "its design's points")
             .field("colors", "its tubes' colors, as hex, in order")
+            .field("timings", "its tubes' delays in twelfths of their cycles and speeds, as 6:fast, in order")
             .field("backing", "none or board")
             .field("switching", "how it answers redstone: always_on, on_while_powered or off_while_powered")
             .field("design", "the design as the sign's design component takes it, for a give; blank for none"));
@@ -204,6 +209,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("tubes", "its design's tubes")
             .field("points", "its design's points")
             .field("colors", "its tubes' colors, as hex, in order")
+            .field("timings", "its tubes' delays in twelfths of their cycles and speeds, as 6:fast, in order")
             .field("backing", "none or board")
             .field("switching", "how it answers redstone: always_on, on_while_powered or off_while_powered")
             .field("design", "the design as the sign's design component takes it, for a give; blank for none"));
@@ -215,6 +221,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("tubes", "its design's tubes")
             .field("points", "its design's points")
             .field("colors", "its tubes' colors, as hex, in order")
+            .field("timings", "its tubes' delays in twelfths of their cycles and speeds, as 6:fast, in order")
             .field("backing", "none or board")
             .field("switching", "how it answers redstone: always_on, on_while_powered or off_while_powered"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("glow", (context, args) -> glow(args.position(AT)))
@@ -224,6 +231,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("on", "whether it is switched on, as this client has it from its cells")
             .field("tick", "the game's clock, in ticks, as this client keeps it")
             .field("effects", "its tubes' effects, in order")
+            .field("timings", "its tubes' delays in twelfths of their cycles and speeds, as 6:fast, in order")
             .field("brightness", "each tube's brightness at its middle now, from 0 to 1, in order; 0 while it is "
                 + "switched off")
             .field("lights", "each light as last cast, effect:intensity, in order; none without a light renderer")
@@ -320,7 +328,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("line", report.line()).put("letters", report.letters()).put("font", report.font())
             .put("lettering", report.lettering())
             .put("typing", report.typing())
-            .put("effect", report.effect()).put("effects", report.effects()).put("library", report.library())
+            .put("effect", report.effect()).put("effects", report.effects()).put("timing", report.timing())
+            .put("timings", report.timings()).put("library", report.library())
             .put("libraryPanel", report.libraryPanel()).put("libraryTab", report.libraryTab())
             .put("bill", report.bill())
             .put("billAt", report.billAt()).put("painted", report.painted()).put("shownPoints", report.shownPoints())
@@ -433,8 +442,10 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             return fields.put("size", "blank");
         }
         String colors = design.tubes().stream().map(tube -> Palette.hex(tube.color())).collect(Collectors.joining(","));
+        String timings = design.tubes().stream().map(tube -> TimingWords.reported(tube.timing()))
+            .collect(Collectors.joining(" "));
         return fields.put("size", design.width() + "x" + design.height()).put("tubes", design.tubes().size())
-            .put("points", design.pointCount()).put("colors", colors)
+            .put("points", design.pointCount()).put("colors", colors).put("timings", timings)
             .put("backing", design.backing().name().toLowerCase(Locale.ROOT))
             .put("switching", design.switching().name().toLowerCase(Locale.ROOT));
     }
@@ -472,11 +483,13 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         double standsFor = SignLights.castBy(sign).stream().mapToDouble(light -> light.share() * light.countsAs())
             .sum();
         String effects = design.tubes().stream().map(tube -> named(tube.effect())).collect(Collectors.joining(" "));
+        String timings = design.tubes().stream().map(tube -> TimingWords.reported(tube.timing()))
+            .collect(Collectors.joining(" "));
         long next = -1;
         for (long ahead = tick + 1; on && ahead <= tick + BUZZ_AHEAD && next < 0; ahead++) {
             next = Effects.signBuzzes(design.tubes(), ahead, anchor.asLong()) ? ahead : -1;
         }
-        return Result.ok(fields.put("on", on).put("effects", effects)
+        return Result.ok(fields.put("on", on).put("effects", effects).put("timings", timings)
             .put("brightness", brightness.toString()).put("lights", lights)
             .put("litFor", SignLights.litFor(sign)).put("detail", SignLights.detailOf(sign)).put("counts", counts)
             .put("standsFor", twoPlaces((float) standsFor)).put("levels", levels(sign))

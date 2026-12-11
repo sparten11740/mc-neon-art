@@ -300,8 +300,9 @@ public final class DesignerScreen extends Screen {
      * and their font, where it stands and whether it sets there (x,y,fit), typed or waiting for the text tool under
      * another, or else where a click would put a caret (x,y,caret) while the mouse is over the grid with the tool,
      * where the text typed stands and its caret's line and column (x,y,row,column) while it is typed, the next tube's
-     * effect, each tube's effect in order, the library panel's designs by name (a template's marked *) and its top
-     * left, a card's width, rows scrolled and shown, cards to a row and the steps from card to card across and down
+     * effect, each tube's effect in order, the next tube's timing and each tube's in order ({@link
+     * TimingWords#reported}), the library panel's designs by name (a template's marked *) and its top left, a card's
+     * width, rows scrolled and shown, cards to a row and the steps from card to card across and down
      * (x,y,card,scroll,rows,across,stepX,stepY) and its tab while it is open, the bill in survival ({@link
      * BillRow#report}) and where its icons lie, the tick of the game's clock the picture was painted at, and how many
      * points the picture shows, the tube being drawn reaching where a click would lay its next, and the tube a click
@@ -315,8 +316,8 @@ public final class DesignerScreen extends Screen {
         String switching, String picker, String hint, String title, String room, boolean sizeFixed, String holding,
         String shapes, String said, String hidden, String widgets, String crowded, String menu, String line,
         int letters, String font, String lettering, String typing,
-        String effect, String effects, String library, String libraryPanel, String libraryTab, String bill,
-        String billAt,
+        String effect, String effects, String timing, String timings, String library, String libraryPanel,
+        String libraryTab, String bill, String billAt,
         long painted, int shownPoints, int hoveredTube, String marked, String chosen, String faces) {
     }
 
@@ -360,6 +361,8 @@ public final class DesignerScreen extends Screen {
                 + showing.gestures.typing().row() + "," + showing.gestures.typing().column()).orElse(""),
             editor.effect().name().toLowerCase(Locale.ROOT), editor.design().tubes().stream()
                 .map(tube -> tube.effect().name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(" ")),
+            TimingWords.reported(editor.timing()), editor.design().tubes().stream()
+                .map(tube -> TimingWords.reported(tube.timing())).collect(Collectors.joining(" ")),
             showing.library.entries().stream().map(entry -> entry.name() + (entry.template() ? "*" : ""))
                 .collect(Collectors.joining("|")),
             showing.libraryShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.card() + ","
