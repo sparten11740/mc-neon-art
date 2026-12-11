@@ -52,15 +52,22 @@ final class GameTestKit {
         player.setShiftKeyDown(false);
         player.removeAllEffects();
         DesignPackets.forget(player);
-        Vec3 at = helper.absoluteVec(STANDS_AT);
+        standAt(player, helper.absoluteVec(STANDS_AT));
         //? if >1.21.1 {
-        /*player.snapTo(at.x, at.y, at.z, 0, 0);
-        player.getInventory().setSelectedSlot(0);
+        /*player.getInventory().setSelectedSlot(0);
         *///?} else {
-        player.moveTo(at.x, at.y, at.z, 0, 0);
         player.getInventory().selected = 0;
         //?}
         return player;
+    }
+
+    /** Puts a player at a place in the level, facing south, as every test stands them first. */
+    static void standAt(ServerPlayer player, Vec3 at) {
+        //? if >1.21.1 {
+        /*player.snapTo(at.x, at.y, at.z, 0, 0);
+        *///?} else {
+        player.moveTo(at.x, at.y, at.z, 0, 0);
+        //?}
     }
 
     /**

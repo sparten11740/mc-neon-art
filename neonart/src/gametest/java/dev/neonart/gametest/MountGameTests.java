@@ -11,6 +11,7 @@ import dev.neonart.sign.SignBlockEntity;
 import dev.neonart.sign.SignPlacing;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.sign.rules.Mount;
+import dev.neonart.sign.rules.SignCells;
 import dev.neonart.sign.rules.SignCells.Cell;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,10 +22,21 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+//? if >=26.2 {
+/*import net.minecraft.world.entity.EntityTypes;
+*///?} else
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.pathfinder.PathType;
+import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * The mounts' GameTests (docs/backlog/15-mounts.md): the 2×2 sign used by the make-believe player, standing before the
@@ -32,7 +44,8 @@ import net.minecraft.world.level.block.Blocks;
  * ceiling, as where it is used and the look pick, facing back toward them, north, so its cells run west (to the
  * viewer's right) and up from its anchor, which saves the mount; and the block holding it going takes it down, dropping
  * one. Used on glass, it takes the glass's place, its anchor keeping each cell's glass, and broken, gives every cell
- * but the one broken its glass back.
+ * but the one broken its glass back. A free sign is as solid as it shows: walked into, it stops the player; and it is
+ * refused where a mob stands in its way, mobs find no way through it, and nothing hangs on it.
  */
 final class MountGameTests {
     /** Every test, by name. */
@@ -60,6 +73,11 @@ final class MountGameTests {
         tests.put("a cell of a sign in glass broken in creative gives the rest their glass, dropping none",
             helper -> brokenInGlass(helper, new BlockPos(3, 2, GLASS_Z), GameType.CREATIVE, 0));
         tests.put("on glass a sign is refused where a block it would take is not glass", MountGameTests::notAllGlass);
+        tests.put("a sign on a base stops a player walking into it, from in front and from behind",
+            MountGameTests::solid);
+        tests.put("a sign on a base is refused where a mob stands in its way", MountGameTests::inTheWay);
+        tests.put("mobs find no way through a sign on a base, but past one on a wall", MountGameTests::pathed);
+        tests.put("nothing hangs on either side of a sign on a base", MountGameTests::holdsNothing);
         return tests;
     }
 
@@ -80,6 +98,96 @@ final class MountGameTests {
         placed(helper, GameTestKit.player(helper, GameType.SURVIVAL), under, Direction.UP, under.above(), mount);
         helper.setBlock(under, Blocks.AIR.defaultBlockState());
         SignGameTests.checkTakenDown(helper, cellsFrom(under.above()), 1);
+    }
+
+    /**
+     * The 2×2 sign on a base before the player, its slab through its blocks' middle: walking south at it, they stop
+     * against its front face; brought round behind it and walking north, against its back.
+     */
+    private static void solid(GameTestHelper helper) {
+        BlockPos under = new BlockPos(4, 0, 3);
+        helper.setBlock(under, Blocks.STONE.defaultBlockState());
+        ServerPlayer player = GameTestKit.player(helper, GameType.SURVIVAL);
+        placed(helper, player, under, Direction.UP, under.above(), Mount.BASE);
+        double middle = helper.absolutePos(under.above()).getZ() + 0.5;
+        double half = SignCells.DEPTH / 16;
+        player.move(MoverType.SELF, new Vec3(0, 0, 4));
+        double front = player.getBoundingBox().maxZ;
+        GameTestKit.standAt(player, helper.absoluteVec(GameTestKit.STANDS_AT.add(0, 0, 4)));
+        player.move(MoverType.SELF, new Vec3(0, 0, -4));
+        double back = player.getBoundingBox().minZ;
+        check(Math.abs(front - (middle - half)) < 1.0E-6 && Math.abs(back - (middle + half)) < 1.0E-6,
+            "walked into, the player stopped at " + front + " in front and " + back + " behind, not at the slab's "
+            + (middle - half) + " and " + (middle + half));
+    }
+
+    /**
+     * The 2×2 sign on a base, before it is used: its anchor's cell would stand where a pig stands, so the preview finds
+     * it in the way; the pig gone, none.
+     */
+    private static void inTheWay(GameTestHelper helper) {
+        BlockPos under = new BlockPos(4, 0, 3);
+        helper.setBlock(under, Blocks.STONE.defaultBlockState());
+        SignPlacing placing = SignPlacing.at(helper.absolutePos(under), Direction.UP, SignGameTests.TWO_BY_TWO,
+            new Mounting(Mount.BASE, Direction.NORTH));
+        Mob pig = pig(helper, under.above());
+        List<Cell> blocked = placing.misfits(helper.getLevel());
+        pig.discard();
+        List<Cell> clear = placing.misfits(helper.getLevel());
+        check(blocked.equals(List.of(new Cell(0, 0))) && clear.isEmpty(), "misfits with a pig at the anchor: "
+            + blocked + "; with it gone: " + clear);
+    }
+
+    /**
+     * Mobs find no way through the 2×2 sign on a base before the player, across its blocks' middle, as through a wall;
+     * but past one hung on the wall across the site, which leaves them room, as through air, unless its anchor can't be
+     * read.
+     */
+    private static void pathed(GameTestHelper helper) {
+        BlockPos under = new BlockPos(4, 0, 3);
+        helper.setBlock(under, Blocks.STONE.defaultBlockState());
+        ServerPlayer player = GameTestKit.player(helper, GameType.SURVIVAL);
+        placed(helper, player, under, Direction.UP, under.above(), Mount.BASE);
+        SignGameTests.wall(helper);
+        SignGameTests.hang(helper, player, SignGameTests.TWO_BY_TWO, SignGameTests.CLICK, Direction.NORTH);
+        SignGameTests.checkHangs(helper, cellsFrom(SignGameTests.CLICK.north()), Direction.NORTH);
+        Mob pig = pig(helper, new BlockPos(1, 1, 1));
+        PathType free = WalkNodeEvaluator.getPathTypeStatic(pig, helper.absolutePos(under.above()));
+        BlockPos wallCell = helper.absolutePos(SignGameTests.CLICK.north());
+        PathType onTheWall = WalkNodeEvaluator.getPathTypeStatic(pig, wallCell);
+        pig.discard();
+        PathType unread = SignBlock.pathType(helper.getLevel().getBlockState(wallCell), EmptyBlockGetter.INSTANCE,
+            wallCell);
+        check(free == PathType.BLOCKED && (onTheWall == PathType.OPEN || onTheWall == PathType.WALKABLE)
+            && unread == PathType.BLOCKED, "a pig finds the sign on a base " + free + " and the one on the wall "
+            + onTheWall + ", that one " + unread + " where its anchor can't be read");
+    }
+
+    /**
+     * The 2×2 sign on a base before the player: neither a torch nor a wooden wall sign may hang on its anchor's cell
+     * from in front or behind, where its slab, through the block's middle, leaves nothing to hold them; and the cell is
+     * not solid to what stands on it.
+     */
+    private static void holdsNothing(GameTestHelper helper) {
+        BlockPos under = new BlockPos(4, 0, 3);
+        helper.setBlock(under, Blocks.STONE.defaultBlockState());
+        placed(helper, GameTestKit.player(helper, GameType.SURVIVAL), under, Direction.UP, under.above(), Mount.BASE);
+        BlockPos anchor = under.above();
+        List<String> held = Stream.of(Direction.NORTH, Direction.SOUTH).flatMap(away -> Stream.of(Blocks.WALL_TORCH,
+            Blocks.OAK_WALL_SIGN).filter(hung -> hung.defaultBlockState()
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, away)
+                .canSurvive(helper.getLevel(), helper.absolutePos(anchor.relative(away))))
+            .map(hung -> hung + " " + away)).toList();
+        boolean solid = helper.getLevel().getBlockState(helper.absolutePos(anchor)).isSolid();
+        check(held.isEmpty() && !solid, "the cell held " + held + (solid ? " and is solid" : ""));
+    }
+
+    /** A pig the test spawns at a place on the site, standing there till discarded. */
+    private static Mob pig(GameTestHelper helper, BlockPos at) {
+        //? if >=26.2 {
+        /*return helper.spawn(EntityTypes.PIG, at);
+        *///?} else
+        return helper.spawn(EntityType.PIG, at);
     }
 
     /** A sign used under one of two blocks over its top corners hangs from both; gone with either. */

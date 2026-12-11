@@ -109,16 +109,13 @@ public final class Signs {
     }
 
     /**
-     * A cell's properties: breaking as glass does, passed through, pistons neither pushing nor breaking it, lit where
-     * tubes run through it.
+     * A cell's properties: breaking as glass does, solid where it shows ({@link SignBlock#outline}) but not to what
+     * hangs on a block, as a ladder is not, since the game reads that once with no mount; pistons neither pushing nor
+     * breaking it, lit where tubes run through it.
      */
     private static BlockBehaviour.Properties properties() {
-        BlockBehaviour.Properties properties = BlockBehaviour.Properties.of().mapColor(MapColor.NONE)
-            .strength(STRENGTH).sound(SoundType.GLASS).noOcclusion().pushReaction(IMMOVABLE)
+        return BlockBehaviour.Properties.of().mapColor(MapColor.NONE).strength(STRENGTH).sound(SoundType.GLASS)
+            .noOcclusion().forceSolidOff().pushReaction(IMMOVABLE)
             .lightLevel(state -> state.getValue(SignBlock.LIT) && state.getValue(SignBlock.ON) ? LIGHT : 0);
-        //? if >=1.21.2 {
-        /*return properties.noCollision();
-        *///?} else
-        return properties.noCollission();
     }
 }

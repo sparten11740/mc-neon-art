@@ -194,6 +194,7 @@
   "neonart.sign.lacking_between": ", ",
   "neonart.sign.lacking_item": "%s × %s",
   "neonart.sign.refused.chunk_full": "This chunk holds too many neon signs already",
+  "neonart.sign.refused.in_the_way": "Someone is standing where the sign would go",
   "neonart.sign.refused.lacking": "Missing %s",
   "neonart.sign.refused.no_bracket_wall": "A sign on a bracket needs a solid wall along its edge",
   "neonart.sign.refused.no_ceiling": "A hanging sign needs a block above each of its top corners",

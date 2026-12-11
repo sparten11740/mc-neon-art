@@ -83,6 +83,8 @@ export function signResources(out) {
       "Das Schild würde über den Rand der Welt hinausragen"],
     [`${out.modId}.sign.refused.not_allowed`]: ["You can't build here", "Hier darfst du nicht bauen"],
     [`${out.modId}.sign.refused.no_room`]: ["There's no room for the sign here", "Hier ist kein Platz für das Schild"],
+    [`${out.modId}.sign.refused.in_the_way`]: ["Someone is standing where the sign would go",
+      "Jemand steht, wo das Schild hinkäme"],
     [`${out.modId}.sign.refused.no_wall`]: ["Every block of the sign needs a solid wall behind it",
       "Jeder Block des Schilds braucht eine feste Wand dahinter"],
     [`${out.modId}.sign.refused.no_floor`]: ["A sign lying on a floor needs solid ground under every block of it",

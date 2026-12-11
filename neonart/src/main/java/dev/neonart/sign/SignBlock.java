@@ -18,6 +18,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+//? if neoforge {
+/*import net.minecraft.world.entity.Mob;
+*///?}
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
@@ -40,6 +43,7 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -391,34 +395,76 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
         return design == null ? Signs.blankStack() : Signs.stackOf(design);
     }
 
-    /**
-     * A thin slab against its wall, floor or ceiling, or through the block's middle for a free sign ({@link
-     * Mount#twoSided}); the whole block for one inside glass, as the glass was.
-     */
+    /** Its cell's outline, as {@link #outline} has it for the sign's mount. */
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        Mount mount = mountAt(level, state, pos);
+        return outline(mountAt(level, state, pos), lieOf(state));
+    }
+
+    /**
+     * A cell's outline, in its block: a thin slab against its wall, floor or ceiling, or through the block's middle for
+     * a free sign ({@link Mount#twoSided}); the whole block for one inside glass, as the glass was.
+     */
+    public static VoxelShape outline(Mount mount, Lie lie) {
         if (mount == Mount.GLASS) {
             return Shapes.block();
         }
-        return (mount.twoSided() ? FREE_SHAPES : SHAPES).get(lieOf(state).out());
+        return (mount.twoSided() ? FREE_SHAPES : SHAPES).get(lie.out());
     }
 
     /** How a cell's sign is held, as its anchor says; on its wall where the anchor is not there or not loaded. */
     public static Mount mountAt(BlockGetter level, BlockState state, BlockPos pos) {
-        BlockPos anchor = anchorOf(state, pos);
-        if (level instanceof LevelReader reader && !reader.hasChunkAt(anchor)) {
-            return Mount.WALL;
-        }
-        return level.getBlockEntity(anchor) instanceof SignBlockEntity sign ? sign.mount() : Mount.WALL;
+        Mount mount = knownMount(level, state, pos);
+        return mount != null ? mount : Mount.WALL;
     }
 
-    /** Players and mobs pass through it, as through a wall sign; not one inside glass, as solid as the glass. */
+    // How a cell's sign is held, as its anchor says; none where the anchor is not there or not loaded, which is never
+    // loaded for it.
+    private static @Nullable Mount knownMount(BlockGetter level, BlockState state, BlockPos pos) {
+        BlockPos anchor = anchorOf(state, pos);
+        if (level instanceof LevelReader reader && !reader.hasChunkAt(anchor)) {
+            return null;
+        }
+        return level.getBlockEntity(anchor) instanceof SignBlockEntity sign ? sign.mount() : null;
+    }
+
+    /**
+     * As solid as it shows: its outline, so players and mobs walk into a free sign and stand on one lying on a floor,
+     * never through either; arrows stick in it.
+     */
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
         CollisionContext context) {
-        return mountAt(level, state, pos) == Mount.GLASS ? Shapes.block() : Shapes.empty();
+        return getShape(state, level, pos, context);
     }
+
+    /**
+     * How mobs find their way through a cell: as through a wall for a free sign's ({@link Mount#twoSided}), standing
+     * across the block's middle where a mob walks, as a pane does, or one inside glass, and where the anchor can't be
+     * read, as from the edge of the region a mob searches, since the level keeps what it finds for every mob; null, as
+     * the game finds it, for one on a wall, a floor or a ceiling, which leaves a mob room to pass, as a ladder or a
+     * carpet does. Each loader asks it: NeoForge through the block, Fabric as its entry point registered it.
+     */
+    public static @Nullable PathType pathType(BlockState state, BlockGetter level, BlockPos pos) {
+        Mount mount = knownMount(level, state, pos);
+        return mount == null || mount.twoSided() ? PathType.BLOCKED : null;
+    }
+
+    /**
+     * Nothing hangs on a cell or stands on it, a torch, a button or another sign: the game keeps each block's support
+     * read once, with no level and so no mount, which would take a free sign's slab for one on a wall.
+     */
+    @Override
+    protected VoxelShape getBlockSupportShape(BlockState state, BlockGetter level, BlockPos pos) {
+        return Shapes.empty();
+    }
+
+    //? if neoforge {
+    /*@Override
+    public @Nullable PathType getBlockPathType(BlockState state, BlockGetter level, BlockPos pos, @Nullable Mob mob) {
+        return pathType(state, level, pos);
+    }
+    *///?}
 
     /** The water it holds, or none. */
     @Override

@@ -194,6 +194,7 @@
   "neonart.sign.lacking_between": ", ",
   "neonart.sign.lacking_item": "%s × %s",
   "neonart.sign.refused.chunk_full": "In diesem Chunk sind schon zu viele Neonschilder",
+  "neonart.sign.refused.in_the_way": "Jemand steht, wo das Schild hinkäme",
   "neonart.sign.refused.lacking": "Es fehlt: %s",
   "neonart.sign.refused.no_bracket_wall": "Ein Schild am Ausleger braucht eine feste Wand an seiner Kante",
   "neonart.sign.refused.no_ceiling": "Ein hängendes Schild braucht einen Block über jeder oberen Ecke",

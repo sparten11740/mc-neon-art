@@ -145,7 +145,9 @@ public final class SignPlacing {
     }
 
     // Why a cell would not fit where it goes, the world's edge aside: a block in its way, or nothing to hold it; for a
-    // sign inside glass, no glass there to take the place of.
+    // sign inside glass, no glass there to take the place of; for a free sign, a player or mob where it would stand,
+    // who could walk through it from inside, as the game stops none already in a block. A sign on a wall, a floor or a
+    // ceiling stands where they may: past it is the block holding it.
     private Optional<Component> fit(Level level, BlockPos cell, Cell placed) {
         BlockState there = level.getBlockState(cell);
         if (mount == Mount.GLASS) {
@@ -156,15 +158,17 @@ public final class SignPlacing {
             return refused("no_room");
         }
         Hold hold = mount.hold(placed, design.width(), design.height());
-        if (hold == null || SignBlock.holds(level, cell, SignSpace.toward(lie, hold), hold)) {
-            return Optional.empty();
+        if (hold != null && !SignBlock.holds(level, cell, SignSpace.toward(lie, hold), hold)) {
+            return switch (hold) {
+                case BEHIND -> nothingBehind();
+                case LEFT, RIGHT -> refused("no_bracket_wall");
+                case ABOVE -> refused("no_ceiling");
+                case BELOW -> refused("no_footing");
+            };
         }
-        return switch (hold) {
-            case BEHIND -> nothingBehind();
-            case LEFT, RIGHT -> refused("no_bracket_wall");
-            case ABOVE -> refused("no_ceiling");
-            case BELOW -> refused("no_footing");
-        };
+        boolean clear = !mount.twoSided() || level.isUnobstructed(null, SignBlock.outline(mount, lie)
+            .move(cell.getX(), cell.getY(), cell.getZ()));
+        return clear ? Optional.empty() : refused("in_the_way");
     }
 
     private static Optional<Component> refused(String why) {

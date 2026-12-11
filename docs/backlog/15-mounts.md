@@ -45,6 +45,12 @@ A sign inside glass takes the place of the glass blocks it covers, each of which
 and is as solid as it. The anchor keeps each block's glass: a player breaking the sign smashes the block broken and
 gives the rest their glass back. Panes come later.
 
+Every sign is as solid as it shows, asked for by Jan on 2026-12-11 ("you can't just glitch through them"): players,
+mobs and arrows stop at its slab, against its wall, floor or ceiling or through the middle of a free sign's blocks. A
+free sign is refused where a player or mob stands in its way; one against a block is not, as that block is past it.
+Mobs find their way past a sign on a wall, as past a ladder, and round a free one, as round a pane. Nothing hangs on
+a sign. As with panes, anything already inside a slab, as after an ender pearl, can walk out through it.
+
 ## Preview
 
 Ruled by Identity on 2026-12-09. While a sign is held and aimed at a face in reach, an unlit outline shows where it
@@ -59,3 +65,4 @@ rest of the outline is dashed too. Aimed at glass, the outline is the glass bloc
 - [x] Flat on a floor or under a ceiling, free-standing on a base, and inside a glass block.
 - [ ] Inside a glass pane.
 - [x] Two-sided signs: the design drawn on the back, the light cast both ways.
+- [ ] Solid: walked into from either side, a sign stops the player; refused over a mob; mobs path round free signs.
