@@ -2228,14 +2228,14 @@ public final class DesignerScreen extends Screen {
 
     // A key's gesture, by a key or a button: whether the designer took it. Undo and Redo move the design off the one
     // last saved or opened, so a Save under its name asks again; not while text is typed on the board, which undo
-    // throws away.
+    // throws away, nor while tubes float, which they only drop.
     private boolean keyGesture(Key gesture) {
         return keyGesture(gesture, false);
     }
 
     // As above, with Shift held or not, which makes an arrow's step a pixel.
     private boolean keyGesture(Key gesture, boolean shift) {
-        if ((gesture == Key.UNDO || gesture == Key.REDO) && !gestures.isTyping()) {
+        if ((gesture == Key.UNDO || gesture == Key.REDO) && !gestures.isTyping() && gestures.floating().isEmpty()) {
             library.disowned();
         }
         return gestures.key(gesture, shift);
