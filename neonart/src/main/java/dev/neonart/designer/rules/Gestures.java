@@ -725,8 +725,8 @@ public final class Gestures {
 
     /**
      * The mouse moved over the board, to a place in the design's pixels, its button held or not, Shift held or not:
-     * tubes floating move as far as it has since they began to float or an arrow last moved them, snapped, finely with
-     * Shift, held on the grid.
+     * tubes floating move as far as it has since they began to float, an arrow last moved them or it came back onto
+     * the board, snapped, finely with Shift, held on the grid.
      */
     public void pointed(double x, double y, boolean fine) {
         if (pointer != null && pointer[0] == x && pointer[1] == y && fine == pointerFine) {
@@ -739,12 +739,22 @@ public final class Gestures {
         }
         if (pointerFrom == null) {
             pointerFrom = pointer.clone();
+            floatFrom = floatAt;
             return;
         }
         int step = fine ? 1 : Editor.SNAP;
         int across = (int) Math.round((x - pointerFrom[0]) / step) * step;
         int up = (int) Math.round((y - pointerFrom[1]) / step) * step;
         floatTo(new Editor.Offset(floatFrom.across() + across, floatFrom.up() + up));
+    }
+
+    /**
+     * The mouse gone off the board, as to a button: tubes floating stay where they stand, and move on from there as far
+     * as the mouse does once it is back, wherever it comes back.
+     */
+    public void pointerLeft() {
+        pointer = null;
+        pointerFrom = null;
     }
 
     /** The tubes floating over the board to be pasted, where they stand and whether they paste there; none if none. */

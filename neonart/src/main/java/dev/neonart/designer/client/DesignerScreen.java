@@ -1349,7 +1349,13 @@ public final class DesignerScreen extends Screen {
         }
         Grid grid = grid();
         double[] mouse = exact(mouseX, mouseY);
-        gestures.pointed(grid.pixelX(mouse[0]), grid.pixelY(mouse[1]), hasShift());
+        boolean onBoard = grid.contains(mouse[0], mouse[1], REACH) && picker == null && menu == null && !shapesOpen
+            && !library.isOpen();
+        if (onBoard) {
+            gestures.pointed(grid.pixelX(mouse[0]), grid.pixelY(mouse[1]), hasShift());
+        } else {
+            gestures.pointerLeft();
+        }
         clipSaid();
         Point letteringAt = letteringAt(grid, mouse[0], mouse[1]);
         Point drawingTo = drawingTo(grid, mouse[0], mouse[1]);

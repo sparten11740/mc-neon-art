@@ -167,6 +167,26 @@ class GesturesTest {
     }
 
     /**
+     * The mouse gone off the board, as to Done, leaves the tubes floating where they stand; back on it elsewhere, they
+     * move on from there as far as it moves.
+     */
+    @Test
+    void tubesFloatingStayWhileTheMouseIsOffTheBoard() {
+        Held clipboard = new Held();
+        Gestures gestures = twoBars(clipboard);
+        gestures.pointed(8, 8, false);
+        gestures.key(Key.DUPLICATE);
+        gestures.pointed(16, 8, false);
+        gestures.pointerLeft();
+        assertEquals(8, gestures.floating().orElseThrow().across(), "where the mouse left it");
+        gestures.pointed(2, 2, false);
+        assertEquals(8, gestures.floating().orElseThrow().across(), "no jump where it comes back");
+        gestures.pointed(10, 2, false);
+        assertEquals(List.of(16, 0), List.of(gestures.floating().orElseThrow().across(),
+            gestures.floating().orElseThrow().up()), "on from there");
+    }
+
+    /**
      * Escape, undo and a right click each drop the tubes floating, nothing pasted and nothing undone; Escape is taken,
      * so the screen doesn't close. Enter pastes them where they paste.
      */
