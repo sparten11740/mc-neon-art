@@ -197,12 +197,13 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      * the point, the text and its look: moved across by as little as keeps that corner the next tube's reach in from
      * the grid's sides, and up or down by as little as keeps all of it within the grid, that reach in from its top and
      * bottom: the key points of what is typed, its descenders and its marks above the capitals among them, with the
-     * capitals of the lines from the first typed on, or the caret's where it is on a blank line above, down to the
-     * last, and then of as many of the lines after, new lines not yet typed on, as fit the grid; else what is typed
-     * alone; for nothing typed, the caret's line's capitals. So the caret's line shows on the grid where there's room
-     * for it, and moving the caret moves text only from a blank line before it. Text taller than the grid hangs from
-     * its top, though never above where the grid's top would move its corner off the grid. The caret is on a row of
-     * the text, counted from the first.
+     * capitals of the lines from the first typed on, or the caret's where it is on a blank line above, to the last
+     * line, as many of the lines after the last typed on, new lines not yet typed on, given up from the bottom as don't
+     * fit, then the caret's blank lines above from the top; else what is typed alone. With nothing typed, the caret's
+     * line counts as typed on. So the caret's line shows on the grid where there's room for it with what is typed, and
+     * moving the caret moves text only onto a blank line before it, by a line where the one after it gives way. Text
+     * taller than the grid hangs from its top, though never above where the grid's top would move its corner off the
+     * grid. The caret is on a row of the text, counted from the first.
      */
     public Point letteringPlace(Point at, int caretRow) {
         Design design = design();
@@ -238,8 +239,8 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
 
     // How low and how high the text typed reaches as kept on the grid, its first line's top left at a point and its
     // caret on a row: the key points typed, with the capitals of the lines from the first typed on, or the caret's
-    // above it, down to the last, and of as many lines after as fit the grid, those past the caret's given up first;
-    // else the key points alone. For nothing typed, the caret's line's capitals.
+    // above it, to the last, those after the last typed on given up from the bottom as don't fit, then the caret's
+    // above from the top; else the key points alone. With nothing typed, the caret's line counts as typed on.
     private int[] letteringSpan(Point at, int caretRow) {
         List<String> lines = Typing.of(line.text()).lines();
         int caret = Math.clamp(caretRow, 0, lines.size() - 1);
@@ -254,12 +255,10 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
             if (span[1] - span[0] <= design().pixelsUp()) {
                 return span;
             }
-            if (to > Math.max(last, caret)) {
+            if (to > last) {
                 to--;
             } else if (from < first) {
                 from++;
-            } else if (to > last) {
-                to--;
             } else {
                 return box.map(reached -> new int[] {reached.bottom(), reached.top()}).orElse(span);
             }

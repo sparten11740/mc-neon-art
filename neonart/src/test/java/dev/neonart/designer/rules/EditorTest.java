@@ -458,8 +458,14 @@ class EditorTest {
         assertEquals(Point.sharp(4, 13), blank.writing("A\n").letteringPlace(click, 0), "its first letter leaves it");
         assertEquals(Point.sharp(4, 29), blank.letteringPlace(click, 1), "the caret's second line on the grid");
         Editor hi = Editor.of(Design.blank(4, 2)).writing("HI\n");
-        assertEquals(hi.letteringPlace(Point.sharp(4, 14), 1), hi.letteringPlace(Point.sharp(4, 14), 0),
+        assertEquals(Point.sharp(4, 29), hi.letteringPlace(Point.sharp(4, 14), 0),
             "the caret moved up from the new line leaves HI lifted");
+        Editor around = Editor.of(Design.blank(4, 2)).writing("\nHI\n");
+        assertEquals(Point.sharp(4, 45), around.letteringPlace(Point.sharp(4, 14), 1), "HI and the new line after");
+        assertEquals(Point.sharp(4, 29), around.letteringPlace(Point.sharp(4, 14), 0),
+            "the caret on the blank line above: shown, the new line after giving way");
+        assertEquals(Point.sharp(4, 29), Editor.of(Design.blank(2, 1)).writing("\n-").letteringPlace(click, 0),
+            "no room for the caret's blank line above: the dash's line's capitals kept, not the dash alone");
         Editor yo = Editor.of(Design.blank(4, 2)).writing("\nYO");
         Point top = Point.sharp(4, 32);
         assertEquals(Point.sharp(4, 31), yo.writing("HI\nYO").letteringPlace(top, 0), "a pixel under the top");
