@@ -67,6 +67,13 @@ class LangFilesTest {
      * the code has it before any helper lowercases it.
      */
     private static final Map<String, Supplier<List<String>>> RANGES = Map.ofEntries(
+        Map.entry("SettingMenus.java: effect.name()", () -> names(Effect.values())),
+        Map.entry("SettingMenus.java: style.name()", () -> names(Style.values())),
+        Map.entry("SettingMenus.java: style.name().toLowerCase(Locale.ROOT)",
+            () -> names(Style.values()).stream().map(name -> name.toLowerCase(Locale.ROOT)).toList()),
+        Map.entry("SettingMenus.java: switching.name()", () -> names(Switching.values())),
+        Map.entry("SettingWords.java: effect.name()", () -> names(Effect.values())),
+        Map.entry("SettingWords.java: style.name()", () -> names(Style.values())),
         Map.entry("DesignerScreen.java: template.id()", () -> Templates.NAMED.stream().map(Template::id).toList()),
         Map.entry("DesignerScreen.java: thickness.name()", () -> names(Thickness.values())),
         Map.entry("DesignerScreen.java: effect.name()", () -> names(Effect.values())),

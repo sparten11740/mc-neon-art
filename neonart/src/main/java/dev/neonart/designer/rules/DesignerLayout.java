@@ -83,6 +83,11 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box undo, Box re
             return y + height;
         }
 
+        /** Its corners as left, top, right, bottom. */
+        public int[] corners() {
+            return new int[] {x, y, right(), bottom()};
+        }
+
         /** Whether it overlaps another. */
         public boolean overlaps(Box other) {
             return x < other.right() && other.x < right() && y < other.bottom() && other.y < bottom();

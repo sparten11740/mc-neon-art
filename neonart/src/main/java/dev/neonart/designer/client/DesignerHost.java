@@ -4,7 +4,9 @@ import dev.neonart.designer.rules.DesignerLayout;
 import dev.neonart.designer.rules.Editor;
 import dev.neonart.designer.rules.Gestures;
 import dev.neonart.designer.rules.Grid;
+import javax.annotation.Nullable;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -48,4 +50,23 @@ interface DesignerHost {
 
     /** The shapes panel, the library panel and any menu shut, as another control opens. */
     void panelsShut();
+
+    /** The size picker shut too, with the panels and any menu, as a menu opens. */
+    void allShut();
+
+    /** The chrome's icons, uploaded, for a button to show one. */
+    DesignerTexture icons();
+
+    /** A button added among the screen's widgets, as a menu's options are while it is open. */
+    NeonButton added(NeonButton button);
+
+    /** A widget taken off the screen. */
+    void dropped(GuiEventListener widget);
+
+    /** The widget with the keyboard's focus; null for none. */
+    @Nullable
+    GuiEventListener focused();
+
+    /** The keyboard's focus given to a widget, or taken from every one. */
+    void focus(@Nullable GuiEventListener widget);
 }

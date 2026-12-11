@@ -3,6 +3,7 @@ package dev.neonart.designer.client;
 import dev.neonart.designer.rules.ButtonFace;
 import dev.neonart.designer.rules.Chrome;
 import dev.neonart.designer.rules.ChromeIcons;
+import dev.neonart.designer.rules.DesignerLayout;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -37,6 +38,11 @@ final class NeonButton extends Button implements Glowing {
 
     NeonButton(Component label, Runnable pressed, int x, int y, int width, int height) {
         super(x, y, width, height, label, button -> pressed.run(), DEFAULT_NARRATION);
+    }
+
+    /** A button in a box of the designer's layout, saying a label, doing something pressed. */
+    static NeonButton of(Component label, Runnable pressed, DesignerLayout.Box box) {
+        return new NeonButton(label, pressed, box.x(), box.y(), box.width(), box.height());
     }
 
     /** The button shown chosen while something holds, as a tool while it is in hand: picked of several. */

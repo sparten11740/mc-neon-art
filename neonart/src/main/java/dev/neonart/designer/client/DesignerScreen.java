@@ -191,29 +191,19 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     // The chrome's icons, uploaded as the screen first lays out.
     private final DesignerTexture chromeIcons = new DesignerTexture("chrome");
     private boolean iconsUploaded;
-    // What every effect's label begins with, which the effect button leaves out beside its icon.
-    private String effectPrefix = "";
-    // What every font's label begins with, which the font button leaves out beside its sample letter.
-    private String fontPrefix = "";
     // The library's Save, shown with the name field while the library panel is open.
     private Button saveButton;
     // The library's tabs, along the top of its panel while it is open.
     private Button templatesTab;
     private Button savedTab;
-    // The widgets the size picker hid, to show again once it is off them, and only them.
-    private final Set<AbstractWidget> covered = new HashSet<>();
+    // The widgets the size picker or a menu hid, to show again once it is off them, and only them.
+    private final CoveredWidgets covered = new CoveredWidgets();
     // The design the picture shows, uploaded; null until the first frame uploads it.
     private Design shown;
     private final SizePickerPart sizes;
-    // The menu of a setting open from its button, its options among the widgets while it is, what they offer, and
-    // whether one was picked, to shut it before the next frame, the click that picked it still being handled.
-    @Nullable
-    private Menu menu;
-    @Nullable
-    private Button menuButton;
-    private List<NeonButton> menuOptions = List.of();
-    private List<Option> menuOffers = List.of();
-    private boolean menuPicked;
+    // The menu open, of a setting from its button or of what can be done to tubes, and the settings' menus.
+    private final MenuPart menus = new MenuPart(this);
+    private final SettingMenus settings = new SettingMenus(this, menus);
     private Button sizeButton;
     private Button undoButton;
     private Button redoButton;
@@ -278,20 +268,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
 
     /** A look the next tube is drawn in, as the shapes panel's pictures show it. */
     private record Look(int color, Thickness thickness) {
-    }
-
-    /**
-     * A setting a menu offers, or something it does: its label, the words its button shows, beside its icon where it
-     * has one, what it does, said under the mouse, what picking it does, whether it holds, and whether it would do
-     * anything, greyed where it wouldn't.
-     */
-    private record Option(Component label, String words, @Nullable Icon icon, Component about, Runnable pick,
-        BooleanSupplier holds, boolean live) {
-        /** A setting, which always takes a pick. */
-        Option(Component label, String words, @Nullable Icon icon, Component about, Runnable pick,
-            BooleanSupplier holds) {
-            this(label, words, icon, about, pick, holds, true);
-        }
     }
 
     /**
@@ -361,8 +337,8 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             showing.titleReport(), showing.roomReport(), showing.sizeFixed,
             editor.shape().name().toLowerCase(Locale.ROOT),
             showing.shapesShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.cell()).orElse(""),
-            showing.hintSaid, showing.hiddenReport(), showing.widgetsReport(), showing.crowdedReport(),
-            showing.menuReport(), editor.line().text(),
+            showing.hintSaid, showing.covered.report(showing.children()), showing.widgetsReport(),
+            showing.crowdedReport(), showing.menus.report(), editor.line().text(),
             editor.line().height(), editor.line().style().name().toLowerCase(Locale.ROOT),
             showing.letteringSaid, showing.gestures.typingAt().map(at -> at.x() + "," + at.y() + ","
                 + showing.gestures.typing().row() + "," + showing.gestures.typing().column()).orElse(""),
@@ -440,34 +416,29 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     protected void init() {
         showing = this;
         covered.clear();
-        menu = null;
-        menuButton = null;
-        menuOptions = List.of();
-        menuOffers = List.of();
-        menuPicked = false;
+        menus.reset();
         if (!iconsUploaded) {
             chromeIcons.upload(ChromeIcons.of());
             iconsUploaded = true;
         }
-        effectPrefix = prefix(Arrays.stream(Effect.values()).map(effect -> Labels.of("effect." + effect.name())));
-        fontPrefix = prefix(Arrays.stream(Lettering.Style.values()).map(style -> Labels.of("font." + style.name())));
         layout = laidOut();
         DesignerLayout at = layout;
-        sizeButton = addRenderableWidget(button(sizeLabel(), () -> sizes.toggle(sizeButton), at.size()));
+        sizeButton = addRenderableWidget(NeonButton.of(sizeLabel(), () -> sizes.toggle(sizeButton), at.size()));
         sizeButton.active = !sizeFixed;
-        boardButton = addRenderableWidget(worded(button(boardLabel(), this::toggleBoard, at.board())
+        boardButton = addRenderableWidget(worded(NeonButton.of(boardLabel(), this::toggleBoard, at.board())
             .icon(Icon.BOARD, chromeIcons).onWhile(() -> gestures.editor().design().backing() == Backing.BOARD),
             at.board(), () -> Labels.of("board").getString()));
-        switchingButton = addRenderableWidget(worded(button(switchingLabel(), this::switchingMenu, at.redstone())
+        switchingButton = addRenderableWidget(worded(NeonButton.of(switchingLabel(),
+            () -> settings.switching(switchingButton), at.redstone())
             .icon(() -> ChromeIcons.of(gestures.editor().design().switching()), chromeIcons)
             .onWhile(() -> gestures.editor().design().switching() != Switching.ALWAYS_ON), at.redstone(),
             () -> switchingLabel().getString()));
-        undoButton = addRenderableWidget(button(Labels.of("undo"), () -> keyGesture(Key.UNDO), at.undo())
+        undoButton = addRenderableWidget(NeonButton.of(Labels.of("undo"), () -> keyGesture(Key.UNDO), at.undo())
             .icon(Icon.UNDO, chromeIcons));
-        redoButton = addRenderableWidget(button(Labels.of("redo"), () -> keyGesture(Key.REDO), at.redo())
+        redoButton = addRenderableWidget(NeonButton.of(Labels.of("redo"), () -> keyGesture(Key.REDO), at.redo())
             .icon(Icon.REDO, chromeIcons));
-        addRenderableWidget(button(Labels.of("open"), this::toggleLibrary, at.library()).icon(Icon.LIBRARY, chromeIcons)
-            .onWhile(library::isOpen));
+        addRenderableWidget(NeonButton.of(Labels.of("open"), this::toggleLibrary, at.library())
+            .icon(Icon.LIBRARY, chromeIcons).onWhile(library::isOpen));
         addRenderableWidget(railButton(Labels.of(Tool.DRAW.name()), () -> take(Tool.DRAW), at.tools().get(0), Icon.DRAW)
             .chosenWhile(() -> !shapesOpen && gestures.editor().tool() == Tool.DRAW));
         addRenderableWidget(railButton(Labels.of(Tool.EDIT.name()), () -> take(Tool.EDIT), at.tools().get(1), Icon.EDIT)
@@ -480,26 +451,27 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             Icon.CLEAR));
         List<Icon> strokes = List.of(Icon.THIN, Icon.REGULAR, Icon.BOLD);
         for (Thickness thickness : Thickness.values()) {
-            addRenderableWidget(button(Labels.of(thickness.name()), () -> edit(gestures.editor().thickened(thickness)),
-                at.strokes().get(thickness.ordinal())).icon(strokes.get(thickness.ordinal()), chromeIcons)
+            addRenderableWidget(NeonButton.of(Labels.of(thickness.name()),
+                () -> edit(gestures.editor().thickened(thickness)), at.strokes().get(thickness.ordinal()))
+                .icon(strokes.get(thickness.ordinal()), chromeIcons)
                 .chosenWhile(() -> gestures.editor().thickness() == thickness));
         }
-        NeonButton effect = button(effectLabel(), this::effectMenu, at.effect())
+        NeonButton effect = NeonButton.of(effectLabel(), () -> settings.effect(effectButton), at.effect())
             .icon(() -> ChromeIcons.of(gestures.editor().effect()), chromeIcons);
         // The effect named beside its icon where the column gives it its width, its icon alone beside its delay and
         // speed elsewhere, named in the status line under the mouse as they are.
-        effectButton = addRenderableWidget(at.effectNamed() ? effect.showing(() -> effectWords(
+        effectButton = addRenderableWidget(at.effectNamed() ? effect.showing(() -> SettingWords.effect(
             gestures.editor().effect())) : effect);
-        delayButton = addRenderableWidget(button(delayLabel(), this::stepDelay, at.timing().get(0))
+        delayButton = addRenderableWidget(NeonButton.of(delayLabel(), this::stepDelay, at.timing().get(0))
             .icon(() -> ChromeIcons.delay(gestures.editor().timing().delay()), chromeIcons));
-        speedButton = addRenderableWidget(button(speedLabel(), this::stepSpeed, at.timing().get(1))
+        speedButton = addRenderableWidget(NeonButton.of(speedLabel(), this::stepSpeed, at.timing().get(1))
             .icon(() -> ChromeIcons.of(gestures.editor().timing().speed()), chromeIcons));
-        fontButton = addRenderableWidget(button(fontLabel(), this::fontMenu, at.font())
+        fontButton = addRenderableWidget(NeonButton.of(fontLabel(), () -> settings.font(fontButton), at.font())
             .icon(() -> ChromeIcons.of(gestures.editor().line().style()), chromeIcons)
-            .showing(() -> fontWords(gestures.editor().line().style())));
-        smaller = addRenderableWidget(button(Labels.of("letters.smaller"), () -> stepLetters(-1), at.smaller())
+            .showing(() -> SettingWords.font(gestures.editor().line().style())));
+        smaller = addRenderableWidget(NeonButton.of(Labels.of("letters.smaller"), () -> stepLetters(-1), at.smaller())
             .icon(Icon.SMALLER, chromeIcons));
-        larger = addRenderableWidget(button(Labels.of("letters.larger"), () -> stepLetters(1), at.larger())
+        larger = addRenderableWidget(NeonButton.of(Labels.of("letters.larger"), () -> stepLetters(1), at.larger())
             .icon(Icon.LARGER, chromeIcons));
         // The library's tabs along the top of its panel, and on Saved its name and Save, shown while it is open.
         templatesTab = addRenderableWidget(tabButton(Labels.of("library.tab.templates"),
@@ -509,24 +481,21 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         nameBox = addRenderableWidget(field(at.name(), Labels.of("name")));
         nameBox.setMaxLength(DesignLibrary.LONGEST_NAME);
         nameBox.hinted(Labels.of("name.hint"));
-        saveButton = addRenderableWidget(button(Labels.of("save"), this::saveDesign, at.save()));
+        saveButton = addRenderableWidget(NeonButton.of(Labels.of("save"), this::saveDesign, at.save()));
         shelved();
-        addRenderableWidget(button(Labels.of("done"), this::done, at.done()).primary());
-        addRenderableWidget(button(Labels.of("cancel"), this::onClose, at.cancel()));
+        addRenderableWidget(NeonButton.of(Labels.of("done"), this::done, at.done()).primary());
+        addRenderableWidget(NeonButton.of(Labels.of("cancel"), this::onClose, at.cancel()));
     }
 
-    private static NeonButton button(Component label, Runnable pressed, Box box) {
-        return new NeonButton(label, pressed, box.x(), box.y(), box.width(), box.height());
-    }
 
     // A tab of the library: picking it, chosen while the panel shows it.
     private NeonButton tabButton(Component label, LibraryPanel.Tab tab, Box box) {
-        return button(label, () -> showTab(tab), box).chosenWhile(() -> library.tab() == tab);
+        return NeonButton.of(label, () -> showTab(tab), box).chosenWhile(() -> library.tab() == tab);
     }
 
     // A button of the rail: its icon, and its name beside it where the layout gave the rail room for names.
     private NeonButton railButton(Component label, Runnable pressed, Box box, Icon icon) {
-        return worded(button(label, pressed, box).icon(icon, chromeIcons), box, label::getString);
+        return worded(NeonButton.of(label, pressed, box).icon(icon, chromeIcons), box, label::getString);
     }
 
     // A button with an icon showing words beside it where the layout gave it their room, the icon alone elsewhere.
@@ -545,9 +514,10 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         int named = Stream.of(Labels.of(Tool.DRAW.name()), Labels.of(Tool.EDIT.name()), Labels.of("shapes"),
             Labels.of("text"), Labels.of("clear")).mapToInt(font::width).max().orElse(0);
         int tab = Math.max(font.width(Labels.of("library.tab.templates")), font.width(Labels.of("library.tab.saved")));
-        int effect = Arrays.stream(Effect.values()).mapToInt(each -> font.width(effectWords(each))).max().orElse(0);
-        int fonts = Arrays.stream(Lettering.Style.values()).mapToInt(style -> font.width(fontWords(style))).max()
+        int effect = Arrays.stream(Effect.values()).mapToInt(each -> font.width(SettingWords.effect(each))).max()
             .orElse(0);
+        int fonts = Arrays.stream(Lettering.Style.values()).mapToInt(style -> font.width(SettingWords.font(style)))
+            .max().orElse(0);
         int mode = Arrays.stream(Switching.values())
             .mapToInt(switching -> font.width(Labels.of("switching." + switching.name()))).max().orElse(0);
         DesignerLayout.Widths widths = new DesignerLayout.Widths(sizeWidth, font.width(Labels.of("done")),
@@ -570,12 +540,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         if (!open && (getFocused() == nameBox || getFocused() == saveButton)) {
             setFocused(null);
         }
-    }
-
-    // The words every label of a set begins with ("Effect: " for the effects in English), which a button showing one
-    // of them leaves out beside its icon ({@link Words#shared}).
-    private static String prefix(Stream<Component> set) {
-        return Words.shared(set.map(Component::getString).toList());
     }
 
     // A tool's hint, said under the grid: Edit's naming the shortcut modifier.
@@ -621,9 +585,8 @@ public final class DesignerScreen extends Screen implements DesignerHost {
 
     // What picking each font says where it raises the letters to its smallest, for the room it may take.
     private static Stream<Component> raisings() {
-        String shared = prefix(Arrays.stream(Lettering.Style.values()).map(style -> Labels.of("font." + style.name())));
-        return Arrays.stream(Lettering.Style.values()).map(style -> Labels.said("font.raised",
-            Labels.of("font." + style.name()).getString().substring(shared.length()), style.smallest()));
+        return Arrays.stream(Lettering.Style.values()).map(style -> Labels.said("font.raised", SettingWords.font(style),
+            style.smallest()));
     }
 
     // Everything said of the library in the hint, of the widest name it shows, for the room it may take.
@@ -711,12 +674,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         return lines.size() + "," + widest + "," + hintTop(lines.size());
     }
 
-    // The labels of the widgets the size picker or a menu hides now, for the play tests.
-    private String hiddenReport() {
-        return children().stream().filter(covered::contains)
-            .map(child -> ((AbstractWidget) child).getMessage().getString()).collect(Collectors.joining(","));
-    }
-
     // The labels of the widgets shown, in order, for the play tests to see which hide.
     // Each button shown's face, for the play tests to measure, split by |.
     private String facesReport() {
@@ -774,11 +731,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         return Labels.of("font." + gestures.editor().line().style().name());
     }
 
-    // A font's name alone, its label's words after what every font's label begins with.
-    private String fontWords(Lettering.Style style) {
-        return Labels.of("font." + style.name()).getString().substring(fontPrefix.length());
-    }
-
     // The effect of the next tube, and of the selected one while editing, which the effect button shows.
     private Component effectLabel() {
         return Labels.of("effect." + gestures.editor().effect().name());
@@ -826,12 +778,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
 
     // The stage between the rail and the inspector, as left, top, right, bottom: the grid's, and the panels' over it.
     private int[] room() {
-        return corners(layout.room());
-    }
-
-    // A box as left, top, right, bottom.
-    private static int[] corners(Box box) {
-        return new int[] {box.x(), box.y(), box.right(), box.bottom()};
+        return layout.room().corners();
     }
 
     // The shapes panel while it is open: on the stage against the inspector, within its bezel, as large as fits.
@@ -866,7 +813,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         shapesOpen = !shapesOpen;
         library.close();
         sizes.close();
-        shutMenu();
+        menus.shut();
     }
 
     // The library panel opened, read afresh, or shut; the shapes panel, the size picker and the menu shut, and what was
@@ -874,9 +821,15 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     private void toggleLibrary() {
         shapesOpen = false;
         sizes.close();
-        shutMenu();
+        menus.shut();
         notice = null;
         library.toggle();
+    }
+
+    @Override
+    public void allShut() {
+        sizes.close();
+        panelsShut();
     }
 
     // The shapes panel, the library panel and the menu shut.
@@ -884,7 +837,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     public void panelsShut() {
         shapesOpen = false;
         library.close();
-        shutMenu();
+        menus.shut();
     }
 
     // A tab of the library picked, and what was said of the library let go, for the hint to name the design under the
@@ -922,104 +875,20 @@ public final class DesignerScreen extends Screen implements DesignerHost {
 
     // The library panel while it is open, on the stage under its tabs, and on Saved under its name and Save.
     private Optional<LibraryPicker> libraryShown() {
-        int[] shelf = corners(library.tab() == LibraryPanel.Tab.SAVED ? layout.shelf() : layout.templateShelf());
+        int[] shelf = (library.tab() == LibraryPanel.Tab.SAVED ? layout.shelf() : layout.templateShelf()).corners();
         return library.shown(new int[] {shelf[0] + DesignerLayout.TRAY, shelf[1], shelf[2] - DesignerLayout.TRAY,
             shelf[3] - DesignerLayout.TRAY});
-    }
-
-    // The effects in a menu to the effect button's left, the next tube's selected: a pick sets the next tube's, and the
-    // selected tube's while editing.
-    private void effectMenu() {
-        toggleMenu(effectButton, Arrays.stream(Effect.values()).map(effect -> new Option(
-            Labels.of("effect." + effect.name()), effectWords(effect), ChromeIcons.of(effect),
-            Labels.of("effect." + effect.name() + ".about"),
-            () -> picked(gestures.editor().animated(effect)), () -> gestures.editor().effect() == effect)).toList(),
-            false);
-    }
-
-    // The fonts in a menu to the font button's left, the text tool's selected: a pick takes up the text tool in it,
-    // text typed on the board taking it at once; where that raises the letters to the font's smallest height, the hint
-    // says so a while.
-    private void fontMenu() {
-        toggleMenu(fontButton, Arrays.stream(Lettering.Style.values()).map(style -> new Option(
-            Labels.of("font." + style.name()), fontWords(style), ChromeIcons.of(style),
-            Labels.said("font." + style.name().toLowerCase(Locale.ROOT) + ".about", style.smallest()),
-            () -> pickFont(style), () -> gestures.editor().line().style() == style)).toList(), false);
-    }
-
-    // A font picked from the font menu, as fontMenu tells.
-    private void pickFont(Lettering.Style style) {
-        Editor changed = gestures.editor().inStyle(style);
-        picked(changed);
-        Line line = changed.line();
-        if (line.height() > line.asked()) {
-            tell(Labels.said("font.raised", fontWords(style), line.height()));
-        }
-    }
-
-    // The ways of answering redstone in a menu under the redstone button, the design's selected: a pick sets it.
-    private void switchingMenu() {
-        toggleMenu(switchingButton, Arrays.stream(Switching.values()).map(switching -> new Option(
-            Labels.of("switching." + switching.name()), Labels.of("switching." + switching.name()).getString(),
-            ChromeIcons.of(switching),
-            Labels.of("switching." + switching.name() + ".about"), () -> picked(gestures.editor().switched(switching)),
-            () -> gestures.editor().design().switching() == switching)).toList(), true);
-    }
-
-    // An effect's name alone, its label's words after what every effect's label begins with.
-    private String effectWords(Effect effect) {
-        return Labels.of("effect." + effect.name()).getString().substring(effectPrefix.length());
-    }
-
-    // A menu opened from its button, or shut where it is the one open: its options as wide as the widest's words and
-    // any icons need, under the button or to its left, within the stage, the size picker and the panels shut; the
-    // keyboard's focus on the option holding now while the keyboard was used last.
-    private void toggleMenu(Button button, List<Option> offers, boolean below) {
-        boolean again = menuButton == button;
-        sizes.close();
-        panelsShut();
-        if (again) {
-            return;
-        }
-        boolean icons = offers.stream().anyMatch(offer -> offer.icon() != null);
-        int across = Math.max(button.getWidth(), ButtonFace.width(icons, offers.stream()
-            .mapToInt(offer -> font.width(offer.words())).max().orElse(0)));
-        Box at = new Box(button.getX(), button.getY(), button.getWidth(), button.getHeight());
-        openMenu(below ? Menu.below(at, across, offers.size(), layout.room())
-            : Menu.beside(at, across, offers.size(), layout.room()), button, offers);
-        if (keyboardLast()) {
-            IntStream.range(0, offers.size()).filter(i -> offers.get(i).holds().getAsBoolean()).findFirst()
-                .ifPresent(i -> setFocused(menuOptions.get(i)));
-        }
-    }
-
-    // A menu opened where it lies, from its button or none: its options among the widgets, greyed where they would do
-    // nothing.
-    private void openMenu(Menu opened, @Nullable Button from, List<Option> offers) {
-        menu = opened;
-        menuButton = from;
-        menuOffers = offers;
-        List<NeonButton> options = new ArrayList<>();
-        for (int i = 0; i < offers.size(); i++) {
-            Option offer = offers.get(i);
-            NeonButton option = button(offer.label(), offer.pick(), menu.options().get(i)).chosenWhile(offer.holds())
-                .showing(offer::words);
-            option.active = offer.live();
-            options.add(addRenderableWidget(offer.icon() == null ? option : option.icon(offer.icon(), chromeIcons)));
-        }
-        menuOptions = List.copyOf(options);
     }
 
     // The edit menu at a place on the screen, from its frame's top left, held within the stage, the size picker and
     // the panels shut: cut, copy, paste, duplicate and delete, each naming its key, greyed where it would do nothing.
     // The narrator reads it alike however it opened; opened by a key, the keyboard's focus is on its first live option.
     private void editMenu(int x, int y, boolean byKey) {
-        sizes.close();
-        panelsShut();
+        allShut();
         Editor editor = gestures.editor();
         boolean chosen = editor.tool() == Tool.EDIT && editor.selected() != Editor.NONE;
         String shortcut = Labels.SHORTCUT.getString() + "+";
-        List<Option> offers = List.of(
+        List<MenuPart.Option> offers = List.of(
             menuDoing(Labels.of("menu.cut"), Labels.of("menu.cut.about"), shortcut + "X", Key.CUT, chosen),
             menuDoing(Labels.of("menu.copy"), Labels.of("menu.copy.about"), shortcut + "C", Key.COPY, chosen),
             menuDoing(Labels.of("menu.paste"), Labels.of("menu.paste.about"), shortcut + "V", Key.PASTE,
@@ -1030,44 +899,26 @@ public final class DesignerScreen extends Screen implements DesignerHost {
                 Key.DELETE, chosen));
         int across = ButtonFace.width(false, offers.stream().mapToInt(offer -> font.width(offer.words())).max()
             .orElse(0));
-        openMenu(Menu.at(x, y, across, offers.size(), layout.room()), null, offers);
+        menus.open(Menu.at(x, y, across, offers.size(), layout.room()), null, offers);
         if (byKey) {
-            IntStream.range(0, offers.size()).filter(i -> offers.get(i).live()).findFirst()
-                .ifPresent(i -> setFocused(menuOptions.get(i)));
+            menus.focus(MenuPart.Option::live);
         }
         say(Labels.said("menu.narration", offers.stream().map(offer -> offer.live() ? offer.words()
             : Labels.said("menu.greyed", offer.words()).getString())
             .collect(Collectors.joining(", "))));
     }
 
-    // A key while a menu is open: Up and Down, and Tab and Shift+Tab, step the keyboard's focus among its live options,
-    // round the ends; Enter presses the one with the focus, the screen taking it, and nothing else; Left and Right do
-    // nothing. The focus never leaves the menu for a button behind it, which Enter would press.
-    private boolean menuKeyed(String name, boolean shift) {
-        GuiEventListener focused = getFocused();
-        int at = focused == null ? -1 : menuOptions.indexOf(focused);
-        if (name.equals("enter")) {
-            return at < 0;
-        }
-        boolean back = name.equals("up") || name.equals("tab") && shift;
-        int next = name.equals("left") || name.equals("right") ? -1
-            : Menu.stepped(menuOptions.stream().map(option -> option.active).toList(), at, back);
-        if (next >= 0) {
-            setFocused(menuOptions.get(next));
-        }
-        return true;
-    }
-
     // Something the edit menu does, as its key does: its label and its key's name, what it does, and whether it would
     // do anything.
-    private Option menuDoing(Component name, Component about, String key, Key gesture, boolean live) {
-        return new Option(name, name.getString() + "  " + key, null, about, () -> menuDid(gesture), () -> false, live);
+    private MenuPart.Option menuDoing(Component name, Component about, String key, Key gesture, boolean live) {
+        return new MenuPart.Option(name, name.getString() + "  " + key, null, about, () -> menuDid(gesture),
+            () -> false, live);
     }
 
     // Something picked from the edit menu, done as its key does it, the menu shut before the next frame is drawn.
     private void menuDid(Key gesture) {
         keyGesture(gesture);
-        menuPicked = true;
+        menus.pickedAfter();
     }
 
     // The edit menu opened by the Menu key or Shift+F10, with Edit in hand: at the tubes selected, the middle of the
@@ -1099,38 +950,10 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         editMenu((int) x, (int) y, false);
     }
 
-    // A setting picked from the menu: the design changed, and the menu shut before the next frame is drawn, as the
-    // click that picked it is still being handled among the widgets.
-    private void picked(Editor changed) {
-        edit(changed);
-        menuPicked = true;
-    }
-
-    // The menu shut, its options taken off the screen, the keyboard's focus back on its button where it was on one.
-    private void shutMenu() {
-        // List.of's lists refuse to look for null, which the focus is while nothing has it.
-        boolean focused = getFocused() != null && menuOptions.contains(getFocused());
-        menuOptions.forEach(this::removeWidget);
-        if (focused) {
-            setFocused(keyboardLast() ? menuButton : null);
-        }
-        menu = null;
-        menuButton = null;
-        menuOptions = List.of();
-        menuOffers = List.of();
-        menuPicked = false;
-    }
-
     // Whether a click at a place goes to the widgets: not while the size picker is open, and only on the menu while
     // one is, a click off it shutting it.
     private boolean widgetsTake(double x, double y) {
-        return !sizes.isOpen() && (menu == null || menu.contains(x, y));
-    }
-
-    // The open menu's options by their words, the one holding marked *, split by |, for the play tests.
-    private String menuReport() {
-        return menuOffers.stream().map(offer -> offer.words() + (offer.holds().getAsBoolean() ? "*" : "")
-            + (offer.live() ? "" : "~")).collect(Collectors.joining("|"));
+        return !sizes.isOpen() && (!menus.isOpen() || menus.contains(x, y));
     }
 
     private void toggleBoard() {
@@ -1237,6 +1060,32 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         return font;
     }
 
+    @Override
+    public DesignerTexture icons() {
+        return chromeIcons;
+    }
+
+    @Override
+    public NeonButton added(NeonButton button) {
+        return addRenderableWidget(button);
+    }
+
+    @Override
+    public void dropped(GuiEventListener widget) {
+        removeWidget(widget);
+    }
+
+    @Override
+    @Nullable
+    public GuiEventListener focused() {
+        return getFocused();
+    }
+
+    @Override
+    public void focus(@Nullable GuiEventListener widget) {
+        setFocused(widget);
+    }
+
     /** The game goes on behind the designer, as it does behind a sign being written. */
     @Override
     public boolean isPauseScreen() {
@@ -1340,9 +1189,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     // The designer drawn with the background, under the buttons: drawn any earlier, the background's blur would smear
     // it.
     private void drawDesigner(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (menuPicked) {
-            shutMenu();
-        }
+        menus.beforeFrame();
         Grid grid = grid();
         double[] mouse = exact(mouseX, mouseY);
         boolean onBoard = grid.contains(mouse[0], mouse[1], REACH) && nothingOverStage();
@@ -1358,7 +1205,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         drawRefused = drawingTo != null && editor.refusesReaching(drawingTo);
         refresh(drawingTo);
         shelved();
-        hideCovered();
+        covered.hide(children(), sizes.isOpen() ? sizes.frame() : menus.frame(), menus::holds);
         undoButton.active = editor.history().canUndo();
         redoButton.active = editor.history().canRedo();
         smaller.active = editor.line().height() > editor.line().style().smallest();
@@ -1391,7 +1238,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         Optional<Component> dropping = sizes.dropping(mouseX, mouseY);
         Optional<Component> said = noticeNow().or(() -> dropping).or(() -> sizes.tooLarge(mouseX, mouseY))
             .or(() -> shelf.flatMap(panel -> library.hint(panel, mouseX, mouseY)))
-            .or(() -> bill.hint(billed, billSpan[0], billSpan[1], BILL_TOP, mouseX, mouseY)).or(this::aboutUnderMouse)
+            .or(() -> bill.hint(billed, billSpan[0], billSpan[1], BILL_TOP, mouseX, mouseY)).or(menus::aboutUnderMouse)
             .or(this::namedUnderMouse);
         Component hint = asking ? Labels.of("hint.discard") : doneAsking ? Labels.of(gestures.typedAt().isEmpty()
             && gestures.floating().isPresent() ? "hint.done.floating" : "hint.done.unplaced")
@@ -1418,11 +1265,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             Paint.fill(graphics, Chrome.popup(room()[0], room()[1], room()[2], room()[3]));
             library.draw(graphics, font, shelf.get(), mouseX, mouseY);
         }
-        if (menu != null) {
-            Box frame = menu.frame();
-            Paint.fill(graphics, Chrome.popup(frame.x(), frame.y(), frame.right(), frame.bottom()));
-            menuOptions.forEach(option -> Paint.fill(graphics, option.glow()));
-        }
+        menus.draw(graphics);
     }
 
     // The panel over the world, the trays the controls stand in, every control's glow under all the controls, the
@@ -1442,19 +1285,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         Paint.fill(graphics, Chrome.tray(room[0], room[1], room[2], room[3]));
         Paint.fill(graphics, Chrome.rings(grid.left() - 1, grid.top() - 1, grid.left() + grid.width() + 1,
             grid.top() + grid.height() + 1, Chrome.INK, Chrome.RULE, Chrome.INK));
-    }
-
-    // What the menu's option under the mouse does, or the one with the keyboard's focus while the keyboard was used
-    // last.
-    private Optional<Component> aboutUnderMouse() {
-        boolean keyboard = keyboardLast();
-        for (int i = 0; i < menuOptions.size(); i++) {
-            NeonButton option = menuOptions.get(i);
-            if (option.isHovered() || keyboard && option.isFocused()) {
-                return Optional.of(menuOffers.get(i).about());
-            }
-        }
-        return Optional.empty();
     }
 
     // The name of the icon button under the mouse, or with the keyboard's focus while the keyboard was used last: it
@@ -1850,7 +1680,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
 
     // Whether no picker, menu or panel lies over the stage.
     private boolean nothingOverStage() {
-        return !sizes.isOpen() && menu == null && !shapesOpen && !library.isOpen();
+        return !sizes.isOpen() && !menus.isOpen() && !shapesOpen && !library.isOpen();
     }
 
     // The tube a click would select with Edit in hand, under the mouse while nothing lies over the grid and nothing
@@ -1902,38 +1732,11 @@ public final class DesignerScreen extends Screen implements DesignerHost {
 
     // A swatch's box, as x0, y0, x1, y1.
     private int[] swatchBox(int index) {
-        return corners(layout.swatchBox(index));
+        return layout.swatchBox(index).corners();
     }
 
     private static boolean inside(int[] box, double x, double y) {
         return x >= box[0] && x < box[2] && y >= box[1] && y < box[3];
-    }
-
-    // The widgets the size picker or a menu lies over hidden while it is open, as a menu hides what it is over: the
-    // screen draws its widgets after the popup, which would otherwise show through it. Clicks reach none of them
-    // meanwhile. Only those it hid are shown again: a widget hidden for any other reason stays hidden.
-    private void hideCovered() {
-        int[] frame = sizes.isOpen() ? sizes.frame() : menu != null ? corners(menu.frame()) : null;
-        for (GuiEventListener child : children()) {
-            if (child instanceof AbstractWidget widget && !menuOptions.contains(widget)) {
-                cover(widget, frame != null && overlaps(widget, frame));
-            }
-        }
-    }
-
-    // A widget hidden as the size picker comes over it, and shown again once the picker is off it, if it hid it.
-    private void cover(AbstractWidget widget, boolean under) {
-        if (under && widget.visible) {
-            widget.visible = false;
-            covered.add(widget);
-        } else if (!under && covered.remove(widget)) {
-            widget.visible = true;
-        }
-    }
-
-    private static boolean overlaps(AbstractWidget widget, int[] box) {
-        return widget.getX() < box[2] && widget.getX() + widget.getWidth() > box[0] && widget.getY() < box[3]
-            && widget.getY() + widget.getHeight() > box[1];
     }
 
     // A mouse button let go: the left one ends a drag or places a shape clicked; the others, which start none, leave
@@ -1955,8 +1758,8 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         boolean shortcut = pressedShortcut && !macRight;
         notice = null;
         library.dropAsk();
-        if (menu != null) {
-            shutMenu();
+        if (menus.isOpen()) {
+            menus.shut();
             return true;
         }
         if (sizes.isOpen()) {
@@ -2049,20 +1852,19 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         if (nameBox.isFocused()) {
             return escape && leftField();
         }
-        if (escape && (sizes.isOpen() || shapesOpen || library.isOpen() || menu != null)) {
-            sizes.close();
-            panelsShut();
+        if (escape && (sizes.isOpen() || shapesOpen || library.isOpen() || menus.isOpen())) {
+            allShut();
             return true;
         }
         if (gestures.isTyping()) {
             return typingKeyed(key, typed, shortcut, shift);
         }
         Optional<Key> gesture = Gestures.keyOf(DesignerKeys.named(key), typed, shortcut, shift);
-        if (menu != null && DesignerKeys.MENU_KEYS.contains(DesignerKeys.named(key))) {
-            return menuKeyed(DesignerKeys.named(key), shift);
+        if (menus.isOpen() && DesignerKeys.MENU_KEYS.contains(DesignerKeys.named(key))) {
+            return menus.keyed(DesignerKeys.named(key), shift);
         }
-        if (menu != null && gesture.isPresent()) {
-            shutMenu(); // a key's gesture leaves no menu open greyed as it was before
+        if (menus.isOpen() && gesture.isPresent()) {
+            menus.shut(); // a key's gesture leaves no menu open greyed as it was before
         }
         if (gesture.isPresent() && gestures.floating().isPresent()) {
             return keyGesture(gesture.get(), shift);
