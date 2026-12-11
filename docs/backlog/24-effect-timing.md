@@ -18,22 +18,25 @@ letter, blink two arrows in turn, ripple a pulse along a row, or run one tube sl
   nothing.
 - **Two buttons under the effect button**, showing the selected tubes' delay and speed and stepping them, a click
   forward and Shift-click back, for every selected tube as one change. Greyed, value kept, where the effect doesn't
-  use one. New tubes take them as they take the effect.
+  use one. New tubes take them as they take the effect. Icons: the delay a dial filled by its share, the speed a
+  gauge's needle; the status line names each. Under 250 units high they share the effect's row, its icon alone.
 - On the board: Jan picks among the panel's options (a sequence tool, a sweep from the selection, the wheel over a
   tube, pause and scrub); this file gains the pick.
 
 ## Acceptance criteria
 
-- [ ] Delay and speed saved per tube, left out at none and 1×, so designs without them stay as they were; a speed's
+- [x] Delay and speed saved per tube, left out at none and 1×, so designs without them stay as they were; a speed's
   name an older version doesn't know loads 1×, a delay past 11 refuses the design. The largest design, with every tube
   at the longest delay and speed name, within `DesignCodecs.MOST_BYTES`.
-- [ ] Every client and the designer agree: a delayed, sped tube reads the game's clock as
-  `floor-if-snapping(ticks) × speed − delay × cycle / 12`. Flicker and blink still change only at whole game ticks,
-  at every speed, so a tube and its light snap together.
-- [ ] Tubes whose effect or timing differ never share a light, a halo's light or a glow picture; tubes alike in both
-  still do. A steady tube's leftover timing splits nothing.
-- [ ] A sign buzzes once for each stutter seen at every speed.
-- [ ] Copying, moving, recoloring, lettering and every other edit of a tube keeps its timing.
+- [x] Every client and the designer agree: a delayed, sped tube reads the game's clock as
+  `floor-if-snapping(ticks) × speed − delay × cycle / 12`; a flickering tube reads it as it is, its speed changing
+  how many spells stutter. Flicker and blink still change only at whole game ticks, at every speed, so a tube and its
+  light snap together.
+- [x] Tubes whose effect or timing differ never share a light, a halo's light or a glow picture; tubes alike in both
+  still do. A steady tube's leftover timing splits nothing. (At full detail. Under the light cap, the coarser levels
+  merge the nearest lights whatever their effect or timing, as they did across effects before F24.)
+- [x] A sign buzzes once for each stutter seen at every speed.
+- [x] Copying, moving, recoloring, lettering and every other edit of a tube keeps its timing.
 - [ ] Played on 1.21.1-fabric and 26.3-neoforge: four blink bars (plain, delayed 6/12, 2×, and plain again lowest, so
   a bar's place is not what tells them apart), each read lit or dull at phases that tell them apart, with screenshots;
   the effects play unchanged.
@@ -44,6 +47,10 @@ letter, blink two arrows in turn, ripple a pulse along a row, or run one tube sl
   dropped where the effect ignores it) is what the effects, lights, halos and the designer's raster compare and read.
 - `Effects` takes an `Animation` and the game's ticks, and turns them into the effect's own clock in one place.
 - Survival: no cost; a tube with an effect already costs a redstone dust.
+
+## Known
+
+- Library cards paint each tube at tick 0, so a blink delayed half a cycle shows dark there and a delayed pulse dim.
 
 ## Tests
 
