@@ -103,22 +103,6 @@ import net.minecraft.client.input.MouseButtonEvent;
  * design for the sign in that hand ({@link EditHeldSign}) where it changed.
  */
 public final class DesignerScreen extends Screen {
-    private static final String KEY = NeonArt.MOD_ID + ".designer.";
-    // Whether the game runs on a Mac, where Cmd is the shortcut modifier and a Ctrl+click a right click.
-    private static final boolean MAC = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("mac");
-    // The shortcut modifier's name, as the hints say it and the keyboard labels it: Cmd on a Mac; elsewhere Ctrl, Strg
-    // in German.
-    private static final Component SHORTCUT = label(MAC ? "shortcut.mac" : "shortcut.other");
-    // The keys a menu's options take, by Gestures.keyOf's names, while one is open.
-    private static final Set<String> MENU_KEYS = Set.of("up", "down", "left", "right", "enter", "tab");
-    // The Delete key's name as the keyboard labels it: a Mac's is the one left of its Backspace.
-    private static final Component DELETE_KEY = label(MAC ? "key.delete.mac" : "key.delete.other");
-    // The Menu key's code: SDL's scancode for it from 26.3, GLFW's key before.
-    //? if >=26.3 {
-    /*private static final int KEY_MENU = 101;
-    *///?} else {
-    private static final int KEY_MENU = GLFW.GLFW_KEY_MENU;
-    //?}
     // The top of the bill's icons, in the top row of buttons, in the screen's units.
     private static final int BILL_TOP = DesignerLayout.PAD + 2;
     // The size picker's cells, and how near a point a click finds it, in the screen's units.
@@ -170,7 +154,7 @@ public final class DesignerScreen extends Screen {
     private final BillRow bill;
     // The library panel, over the grid while it is open.
     private final LibraryPanel library = new LibraryPanel(kept, Templates.NAMED.stream()
-        .map(template -> new LibraryPanel.Entry(label("template." + template.id()).getString(), template.design(),
+        .map(template -> new LibraryPanel.Entry(Labels.of("template." + template.id()).getString(), template.design(),
             true)).toList());
     // The name to save the design under, typed.
     private NeonField nameBox;
@@ -277,7 +261,7 @@ public final class DesignerScreen extends Screen {
      */
     private DesignerScreen(String sign, @Nullable Design design, boolean sizeFixed,
         Function<Optional<Design>, Optional<CustomPacketPayload>> closing, Consumer<CustomPacketPayload> server) {
-        super(Component.translatable(KEY + "title"));
+        super(Labels.said("title"));
         this.sign = sign;
         this.opened = design == null ? Design.blank(2, 1) : design;
         this.bill = new BillRow(design, this.opened);
@@ -291,7 +275,7 @@ public final class DesignerScreen extends Screen {
         broughtBack = back.isPresent();
         if (broughtBack) {
             gestures.set(gestures.editor().replaced(back.get()));
-            tell(label("brought_back"));
+            tell(Labels.of("brought_back"));
         }
     }
 
@@ -470,38 +454,38 @@ public final class DesignerScreen extends Screen {
             chromeIcons.upload(ChromeIcons.of());
             iconsUploaded = true;
         }
-        effectPrefix = prefix(Arrays.stream(Effect.values()).map(effect -> label("effect." + effect.name())));
-        fontPrefix = prefix(Arrays.stream(Lettering.Style.values()).map(style -> label("font." + style.name())));
+        effectPrefix = prefix(Arrays.stream(Effect.values()).map(effect -> Labels.of("effect." + effect.name())));
+        fontPrefix = prefix(Arrays.stream(Lettering.Style.values()).map(style -> Labels.of("font." + style.name())));
         layout = laidOut();
         DesignerLayout at = layout;
         sizeButton = addRenderableWidget(button(sizeLabel(), this::togglePicker, at.size()));
         sizeButton.active = !sizeFixed;
         boardButton = addRenderableWidget(worded(button(boardLabel(), this::toggleBoard, at.board())
             .icon(Icon.BOARD, chromeIcons).onWhile(() -> gestures.editor().design().backing() == Backing.BOARD),
-            at.board(), () -> label("board").getString()));
+            at.board(), () -> Labels.of("board").getString()));
         switchingButton = addRenderableWidget(worded(button(switchingLabel(), this::switchingMenu, at.redstone())
             .icon(() -> ChromeIcons.of(gestures.editor().design().switching()), chromeIcons)
             .onWhile(() -> gestures.editor().design().switching() != Switching.ALWAYS_ON), at.redstone(),
             () -> switchingLabel().getString()));
-        undoButton = addRenderableWidget(button(label("undo"), () -> keyGesture(Key.UNDO), at.undo())
+        undoButton = addRenderableWidget(button(Labels.of("undo"), () -> keyGesture(Key.UNDO), at.undo())
             .icon(Icon.UNDO, chromeIcons));
-        redoButton = addRenderableWidget(button(label("redo"), () -> keyGesture(Key.REDO), at.redo())
+        redoButton = addRenderableWidget(button(Labels.of("redo"), () -> keyGesture(Key.REDO), at.redo())
             .icon(Icon.REDO, chromeIcons));
-        addRenderableWidget(button(label("open"), this::toggleLibrary, at.library()).icon(Icon.LIBRARY, chromeIcons)
+        addRenderableWidget(button(Labels.of("open"), this::toggleLibrary, at.library()).icon(Icon.LIBRARY, chromeIcons)
             .onWhile(library::isOpen));
-        addRenderableWidget(railButton(label(Tool.DRAW.name()), () -> take(Tool.DRAW), at.tools().get(0), Icon.DRAW)
+        addRenderableWidget(railButton(Labels.of(Tool.DRAW.name()), () -> take(Tool.DRAW), at.tools().get(0), Icon.DRAW)
             .chosenWhile(() -> !shapesOpen && gestures.editor().tool() == Tool.DRAW));
-        addRenderableWidget(railButton(label(Tool.EDIT.name()), () -> take(Tool.EDIT), at.tools().get(1), Icon.EDIT)
+        addRenderableWidget(railButton(Labels.of(Tool.EDIT.name()), () -> take(Tool.EDIT), at.tools().get(1), Icon.EDIT)
             .chosenWhile(() -> !shapesOpen && gestures.editor().tool() == Tool.EDIT));
-        addRenderableWidget(railButton(label("shapes"), this::toggleShapes, at.tools().get(2), Icon.SHAPES)
+        addRenderableWidget(railButton(Labels.of("shapes"), this::toggleShapes, at.tools().get(2), Icon.SHAPES)
             .chosenWhile(() -> shapesOpen || gestures.editor().tool() == Tool.SHAPE));
-        addRenderableWidget(railButton(label("text"), () -> take(Tool.TEXT), at.tools().get(3), Icon.TEXT)
+        addRenderableWidget(railButton(Labels.of("text"), () -> take(Tool.TEXT), at.tools().get(3), Icon.TEXT)
             .chosenWhile(() -> !shapesOpen && gestures.editor().tool() == Tool.TEXT));
-        addRenderableWidget(railButton(label("clear"), () -> edit(gestures.editor().cleared()), at.clear(),
+        addRenderableWidget(railButton(Labels.of("clear"), () -> edit(gestures.editor().cleared()), at.clear(),
             Icon.CLEAR));
         List<Icon> strokes = List.of(Icon.THIN, Icon.REGULAR, Icon.BOLD);
         for (Thickness thickness : Thickness.values()) {
-            addRenderableWidget(button(label(thickness.name()), () -> edit(gestures.editor().thickened(thickness)),
+            addRenderableWidget(button(Labels.of(thickness.name()), () -> edit(gestures.editor().thickened(thickness)),
                 at.strokes().get(thickness.ordinal())).icon(strokes.get(thickness.ordinal()), chromeIcons)
                 .chosenWhile(() -> gestures.editor().thickness() == thickness));
         }
@@ -518,22 +502,22 @@ public final class DesignerScreen extends Screen {
         fontButton = addRenderableWidget(button(fontLabel(), this::fontMenu, at.font())
             .icon(() -> ChromeIcons.of(gestures.editor().line().style()), chromeIcons)
             .showing(() -> fontWords(gestures.editor().line().style())));
-        smaller = addRenderableWidget(button(label("letters.smaller"), () -> stepLetters(-1), at.smaller())
+        smaller = addRenderableWidget(button(Labels.of("letters.smaller"), () -> stepLetters(-1), at.smaller())
             .icon(Icon.SMALLER, chromeIcons));
-        larger = addRenderableWidget(button(label("letters.larger"), () -> stepLetters(1), at.larger())
+        larger = addRenderableWidget(button(Labels.of("letters.larger"), () -> stepLetters(1), at.larger())
             .icon(Icon.LARGER, chromeIcons));
         // The library's tabs along the top of its panel, and on Saved its name and Save, shown while it is open.
-        templatesTab = addRenderableWidget(tabButton(label("library.tab.templates"),
+        templatesTab = addRenderableWidget(tabButton(Labels.of("library.tab.templates"),
             LibraryPanel.Tab.TEMPLATES, at.templates()));
-        savedTab = addRenderableWidget(tabButton(label("library.tab.saved"), LibraryPanel.Tab.SAVED,
+        savedTab = addRenderableWidget(tabButton(Labels.of("library.tab.saved"), LibraryPanel.Tab.SAVED,
             at.saved()));
-        nameBox = addRenderableWidget(field(at.name(), label("name")));
+        nameBox = addRenderableWidget(field(at.name(), Labels.of("name")));
         nameBox.setMaxLength(DesignLibrary.LONGEST_NAME);
-        nameBox.hinted(label("name.hint"));
-        saveButton = addRenderableWidget(button(label("save"), this::saveDesign, at.save()));
+        nameBox.hinted(Labels.of("name.hint"));
+        saveButton = addRenderableWidget(button(Labels.of("save"), this::saveDesign, at.save()));
         shelved();
-        addRenderableWidget(button(label("done"), this::done, at.done()).primary());
-        addRenderableWidget(button(label("cancel"), this::onClose, at.cancel()));
+        addRenderableWidget(button(Labels.of("done"), this::done, at.done()).primary());
+        addRenderableWidget(button(Labels.of("cancel"), this::onClose, at.cancel()));
     }
 
     private static NeonButton button(Component label, Runnable pressed, Box box) {
@@ -562,18 +546,18 @@ public final class DesignerScreen extends Screen {
     // Where the controls lie on the screen as it is, for the labels in the player's language, the status line as many
     // rows as its longest hint wraps to.
     private DesignerLayout laidOut() {
-        int sizeWidth = font.width(Component.translatable(KEY + "size", Limits.MAX_WIDTH, Limits.MAX_HEIGHT));
-        int named = Stream.of(label(Tool.DRAW.name()), label(Tool.EDIT.name()), label("shapes"), label("text"),
-            label("clear")).mapToInt(font::width).max().orElse(0);
-        int tab = Math.max(font.width(label("library.tab.templates")), font.width(label("library.tab.saved")));
+        int sizeWidth = font.width(Labels.said("size", Limits.MAX_WIDTH, Limits.MAX_HEIGHT));
+        int named = Stream.of(Labels.of(Tool.DRAW.name()), Labels.of(Tool.EDIT.name()), Labels.of("shapes"),
+            Labels.of("text"), Labels.of("clear")).mapToInt(font::width).max().orElse(0);
+        int tab = Math.max(font.width(Labels.of("library.tab.templates")), font.width(Labels.of("library.tab.saved")));
         int effect = Arrays.stream(Effect.values()).mapToInt(each -> font.width(effectWords(each))).max().orElse(0);
         int fonts = Arrays.stream(Lettering.Style.values()).mapToInt(style -> font.width(fontWords(style))).max()
             .orElse(0);
         int mode = Arrays.stream(Switching.values())
-            .mapToInt(switching -> font.width(label("switching." + switching.name()))).max().orElse(0);
-        DesignerLayout.Widths widths = new DesignerLayout.Widths(sizeWidth, font.width(label("done")),
-            font.width(label("cancel")), font.width(label("save")), named, tab, effect, fonts,
-            font.width(label("board")), mode);
+            .mapToInt(switching -> font.width(Labels.of("switching." + switching.name()))).max().orElse(0);
+        DesignerLayout.Widths widths = new DesignerLayout.Widths(sizeWidth, font.width(Labels.of("done")),
+            font.width(Labels.of("cancel")), font.width(Labels.of("save")), named, tab, effect, fonts,
+            font.width(Labels.of("board")), mode);
         List<Component> hints = hints();
         return DesignerLayout.fit(width, height, widths,
             across -> hints.stream().mapToInt(hint -> font.split(hint, across).size()).max().orElse(1));
@@ -601,7 +585,7 @@ public final class DesignerScreen extends Screen {
 
     // A tool's hint, said under the grid: Edit's naming the shortcut modifier.
     private static Component toolHint(Tool tool) {
-        return tool == Tool.EDIT ? Component.translatable(KEY + "hint.edit", SHORTCUT) : label("hint." + tool.name());
+        return tool == Tool.EDIT ? Labels.said("hint.edit", Labels.SHORTCUT) : Labels.of("hint." + tool.name());
     }
 
     // The hint of the tool in hand: Edit's, once a tube is selected, of what can be done to it, or to the several
@@ -610,10 +594,10 @@ public final class DesignerScreen extends Screen {
     private static Component toolHint(Editor editor) {
         boolean selected = editor.tool() == Tool.EDIT && editor.selected() != Editor.NONE;
         if (selected && !Palette.has(editor.color())) {
-            return label("hint.edit.older");
+            return Labels.of("hint.edit.older");
         }
         return !selected ? toolHint(editor.tool())
-            : label(editor.chosen().size() > 1 ? "hint.edit.several" : "hint.edit.selected");
+            : Labels.of(editor.chosen().size() > 1 ? "hint.edit.several" : "hint.edit.selected");
     }
 
     // Every hint said under the grid but a shape's or a swatch's name, which the grid leaves room for: each tool's,
@@ -624,26 +608,27 @@ public final class DesignerScreen extends Screen {
             Stream.concat(Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(fit -> refusal(fit, Line.NONE,
                 Editor.OffGrid.SIDE)),
                 Arrays.stream(Fit.values()).map(DesignerScreen::waitingHint))),
-            Stream.concat(Stream.concat(Stream.of(label("hint.discard"), label("hint.done.unplaced"),
-                label("hint.done.floating"), label("hint.paste"), label("hint.paste.clashes"), label("clip.typing"),
-                label("clip.first_line"), Component.translatable(KEY + "clip.line_full", Typing.LINE_LENGTH),
-                label("clip.not_written"), label("clip.none"), label("clip.too_large"),
-                label("clip.not_pasted"), pasteRefusal(Fit.PAST_LIMITS),
+            Stream.concat(Stream.concat(Stream.of(Labels.of("hint.discard"), Labels.of("hint.done.unplaced"),
+                Labels.of("hint.done.floating"), Labels.of("hint.paste"), Labels.of("hint.paste.clashes"),
+                Labels.of("clip.typing"),
+                Labels.of("clip.first_line"), Labels.said("clip.line_full", Typing.LINE_LENGTH),
+                Labels.of("clip.not_written"), Labels.of("clip.none"), Labels.of("clip.too_large"),
+                Labels.of("clip.not_pasted"), pasteRefusal(Fit.PAST_LIMITS),
                 clipWords(new Clipping(Clip.FLOATING, Limits.MAX_TUBES, Fit.SET)),
-                label("brought_back"),
-                label("hint.edit.selected"), label("hint.edit.several"), label("hint.edit.older"),
-                label("hint.draw.clashes"), Component.translatable(KEY + "size.at_most", Limits.MAX_AREA),
-                label("hint.text.off_grid.smallest"), label("hint.text.off_grid.lines"),
-                label("hint.text.off_grid.lines.smallest"), label("hint.text.off_grid.letters"),
-                label("hint.text.off_grid.letters.smallest")), Stream.concat(raisings(), libraryHints())),
+                Labels.of("brought_back"),
+                Labels.of("hint.edit.selected"), Labels.of("hint.edit.several"), Labels.of("hint.edit.older"),
+                Labels.of("hint.draw.clashes"), Labels.said("size.at_most", Limits.MAX_AREA),
+                Labels.of("hint.text.off_grid.smallest"), Labels.of("hint.text.off_grid.lines"),
+                Labels.of("hint.text.off_grid.lines.smallest"), Labels.of("hint.text.off_grid.letters"),
+                Labels.of("hint.text.off_grid.letters.smallest")), Stream.concat(raisings(), libraryHints())),
                 BillRow.hints())).toList();
     }
 
     // What picking each font says where it raises the letters to its smallest, for the room it may take.
     private static Stream<Component> raisings() {
-        String shared = prefix(Arrays.stream(Lettering.Style.values()).map(style -> label("font." + style.name())));
-        return Arrays.stream(Lettering.Style.values()).map(style -> Component.translatable(KEY + "font.raised",
-            label("font." + style.name()).getString().substring(shared.length()), style.smallest()));
+        String shared = prefix(Arrays.stream(Lettering.Style.values()).map(style -> Labels.of("font." + style.name())));
+        return Arrays.stream(Lettering.Style.values()).map(style -> Labels.said("font.raised",
+            Labels.of("font." + style.name()).getString().substring(shared.length()), style.smallest()));
     }
 
     // Everything said of the library in the hint, of the widest name it shows, for the room it may take.
@@ -662,23 +647,23 @@ public final class DesignerScreen extends Screen {
         boolean smallest = line.height() == line.style().smallest()
             && line.style().smallest() > Lettering.HEIGHTS.get(0);
         if (fit == Fit.OFF_GRID && way == Editor.OffGrid.LETTERS) {
-            return label(smallest ? "hint.text.off_grid.letters.smallest" : "hint.text.off_grid.letters");
+            return Labels.of(smallest ? "hint.text.off_grid.letters.smallest" : "hint.text.off_grid.letters");
         }
         if (fit == Fit.OFF_GRID && way == Editor.OffGrid.LINES) {
-            return label(smallest ? "hint.text.off_grid.lines.smallest" : "hint.text.off_grid.lines");
+            return Labels.of(smallest ? "hint.text.off_grid.lines.smallest" : "hint.text.off_grid.lines");
         }
         if (fit == Fit.OFF_GRID && smallest) {
-            return label("hint.text.off_grid.smallest");
+            return Labels.of("hint.text.off_grid.smallest");
         }
-        return fit == Fit.PAST_LIMITS ? Component.translatable(KEY + "hint.text.past_limits", Limits.MAX_TUBES,
-            Limits.MAX_POINTS) : label("hint.text." + fit.name());
+        return fit == Fit.PAST_LIMITS ? Labels.said("hint.text.past_limits", Limits.MAX_TUBES,
+            Limits.MAX_POINTS) : Labels.of("hint.text." + fit.name());
     }
 
     // Why the text typed on the board waiting for the text tool wasn't placed, or that it would be now, said under the
     // grid.
     private static Component waitingHint(Fit fit) {
-        return fit == Fit.PAST_LIMITS ? Component.translatable(KEY + "hint.text.waiting.past_limits",
-            Limits.MAX_TUBES, Limits.MAX_POINTS) : label("hint.text.waiting." + fit.name());
+        return fit == Fit.PAST_LIMITS ? Labels.said("hint.text.waiting.past_limits",
+            Limits.MAX_TUBES, Limits.MAX_POINTS) : Labels.of("hint.text.waiting." + fit.name());
     }
 
     // A hint's lines, wrapped to the status line's width, so it never runs under Done.
@@ -780,45 +765,41 @@ public final class DesignerScreen extends Screen {
         return span[0] + "," + span[1] + "," + layout.titleFrom() + "," + layout.titleTo();
     }
 
-    private static Component label(String name) {
-        return Component.translatable(KEY + name.toLowerCase(Locale.ROOT));
-    }
-
     private Component sizeLabel() {
         Design design = gestures.editor().design();
-        return Component.translatable(KEY + "size", design.width(), design.height());
+        return Labels.said("size", design.width(), design.height());
     }
 
     private Component boardLabel() {
-        return label(gestures.editor().design().backing() == Backing.BOARD ? "board.on" : "board.off");
+        return Labels.of(gestures.editor().design().backing() == Backing.BOARD ? "board.on" : "board.off");
     }
 
     // The font the text tool sets its lines in, which the font button shows.
     private Component fontLabel() {
-        return label("font." + gestures.editor().line().style().name());
+        return Labels.of("font." + gestures.editor().line().style().name());
     }
 
     // A font's name alone, its label's words after what every font's label begins with.
     private String fontWords(Lettering.Style style) {
-        return label("font." + style.name()).getString().substring(fontPrefix.length());
+        return Labels.of("font." + style.name()).getString().substring(fontPrefix.length());
     }
 
     // The effect of the next tube, and of the selected one while editing, which the effect button shows.
     private Component effectLabel() {
-        return label("effect." + gestures.editor().effect().name());
+        return Labels.of("effect." + gestures.editor().effect().name());
     }
 
     // The next tube's delay, and the selected tube's while editing, which the delay button's dial shows: in words, for
     // the status line under the mouse and narration.
     private Component delayLabel() {
         int delay = gestures.editor().timing().delay();
-        return delay == 0 ? label("delay.none") : Component.translatable(KEY + "delay", TimingWords.share(delay));
+        return delay == 0 ? Labels.of("delay.none") : Labels.said("delay", TimingWords.share(delay));
     }
 
     // The next tube's speed, as the delay button its delay.
     private Component speedLabel() {
         Speed speed = gestures.editor().timing().speed();
-        return label("speed." + speed.name());
+        return Labels.of("speed." + speed.name());
     }
 
     // The delay button pressed: the next twelfth of the cycle, or the one before with Shift, round from the last to
@@ -837,7 +818,7 @@ public final class DesignerScreen extends Screen {
 
     // How the design answers redstone, which the switching button shows.
     private Component switchingLabel() {
-        return label("switching." + gestures.editor().design().switching().name());
+        return Labels.of("switching." + gestures.editor().design().switching().name());
     }
 
     /** Where the design's grid lies now: on the stage between the columns, as large as fits within its bezel. */
@@ -918,14 +899,14 @@ public final class DesignerScreen extends Screen {
 
     // The design saved in the library under the name typed, what came of it said in the hint.
     private void saveDesign() {
-        tell(library.save(nameBox.getValue(), gestures.editor().finished().design(), now()));
+        tell(library.save(nameBox.getValue(), gestures.editor().finished().design(), DesignerKeys.now()));
     }
 
     // Something said of the library or of the letters, shown in the hint a while.
     private void tell(Component said) {
         notice = said;
         noticeRefusing = false;
-        noticeUntil = now() + LibraryPanel.SAID_MILLIS;
+        noticeUntil = DesignerKeys.now() + LibraryPanel.SAID_MILLIS;
     }
 
     // A size picked: the design made that size, and where tubes didn't fit it and were dropped, the hint says so a
@@ -945,7 +926,7 @@ public final class DesignerScreen extends Screen {
             return Optional.empty();
         }
         Object[] args = naming ? new Object[] {size.width(), size.height(), dropped} : new Object[] {dropped};
-        return Optional.of(Component.translatable(KEY + key + (dropped == 1 ? ".one" : ".many"), args));
+        return Optional.of(Labels.said(key + (dropped == 1 ? ".one" : ".many"), args));
     }
 
     // Something refused, shown in the hint a while in the refusal's off-white.
@@ -956,7 +937,7 @@ public final class DesignerScreen extends Screen {
 
     // What was said of the library, while it still shows.
     private Optional<Component> noticeNow() {
-        return notice != null && now() < noticeUntil ? Optional.of(notice) : Optional.empty();
+        return notice != null && DesignerKeys.now() < noticeUntil ? Optional.of(notice) : Optional.empty();
     }
 
     // The library panel while it is open, on the stage under its tabs, and on Saved under its name and Save.
@@ -977,8 +958,8 @@ public final class DesignerScreen extends Screen {
     // selected tube's while editing.
     private void effectMenu() {
         toggleMenu(effectButton, Arrays.stream(Effect.values()).map(effect -> new Option(
-            label("effect." + effect.name()), effectWords(effect), ChromeIcons.of(effect),
-            label("effect." + effect.name() + ".about"),
+            Labels.of("effect." + effect.name()), effectWords(effect), ChromeIcons.of(effect),
+            Labels.of("effect." + effect.name() + ".about"),
             () -> picked(gestures.editor().animated(effect)), () -> gestures.editor().effect() == effect)).toList(),
             false);
     }
@@ -988,9 +969,9 @@ public final class DesignerScreen extends Screen {
     // says so a while.
     private void fontMenu() {
         toggleMenu(fontButton, Arrays.stream(Lettering.Style.values()).map(style -> new Option(
-            label("font." + style.name()), fontWords(style), ChromeIcons.of(style), Component.translatable(KEY
-            + "font." + style.name().toLowerCase(Locale.ROOT) + ".about", style.smallest()), () -> pickFont(style),
-            () -> gestures.editor().line().style() == style)).toList(), false);
+            Labels.of("font." + style.name()), fontWords(style), ChromeIcons.of(style),
+            Labels.said("font." + style.name().toLowerCase(Locale.ROOT) + ".about", style.smallest()),
+            () -> pickFont(style), () -> gestures.editor().line().style() == style)).toList(), false);
     }
 
     // A font picked from the font menu, as fontMenu tells.
@@ -999,22 +980,22 @@ public final class DesignerScreen extends Screen {
         picked(changed);
         Line line = changed.line();
         if (line.height() > line.asked()) {
-            tell(Component.translatable(KEY + "font.raised", fontWords(style), line.height()));
+            tell(Labels.said("font.raised", fontWords(style), line.height()));
         }
     }
 
     // The ways of answering redstone in a menu under the redstone button, the design's selected: a pick sets it.
     private void switchingMenu() {
         toggleMenu(switchingButton, Arrays.stream(Switching.values()).map(switching -> new Option(
-            label("switching." + switching.name()), label("switching." + switching.name()).getString(),
+            Labels.of("switching." + switching.name()), Labels.of("switching." + switching.name()).getString(),
             ChromeIcons.of(switching),
-            label("switching." + switching.name() + ".about"), () -> picked(gestures.editor().switched(switching)),
+            Labels.of("switching." + switching.name() + ".about"), () -> picked(gestures.editor().switched(switching)),
             () -> gestures.editor().design().switching() == switching)).toList(), true);
     }
 
     // An effect's name alone, its label's words after what every effect's label begins with.
     private String effectWords(Effect effect) {
-        return label("effect." + effect.name()).getString().substring(effectPrefix.length());
+        return Labels.of("effect." + effect.name()).getString().substring(effectPrefix.length());
     }
 
     // A menu opened from its button, or shut where it is the one open: its options as wide as the widest's words and
@@ -1064,14 +1045,16 @@ public final class DesignerScreen extends Screen {
         panelsShut();
         Editor editor = gestures.editor();
         boolean chosen = editor.tool() == Tool.EDIT && editor.selected() != Editor.NONE;
-        String shortcut = SHORTCUT.getString() + "+";
+        String shortcut = Labels.SHORTCUT.getString() + "+";
         List<Option> offers = List.of(
-            menuDoing(label("menu.cut"), label("menu.cut.about"), shortcut + "X", Key.CUT, chosen),
-            menuDoing(label("menu.copy"), label("menu.copy.about"), shortcut + "C", Key.COPY, chosen),
-            menuDoing(label("menu.paste"), label("menu.paste.about"), shortcut + "V", Key.PASTE,
+            menuDoing(Labels.of("menu.cut"), Labels.of("menu.cut.about"), shortcut + "X", Key.CUT, chosen),
+            menuDoing(Labels.of("menu.copy"), Labels.of("menu.copy.about"), shortcut + "C", Key.COPY, chosen),
+            menuDoing(Labels.of("menu.paste"), Labels.of("menu.paste.about"), shortcut + "V", Key.PASTE,
                 clipboard.tubes().isPresent()),
-            menuDoing(label("menu.duplicate"), label("menu.duplicate.about"), shortcut + "D", Key.DUPLICATE, chosen),
-            menuDoing(label("menu.delete"), label("menu.delete.about"), DELETE_KEY.getString(), Key.DELETE, chosen));
+            menuDoing(Labels.of("menu.duplicate"), Labels.of("menu.duplicate.about"), shortcut + "D", Key.DUPLICATE,
+                chosen),
+            menuDoing(Labels.of("menu.delete"), Labels.of("menu.delete.about"), Labels.DELETE_KEY.getString(),
+                Key.DELETE, chosen));
         int across = ButtonFace.width(false, offers.stream().mapToInt(offer -> font.width(offer.words())).max()
             .orElse(0));
         openMenu(Menu.at(x, y, across, offers.size(), layout.room()), null, offers);
@@ -1079,8 +1062,8 @@ public final class DesignerScreen extends Screen {
             IntStream.range(0, offers.size()).filter(i -> offers.get(i).live()).findFirst()
                 .ifPresent(i -> setFocused(menuOptions.get(i)));
         }
-        say(Component.translatable(KEY + "menu.narration", offers.stream().map(offer -> offer.live() ? offer.words()
-            : Component.translatable(KEY + "menu.greyed", offer.words()).getString())
+        say(Labels.said("menu.narration", offers.stream().map(offer -> offer.live() ? offer.words()
+            : Labels.said("menu.greyed", offer.words()).getString())
             .collect(Collectors.joining(", "))));
     }
 
@@ -1190,11 +1173,11 @@ public final class DesignerScreen extends Screen {
     // being drawn finished, as Enter would, and the design sent for the sign where it changed. Text typed that won't
     // set, or tubes that won't paste, make Done ask first, and a second Done soon after throws them away.
     private void done() {
-        if (!gestures.placeTyping() && !doneAsk.closes(true, typed(), now())) {
+        if (!gestures.placeTyping() && !doneAsk.closes(true, typed(), DesignerKeys.now())) {
             return;
         }
         gestures.dropTyping();
-        if (!gestures.placeFloating() && !doneAsk.closes(true, typed(), now())) {
+        if (!gestures.placeFloating() && !doneAsk.closes(true, typed(), DesignerKeys.now())) {
             return;
         }
         gestures.dropFloating();
@@ -1415,15 +1398,15 @@ public final class DesignerScreen extends Screen {
         Optional<LibraryPicker> shelf = libraryShown();
         List<BillRow.Shown> billed = billed();
         int[] billSpan = billSpan();
-        boolean asking = discard.asking(discarding(), now());
-        boolean doneAsking = doneAsk.asking(typed(), now());
+        boolean asking = discard.asking(discarding(), DesignerKeys.now());
+        boolean doneAsking = doneAsk.asking(typed(), DesignerKeys.now());
         Optional<Component> dropping = picker == null ? Optional.empty()
             : picker.sizeAt(mouseX, mouseY).flatMap(size -> drops(size, "size.drops", true));
         Optional<Component> said = noticeNow().or(() -> dropping).or(() -> tooLarge(mouseX, mouseY))
             .or(() -> shelf.flatMap(panel -> library.hint(panel, mouseX, mouseY)))
             .or(() -> bill.hint(billed, billSpan[0], billSpan[1], BILL_TOP, mouseX, mouseY)).or(this::aboutUnderMouse)
             .or(this::namedUnderMouse);
-        Component hint = asking ? label("hint.discard") : doneAsking ? label(gestures.typedAt().isEmpty()
+        Component hint = asking ? Labels.of("hint.discard") : doneAsking ? Labels.of(gestures.typedAt().isEmpty()
             && gestures.floating().isPresent() ? "hint.done.floating" : "hint.done.unplaced")
             : said.orElseGet(() -> shelf.isPresent() ? library.resting() : hint(editor, hoveredShape, hovered));
         boolean refusing = asking || doneAsking || noticeRefusing && noticeNow().isPresent() || noticeNow().isEmpty()
@@ -1465,7 +1448,7 @@ public final class DesignerScreen extends Screen {
             tray.bottom())));
         children().stream().filter(Glowing.class::isInstance).map(Glowing.class::cast)
             .forEach(glowing -> Paint.fill(graphics, glowing.glow()));
-        List<Component> groups = List.of(label("group.tube"), label("group.text"));
+        List<Component> groups = List.of(Labels.of("group.tube"), Labels.of("group.text"));
         for (int i = 0; i < layout.groups().size(); i++) {
             Box group = layout.groups().get(i);
             Paint.text(graphics, font, groups.get(i).getString(), group.x(), group.y(), Chrome.MUTED);
@@ -1502,12 +1485,12 @@ public final class DesignerScreen extends Screen {
     // set where it stands, or else the tool's.
     private Component hint(Editor editor, @Nullable Shape shape, @Nullable Swatch swatch) {
         if (shape != null) {
-            return label("shape." + shape.name());
+            return Labels.of("shape." + shape.name());
         }
         if (swatch != null) {
-            return label("color." + swatch.name());
+            return Labels.of("color." + swatch.name());
         }
-        return refused(editor).orElseGet(() -> gestures.floating().isPresent() ? label("hint.paste")
+        return refused(editor).orElseGet(() -> gestures.floating().isPresent() ? Labels.of("hint.paste")
             : toolHint(editor));
     }
 
@@ -1520,7 +1503,7 @@ public final class DesignerScreen extends Screen {
             Fit fit = floating.get().fit();
             return fit == Fit.SET ? Optional.empty() : Optional.of(pasteRefusal(fit));
         }
-        return drawRefused || gestures.pressing() ? Optional.of(label("hint.draw.clashes"))
+        return drawRefused || gestures.pressing() ? Optional.of(Labels.of("hint.draw.clashes"))
             : refusedAt(editor).map(fit -> refusal(fit, editor.line(), offGridOf(editor))).or(() -> waiting(editor));
     }
 
@@ -1624,7 +1607,8 @@ public final class DesignerScreen extends Screen {
                     && fill.y1() <= room[3])
                 .toList());
         }
-        if (typing && (now() - typingChangedAt < CARET_STEADY || now() / CARET_BLINK % 2 == 0)) {
+        long now = DesignerKeys.now();
+        if (typing && (now - typingChangedAt < CARET_STEADY || now / CARET_BLINK % 2 == 0)) {
             drawCaret(graphics, grid, editor, at);
         }
     }
@@ -1679,12 +1663,12 @@ public final class DesignerScreen extends Screen {
     private static Component clipWords(Clipping clipping) {
         String counted = clipping.tubes() == 1 ? ".one" : ".many";
         return switch (clipping.clip()) {
-            case COPIED, CUT, FLOATING, PASTED -> Component.translatable(KEY + "clip."
+            case COPIED, CUT, FLOATING, PASTED -> Labels.said("clip."
                 + clipping.clip().name().toLowerCase(Locale.ROOT) + counted, clipping.tubes());
-            case NOT_WRITTEN -> label("clip.not_written");
-            case NO_CLIP -> label("clip.none");
+            case NOT_WRITTEN -> Labels.of("clip.not_written");
+            case NO_CLIP -> Labels.of("clip.none");
             case NO_ROOM -> pasteRefusal(clipping.why());
-            case NOT_PASTED -> label("clip.not_pasted");
+            case NOT_PASTED -> Labels.of("clip.not_pasted");
         };
     }
 
@@ -1692,30 +1676,30 @@ public final class DesignerScreen extends Screen {
     // or none on the clipboard.
     private static Component pasteRefusal(Fit fit) {
         return switch (fit) {
-            case CLASHES -> label("hint.paste.clashes");
-            case OFF_GRID -> label("clip.too_large");
-            case PAST_LIMITS -> Component.translatable(KEY + "clip.past_limits", Limits.MAX_TUBES, Limits.MAX_POINTS);
-            case EMPTY, SET -> label("clip.none");
+            case CLASHES -> Labels.of("hint.paste.clashes");
+            case OFF_GRID -> Labels.of("clip.too_large");
+            case PAST_LIMITS -> Labels.said("clip.past_limits", Limits.MAX_TUBES, Limits.MAX_POINTS);
+            case EMPTY, SET -> Labels.of("clip.none");
         };
     }
 
     // The line typed on the board read out once typing pauses, with how far into it the caret stands, as the game's
     // fields are read.
     private void narrateTyping() {
-        if (typingNarrated || now() - typingChangedAt < NARRATION_PAUSE) {
+        if (typingNarrated || DesignerKeys.now() - typingChangedAt < NARRATION_PAUSE) {
             return;
         }
         typingNarrated = true;
         if (gestures.isTyping()) {
             Typing typing = gestures.typing();
             String line = typing.lines().get(typing.row());
-            say(Component.translatable(KEY + "typing.narration", line, typing.column(), line.length()));
+            say(Labels.said("typing.narration", line, typing.column(), line.length()));
         }
     }
 
     // The text typed on the board or its caret changed: the caret shows steady a while, and the narrator reads anew.
     private void typingChanged() {
-        typingChangedAt = now();
+        typingChangedAt = DesignerKeys.now();
         typingNarrated = false;
     }
 
@@ -1742,7 +1726,7 @@ public final class DesignerScreen extends Screen {
         if (!smaller.visible) {
             return;
         }
-        Component letters = Component.translatable(KEY + "letters", editor.line().height());
+        Component letters = Labels.said("letters", editor.line().height());
         int middle = (smaller.getX() + smaller.getWidth() + larger.getX()) / 2;
         Paint.text(graphics, font, letters.getString(), middle - font.width(letters) / 2,
             Chrome.textTop(smaller.getY(), smaller.getHeight(), font.lineHeight), Chrome.TEXT);
@@ -1882,7 +1866,7 @@ public final class DesignerScreen extends Screen {
     // Over a cell of the size picker too large for a sign, the most blocks a sign may have; nothing elsewhere.
     private Optional<Component> tooLarge(double x, double y) {
         return picker != null && picker.contains(x, y) && picker.sizeAt(x, y).isEmpty()
-            ? Optional.of(Component.translatable(KEY + "size.at_most", Limits.MAX_AREA)) : Optional.empty();
+            ? Optional.of(Labels.said("size.at_most", Limits.MAX_AREA)) : Optional.empty();
     }
 
     // Whether no picker, menu or panel lies over the stage.
@@ -2006,7 +1990,7 @@ public final class DesignerScreen extends Screen {
             }
         }
         SizePicker.Size named = hovered.orElse(current);
-        Paint.text(graphics, font, Component.translatable(KEY + "size.blocks", named.width(), named.height())
+        Paint.text(graphics, font, Labels.said("size.blocks", named.width(), named.height())
             .getString(), picker.left() + 1, picker.top() + picker.height() + 3, Chrome.TEXT);
     }
 
@@ -2046,7 +2030,7 @@ public final class DesignerScreen extends Screen {
     private boolean pressed(double x, double y, int pressedButton, boolean shift, boolean pressedShortcut,
         boolean control) {
         // On a Mac a Ctrl+click is a right click, and Cmd the shortcut modifier.
-        boolean macRight = MAC && control && pressedButton == InputConstants.MOUSE_BUTTON_LEFT;
+        boolean macRight = DesignerKeys.MAC && control && pressedButton == InputConstants.MOUSE_BUTTON_LEFT;
         int button = macRight ? InputConstants.MOUSE_BUTTON_RIGHT : pressedButton;
         boolean shortcut = pressedShortcut && !macRight;
         notice = null;
@@ -2137,7 +2121,7 @@ public final class DesignerScreen extends Screen {
      */
     private boolean keyed(int key, @Nullable String typed, boolean shortcut, boolean shift) {
         boolean escape = key == InputConstants.KEY_ESCAPE;
-        if (nameBox.isFocused() && named(key).equals("enter")) {
+        if (nameBox.isFocused() && DesignerKeys.named(key).equals("enter")) {
             if (!enterHeld) {
                 enterHeld = true;
                 saveDesign();
@@ -2155,9 +2139,9 @@ public final class DesignerScreen extends Screen {
         if (gestures.isTyping()) {
             return typingKeyed(key, typed, shortcut, shift);
         }
-        Optional<Key> gesture = Gestures.keyOf(named(key), typed, shortcut, shift);
-        if (menu != null && MENU_KEYS.contains(named(key))) {
-            return menuKeyed(named(key), shift);
+        Optional<Key> gesture = Gestures.keyOf(DesignerKeys.named(key), typed, shortcut, shift);
+        if (menu != null && DesignerKeys.MENU_KEYS.contains(DesignerKeys.named(key))) {
+            return menuKeyed(DesignerKeys.named(key), shift);
         }
         if (menu != null && gesture.isPresent()) {
             shutMenu(); // a key's gesture leaves no menu open greyed as it was before
@@ -2165,7 +2149,7 @@ public final class DesignerScreen extends Screen {
         if (gesture.isPresent() && gestures.floating().isPresent()) {
             return keyGesture(gesture.get(), shift);
         }
-        boolean menuKey = named(key).equals("menu") || named(key).equals("f10") && shift;
+        boolean menuKey = DesignerKeys.named(key).equals("menu") || DesignerKeys.named(key).equals("f10") && shift;
         if (menuKey && gestures.floating().isEmpty() && !gestures.isDragging()) {
             return editMenuKeyed();
         }
@@ -2176,9 +2160,9 @@ public final class DesignerScreen extends Screen {
             // Nothing is thrown away while Done waits on the bill: closing keeps the drawing, so Escape asks nothing.
             // Text typed on the board waiting for the text tool would be, so Escape asks for it too.
             boolean changed = !gestures.editor().design().equals(opened) || gestures.typedAt().isPresent();
-            return !discard.closes(changed && !waitingOnBill(), discarding(), now());
+            return !discard.closes(changed && !waitingOnBill(), discarding(), DesignerKeys.now());
         }
-        if (named(key).equals("enter") && buttonInFocus()) {
+        if (DesignerKeys.named(key).equals("enter") && buttonInFocus()) {
             return false;
         }
         return gesture.isPresent() && keyGesture(gesture.get(), shift);
@@ -2188,8 +2172,8 @@ public final class DesignerScreen extends Screen {
     // throws it away, as Gestures has them. Every other key but Tab is taken too, doing nothing, so a button in focus
     // takes no Space or Enter; a key doing nothing, as Shift alone, leaves the caret's blink and the narrator be.
     private boolean typingKeyed(int key, @Nullable String typed, boolean shortcut, boolean shift) {
-        Optional<TypingKey> typing = shortcut ? Optional.empty() : Gestures.typingKeyOf(named(key));
-        Optional<Key> gesture = Gestures.keyOf(named(key), typed, shortcut, shift);
+        Optional<TypingKey> typing = shortcut ? Optional.empty() : Gestures.typingKeyOf(DesignerKeys.named(key));
+        Optional<Key> gesture = Gestures.keyOf(DesignerKeys.named(key), typed, shortcut, shift);
         if (gesture.equals(Optional.of(Key.PASTE))) {
             typedFromClipboard();
             return true;
@@ -2208,7 +2192,7 @@ public final class DesignerScreen extends Screen {
     private void typedFromClipboard() {
         String text = clipboard.text();
         if (DesignClips.unclip(text).isPresent()) {
-            refuse(label("clip.typing"));
+            refuse(Labels.of("clip.typing"));
             return;
         }
         String[] lines = text.split("\\R", -1);
@@ -2218,9 +2202,9 @@ public final class DesignerScreen extends Screen {
             typingChanged();
         }
         if (left > 0) {
-            tell(Component.translatable(KEY + "clip.line_full", Typing.LINE_LENGTH));
+            tell(Labels.said("clip.line_full", Typing.LINE_LENGTH));
         } else if (Arrays.stream(lines).skip(1).anyMatch(line -> !line.isBlank())) {
-            tell(label("clip.first_line"));
+            tell(Labels.of("clip.first_line"));
         }
     }
 
@@ -2262,7 +2246,7 @@ public final class DesignerScreen extends Screen {
 
     // A key let go: Enter, once let go, saves again from the name field.
     private void released(int key) {
-        if (named(key).equals("enter")) {
+        if (DesignerKeys.named(key).equals("enter")) {
             enterHeld = false;
         }
     }
@@ -2272,52 +2256,6 @@ public final class DesignerScreen extends Screen {
         setFocused(null);
         return true;
     }
-
-    // The moment, in milliseconds, for Escape's asking: a steady clock, not the wall's.
-    private static long now() {
-        return System.nanoTime() / 1_000_000L;
-    }
-
-    // The name Gestures.keyOf takes for a key, by the version's own key codes (SDL's from 26.3, GLFW's before).
-    private static String named(int key) {
-        return switch (key) {
-            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> "enter";
-            case InputConstants.KEY_ESCAPE -> "escape";
-            case InputConstants.KEY_DELETE -> "delete";
-            case InputConstants.KEY_BACKSPACE -> "backspace";
-            case InputConstants.KEY_Z -> "z";
-            case InputConstants.KEY_Y -> "y";
-            case InputConstants.KEY_A -> "a";
-            case InputConstants.KEY_C -> "c";
-            case InputConstants.KEY_X -> "x";
-            case InputConstants.KEY_V -> "v";
-            case InputConstants.KEY_D -> "d";
-            case InputConstants.KEY_F10 -> "f10";
-            case KEY_MENU -> "menu";
-            case InputConstants.KEY_LEFT -> "left";
-            case InputConstants.KEY_RIGHT -> "right";
-            case InputConstants.KEY_UP -> "up";
-            case InputConstants.KEY_HOME -> "home";
-            case InputConstants.KEY_END -> "end";
-            case InputConstants.KEY_DOWN -> "down";
-            case InputConstants.KEY_TAB -> "tab";
-            default -> "";
-        };
-    }
-
-    //? if >=26.3 {
-    /*// The letter a key's layout types: from 26.3, SDL's keycode for it, the character it types unshifted.
-    @Nullable
-    private static String typed(KeyEvent event) {
-        return Character.isValidCodePoint(event.keycode()) ? Character.toString(event.keycode()) : null;
-    }
-    *///?} else if >=1.21.11 {
-    /*// The letter a key's layout types, as GLFW names it, as the game names keys.
-    @Nullable
-    private static String typed(KeyEvent event) {
-        return GLFW.glfwGetKeyName(event.key(), -1);
-    }
-    *///?}
 
     //? if >=1.21.11 {
     /*private boolean hasShift() {
@@ -2350,7 +2288,7 @@ public final class DesignerScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        return keyed(event.key(), typed(event), event.hasControlDownWithQuirk(), event.hasShiftDown())
+        return keyed(event.key(), DesignerKeys.typed(event), event.hasControlDownWithQuirk(), event.hasShiftDown())
             || super.keyPressed(event);
     }
 
