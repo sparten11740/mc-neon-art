@@ -916,10 +916,10 @@ const leans = (region, channel) => region[channel] - (["r", "g", "b"].filter((ot
 // their own colors: the wall a block left of the heart reads pink and a block right of the arrow blue, as the sign's
 // own warm game light, which the signs' light stands in for, never would; so does the floor in front of each, the
 // arrow's though no tube runs through the cell it is anchored in. Each sign's halo gives way to its light, which shows
-// whole: both signs drawn with their glow left out of the frame's pass, and at most a tenth of their halos written over
-// the light (neonart:halos, from Neon Art's Blockpilot integration). The light holds while the game's ticks are frozen
-// (/tick freeze), though the signs stop ticking, and once 20 are stepped: the floor by the heart as pink, within a
-// tenth of its brightness. Screenshotted from the front, frozen, and along the wall.
+// whole: both signs drawn with their glow left out of the frame's pass, and at most a tenth of their glow's cells
+// written over the light (neonart:halos, from Neon Art's Blockpilot integration). The light holds while the game's
+// ticks are frozen (/tick freeze), though the signs stop ticking, and once 20 are stepped: the floor by the heart as
+// pink, within a tenth of its brightness. Screenshotted from the front, frozen, and along the wall.
 function checkSignLit(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 72;
@@ -957,7 +957,7 @@ function checkSignLit(node) {
     "each sign's halo gives way to its light, which shows whole", halos.ok === false
       ? `not told: neonart:halos answers ${halos.err}, as Neon Art was built without blockpilot-api in the local Maven `
         + "repository (./gradlew :blockpilot-api:publishToMavenLocal in Blockpilot's repository)"
-      : `${halos.drawn} signs drawn with their halos over the light, ${halos.written} of their ${halos.whole} quads `
+      : `${halos.drawn} signs drawn with their halos over the light, ${halos.written} of their ${halos.whole} cells `
         + `written, ${halos.crowded} crowded`);
   const holds = (later) => leans(later, "r") >= LIT_LEANS
     && Math.abs(later.luma - seen.pinkFloor.luma) <= seen.pinkFloor.luma / 10;
@@ -2368,12 +2368,12 @@ function sceneCost(node, scene, eye, looks, seconds = 10) {
 }
 
 /**
- * The halo quads the last frame wrote over a light renderer's light, and the signs whose halos found no room there,
- * drawn in the frame's pass instead; none where no light renderer draws over its light.
+ * The cells of the signs' glow the last frame wrote over a light renderer's light, and the signs whose halos found
+ * no room there, drawn in the frame's pass instead; none where no light renderer draws over its light.
  */
 function halosNow(node) {
   const halos = send(node, "neonart:halos")[0];
-  return halos?.ok === false || !halos?.drawn ? {} : { haloQuads: halos.written, crowded: halos.crowded };
+  return halos?.ok === false || !halos?.drawn ? {} : { haloCells: halos.written, crowded: halos.crowded };
 }
 
 // How long each look of a scene is shown before its costs are measured, in ticks: 15 seconds.
@@ -2396,7 +2396,7 @@ function unlimited(node) {
 const COST_READINGS = [["fps", "fps", true], ["low1", "fps 1% low", true], ["frameMs", "ms a frame", false],
   ["p95Ms", "ms p95", false], ["gpuMs", "ms GPU", false], ["drawMs", "ms drawing signs", false],
   ["haloMs", "ms writing halos", false],
-  ["quads", "quads a frame", false], ["haloQuads", "halo quads over the light", false],
+  ["quads", "quads a frame", false], ["haloCells", "halo cells over the light", false],
   ["crowded", "signs crowded off the light", false]];
 // How wide --costs sets a reading's name: its longest and a space.
 const UNIT_WIDTH = Math.max(...COST_READINGS.map(([, unit]) => unit.length)) + 1;

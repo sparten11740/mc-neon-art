@@ -44,8 +44,8 @@ public final class SignHalos {
     }
 
     /**
-     * What the last frame wrote over the light: the signs drawn with their glow left out, the quads their halos hold
-     * whole, the quads written, and the signs whose halos found no room.
+     * What the last frame wrote over the light: the signs drawn with their glow left out, the cells of the glow their
+     * halos hold whole, the cells written, as cells or in pictures, and the signs whose halos found no room.
      */
     public record Frame(int drawn, int whole, int written, int crowded) {
     }
@@ -115,16 +115,16 @@ public final class SignHalos {
     private static Frame frame(List<SignBlockEntity> leftOut, Map<SignBlockEntity, Strengths> halos,
         Set<SignBlockEntity> written, int crowded) {
         int whole = 0;
-        int quads = 0;
+        int cells = 0;
         for (SignBlockEntity sign : leftOut) {
             Strengths strengths = halos.get(sign);
             whole += strengths == null ? 0 : whole(strengths);
-            quads += written.contains(sign) ? quads(strengths) : 0;
+            cells += written.contains(sign) ? cells(strengths) : 0;
         }
-        return new Frame(leftOut.size(), whole, quads, crowded);
+        return new Frame(leftOut.size(), whole, cells, crowded);
     }
 
-    // A sign's halo quads at any strength this frame, on each side it is drawn.
+    // A sign's halo quads at any strength this frame, on each side it is drawn: the room it takes in a batch.
     private static int quads(@Nullable Strengths strengths) {
         if (strengths == null) {
             return 0;
@@ -139,13 +139,22 @@ public final class SignHalos {
         return quads * strengths.sides();
     }
 
-    // The quads a sign's halo holds whole, every light left out: a picture each, and the cells of the rest.
-    private static int whole(Strengths strengths) {
-        int cells = 0;
-        for (boolean pictured : strengths.pictured()) {
-            cells += pictured ? 0 : 1;
+    // The cells of a sign's glow its halo draws at any strength this frame, as cells or in its pictures, on each side
+    // it is drawn: those standing in for a light not shown whole, or for none.
+    private static int cells(@Nullable Strengths strengths) {
+        if (strengths == null) {
+            return 0;
         }
-        return (strengths.pictures().size() + cells) * strengths.sides();
+        int cells = 0;
+        for (int quad = 0; quad < strengths.glow().count(); quad++) {
+            cells += strengths.light(strengths.lightOf()[quad]) > 0 ? 1 : 0;
+        }
+        return cells * strengths.sides();
+    }
+
+    // The cells of a sign's glow its halo holds whole, every light left out, on each side it is drawn.
+    private static int whole(Strengths strengths) {
+        return strengths.glow().count() * strengths.sides();
     }
 
     // Writes a sign's halo at its strengths, which the batch has room for; the sign.

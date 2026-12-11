@@ -85,8 +85,9 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("halos", (context, args) -> halos())
             .help("what the last frame wrote of the signs' halos over a light renderer's light")
             .field("drawn", "signs drawn with their glow left out of the frame's pass, for their halo over the light")
-            .field("whole", "the quads those halos hold, whole")
-            .field("written", "the quads written, at any strength: none once every light shows whole")
+            .field("whole", "the cells of the glow those halos hold, whole")
+            .field("written", "the cells written, at any strength, as cells or in pictures: none once every light "
+                + "shows whole, but those far from every light")
             .field("crowded", "signs whose halos found no room, drawing their glow in the pass")
             .field("writingNanos", "the nanoseconds spent writing halos since the client started"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("meshes", (context, args) -> meshes())
