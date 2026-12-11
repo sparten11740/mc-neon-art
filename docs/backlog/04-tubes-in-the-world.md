@@ -32,7 +32,9 @@ the dark board behind them where the design has one.
   a glow cell for each pixel of it and the 10 round it, checked in `TubeMeshTest`.
 - [x] The board and cores solid (`entityCutout`); the glow, then the glass, see-through without writing depth
   (`entityTranslucentEmissive`), so they need no sorting among themselves. Additive blending was dropped: the
-  game's additive pipelines are additive on 1.21.1 only, or write depth on 26.3.
+  game's additive pipelines are additive on 1.21.1 only, or write depth on 26.3. The glow's pictures are drawn with
+  the game's eyes shader, blended alike: the emissive one drops texels less than a tenth opaque, cutting off where a
+  picture's glow fades out.
 
 ## Design
 
@@ -50,6 +52,10 @@ the dark board behind them where the design has one.
   glass by its middle would turn the order with the view. The `glow-staggered` play shows the case; the reference is
   the glow drawn as cells on 26.3, in one batch with the glass sorted by distance. If the shots show the fringe losing
   glow, draw such a pair's nearer sign after the farther.
+- Known limits, accepted: from 1.21.11 the eyes pipeline culls back faces, so a wall sign hung on glass and seen from
+  behind, its board unseen too, shows its glow's cells but not its pictures. On 1.21.1 the eyes shader fades by fog
+  at the distance along the ground, the emissive one by the straight distance, so near the render distance's fog a
+  sign's pictures fade a little apart from its tubes and cells.
 
 ## Tests
 

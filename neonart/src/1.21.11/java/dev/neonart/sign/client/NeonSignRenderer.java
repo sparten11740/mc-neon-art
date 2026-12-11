@@ -113,8 +113,11 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         Brightness lit = state.brightness;
         collector.submitCustomGeometry(pose, RenderTypes.entityCutout(SignDrawing.WHITE), (last, consumer) ->
             SignDrawing.drawSolid(consumer, last.pose(), held, mesh, cellLights, lit));
+        // The glow's pictures drawn as the game draws eyes: blended, unlit, writing no depth, as emissive translucent
+        // entities are, but keeping every texel however faint, where the emissive translucent pipeline's alpha cutout
+        // drops those less than a tenth opaque by the texture alone, cutting a picture's glow off where it fades out.
         SignDrawing.drawPictures((picture, writing) -> collector.order(PICTURES_ORDER).submitCustomGeometry(pose,
-            RenderTypes.entityTranslucentEmissive(GlowPictures.texture(picture)), (last, consumer) ->
+            RenderTypes.eyes(GlowPictures.texture(picture)), (last, consumer) ->
                 writing.write(last.pose(), consumer)), held, mesh, glowOverLight, lit);
         collector.order(SEE_THROUGH_ORDER).submitCustomGeometry(pose,
             RenderTypes.entityTranslucentEmissive(SignDrawing.WHITE), (last, consumer) ->

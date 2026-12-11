@@ -52,7 +52,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         SignDrawing.drawSolid(buffers.getBuffer(RenderType.entityCutout(SignDrawing.WHITE)), anchor, held, mesh,
             SignDrawing.cellLights(sign), lit);
         SignDrawing.drawPictures((picture, writing) -> writing.write(anchor,
-            buffers.getBuffer(RenderType.entityTranslucentEmissive(GlowPictures.texture(picture)))), held, mesh,
+            buffers.getBuffer(GlowRenderType.on(GlowPictures.texture(picture)))), held, mesh,
             glowOverLight, lit);
         SignDrawing.drawSeeThrough(buffers.getBuffer(RenderType.entityTranslucentEmissive(SignDrawing.WHITE)), anchor,
             held, mesh, glowOverLight, lit);

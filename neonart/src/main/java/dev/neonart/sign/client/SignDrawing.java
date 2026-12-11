@@ -71,7 +71,8 @@ public final class SignDrawing {
     /**
      * Where a glow picture goes, as the frame's pass draws it: given the picture, has what writes its quads write them
      * into a see-through render type's consumer on its texture ({@link GlowPictures#texture}), placed by the pose of
-     * the sign's anchor's block that the pass gives then.
+     * the sign's anchor's block that the pass gives then. The render type must keep the faintest texels: one that
+     * drops texels by their alpha, as the game's emissive translucent one does, cuts the glow off where it fades.
      */
     @FunctionalInterface
     public interface Textured {
