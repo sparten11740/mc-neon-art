@@ -29,57 +29,13 @@
 // they share, the harness among it, lives in tools/playtest.
 import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
-import { GameGone } from "./blockpilot.mjs";
 import { checkedIn } from "./nodes.mjs";
-import {
-  backToStart, BLOCKPILOT_VERSION, blockpilotNodes, closeGame, expect, failures, freshWorld, leaveWorld, reachGame,
-} from "./playtest/harness.mjs";
+import { BLOCKPILOT_VERSION, blockpilotNodes, failures } from "./playtest/harness.mjs";
+import { playNode } from "./playtest/run.mjs";
 import { shotsKept } from "./playtest/shots.mjs";
 import { treeCommit } from "./playtest/costs.mjs";
 import { compareCosts } from "./playtest/compare.mjs";
 import { CHECKS } from "./playtest/plays/index.mjs";
-
-/** Plays a check from where every check starts: one that throws has failed, but the others still play. */
-function runCheck(name, node, start) {
-  try {
-    backToStart(node, start);
-    CHECKS[name].run(node);
-  } catch (error) {
-    if (error instanceof GameGone) {
-      throw error;
-    }
-    expect(false, `${name} could not finish`, error.message);
-  }
-}
-
-// --- Running ---------------------------------------------------------------------------------------------------------
-
-/** Plays the checks chosen on one node, starting its client if need be and closing it again unless kept. */
-function playNode(node, chosen, clientProperties, keep) {
-  console.log(`\n${node}`);
-  let started = false;
-  let reached = true;
-  const failedBefore = failures.length;
-  try {
-    started = reachGame(node, clientProperties.map((property) => property.replaceAll("{node}", node)));
-    const start = freshWorld(node);
-    chosen.forEach((name) => runCheck(name, node, start));
-    leaveWorld(node, failures.length === failedBefore);
-  } catch (error) {
-    if (!(error instanceof GameGone)) {
-      throw error;
-    }
-    console.error(`  ${error.message}`);
-    reached = false;
-  }
-  for (let failed = failedBefore; failed < failures.length; failed++) {
-    failures[failed] = `${node}: ${failures[failed]}`;
-  }
-  if (started && !keep) {
-    closeGame(node);
-  }
-  return reached;
-}
 
 /**
  * The ids of the mods --mods brings: a Modrinth project's, before its version; a jar's, its name up to the first dash
