@@ -744,7 +744,15 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      * ({@link #moved}).
      */
     public Design pasteShown(Design clip, int across, int up) {
-        return pasteFit(clip, across, up) == Fit.SET ? withPasted(clip, across, up, true) : design();
+        return pasteFit(clip, across, up) == Fit.SET ? floatShown(clip, across, up) : design();
+    }
+
+    /**
+     * The design with a clip's tubes, moved across and up, after its own, steady and untimed, as the board shows them
+     * floating where they paste, without asking whether they do: for a caller that knows, as {@link #pasteFit} told.
+     */
+    public Design floatShown(Design clip, int across, int up) {
+        return withPasted(clip, across, up, true);
     }
 
     /** A clip's tubes moved across and up, in their order and look. */

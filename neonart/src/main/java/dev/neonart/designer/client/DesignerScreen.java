@@ -1282,28 +1282,32 @@ public final class DesignerScreen extends Screen {
         return typingLook;
     }
 
-    // How tubes floating to be pasted show: worked out again only for another editor, or once they move.
+    // How tubes floating to be pasted show: worked out again only for another editor or grid, or once they move.
     private FloatLook floatLook(Editor editor, Floating floating) {
-        if (floatLook == null || editor != floatLook.editor() || !floating.equals(floatLook.floating())) {
+        Grid grid = grid();
+        if (floatLook == null || editor != floatLook.editor() || !floating.equals(floatLook.floating())
+            || !grid.equals(floatLook.grid())) {
             List<Tube> tubes = Editor.moved(floating.tubes(), floating.across(), floating.up());
             IntSummaryStatistics xs = tubes.stream().flatMap(tube -> tube.points().stream()).mapToInt(Point::x)
                 .summaryStatistics();
             IntSummaryStatistics ys = tubes.stream().flatMap(tube -> tube.points().stream()).mapToInt(Point::y)
                 .summaryStatistics();
-            Design shown = floating.fit() == Fit.SET ? editor.pasteShown(floating.tubes(), floating.across(),
-                floating.up()) : editor.shown();
-            floatLook = new FloatLook(editor, floating, shown, tubes,
+            boolean lands = floating.fit() == Fit.SET;
+            Design shown = lands ? editor.floatShown(floating.tubes(), floating.across(), floating.up())
+                : editor.shown();
+            floatLook = new FloatLook(editor, floating, grid, shown, lands ? List.of() : HollowTubes.of(grid, tubes),
                 new int[] {xs.getMin(), ys.getMin(), xs.getMax(), ys.getMax()});
         }
         return floatLook;
     }
 
     /**
-     * How tubes floating to be pasted show, for an editor and where they stand: the design with them pasted, steady,
-     * where they paste; their tubes, drawn unlit where they don't; and the box their points reach, in the design's
-     * pixels (left, bottom, right, top).
+     * How tubes floating to be pasted show, for an editor, where they stand and the grid as drawn: the design with
+     * them pasted, steady, where they paste; their tubes drawn unlit where they don't, as fills on the screen; and the
+     * box their points reach, in the design's pixels (left, bottom, right, top).
      */
-    private record FloatLook(Editor editor, Floating floating, Design shown, List<Tube> tubes, int[] reach) {
+    private record FloatLook(Editor editor, Floating floating, Grid grid, Design shown, List<Chrome.Fill> unlit,
+        int[] reach) {
     }
 
     /**
@@ -1634,9 +1638,7 @@ public final class DesignerScreen extends Screen {
         int[] reach = look.reach();
         outlineWithin(graphics, room(), new int[] {grid.screenX(reach[0]) - pad, grid.screenY(reach[3]) - pad,
             grid.screenX(reach[2]) + pad, grid.screenY(reach[1]) + pad}, lands);
-        if (!lands) {
-            Paint.fill(graphics, HollowTubes.of(grid, look.tubes()));
-        }
+        Paint.fill(graphics, look.unlit());
     }
 
     // What a clipboard key or a float last came to, said once: under the grid a while, in the refusing color where
