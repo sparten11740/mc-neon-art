@@ -2158,7 +2158,6 @@ const BLINKING_BAR = {
   tubes: [{ points: [[4, 8], [28, 8]], closed: false, color: PINK, effect: "blink" }],
 };
 
-/** What Neon Art's Blockpilot command says of how bright a hung sign's tubes are now, and its lights. */
 /**
  * A sign's lights at each detail, from the glow report: for each, how many stretches, each light's count, and their
  * shares times their counts added up.
@@ -2174,6 +2173,7 @@ function levelOf(level) {
     standsFor: Number(standsFor) };
 }
 
+/** What Neon Art's Blockpilot command says of how bright a hung sign's tubes are now, and its lights. */
 function glow(node, x, y, z) {
   const [report] = send(node, `?neonart:glow ${x},${y},${z}`);
   return report;
@@ -3123,11 +3123,6 @@ function switchingSet(node, x, y, row) {
   return { menu, labels: labels.join(" > "), designer: report.switching, saved: held(node).switching };
 }
 
-/**
- * The night sign and the always-on one at a time of day, 60 ticks after it is set: whether the night sign's anchor is
- * on as the server has it, both signs as neonart:glow tells them, and how bright each looks from in front;
- * screenshotted.
- */
 /**
  * The redstone check's night sign lit at midnight and switched off at noon by its daylight sensor, with the player so
  * many blocks before it: whether it was on and is on after, and how many signs this client heard go out meanwhile.
