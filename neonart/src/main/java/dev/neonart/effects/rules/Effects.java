@@ -1,6 +1,7 @@
 package dev.neonart.effects.rules;
 
 import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.Speed;
 import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import java.util.List;
@@ -70,7 +71,7 @@ public final class Effects {
     public static float at(Animation animation, double ticks, long seed, float along, float length) {
         return switch (animation.effect()) {
             case STEADY -> 1;
-            case FLICKER -> flicker((long) Math.floor(clock(animation, ticks)), seed);
+            case FLICKER -> flicker((long) Math.floor(ticks), seed, animation.timing().speed());
             case BLINK -> Math.floorMod((long) Math.floor(clock(animation, ticks)), 2 * BLINK) < BLINK ? 1 : 0;
             case PULSE -> (float) (PULSE_LOW + (1 - PULSE_LOW) * wave(clock(animation, ticks) / PULSE));
             case CHASE -> chase(clock(animation, ticks), along, length);
@@ -79,11 +80,12 @@ public final class Effects {
     }
 
     /**
-     * An effect's own clock at a moment of the game's, in its ticks: the game's ticks, only whole ones where the
-     * effect snaps ({@link #snaps}), so it still changes only as the game's clock ticks at any speed; run at the tube's
-     * speed; and set back by its delay, so many twelfths of the effect's cycle. Speeds are halves and doubles and the
-     * cycles split into twelfths a sixth of a tick apart or more, so a snapping effect's whole ticks never fall to a
-     * rounding.
+     * An effect's own clock at a moment of the game's, in its ticks, for the effects with a cycle: the game's ticks,
+     * only whole ones where the effect snaps ({@link #snaps}), so it still changes only as the game's clock ticks at
+     * any speed; run at the tube's speed; and set back by its delay, so many twelfths of the effect's cycle. Speeds are
+     * halves and doubles and the cycles split into twelfths a sixth of a tick apart or more, so a snapping effect's
+     * whole ticks never fall to a rounding. Flicker reads the game's ticks as they are: its speed changes how often it
+     * stutters, never a stutter's ticks.
      */
     static double clock(Animation animation, double ticks) {
         Timing timing = animation.timing();
@@ -143,28 +145,17 @@ public final class Effects {
     }
 
     /**
-     * Whether a flickering tube buzzes at a tick: as some of its stutters start, rarely, never on a steady tube. A
-     * stutter starts at a tick of the effect's own clock, which runs two to a game's tick at double speed and one to
-     * two at half, so the tube buzzes at the game's tick its clock reaches that one, once for each stutter seen.
+     * Whether a flickering tube buzzes at a tick: as some of its stutters start, rarely, never on a steady tube; once
+     * for each stutter seen, at any speed, as a stutter's ticks are the game's.
      */
     public static boolean buzzes(Animation animation, long tick, long seed) {
         if (animation.effect() != Effect.FLICKER) {
             return false;
         }
-        long reached = (long) Math.floor(clock(animation, tick));
-        for (long own = (long) Math.floor(clock(animation, tick - 1)) + 1; own <= reached; own++) {
-            if (stutterBuzzes(own, seed)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    // Whether a flickering tube's stutter that buzzes starts at a tick of its own clock.
-    private static boolean stutterBuzzes(long tick, long seed) {
         long spell = Math.floorDiv(tick, SPELL);
         long draw = mixed(seed ^ mixed(spell));
-        return stutters(draw) && tick - spell * SPELL == stutterStart(draw) && (draw >>> 24 & 0xFF) < BUZZES;
+        return stutters(draw, animation.timing().speed()) && tick - spell * SPELL == stutterStart(draw)
+            && (draw >>> 24 & 0xFF) < BUZZES;
     }
 
     /**
@@ -181,21 +172,23 @@ public final class Effects {
         return false;
     }
 
-    // Flicker at a tick: lit, but in some spells a stutter of a few ticks, each tick dark, half lit or lit.
-    private static float flicker(long tick, long seed) {
+    // Flicker at a game's tick: lit, but in some spells a stutter of a few ticks, each tick dark, half lit or lit. At
+    // double speed a tube stutters in twice as many spells, at half speed in half as many, each stutter alike: where a
+    // slower tube stutters, a faster one stutters as it does.
+    private static float flicker(long tick, long seed, Speed speed) {
         long spell = Math.floorDiv(tick, SPELL);
         long draw = mixed(seed ^ mixed(spell));
         long into = tick - spell * SPELL;
         long start = stutterStart(draw);
-        if (!stutters(draw) || into < start || into >= start + stutterLength(draw)) {
+        if (!stutters(draw, speed) || into < start || into >= start + stutterLength(draw)) {
             return 1;
         }
         int each = (int) (mixed(draw ^ tick) & 0xFF);
         return each < DARK_TICKS ? FLICKER_LOW : each < DARK_TICKS + HALF_TICKS ? FLICKER_HALF : 1;
     }
 
-    private static boolean stutters(long draw) {
-        return (draw & 0xFF) < STUTTERS;
+    private static boolean stutters(long draw, Speed speed) {
+        return (draw & 0xFF) < STUTTERS * speed.factor();
     }
 
     private static long stutterLength(long draw) {

@@ -270,15 +270,28 @@ class EffectsTest {
     }
 
     /**
-     * A flickering tube buzzes once for every stutter of its own clock's it reaches, at every speed: a fast one over an
-     * hour as an untimed one over two, a slow one as an untimed one over half an hour.
+     * A flickering tube's speed changes how often it stutters, never a stutter's ticks: a faster tube stutters wherever
+     * a slower one does, tick for tick alike, and buzzes whenever it does; over four hours, about twice as often.
      */
     @Test
-    void aFlickerBuzzesOnceForEachStutterAtEverySpeed() {
-        int hour = buzzes(FLICKERS, HOUR);
-        assertEquals(buzzes(FLICKERS, 2 * HOUR), buzzes(timed(Effect.FLICKER, 0, Speed.FAST), HOUR), "fast");
-        assertEquals(buzzes(FLICKERS, HOUR / 2), buzzes(timed(Effect.FLICKER, 0, Speed.SLOW), HOUR), "slow");
-        assertTrue(hour > 20, hour + " buzzes in an hour");
+    void aFlickersSpeedChangesHowOftenItStuttersNeverAStuttersTicks() {
+        List<Animation> speeds = List.of(timed(Effect.FLICKER, 0, Speed.SLOW), FLICKERS,
+            timed(Effect.FLICKER, 0, Speed.FAST));
+        for (int i = 1; i < speeds.size(); i++) {
+            assertStuttersWherever(speeds.get(i - 1), speeds.get(i));
+            int slower = buzzes(speeds.get(i - 1), 4 * HOUR);
+            int faster = buzzes(speeds.get(i), 4 * HOUR);
+            assertTrue(faster > 1.5 * slower && faster < 2.5 * slower, slower + " then " + faster + " buzzes");
+        }
+        assertTrue(buzzes(speeds.get(0), 4 * HOUR) > 20, "a slow tube still buzzes");
+    }
+
+    private static void assertStuttersWherever(Animation slower, Animation faster) {
+        for (int tick = 0; tick < HOUR; tick++) {
+            float slow = Effects.at(slower, tick, SEED, 0, LENGTH);
+            assertTrue(slow == 1 || slow == Effects.at(faster, tick, SEED, 0, LENGTH), faster + " at " + tick);
+            assertTrue(!Effects.buzzes(slower, tick, SEED) || Effects.buzzes(faster, tick, SEED), faster + " " + tick);
+        }
     }
 
     // The ticks from the first to the last given at which a flickering tube buzzes.
