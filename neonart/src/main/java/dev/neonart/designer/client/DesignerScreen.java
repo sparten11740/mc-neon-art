@@ -1223,9 +1223,9 @@ public final class DesignerScreen extends Screen {
         boardButton.setMessage(boardLabel());
         effectButton.setMessage(effectLabel());
         delayButton.setMessage(delayLabel());
-        delayButton.active = Effects.takesDelay(editor.effect());
+        delayButton.active = editor.shows(Effects::takesDelay);
         speedButton.setMessage(speedLabel());
-        speedButton.active = Effects.takesSpeed(editor.effect());
+        speedButton.active = editor.shows(Effects::takesSpeed);
         fontButton.setMessage(fontLabel());
         switchingButton.setMessage(switchingLabel());
         drawChrome(graphics, grid);

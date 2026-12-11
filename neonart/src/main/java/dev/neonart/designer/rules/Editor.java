@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.IntSummaryStatistics;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
 
@@ -724,6 +725,15 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     // Whether a look picked restyles the selected tubes: only while editing, with one selected.
     private boolean restylesSelected() {
         return tool == Tool.EDIT && selected != NONE && !isDrawing();
+    }
+
+    /**
+     * Whether a part of the look picked would show on a tube it sets: on the next tube, in its effect, or while editing
+     * on any tube selected, in its own; as a delay shows only where a tube's effect has a cycle.
+     */
+    public boolean shows(Predicate<Effect> shownIn) {
+        return shownIn.test(effect) || restylesSelected() && chosen().stream()
+            .anyMatch(tube -> shownIn.test(design().tubes().get(tube).effect()));
     }
 
     // The design with each tube selected restyled.

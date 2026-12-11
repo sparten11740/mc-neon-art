@@ -16,6 +16,7 @@ import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.rules.Editor.Tool;
+import dev.neonart.effects.rules.Effects;
 import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.lettering.rules.Lettering.Fit;
 import dev.neonart.lettering.rules.Lettering.Style;
@@ -177,6 +178,21 @@ class EditorTest {
         assertEquals(new Timing(3, Speed.FAST), pen.delayed(9).design().tubes().get(0).timing(), "drawing: kept");
         assertEquals(Timing.NONE, drawn(Editor.of(BLANK), 4, 4, 28, 4).finished().delayed(3).using(Tool.EDIT)
             .timing(), "taking up Edit shows the selected tube's own");
+    }
+
+    /**
+     * A delay shows where the next tube's effect has a cycle, and while editing where any selected tube's has: a
+     * blinking bar chosen with a steady one, the steady one selected last, still takes it.
+     */
+    @Test
+    void aDelayShowsWhereAnySelectedTubesEffectHasACycle() {
+        assertFalse(Editor.of(BLANK).shows(Effects::takesDelay), "the next tube steady");
+        assertTrue(Editor.of(BLANK).animated(Effect.PULSE).shows(Effects::takesDelay), "the next tube pulsing");
+        Editor bars = threeBars().selecting(0).animated(Effect.BLINK).selecting(Editor.NONE);
+        Editor mixed = bars.choosing(0).choosing(1);
+        assertEquals(Effect.STEADY, mixed.effect(), "the steady bar selected last");
+        assertTrue(mixed.shows(Effects::takesDelay), "the blinking bar among them");
+        assertFalse(bars.choosing(1).choosing(2).shows(Effects::takesDelay), "only steady bars");
     }
 
     /** A drag's moves after its first change amend it, so the whole drag is undone at once. */
