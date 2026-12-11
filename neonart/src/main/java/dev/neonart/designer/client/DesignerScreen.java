@@ -109,6 +109,14 @@ public final class DesignerScreen extends Screen {
     // The shortcut modifier's name, as the hints say it and the keyboard labels it: Cmd on a Mac; elsewhere Ctrl, Strg
     // in German.
     private static final Component SHORTCUT = label(MAC ? "shortcut.mac" : "shortcut.other");
+    // The Delete key's name as the keyboard labels it: a Mac's is the one left of its Backspace.
+    private static final Component DELETE_KEY = label(MAC ? "key.delete.mac" : "key.delete.other");
+    // The Menu key's code: SDL's scancode for it from 26.3, GLFW's key before.
+    //? if >=26.3 {
+    /*private static final int KEY_MENU = 101;
+    *///?} else {
+    private static final int KEY_MENU = GLFW.GLFW_KEY_MENU;
+    //?}
     // The top of the bill's icons, in the top row of buttons, in the screen's units.
     private static final int BILL_TOP = DesignerLayout.PAD + 2;
     // The size picker's cells, and how near a point a click finds it, in the screen's units.
@@ -290,11 +298,17 @@ public final class DesignerScreen extends Screen {
     }
 
     /**
-     * A setting a menu offers: its label, the words its button shows, beside its icon where it has one, what it does,
-     * said under the mouse, what picking it does, and whether it holds.
+     * A setting a menu offers, or something it does: its label, the words its button shows, beside its icon where it
+     * has one, what it does, said under the mouse, what picking it does, whether it holds, and whether it would do
+     * anything, greyed where it wouldn't.
      */
     private record Option(Component label, String words, @Nullable Icon icon, Component about, Runnable pick,
-        BooleanSupplier holds) {
+        BooleanSupplier holds, boolean live) {
+        /** A setting, which always takes a pick. */
+        Option(Component label, String words, @Nullable Icon icon, Component about, Runnable pick,
+            BooleanSupplier holds) {
+            this(label, words, icon, about, pick, holds, true);
+        }
     }
 
     /**
@@ -1014,22 +1028,98 @@ public final class DesignerScreen extends Screen {
         int across = Math.max(button.getWidth(), ButtonFace.width(icons, offers.stream()
             .mapToInt(offer -> font.width(offer.words())).max().orElse(0)));
         Box at = new Box(button.getX(), button.getY(), button.getWidth(), button.getHeight());
-        menu = below ? Menu.below(at, across, offers.size(), layout.room())
-            : Menu.beside(at, across, offers.size(), layout.room());
-        menuButton = button;
+        openMenu(below ? Menu.below(at, across, offers.size(), layout.room())
+            : Menu.beside(at, across, offers.size(), layout.room()), button, offers);
+        if (keyboardLast()) {
+            IntStream.range(0, offers.size()).filter(i -> offers.get(i).holds().getAsBoolean()).findFirst()
+                .ifPresent(i -> setFocused(menuOptions.get(i)));
+        }
+    }
+
+    // A menu opened where it lies, from its button or none: its options among the widgets, greyed where they would do
+    // nothing.
+    private void openMenu(Menu opened, @Nullable Button from, List<Option> offers) {
+        menu = opened;
+        menuButton = from;
         menuOffers = offers;
         List<NeonButton> options = new ArrayList<>();
         for (int i = 0; i < offers.size(); i++) {
             Option offer = offers.get(i);
             NeonButton option = button(offer.label(), offer.pick(), menu.options().get(i)).chosenWhile(offer.holds())
                 .showing(offer::words);
+            option.active = offer.live();
             options.add(addRenderableWidget(offer.icon() == null ? option : option.icon(offer.icon(), chromeIcons)));
         }
         menuOptions = List.copyOf(options);
-        if (keyboardLast()) {
-            IntStream.range(0, offers.size()).filter(i -> offers.get(i).holds().getAsBoolean()).findFirst()
+    }
+
+    // The edit menu at a place on the screen, from its frame's top left, held within the stage, the size picker and
+    // the panels shut: cut, copy, paste, duplicate and delete, each naming its key, greyed where it would do nothing.
+    // The narrator reads it alike however it opened; opened by a key, the keyboard's focus is on its first live option.
+    private void editMenu(int x, int y, boolean byKey) {
+        picker = null;
+        panelsShut();
+        Editor editor = gestures.editor();
+        boolean chosen = editor.tool() == Tool.EDIT && editor.selected() != Editor.NONE;
+        String shortcut = SHORTCUT.getString() + "+";
+        List<Option> offers = List.of(
+            menuDoing(label("menu.cut"), label("menu.cut.about"), shortcut + "X", Key.CUT, chosen),
+            menuDoing(label("menu.copy"), label("menu.copy.about"), shortcut + "C", Key.COPY, chosen),
+            menuDoing(label("menu.paste"), label("menu.paste.about"), shortcut + "V", Key.PASTE,
+                clipboard.tubes().isPresent()),
+            menuDoing(label("menu.duplicate"), label("menu.duplicate.about"), shortcut + "D", Key.DUPLICATE, chosen),
+            menuDoing(label("menu.delete"), label("menu.delete.about"), DELETE_KEY.getString(), Key.DELETE, chosen));
+        int across = ButtonFace.width(false, offers.stream().mapToInt(offer -> font.width(offer.words())).max()
+            .orElse(0));
+        openMenu(Menu.at(x, y, across, offers.size(), layout.room()), null, offers);
+        if (byKey) {
+            IntStream.range(0, offers.size()).filter(i -> offers.get(i).live()).findFirst()
                 .ifPresent(i -> setFocused(menuOptions.get(i)));
         }
+        say(Component.translatable(KEY + "menu.narration", offers.stream().map(offer -> offer.live() ? offer.words()
+            : Component.translatable(KEY + "menu.greyed", offer.words()).getString())
+            .collect(Collectors.joining(", "))));
+    }
+
+    // Something the edit menu does, as its key does: its label and its key's name, what it does, and whether it would
+    // do anything.
+    private Option menuDoing(Component name, Component about, String key, Key gesture, boolean live) {
+        return new Option(name, name.getString() + "  " + key, null, about, () -> menuDid(gesture), () -> false, live);
+    }
+
+    // Something picked from the edit menu, done as its key does it, the menu shut before the next frame is drawn.
+    private void menuDid(Key gesture) {
+        keyGesture(gesture);
+        menuPicked = true;
+    }
+
+    // The edit menu opened by the Menu key or Shift+F10, with Edit in hand: at the tubes selected, the middle of the
+    // box their points reach, or the grid's middle where none are.
+    private boolean editMenuKeyed() {
+        Editor editor = gestures.editor();
+        if (editor.tool() != Tool.EDIT) {
+            return false;
+        }
+        Grid grid = grid();
+        List<Point> points = editor.chosen().stream().flatMap(tube -> editor.design().tubes().get(tube).points()
+            .stream()).toList();
+        IntSummaryStatistics xs = points.stream().mapToInt(Point::x).summaryStatistics();
+        IntSummaryStatistics ys = points.stream().mapToInt(Point::y).summaryStatistics();
+        double middleX = points.isEmpty() ? grid.pixelsAcross() / 2.0 : (xs.getMin() + xs.getMax()) / 2.0;
+        double middleY = points.isEmpty() ? grid.pixelsUp() / 2.0 : (ys.getMin() + ys.getMax()) / 2.0;
+        editMenu(grid.screenX(middleX), grid.screenY(middleY), true);
+        return true;
+    }
+
+    // A right click on the board with Edit in hand: the tube under it selected first, unless it is among those
+    // selected, and the edit menu opened there.
+    private void rightClicked(Grid grid, double x, double y) {
+        Editor editor = gestures.editor();
+        int under = Hits.selected(editor.design(), grid.pixelX(x), grid.pixelY(y), REACH / grid.scale());
+        if (under != Editor.NONE && !editor.chosen().contains(under)) {
+            edit(editor.focusing(under));
+        }
+        editMenu((int) x, (int) y, false);
     }
 
     // A setting picked from the menu: the design changed, and the menu shut before the next frame is drawn, as the
@@ -1062,8 +1152,8 @@ public final class DesignerScreen extends Screen {
 
     // The open menu's options by their words, the one holding marked *, split by |, for the play tests.
     private String menuReport() {
-        return menuOffers.stream().map(offer -> offer.words() + (offer.holds().getAsBoolean() ? "*" : ""))
-            .collect(Collectors.joining("|"));
+        return menuOffers.stream().map(offer -> offer.words() + (offer.holds().getAsBoolean() ? "*" : "")
+            + (offer.live() ? "" : "~")).collect(Collectors.joining("|"));
     }
 
     private void toggleBoard() {
@@ -1925,7 +2015,12 @@ public final class DesignerScreen extends Screen {
     // A press the buttons and fields did not take: the size picker's while it is open, closing it; a swatch's,
     // leaving the shapes panel open to show the shapes in the color; the shapes panel's while it is open, closing it;
     // or the grid's, with Shift, and the shortcut modifier, held or not.
-    private boolean pressed(double x, double y, int button, boolean shift, boolean shortcut) {
+    private boolean pressed(double x, double y, int pressedButton, boolean shift, boolean pressedShortcut,
+        boolean control) {
+        // On a Mac a Ctrl+click is a right click, and Cmd the shortcut modifier.
+        boolean macRight = MAC && control && pressedButton == InputConstants.MOUSE_BUTTON_LEFT;
+        int button = macRight ? InputConstants.MOUSE_BUTTON_RIGHT : pressedButton;
+        boolean shortcut = pressedShortcut && !macRight;
         notice = null;
         library.dropAsk();
         if (menu != null) {
@@ -1961,6 +2056,12 @@ public final class DesignerScreen extends Screen {
             return false;
         }
         setFocused(null);
+        boolean menuClick = button == InputConstants.MOUSE_BUTTON_RIGHT && gestures.editor().tool() == Tool.EDIT
+            && gestures.floating().isEmpty() && !gestures.isDragging();
+        if (menuClick) {
+            rightClicked(grid, x, y);
+            return true;
+        }
         Optional<Point> typed = gestures.typedAt();
         gestures.press(grid.pixelX(x), grid.pixelY(y), button == InputConstants.MOUSE_BUTTON_LEFT ? Gestures.Button.LEFT
             : Gestures.Button.RIGHT, shift, shortcut, REACH / grid.scale(), System.nanoTime() / 1_000_000);
@@ -2029,6 +2130,10 @@ public final class DesignerScreen extends Screen {
         Optional<Key> gesture = Gestures.keyOf(named(key), typed, shortcut, shift);
         if (gesture.isPresent() && gestures.floating().isPresent()) {
             return keyGesture(gesture.get(), shift);
+        }
+        boolean menuKey = named(key).equals("menu") || named(key).equals("f10") && shift;
+        if (menuKey && gestures.floating().isEmpty() && !gestures.isDragging()) {
+            return editMenuKeyed();
         }
         if (escape && gestures.isDragging()) {
             return keyGesture(Key.ESCAPE);
@@ -2144,6 +2249,12 @@ public final class DesignerScreen extends Screen {
             case InputConstants.KEY_Z -> "z";
             case InputConstants.KEY_Y -> "y";
             case InputConstants.KEY_A -> "a";
+            case InputConstants.KEY_C -> "c";
+            case InputConstants.KEY_X -> "x";
+            case InputConstants.KEY_V -> "v";
+            case InputConstants.KEY_D -> "d";
+            case InputConstants.KEY_F10 -> "f10";
+            case KEY_MENU -> "menu";
             case InputConstants.KEY_LEFT -> "left";
             case InputConstants.KEY_RIGHT -> "right";
             case InputConstants.KEY_UP -> "up";
@@ -2178,7 +2289,8 @@ public final class DesignerScreen extends Screen {
         if (widgetsTake(event.x(), event.y()) && super.mouseClicked(event, doubleClick)) {
             return true;
         }
-        return pressed(event.x(), event.y(), event.button(), event.hasShiftDown(), event.hasControlDownWithQuirk());
+        return pressed(event.x(), event.y(), event.button(), event.hasShiftDown(), event.hasControlDownWithQuirk(),
+            event.hasControlDown());
     }
 
     @Override
@@ -2223,12 +2335,19 @@ public final class DesignerScreen extends Screen {
         return hasShiftDown();
     }
 
+    // Whether Ctrl itself is held, as a Mac's Ctrl+click is a right click, where the game's Ctrl means Cmd.
+    private boolean controlHeld() {
+        long window = Minecraft.getInstance().getWindow().getWindow();
+        return InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_CONTROL)
+            || InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_CONTROL);
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (widgetsTake(mouseX, mouseY) && super.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }
-        return pressed(mouseX, mouseY, button, hasShiftDown(), hasControlDown());
+        return pressed(mouseX, mouseY, button, hasShiftDown(), hasControlDown(), controlHeld());
     }
 
     @Override

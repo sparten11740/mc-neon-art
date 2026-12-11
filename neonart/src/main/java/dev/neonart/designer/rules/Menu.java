@@ -5,10 +5,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A menu of a control's settings, opened from its button over what lies beside it, as a popup: a column of buttons as
- * high as the designer's, in a frame reaching round them as far as a selected one's glow and a unit more; under its
- * button or to its left, clear of the button's focus ring, and held within a box, as the stage it opens over, so it
- * covers nothing beyond.
+ * A menu of a control's settings, opened from its button over what lies beside it, or of what can be done to tubes,
+ * opened at a place, as a popup: a column of buttons as high as the designer's, in a frame reaching round them as far
+ * as a selected one's glow and a unit more; under its button or to its left, clear of the button's focus ring, or from
+ * the place, and held within a box, as the stage it opens over, so it covers nothing beyond.
  */
 public record Menu(Box frame, List<Box> options) {
     /** How far the frame reaches round the options: a selected one's glow and a unit more. */
@@ -24,6 +24,14 @@ public record Menu(Box frame, List<Box> options) {
     /** A menu of so many options so wide to its button's left, from its top, held within a box. */
     public static Menu beside(Box button, int width, int count, Box within) {
         return held(button.x() - OFF - REACH - width, button.y(), width, count, within);
+    }
+
+    /**
+     * A menu of so many options so wide at a place on the screen, as a right click opens one: its frame's top left
+     * there, held within a box, so its foot and right keep within it, then its left and top.
+     */
+    public static Menu at(int x, int y, int width, int count, Box within) {
+        return held(x + REACH, y + REACH, width, count, within);
     }
 
     /** Whether a place on the screen lies within the menu's frame. */

@@ -43,6 +43,16 @@ class MenuTest {
     }
 
     @Test
+    void atAPlaceFromItsFrameTopLeftHeldWithinTheStage() {
+        Menu menu = Menu.at(100, 50, 80, 5, SCREEN);
+        assertEquals(new Box(100, 50, 86, 114), menu.frame());
+        assertEquals(new Box(103, 53, 80, 20), menu.options().get(0));
+        Box stage = new Box(35, 31, 312, 180);
+        assertEquals(new Box(261, 97, 86, 114), Menu.at(300, 200, 80, 5, stage).frame(),
+            "near the stage's foot and right: raised and moved left to keep within it");
+    }
+
+    @Test
     void aPlaceIsOnTheMenuWithinItsFrame() {
         Menu menu = Menu.below(new Box(66, 6, 20, 20), 100, 3, SCREEN);
         assertTrue(menu.contains(63, 29));
