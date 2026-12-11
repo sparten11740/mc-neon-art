@@ -163,9 +163,15 @@ public final class GlowPictures {
         image.setPixel(x, y, argb);
     }
     *///?} else {
-    // A clear texture of a size, sampled linearly, without mipmaps.
+    // A clear texture of a size, sampled linearly, without mipmaps: kept so, as the render type it is drawn in sets
+    // its texture's filter to nearest each time it is drawn.
     private static DynamicTexture smoothed(String name, int width, int height) {
-        DynamicTexture texture = new DynamicTexture(width, height, true);
+        DynamicTexture texture = new DynamicTexture(width, height, true) {
+            @Override
+            public void setFilter(boolean blur, boolean mipmap) {
+                super.setFilter(true, false);
+            }
+        };
         texture.setFilter(true, false);
         return texture;
     }
