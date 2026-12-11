@@ -109,6 +109,8 @@ public final class DesignerScreen extends Screen {
     // The shortcut modifier's name, as the hints say it and the keyboard labels it: Cmd on a Mac; elsewhere Ctrl, Strg
     // in German.
     private static final Component SHORTCUT = label(MAC ? "shortcut.mac" : "shortcut.other");
+    // The keys a menu's options take, by Gestures.keyOf's names, while one is open.
+    private static final Set<String> MENU_KEYS = Set.of("up", "down", "left", "right", "enter", "tab");
     // The Delete key's name as the keyboard labels it: a Mac's is the one left of its Backspace.
     private static final Component DELETE_KEY = label(MAC ? "key.delete.mac" : "key.delete.other");
     // The Menu key's code: SDL's scancode for it from 26.3, GLFW's key before.
@@ -2134,6 +2136,12 @@ public final class DesignerScreen extends Screen {
             return typingKeyed(key, typed, shortcut, shift);
         }
         Optional<Key> gesture = Gestures.keyOf(named(key), typed, shortcut, shift);
+        if (menu != null && MENU_KEYS.contains(named(key))) {
+            return false; // the arrows, Enter and Tab move through a menu's options, as the screen moves its focus
+        }
+        if (menu != null && gesture.isPresent()) {
+            shutMenu(); // a key's gesture leaves no menu open greyed as it was before
+        }
         if (gesture.isPresent() && gestures.floating().isPresent()) {
             return keyGesture(gesture.get(), shift);
         }
@@ -2267,6 +2275,7 @@ public final class DesignerScreen extends Screen {
             case InputConstants.KEY_HOME -> "home";
             case InputConstants.KEY_END -> "end";
             case InputConstants.KEY_DOWN -> "down";
+            case InputConstants.KEY_TAB -> "tab";
             default -> "";
         };
     }
