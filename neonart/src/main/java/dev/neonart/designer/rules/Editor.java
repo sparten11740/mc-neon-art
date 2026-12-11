@@ -630,11 +630,9 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     private Editor carried(int tube, int across, int up, Editor dragFrom, boolean minding) {
         Design from = dragFrom.design();
         List<Integer> group = dragFrom.chosen().contains(tube) ? dragFrom.chosen() : List.of(tube);
-        List<Point> all = group.stream().flatMap(each -> from.tubes().get(each).points().stream()).toList();
-        IntSummaryStatistics xs = all.stream().mapToInt(Point::x).summaryStatistics();
-        IntSummaryStatistics ys = all.stream().mapToInt(Point::y).summaryStatistics();
-        int dx = Math.max(-xs.getMin(), Math.min(from.pixelsAcross() - xs.getMax(), across));
-        int dy = Math.max(-ys.getMin(), Math.min(from.pixelsUp() - ys.getMax(), up));
+        Offset held = held(group.stream().map(from.tubes()::get).toList(), from, across, up);
+        int dx = held.across();
+        int dy = held.up();
         List<Tube> tubes = new ArrayList<>(from.tubes());
         for (int each : group) {
             Tube was = tubes.get(each);
@@ -649,6 +647,119 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
             : changed.equals(from) ? dragFrom.history() : history.amended(changed);
         return new Editor(next, tool, shape, line, List.of(), tube, dragFrom.alongWith(tube), color, thickness,
             effect, timing);
+    }
+
+    /**
+     * How far tubes move, nearest to as far across and up as given, to stand on a design's grid, as a carry stops them
+     * at its edge: their lowest and leftmost points no lower than 0, their highest no higher than the grid's top.
+     */
+    private static Offset held(List<Tube> tubes, Design onto, int across, int up) {
+        List<Point> all = tubes.stream().flatMap(each -> each.points().stream()).toList();
+        IntSummaryStatistics xs = all.stream().mapToInt(Point::x).summaryStatistics();
+        IntSummaryStatistics ys = all.stream().mapToInt(Point::y).summaryStatistics();
+        return new Offset(Math.max(-xs.getMin(), Math.min(onto.pixelsAcross() - xs.getMax(), across)),
+            Math.max(-ys.getMin(), Math.min(onto.pixelsUp() - ys.getMax(), up)));
+    }
+
+    /** How far tubes are moved, across and up the design's pixels. */
+    public record Offset(int across, int up) {
+        /** Not moved. */
+        public static final Offset NONE = new Offset(0, 0);
+    }
+
+    /**
+     * The tubes selected, to copy or duplicate: a design of this one's size holding only them, in the design's order,
+     * each whole; none where none is selected. It carries no backing or switching.
+     */
+    public Optional<Design> copied() {
+        Design from = design();
+        List<Integer> chosen = chosen();
+        return chosen.isEmpty() ? Optional.empty() : Optional.of(Design.blank(from.width(), from.height())
+            .withTubes(chosen.stream().map(from.tubes()::get).toList()));
+    }
+
+    /**
+     * Whether a clip's tubes may float over this design to be pasted, or why not: nothing to paste; wider or taller
+     * than the grid; or more tubes or points than the design has room for.
+     */
+    public Fit pasteRoom(Design clip) {
+        if (clip.tubes().isEmpty()) {
+            return Fit.EMPTY;
+        }
+        Design onto = design();
+        List<Point> all = clip.tubes().stream().flatMap(tube -> tube.points().stream()).toList();
+        IntSummaryStatistics xs = all.stream().mapToInt(Point::x).summaryStatistics();
+        IntSummaryStatistics ys = all.stream().mapToInt(Point::y).summaryStatistics();
+        if (xs.getMax() - xs.getMin() > onto.pixelsAcross() || ys.getMax() - ys.getMin() > onto.pixelsUp()) {
+            return Fit.OFF_GRID;
+        }
+        boolean room = onto.tubes().size() + clip.tubes().size() <= Limits.MAX_TUBES
+            && onto.pointCount() + clip.pointCount() <= Limits.MAX_POINTS;
+        return room ? Fit.SET : Fit.PAST_LIMITS;
+    }
+
+    /**
+     * How far a clip's tubes move to stand on this design's grid, nearest to as far across and up as given, as a carry
+     * holds tubes at its edge: none for a clip copied here that hasn't moved.
+     */
+    public Offset heldIn(Design clip, int across, int up) {
+        return clip.tubes().isEmpty() ? new Offset(across, up) : held(clip.tubes(), design(), across, up);
+    }
+
+    /**
+     * Whether a clip's tubes, moved across and up, paste there, or why not: as {@link #pasteRoom} tells; off the grid;
+     * or their glass would press into a tube already there further than a crossing would. How they press into each
+     * other counts for nothing, as a design copied from may.
+     */
+    public Fit pasteFit(Design clip, int across, int up) {
+        Fit room = pasteRoom(clip);
+        if (room != Fit.SET) {
+            return room;
+        }
+        if (!heldIn(clip, across, up).equals(new Offset(across, up))) {
+            return Fit.OFF_GRID;
+        }
+        Design before = design();
+        return pressesInto(withPasted(clip, across, up, false), before.tubes().size()) ? Fit.CLASHES : Fit.SET;
+    }
+
+    /**
+     * A clip's tubes pasted, moved across and up, after the design's own, in their order and look: one change, Edit in
+     * hand, every one of them selected, the last the one selected. Where they don't paste there, as {@link #pasteFit}
+     * tells, the editor as it was.
+     */
+    public Editor pasted(Design clip, int across, int up) {
+        if (pasteFit(clip, across, up) != Fit.SET) {
+            return this;
+        }
+        Design changed = withPasted(clip, across, up, false);
+        Editor edited = new Editor(history.then(changed), Tool.EDIT, shape, line, List.of(), NONE, color, thickness,
+            effect, timing);
+        return edited.selectingAll(from(design().tubes().size(), changed.tubes()));
+    }
+
+    /**
+     * The design as the board shows it while a clip floats, moved across and up: with its tubes pasted where they
+     * paste, steady, as an effect starts only once they are; where they don't, as it is, the clip drawn unlit over it
+     * ({@link #moved}).
+     */
+    public Design pasteShown(Design clip, int across, int up) {
+        return pasteFit(clip, across, up) == Fit.SET ? withPasted(clip, across, up, true) : design();
+    }
+
+    /** A clip's tubes moved across and up, in their order and look. */
+    public static List<Tube> moved(Design clip, int across, int up) {
+        return clip.tubes().stream().map(tube -> tube.withPoints(tube.points().stream()
+            .map(point -> point.movedTo(point.x() + across, point.y() + up)).toList())).toList();
+    }
+
+    // The design with a clip's tubes moved across and up after its own, steady and untimed or as they are.
+    private Design withPasted(Design clip, int across, int up, boolean steady) {
+        List<Tube> tubes = new ArrayList<>(design().tubes());
+        moved(clip, across, up).stream()
+            .map(tube -> steady ? tube.withEffect(Effect.STEADY).withTiming(Timing.NONE) : tube)
+            .forEach(tubes::add);
+        return design().withTubes(tubes);
     }
 
     /** A tube's point switched between smooth and sharp. */
