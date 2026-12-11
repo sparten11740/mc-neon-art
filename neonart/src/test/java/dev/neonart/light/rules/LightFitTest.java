@@ -7,7 +7,10 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Speed;
+import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.effects.rules.Animation;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.light.rules.LightFit.Segment;
 import dev.neonart.light.rules.LightFit.Stretch;
@@ -131,6 +134,29 @@ class LightFitTest {
         assertEquals(9, (light.y1() + light.y2()) / 2, 1e-3);
     }
 
+    /**
+     * Two blinking bars of one color side by side share a light only while their timing is alike too: set apart half a
+     * cycle, or one run twice as fast, they light apart; a steady pair's timing, which steady shows nothing of, splits
+     * nothing.
+     */
+    @Test
+    void tubesTimedApartNeverShareALight() {
+        Tube low = Tube.open(PINK, List.of(Point.sharp(4, 8), Point.sharp(28, 8))).withEffect(Effect.BLINK);
+        Tube high = Tube.open(PINK, List.of(Point.sharp(28, 10), Point.sharp(6, 10))).withEffect(Effect.BLINK);
+        Timing half = new Timing(Timing.STEPS / 2, Speed.NORMAL);
+        assertEquals(1, lightsOf(low, high), "alike");
+        assertEquals(1, lightsOf(low.withTiming(half), high.withTiming(half)), "both set back alike");
+        assertEquals(2, lightsOf(low, high.withTiming(half)), "half a cycle apart");
+        assertEquals(2, lightsOf(low, high.withTiming(Timing.NONE.withSpeed(Speed.FAST))), "one twice as fast");
+        assertEquals(1, lightsOf(low.withEffect(Effect.STEADY), high.withEffect(Effect.STEADY).withTiming(half)),
+            "steady, its timing showing nothing");
+    }
+
+    // How many lights two tubes on a 2×2 board cast.
+    private static int lightsOf(Tube one, Tube other) {
+        return LightFit.fit(Design.blank(2, 2).withTubes(List.of(one, other))).size();
+    }
+
     @Test
     void aSignCastsNoMoreThanItsMostAndTheLongestFirst() {
         List<Tube> bars = new ArrayList<>();
@@ -168,12 +194,12 @@ class LightFitTest {
         Stretch down = lights.stream().filter(light -> light.x1() == light.x2()).findFirst().orElseThrow().stretch();
         Stretch across = lights.stream().filter(light -> light.y1() == light.y2()).findFirst().orElseThrow()
             .stretch();
-        assertEquals(new Stretch(Effect.WRITE_ON, 0, 0, 0.5F, 48), down);
-        assertEquals(new Stretch(Effect.WRITE_ON, 0, 0.5F, 1, 48), across);
+        assertEquals(new Stretch(Animation.of(Effect.WRITE_ON), 0, 0, 0.5F, 48), down);
+        assertEquals(new Stretch(Animation.of(Effect.WRITE_ON), 0, 0.5F, 1, 48), across);
         double quarter = Effects.WRITING / 4.0;
         assertTrue(down.brightness(quarter, 0) > 0.4 && across.brightness(quarter, 0) == 0, "written down to here");
         assertEquals(1, across.brightness(Effects.WRITING, 0), 1e-6, "held lit once written");
-        assertEquals(Stretch.STEADY.effect(), LightFit.fit(Templates.SHOP_FRAME).get(0).stretch().effect());
+        assertEquals(Stretch.STEADY.animation(), LightFit.fit(Templates.SHOP_FRAME).get(0).stretch().animation());
         Design two = Design.blank(2, 1).withTubes(List.of(
             Tube.open(PINK, List.of(Point.sharp(4, 6), Point.sharp(28, 6))).withEffect(Effect.FLICKER),
             Tube.open(PINK, List.of(Point.sharp(4, 9), Point.sharp(28, 9))).withEffect(Effect.FLICKER)));
@@ -192,7 +218,7 @@ class LightFitTest {
             assertTrue(!lights.isEmpty() && lights.size() <= LightFit.mostFor(design), design + " casts " + lights);
             for (Segment light : lights) {
                 long before = lights.stream().takeWhile(other -> other != light).filter(other -> other.color()
-                    == light.color() && other.stretch().effect() == light.stretch().effect()).count();
+                    == light.color() && other.stretch().animation().equals(light.stretch().animation())).count();
                 assertEquals(before, light.rank());
             }
         }

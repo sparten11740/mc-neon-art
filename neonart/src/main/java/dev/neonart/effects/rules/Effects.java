@@ -1,6 +1,7 @@
 package dev.neonart.effects.rules;
 
 import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import java.util.List;
 
@@ -10,7 +11,8 @@ import java.util.List;
  * a share of the next tick after the whole ones as the frame stands between them. Flicker and blink change only at
  * whole ticks, so a tube and its light snap together; pulse, chase and write-on run smoothly between them. Flicker
  * differs tube by tube, by a seed ({@link #seed}); the others are the same on every tube at the same moment, so the
- * tubes of a sign blink and write together.
+ * tubes of a sign blink and write together, but for a tube's timing: its speed runs its effect's clock faster or slower
+ * and its delay sets that clock back by twelfths of a cycle ({@link #clock}).
  */
 public final class Effects {
     /** Ticks in a second of the game's clock. */
@@ -65,28 +67,62 @@ public final class Effects {
      * How bright a tube is at a moment, at a place along it: a share of its length from its start, 0 to 1, along a
      * tube so many pixels long.
      */
-    public static float at(Effect effect, double ticks, long seed, float along, float length) {
-        return switch (effect) {
+    public static float at(Animation animation, double ticks, long seed, float along, float length) {
+        return switch (animation.effect()) {
             case STEADY -> 1;
-            case FLICKER -> flicker((long) Math.floor(ticks), seed);
-            case BLINK -> Math.floorMod((long) Math.floor(ticks), 2 * BLINK) < BLINK ? 1 : 0;
-            case PULSE -> (float) (PULSE_LOW + (1 - PULSE_LOW) * wave(ticks / PULSE));
-            case CHASE -> chase(ticks, along, length);
-            case WRITE_ON -> writeOn(ticks, along, length);
+            case FLICKER -> flicker((long) Math.floor(clock(animation, ticks)), seed);
+            case BLINK -> Math.floorMod((long) Math.floor(clock(animation, ticks)), 2 * BLINK) < BLINK ? 1 : 0;
+            case PULSE -> (float) (PULSE_LOW + (1 - PULSE_LOW) * wave(clock(animation, ticks) / PULSE));
+            case CHASE -> chase(clock(animation, ticks), along, length);
+            case WRITE_ON -> writeOn(clock(animation, ticks), along, length);
         };
+    }
+
+    /**
+     * An effect's own clock at a moment of the game's, in its ticks: the game's ticks, only whole ones where the
+     * effect snaps ({@link #snaps}), so it still changes only as the game's clock ticks at any speed; run at the tube's
+     * speed; and set back by its delay, so many twelfths of the effect's cycle. Speeds are halves and doubles and the
+     * cycles split into twelfths a sixth of a tick apart or more, so a snapping effect's whole ticks never fall to a
+     * rounding.
+     */
+    static double clock(Animation animation, double ticks) {
+        Timing timing = animation.timing();
+        double game = snaps(animation.effect()) ? Math.floor(ticks) : ticks;
+        return game * timing.speed().factor() - timing.delay() * (double) cycle(animation.effect()) / Timing.STEPS;
+    }
+
+    /** How long an effect's cycle is in its own ticks: none for steady and flicker, which don't repeat. */
+    public static int cycle(Effect effect) {
+        return switch (effect) {
+            case STEADY, FLICKER -> 0;
+            case BLINK -> 2 * BLINK;
+            case PULSE -> PULSE;
+            case CHASE -> CHASE;
+            case WRITE_ON -> WRITING + HOLD + DARK;
+        };
+    }
+
+    /** Whether a tube's delay shows in an effect: not steady's, nor flicker's, as each flickering tube fails alone. */
+    public static boolean takesDelay(Effect effect) {
+        return cycle(effect) > 0;
+    }
+
+    /** Whether a tube's speed shows in an effect: every one's but steady's. */
+    public static boolean takesSpeed(Effect effect) {
+        return effect != Effect.STEADY;
     }
 
     /**
      * How bright a stretch of a tube is at a moment, from one share of its length to another, as one light lit along
      * it shows it: its brightness taken along it and averaged, for chase and write-on, which vary along a tube.
      */
-    public static float over(Effect effect, double ticks, long seed, float from, float to, float length) {
-        if (!alongTube(effect)) {
-            return at(effect, ticks, seed, from, length);
+    public static float over(Animation animation, double ticks, long seed, float from, float to, float length) {
+        if (!alongTube(animation.effect())) {
+            return at(animation, ticks, seed, from, length);
         }
         float sum = 0;
         for (int i = 0; i < STRETCH_SAMPLES; i++) {
-            sum += at(effect, ticks, seed, from + (to - from) * (i + 0.5F) / STRETCH_SAMPLES, length);
+            sum += at(animation, ticks, seed, from + (to - from) * (i + 0.5F) / STRETCH_SAMPLES, length);
         }
         return sum / STRETCH_SAMPLES;
     }
@@ -106,11 +142,26 @@ public final class Effects {
         return effect == Effect.FLICKER || effect == Effect.BLINK;
     }
 
-    /** Whether a flickering tube buzzes at a tick: as some of its stutters start, rarely, never on a steady tube. */
-    public static boolean buzzes(Effect effect, long tick, long seed) {
-        if (effect != Effect.FLICKER) {
+    /**
+     * Whether a flickering tube buzzes at a tick: as some of its stutters start, rarely, never on a steady tube. A
+     * stutter starts at a tick of the effect's own clock, which runs two to a game's tick at double speed and one to
+     * two at half, so the tube buzzes at the game's tick its clock reaches that one, once for each stutter seen.
+     */
+    public static boolean buzzes(Animation animation, long tick, long seed) {
+        if (animation.effect() != Effect.FLICKER) {
             return false;
         }
+        long reached = (long) Math.floor(clock(animation, tick));
+        for (long own = (long) Math.floor(clock(animation, tick - 1)) + 1; own <= reached; own++) {
+            if (stutterBuzzes(own, seed)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Whether a flickering tube's stutter that buzzes starts at a tick of its own clock.
+    private static boolean stutterBuzzes(long tick, long seed) {
         long spell = Math.floorDiv(tick, SPELL);
         long draw = mixed(seed ^ mixed(spell));
         return stutters(draw) && tick - spell * SPELL == stutterStart(draw) && (draw >>> 24 & 0xFF) < BUZZES;
@@ -124,7 +175,7 @@ public final class Effects {
     public static boolean signBuzzes(List<Tube> tubes, long tick, long place) {
         for (int tube = 0; tube < tubes.size(); tube++) {
             if (tubes.get(tube).effect() == Effect.FLICKER) {
-                return buzzes(Effect.FLICKER, tick, seed(place, tube));
+                return buzzes(Animation.of(tubes.get(tube)), tick, seed(place, tube));
             }
         }
         return false;

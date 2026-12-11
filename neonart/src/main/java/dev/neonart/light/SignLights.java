@@ -429,7 +429,7 @@ public final class SignLights {
             depth);
         Vec3 other = SignSpace.inWorld(anchor, lie, segment.x2() / Limits.PIXELS, segment.y2() / Limits.PIXELS,
             depth);
-        Effect effect = segment.stretch().effect();
+        Effect effect = segment.stretch().animation().effect();
         Direction out = lie.out();
         return new Placed(0, effect, one.x, one.y, one.z, other.x, other.y, other.z, free ? 0 : out.getStepX(),
             free ? 0 : out.getStepY(), free ? 0 : out.getStepZ(), segment.color(), Signs.LIGHT, segment.share(), 1,
@@ -455,7 +455,7 @@ public final class SignLights {
             placed.add(placedLevel(anchor, lie, mount, levels, stretches, level));
             fitted.add(List.copyOf(level));
         }
-        boolean steady = fitted.stream().flatMap(List::stream).allMatch(light -> light.stretch().effect()
+        boolean steady = fitted.stream().flatMap(List::stream).allMatch(light -> light.stretch().animation().effect()
             == Effect.STEADY);
         return new Cast(fitting, anchor, lie, mount, levels, List.copyOf(placed), List.copyOf(fitted), steady);
     }

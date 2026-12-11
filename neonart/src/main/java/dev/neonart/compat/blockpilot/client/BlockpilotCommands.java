@@ -20,6 +20,7 @@ import dev.neonart.designer.client.DesignerScreen;
 import dev.neonart.designer.rules.Palette;
 import dev.neonart.designer.rules.ShapePicker;
 import dev.neonart.effects.SignBuzz;
+import dev.neonart.effects.rules.Animation;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.light.SignLights;
@@ -459,7 +460,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         for (int tube = 0; tube < design.tubes().size(); tube++) {
             Tube each = design.tubes().get(tube);
             float[] along = TubePath.along(TubePath.sample(each, 0.5), each.closed());
-            float now = Effects.at(each.effect(), tick, Effects.seed(anchor.asLong(), tube), 0.5F,
+            float now = Effects.at(Animation.of(each), tick, Effects.seed(anchor.asLong(), tube), 0.5F,
                 along[along.length - 1]);
             brightness.append(tube == 0 ? "" : " ").append(twoPlaces(on ? now : 0F));
         }

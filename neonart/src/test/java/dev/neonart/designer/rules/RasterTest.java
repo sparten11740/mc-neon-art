@@ -8,6 +8,8 @@ import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Speed;
+import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.tube.rules.TubeLook;
@@ -66,6 +68,20 @@ class RasterTest {
         written.at(Effects.WRITING / 2.0);
         assertTrue(luma(at(written, writing, 4, 8)) > 2 * luma(at(written, writing, 28, 8)), "lit to halfway");
         assertEquals(0, Raster.of(BOTH).at(5), "a steady design painted at no new moment");
+    }
+
+    /** A blink set back a quarter of its cycle is painted again as its own blink turns, not as an untimed one's. */
+    @Test
+    void aDelayedBlinkIsPaintedAgainAsItsOwnBlinkTurns() {
+        Tube late = LEFT.withEffect(Effect.BLINK).withTiming(new Timing(Timing.STEPS / 4, Speed.NORMAL));
+        Design blinking = Design.blank(3, 2).withTubes(List.of(late, RIGHT));
+        Raster raster = Raster.of(blinking);
+        int quarter = Effects.cycle(Effect.BLINK) / 4;
+        assertTrue(luma(at(raster, blinking, 6, 8)) < luma(at(raster, blinking, 42, 8)) / 2, "off at first");
+        assertEquals(0, raster.at(quarter - 1), "still off");
+        assertTrue(raster.at(quarter) > 0, "painted again, on");
+        assertEquals(0, raster.at(Effects.BLINK), "still on, as an untimed blink goes off");
+        assertTrue(raster.at(quarter + Effects.BLINK) > 0, "painted again, off");
     }
 
     // The place of the texel nearest a place on the grid, in pixels, in a picture so many texels wide.

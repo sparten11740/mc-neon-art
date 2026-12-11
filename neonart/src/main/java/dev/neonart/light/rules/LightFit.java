@@ -1,9 +1,9 @@
 package dev.neonart.light.rules;
 
 import dev.neonart.design.rules.Design;
-import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.effects.rules.Animation;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.tube.rules.TubePath;
 import java.util.ArrayList;
@@ -12,14 +12,14 @@ import java.util.List;
 
 /**
  * A design's tubes as a few segment lights, in the sign's own space ({@link dev.neonart.tube.rules.TubeMesh}'s, in
- * pixels): each tube's path simplified to within half a block, its straight pieces of one color and effect merged where
- * they run the same way close beside each other, and of one tube too where its effect differs tube by tube or along a
- * tube, the longest kept first, at most 8 for a sign (4 for a single block). Each light keeps the stretch of its tube
- * it lies along, with the tube's effect, to be lit as brightly as that is ({@link Stretch}), and its color and its
- * rank among its color's lights of its effect, longest first, so a light can be known by those whatever the sign's
- * other colors and effects do. Every light is kept {@link #INSIDE} inside the sign's border, so it stands in
- * for no block beyond the sign, a lamp or another sign there, as Luminel counts the blocks a light touches; the edges
- * between the sign's own cells are not kept clear, so a light along one stands in for both.
+ * pixels): each tube's path simplified to within half a block, its straight pieces of one color, effect and timing
+ * merged where they run the same way close beside each other, and of one tube too where its effect differs tube by tube
+ * or along a tube, the longest kept first, at most 8 for a sign (4 for a single block). Each light keeps the stretch of
+ * its tube it lies along, with the tube's effect and timing, to be lit as brightly as that is ({@link Stretch}), and
+ * its color and its rank among its color's lights of its effect and timing, longest first, so a light can be known by
+ * those whatever the sign's other colors and effects do. Every light is kept {@link #INSIDE} inside the sign's border,
+ * so it stands in for no block beyond the sign, a lamp or another sign there, as Luminel counts the blocks a light
+ * touches; the edges between the sign's own cells are not kept clear, so a light along one stands in for both.
  */
 public final class LightFit {
     /** The most lights a sign of more than one block casts. */
@@ -61,29 +61,29 @@ public final class LightFit {
     }
 
     /**
-     * The stretch of a tube a light lies along, with the tube's effect: the tube by its place among the design's, the
-     * shares of its length the stretch runs between, from its start, and its length in pixels. A light merged from
-     * stretches of several tubes, as one of an effect alike on every tube and all along one may be ({@link
+     * The stretch of a tube a light lies along, with the tube's effect and timing: the tube by its place among the
+     * design's, the shares of its length the stretch runs between, from its start, and its length in pixels. A light
+     * merged from stretches of several tubes, as one of an effect alike on every tube and all along one may be ({@link
      * Effects#uniform}), keeps one of theirs, and one merged from a tube's stretches runs from the first's start to
      * the last's end.
      */
-    public record Stretch(Effect effect, int tube, float from, float to, float length) {
+    public record Stretch(Animation animation, int tube, float from, float to, float length) {
         /** A steady tube's stretch, whichever. */
-        public static final Stretch STEADY = new Stretch(Effect.STEADY, 0, 0, 1, 1);
+        public static final Stretch STEADY = new Stretch(Animation.STEADY, 0, 0, 1, 1);
 
         /**
          * How bright a light along the stretch is at a moment of the game's clock, in ticks, on a sign at a place
          * packed as a long: as the stretch is as a whole ({@link Effects#over}).
          */
         public float brightness(double ticks, long place) {
-            return Effects.over(effect, ticks, Effects.seed(place, tube), from, to, length);
+            return Effects.over(animation, ticks, Effects.seed(place, tube), from, to, length);
         }
 
         // This stretch and another of the same tube's as one, from the start of either to the end of either; this
         // stretch where the effect is alike on every tube and all along one.
         Stretch and(Stretch other) {
-            return Effects.uniform(effect) ? this : new Stretch(effect, tube, Math.min(from, other.from),
-                Math.max(to, other.to), length);
+            return Effects.uniform(animation.effect()) ? this
+                : new Stretch(animation, tube, Math.min(from, other.from), Math.max(to, other.to), length);
         }
     }
 
@@ -109,7 +109,7 @@ public final class LightFit {
             float[] along = TubePath.along(path, tube.closed());
             float length = along[along.length - 1];
             for (double[] line : simplified(path, tube.closed())) {
-                Stretch stretch = new Stretch(tube.effect(), index, (float) line[4], (float) line[5], length);
+                Stretch stretch = new Stretch(Animation.of(tube), index, (float) line[4], (float) line[5], length);
                 pieces.add(Piece.of(line[0], line[1], line[2], line[3], tube.color() & 0xFFFFFF, stretch));
             }
         }
@@ -120,7 +120,7 @@ public final class LightFit {
         double up = design.pixelsUp() - INSIDE;
         for (Piece piece : pieces.subList(0, Math.min(most, pieces.size()))) {
             int rank = (int) kept.stream().filter(segment -> segment.color() == piece.color()
-                && segment.stretch().effect() == piece.stretch().effect()).count();
+                && segment.stretch().animation().equals(piece.stretch().animation())).count();
             kept.add(new Segment(inside(piece.x1(), across), inside(piece.y1(), up), inside(piece.x2(), across),
                 inside(piece.y2(), up), piece.color(), rank, 1, piece.stretch()));
         }
@@ -144,13 +144,13 @@ public final class LightFit {
             return new Piece(x1, y1, x2, y2, color, stretch, length, (x2 - x1) / length, (y2 - y1) / length);
         }
 
-        // Whether another piece could be merged with this one at all: the same color and effect, the same tube too
-        // where the effect is not alike on every tube and all along one, and within two BESIDE of its bounds, which
+        // Whether another piece could be merged with this one at all: the same color, effect and timing, the same tube
+        // too where the effect is not alike on every tube and all along one, and within two BESIDE of its bounds, which
         // holds every place within BESIDE of it measured along and across it.
         boolean near(Piece other) {
             double margin = 2 * BESIDE;
-            return color == other.color && stretch.effect() == other.stretch.effect()
-                && (Effects.uniform(stretch.effect()) || stretch.tube() == other.stretch.tube())
+            return color == other.color && stretch.animation().equals(other.stretch.animation())
+                && (Effects.uniform(stretch.animation().effect()) || stretch.tube() == other.stretch.tube())
                 && Math.max(other.x1, other.x2) >= Math.min(x1, x2) - margin
                 && Math.min(other.x1, other.x2) <= Math.max(x1, x2) + margin
                 && Math.max(other.y1, other.y2) >= Math.min(y1, y2) - margin

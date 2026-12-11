@@ -192,7 +192,7 @@ public final class SignDrawing {
         if (mesh == null || mesh.steady() || level == null) {
             return Brightness.STEADY;
         }
-        return Brightness.at(mesh.effects(), mesh.lengths(), level.getGameTime(), partialTick,
+        return Brightness.at(mesh.animations(), mesh.lengths(), level.getGameTime(), partialTick,
             sign.getBlockPos().asLong());
     }
 

@@ -4,6 +4,7 @@ import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.effects.rules.Animation;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.tube.rules.Crossings;
 import dev.neonart.tube.rules.Crossings.Crossing;
@@ -143,12 +144,13 @@ public final class Raster implements Picture {
     // Whether a tube, by its place among the design's tubes, looks otherwise at one moment than at another: a chase or
     // write-on tube always, another where its brightness, alike all along it, differs; a steady one never.
     private boolean changes(int index, double was, double now) {
-        Effect effect = design.tubes().get(index).effect();
+        Animation animation = Animation.of(design.tubes().get(index));
+        Effect effect = animation.effect();
         if (effect == Effect.STEADY || Effects.alongTube(effect)) {
             return effect != Effect.STEADY;
         }
         long seed = Effects.seed(0, index);
-        return Effects.at(effect, was, seed, 0, 0) != Effects.at(effect, now, seed, 0, 0);
+        return Effects.at(animation, was, seed, 0, 0) != Effects.at(animation, now, seed, 0, 0);
     }
 
     /**
@@ -308,12 +310,13 @@ public final class Raster implements Picture {
         Look look = new Look(rgb, TubeLook.core(rgb), tube.thickness().pixels() / 2);
         Grid light = light(path, tube.closed(), look.glass(), box);
         long seed = Effects.seed(0, index);
-        float whole = Effects.at(tube.effect(), ticks, seed, 0, length);
+        Animation animation = Animation.of(tube);
+        float whole = Effects.at(animation, ticks, seed, 0, length);
         boolean[] away = cutAway(cuts(index), box);
         int up = design.pixelsUp();
         for (int i = 0; i < distance.length; i++) {
             int at = (box[1] + i / across) * width + box[0] + i % across;
-            float brightness = shares == null ? whole : Effects.at(tube.effect(), ticks, seed, shares[i], length);
+            float brightness = shares == null ? whole : Effects.at(animation, ticks, seed, shares[i], length);
             boolean shown = dirty[at] && distance[i] < reach * reach && !away[i];
             float glow = GlowField.opacity(light.at((box[0] + i % across + 0.5F) / SCALE,
                 up - (box[1] + i / across + 0.5F) / SCALE));

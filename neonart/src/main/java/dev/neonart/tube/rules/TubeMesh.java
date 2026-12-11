@@ -6,6 +6,7 @@ import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.effects.rules.Animation;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.tube.rules.Crossings.Crossing;
 import dev.neonart.tube.rules.GlowField.Grid;
@@ -136,20 +137,21 @@ public final class TubeMesh {
     private final Quads glow;
     private final Quads glowCells;
     private final List<Picture> pictures;
-    private final List<Effect> effects;
+    private final List<Animation> animations;
     private final float[] lengths;
     private final boolean steady;
 
-    private TubeMesh(Quads[] layers, Quads glowCells, List<Picture> pictures, List<Effect> effects, float[] lengths) {
+    private TubeMesh(Quads[] layers, Quads glowCells, List<Picture> pictures, List<Animation> animations,
+        float[] lengths) {
         this.board = layers[0];
         this.solid = layers[1];
         this.glass = layers[2];
         this.glow = layers[3];
         this.glowCells = glowCells;
         this.pictures = pictures;
-        this.effects = effects;
+        this.animations = animations;
         this.lengths = lengths;
-        this.steady = effects.stream().allMatch(effect -> effect == Effect.STEADY);
+        this.steady = animations.stream().allMatch(animation -> animation.effect() == Effect.STEADY);
     }
 
     /**
@@ -207,7 +209,7 @@ public final class TubeMesh {
         }
         return new TubeMesh(new Quads[] {board.build(design), solid.build(design), glass.build(design), glowQuads},
             pictures.isEmpty() ? glowQuads : glowCells.build(design), pictures,
-            design.tubes().stream().map(Tube::effect).toList(), lengths);
+            design.tubes().stream().map(Animation::of).toList(), lengths);
     }
 
     /**
@@ -268,9 +270,9 @@ public final class TubeMesh {
         return pictures;
     }
 
-    /** Each tube's effect, in the design's order. */
-    public List<Effect> effects() {
-        return effects;
+    /** Each tube's effect with its timing, in the design's order. */
+    public List<Animation> animations() {
+        return animations;
     }
 
     /** Each tube's length along its path as drawn, in pixels, in the design's order. */
@@ -383,15 +385,15 @@ public final class TubeMesh {
                 cells);
         }
 
-        // The design's tubes in groups glowing as one: those lit alike in each color and effect, and each other alone,
-        // in the order of their first.
+        // The design's tubes in groups glowing as one: those lit alike in each color and effect with its timing, and
+        // each other alone, in the order of their first.
         private static List<List<Integer>> groups(List<Tube> tubes) {
-            Map<List<Integer>, List<Integer>> alike = new HashMap<>();
+            Map<List<Object>, List<Integer>> alike = new HashMap<>();
             List<List<Integer>> groups = new ArrayList<>();
             for (int i = 0; i < tubes.size(); i++) {
                 Tube tube = tubes.get(i);
                 List<Integer> group = Effects.uniform(tube.effect()) ? alike.computeIfAbsent(
-                    List.of(tube.color() & 0xFFFFFF, tube.effect().ordinal()), key -> new ArrayList<>())
+                    List.of(tube.color() & 0xFFFFFF, Animation.of(tube)), key -> new ArrayList<>())
                     : new ArrayList<>();
                 if (group.isEmpty()) {
                     groups.add(group);

@@ -31,18 +31,18 @@ class BrightnessTest {
     @Test
     void aMomentLongAfterTheWorldBeganKeepsItsShareOfATick() {
         long late = 1L << 25;
-        List<Effect> pulse = List.of(Effect.PULSE);
+        List<Animation> pulse = List.of(Animation.of(Effect.PULSE));
         float whole = Brightness.at(pulse, new float[] {LENGTH}, late, 0, PLACE).of(0, 0);
         float half = Brightness.at(pulse, new float[] {LENGTH}, late, 0.5F, PLACE).of(0, 0);
         assertNotEquals(whole, half, "half a tick on");
-        assertEquals(Effects.at(Effect.PULSE, late + 0.5, Effects.seed(PLACE, 0), 0, LENGTH), half,
+        assertEquals(Effects.at(Animation.of(Effect.PULSE), late + 0.5, Effects.seed(PLACE, 0), 0, LENGTH), half,
             "as the rules have it");
     }
 
     /** Each tube as bright as the rules have it at every place along it, whether its effect varies along it or not. */
     @Test
     void eachTubeIsAsBrightAsTheRulesHaveItAllAlongIt() {
-        List<Effect> effects = List.of(Effect.values());
+        List<Animation> effects = Arrays.stream(Effect.values()).map(Animation::of).toList();
         float[] lengths = new float[effects.size()];
         Arrays.fill(lengths, LENGTH);
         for (double ticks = 0; ticks < 200; ticks += 3.25) {

@@ -11,9 +11,11 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Speed;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.effects.rules.Animation;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.shapes.rules.Shape;
@@ -190,7 +192,7 @@ class TubeMeshTest {
         Tube square = new Tube(List.of(Point.sharp(36, 4), Point.sharp(44, 4), Point.sharp(44, 12),
             Point.sharp(36, 12)), true, PINK, Thickness.REGULAR, Effect.BLINK, Timing.NONE);
         TubeMesh mesh = TubeMesh.of(Design.blank(3, 1).withBacking(Backing.BOARD).withTube(line).withTube(square));
-        assertEquals(List.of(Effect.STEADY, Effect.BLINK), mesh.effects());
+        assertEquals(List.of(Animation.STEADY, Animation.of(Effect.BLINK)), mesh.animations());
         assertEquals(24, mesh.lengths()[0], 1e-4);
         assertEquals(32, mesh.lengths()[1], 1e-4);
         assertTrue(!mesh.steady() && TubeMesh.of(Design.blank(2, 1).withTube(line)).steady());
@@ -714,14 +716,23 @@ class TubeMeshTest {
         assertEquals(steady, glowCells(Effect.PULSE, PINK), "pulsing");
         assertTrue(glowCells(Effect.FLICKER, PINK) > steady * 3 / 2, "flickering, apart");
         assertTrue(glowCells(Effect.BLINK, BLUE) > steady * 3 / 2, "blinking pink and blue, apart");
+        Timing half = new Timing(Timing.STEPS / 2, Speed.NORMAL);
+        assertTrue(glowCells(Effect.BLINK, PINK, Timing.NONE, half) > steady * 3 / 2, "blinking half a cycle apart");
+        assertEquals(steady, glowCells(Effect.BLINK, PINK, half, half), "blinking, both set back alike");
+        assertEquals(steady, glowCells(Effect.STEADY, PINK, Timing.NONE, half), "steady, its timing showing nothing");
     }
 
     // The glow's cells of two tubes 4 pixels apart, lit with an effect, the first pink and the second in a color.
     private static int glowCells(Effect effect, int color) {
+        return glowCells(effect, color, Timing.NONE, Timing.NONE);
+    }
+
+    // As above, the first tube with one timing and the second with another.
+    private static int glowCells(Effect effect, int color, Timing first, Timing second) {
         Tube low = new Tube(List.of(Point.sharp(4, 6), Point.sharp(28, 6)), false, PINK, Thickness.REGULAR, effect,
-            Timing.NONE);
+            first);
         Tube high = new Tube(List.of(Point.sharp(4, 10), Point.sharp(28, 10)), false, color, Thickness.REGULAR, effect,
-            Timing.NONE);
+            second);
         return TubeMesh.of(Design.blank(2, 1).withTube(low).withTube(high)).layer(Layer.GLOW).count();
     }
 

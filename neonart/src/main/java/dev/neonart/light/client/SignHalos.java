@@ -241,7 +241,7 @@ public final class SignHalos {
         Shares shares = SHARES.get(mesh);
         if (shares == null || shares.lights() != lights) {
             TubeMesh.Quads glow = mesh.layer(Layer.GLOW);
-            int[] lightOf = HaloShares.of(glow, lights, mesh.effects());
+            int[] lightOf = HaloShares.of(glow, lights, mesh.animations());
             shares = new Shares(lights, lightOf, HaloRegions.of(glow, lightOf, mesh.pictures()));
             SHARES.put(mesh, shares);
         }
