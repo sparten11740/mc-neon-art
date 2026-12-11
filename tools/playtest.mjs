@@ -35,7 +35,7 @@ import {
 } from "./nodes.mjs";
 
 // The Blockpilot release the dev clients run, from its GitHub releases (see neonart/blockpilot.gradle.kts).
-const BLOCKPILOT_VERSION = "1.5.0";
+const BLOCKPILOT_VERSION = "1.8.0";
 // The test world the checks play in, made afresh for each run.
 const WORLD = "neonart-test";
 // How long a client may take to start, and a world to be made or left, in seconds.
