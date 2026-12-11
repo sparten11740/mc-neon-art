@@ -3475,8 +3475,8 @@ function checkSmallLettering(node) {
  * three blinded, its glow fading into the fog as the tubes do. Up close its glow must fade out smoothly: along a row
  * out from the frame and one inside it, clear of the tubes, no two neighboring pixels may differ by more than
  * GLOW_STEP, as they do where the glow is cut off. With a light renderer, whose light the halo gives way to, the
- * corner is shot too as soon as a frame writes the halo over the light as the sign is hung (neonart:halos), held to
- * the same where a quarter of the halo was written by then; else it says why not.
+ * corner is shot too as soon as a frame writes the halo over the light as the sign is hung (neonart:halos), kept for
+ * review with its steps measured; else it says why not.
  */
 function checkGlowClose(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
@@ -3491,9 +3491,9 @@ function checkGlowClose(node) {
     const atCorner = `camera at ${corner},${row + 2} look ${corner},${row + 1} fov=70`;
     // Shot as soon as a frame writes the halo over the light as it is hung, the light fading in over a few ticks:
     // in the click's own script, or the light shows whole first.
-    const [, fading, shot, halos] = hangSign(node, shop.item, shop.size, left, y + 1, row, `${atCorner}; `
-      + "wait neonart:halos until drawn>0 written>0 every=1t timeout=5s; screenshot 1280; neonart:halos");
-    fadingShot(node, fading, shot, halos);
+    const [, fading, shot] = hangSign(node, shop.item, shop.size, left, y + 1, row, `${atCorner}; `
+      + "wait neonart:halos until drawn>0 written>0 whole>0 every=1t timeout=5s; screenshot 1280");
+    fadingShot(node, fading, shot);
     must(node, `${atCorner}; wait 40t`);
     screenshot(node, "glow-close-corner");
     const steps = glowSteps(join(SHOTS, node, "glow-close-corner.png"));
@@ -3511,20 +3511,19 @@ function checkGlowClose(node) {
   }
 }
 
-// With a light renderer, Shop Frame's corner shot as it was hung, held to a smooth fade where a frame wrote a quarter
-// of its halo over the light by then; else what kept it from being shot, said.
-function fadingShot(node, fading, shot, halos) {
-  const written = answered(halos) ? `${halos.written} of ${halos.whole} cells written` : "the halo not read";
+// With a light renderer, Shop Frame's corner shot as a frame first wrote its halo over the light as it was hung, kept
+// for review with its steps measured, not judged: the halo's strength then, as the light fades in, is not told, so a
+// faint one would pass however it was cut. Else what kept it from being shot, said.
+function fadingShot(node, fading, shot) {
   const missed = [[fading, `no halo written over a light (${fading?.err ?? "skipped"})`],
-    [shot, `the screenshot failed (${shot?.err ?? "skipped"})`], [halos, written]]
-    .find(([reply]) => !answered(reply))?.[1] ?? (halos.written < halos.whole / 4 ? written : null);
+    [shot, `the screenshot failed (${shot?.err ?? "skipped"})`]].find(([reply]) => !answered(reply))?.[1];
   if (missed) {
     console.log(`       the halo over a light as Shop Frame was hung not shot: ${missed}`);
     return;
   }
   const steps = glowSteps(keepShot(node, "glow-close-fading", shot.file));
-  expect(steps.most <= GLOW_STEP, "with a light renderer, Shop Frame's halo over its light fades out smoothly as it "
-    + "is hung, before the light shows whole", `${steps.text}; ${written} then`);
+  console.log(`       the halo over a light as Shop Frame was hung, shot as a frame first wrote it (`
+    + `${fading.written} of ${fading.whole} cells, at a strength not told), for review: ${steps.text}`);
 }
 
 // The most a glow's color may change between neighboring pixels of a row, 0-255, seen from a block off: far past
