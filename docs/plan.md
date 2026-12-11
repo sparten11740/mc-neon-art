@@ -10,6 +10,9 @@ Rules the code keeps. The work is in the backlog. A change's commit body says wh
   gate, audit, boot, playtest). A piece of Glowline's comes over when a feature first needs it.
 - Docs stay short: this file and the README. No checks catalogue, no long plan.
 - Spelling is American, as in Luminel's API and the listing.
+- Designer moves forward, and anything merges to main, only at a commit where every play ran green on
+  1.21.1-fabric and 26.3-neoforge; the counts go in the report of that move. A play left red is fixed, never listed
+  as expected to fail.
 - A sign's design lives in its block entity; the server syncs it to clients. Drawing it needs a packet of the mod's
   own, client to server.
 - Luminel is optional, on the client only, compiled against `luminel-api` and never bundled. Changes to Luminel go
