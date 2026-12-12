@@ -255,6 +255,8 @@ public final class SignLights {
 
     private static final Map<SignBlockEntity, Cast> CAST = new WeakHashMap<>();
     private static final Map<SignBlockEntity, SignDetail<Placed>> DETAIL = new WeakHashMap<>();
+    // The signs a play test holds at a detail of its own (neonart:detail), left out of the checks against the cap.
+    private static final Map<SignBlockEntity, Integer> PINNED = new WeakHashMap<>();
     // Each sign's lights as last handed over, as bright as they were then, the tick they were set for, and as fitted.
     private static final Map<SignBlockEntity, Lit> LIT = new WeakHashMap<>();
     private static volatile Renderer renderer = NONE;
@@ -359,6 +361,7 @@ public final class SignLights {
     public static void gone(SignBlockEntity sign) {
         LIT.remove(sign);
         DETAIL.remove(sign);
+        PINNED.remove(sign);
         if (CAST.remove(sign) != null) {
             renderer.gone(sign);
         }
@@ -521,18 +524,38 @@ public final class SignLights {
         }
         Object level = clientLevel.get();
         List<SignDetail<Placed>> nearestFirst = DETAIL.entrySet().stream()
-            .filter(entry -> entry.getKey().getLevel() == level)
+            .filter(entry -> entry.getKey().getLevel() == level && !PINNED.containsKey(entry.getKey()))
             .sorted(Comparator.comparingDouble(entry -> entry.getKey().getBlockPos().distToCenterSqr(from)))
             .map(Map.Entry::getValue).toList();
         SignDetail.checkAll(nearestFirst, clientTicks);
     }
 
-    // A sign's detail, at its most or at half under a low cap, its first hold set apart from its neighbors' by its
-    // place.
+    // A sign's detail, at its most or at half under a low cap, or where a play test pinned it; its first hold set apart
+    // from its neighbors' by its place.
     private static SignDetail<Placed> detail(SignBlockEntity sign) {
         Lamps lamps = new Lamps(sign);
-        int stretches = renderer.maxLights() < FEW_LIGHTS ? SignDetail.MOST / 2 : SignDetail.MOST;
+        Integer pinned = PINNED.get(sign);
+        int stretches = pinned != null ? pinned
+            : renderer.maxLights() < FEW_LIGHTS ? SignDetail.MOST / 2 : SignDetail.MOST;
         return new SignDetail<>(lamps, lamps, firstHold(sign.getBlockPos()), stretches, clientTicks);
+    }
+
+    /**
+     * Holds a sign's lights at a detail of 8, 4, 2 or 1 stretches for a play test, its own lights cast and its halo
+     * drawn over them as at any detail, but left out of the checks against the cap; or, for 0, lets its detail follow
+     * the cap again, from where a new sign's starts. Its detail made afresh as it next ticks either way. The pin lasts
+     * while the sign casts: one switched off, without a design, gone or laid out by the light trials forgets it.
+     */
+    public static void pin(SignBlockEntity sign, int stretches) {
+        if (stretches != 0 && !List.of(1, 2, 4, SignDetail.MOST).contains(stretches)) {
+            throw new IllegalArgumentException("no detail of " + stretches + " stretches");
+        }
+        if (stretches == 0) {
+            PINNED.remove(sign);
+        } else {
+            PINNED.put(sign, stretches);
+        }
+        DETAIL.remove(sign);
     }
 
     /**

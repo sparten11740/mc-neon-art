@@ -75,6 +75,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     private static final String LAYOUT = "layout";
     // The lettered query's arguments: a height in pixels and a line of text.
     private static final String HEIGHT = "height";
+    private static final String STRETCHES = "stretches";
     private static final String TEXT = "text";
     // The color the lettered query sets a line in: white, for a play test to color as it likes.
     private static final int WHITE = 0xFFFFFF;
@@ -93,7 +94,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("drawn", "signs drawn with their glow left out of the frame's pass, for their halo over the light")
             .field("whole", "the cells of the glow those halos hold, whole")
             .field("written", "the cells written, at any strength, as cells or in pictures: none once every light "
-                + "shows whole, but those far from every light")
+                + "shows whole, but glow of a kind no light is cast for, or that no light of its kind comes within a "
+                + "block of at the sign's finest detail")
             .field("crowded", "signs whose halos found no room, drawing their glow in the pass")
             .field("writingNanos", "the nanoseconds spent writing halos since the client started"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("meshes", (context, args) -> meshes())
@@ -274,6 +276,13 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
                 + "stacked_dim), its two lights a level nearer, each stacked so (two_stacked), that at half "
                 + "brightness (two_stacked_dim), or its four lights two levels nearer, each stacked so (four_stacked)")
             .field("layout", "the layout laid"));
+        BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.action("detail",
+            (context, args) -> done(detail(args.position(AT), args.integer(STRETCHES, 0))))
+            .arg(AT, ArgType.POSITION).arg(STRETCHES, ArgType.INT)
+            .help("holds the lights of the Neon Sign hung at a block, by any of its cells, at a detail of 8, 4, 2 or 1 "
+                + "stretches for a play test, its own lights cast and its halo drawn over them as at any detail, left "
+                + "out of the checks against the cap; 0 lets its detail follow the cap again")
+            .field("stretches", "the detail held, or 0 for none"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.action("language",
             (context, args) -> done(language(args.word(CODE))))
             .arg(CODE, ArgType.WORD)
@@ -337,6 +346,28 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         }
         LightTrials.lay(sign, LightTrials.Layout.named(layout));
         return Result.ok(new Fields().put("layout", layout));
+    }
+
+    // Holds the lights of the sign hung at a place at a detail for a play test, or lets it follow the cap for 0.
+    private static Result detail(Position at, int stretches) {
+        Minecraft minecraft = Minecraft.getInstance();
+        BlockPos pos = blockAt(at);
+        if (minecraft.level == null || pos == null) {
+            return Result.error("no_world");
+        }
+        if (!SignLights.casts()) {
+            return Result.error("no_light_renderer");
+        }
+        if (stretches != 0 && stretches != 1 && stretches != 2 && stretches != 4 && stretches != SignDetail.MOST) {
+            return Result.error("no_such_detail");
+        }
+        BlockState state = minecraft.level.getBlockState(pos);
+        BlockPos anchor = state.getBlock() instanceof SignBlock ? SignBlock.anchorOf(state, pos) : pos;
+        if (!(minecraft.level.getBlockEntity(anchor) instanceof SignBlockEntity sign)) {
+            return Result.error("no_sign");
+        }
+        SignLights.pin(sign, stretches);
+        return Result.ok(new Fields().put("stretches", stretches));
     }
 
     // An action done as it starts, its result that given.
