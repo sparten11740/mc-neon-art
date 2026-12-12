@@ -6,7 +6,9 @@ import dev.neonart.designer.rules.Gestures;
 import dev.neonart.designer.rules.Grid;
 import javax.annotation.Nullable;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -41,6 +43,9 @@ interface DesignerHost {
     /** Something refused, said in the hint a while in the refusal's color. */
     void refuse(Component said);
 
+    /** What was said in the hint a while let go, for the hint to say what is under the mouse again. */
+    void hush();
+
     /** Something read out by the narrator. */
     void say(Component said);
 
@@ -65,8 +70,8 @@ interface DesignerHost {
     /** The chrome's icons, uploaded, for a button to show one. */
     DesignerTexture icons();
 
-    /** A button added among the screen's widgets, as a menu's options are while it is open. */
-    NeonButton added(NeonButton button);
+    /** A widget added among the screen's, as a menu's options are while it is open. */
+    <T extends GuiEventListener & Renderable & NarratableEntry> T added(T widget);
 
     /** A widget taken off the screen. */
     void dropped(GuiEventListener widget);

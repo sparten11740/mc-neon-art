@@ -57,7 +57,9 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -122,8 +124,8 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     private final LibraryPanel library = new LibraryPanel(kept, Templates.NAMED.stream()
         .map(template -> new LibraryPanel.Entry(Labels.of("template." + template.id()).getString(), template.design(),
             true)).toList());
-    // The name to save the design under, typed.
-    private NeonField nameBox;
+    // The library's tabs, name and Save, and what a click on the panel does.
+    private final LibraryShelf libraryShelf;
     // What was last said of the library, and until when it shows in the hint; null while nothing is.
     @Nullable
     private Component notice;
@@ -142,11 +144,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     // The chrome's icons, uploaded as the screen first lays out.
     private final DesignerTexture chromeIcons = new DesignerTexture("chrome");
     private boolean iconsUploaded;
-    // The library's Save, shown with the name field while the library panel is open.
-    private Button saveButton;
-    // The library's tabs, along the top of its panel while it is open.
-    private Button templatesTab;
-    private Button savedTab;
     // The widgets the size picker or a menu hid, to show again once it is off them, and only them.
     private final CoveredWidgets covered = new CoveredWidgets();
     // The design the picture shows, uploaded; null until the first frame uploads it.
@@ -194,6 +191,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         this.opened = design == null ? Design.blank(2, 1) : design;
         this.bill = new BillRow(design, this.opened);
         this.sizeFixed = sizeFixed;
+        this.libraryShelf = new LibraryShelf(this, library, sizeFixed);
         this.closing = closing;
         this.server = server;
         sizes = new SizePickerPart(this, sizeFixed);
@@ -283,12 +281,8 @@ public final class DesignerScreen extends Screen implements DesignerHost {
                 .map(tube -> tube.effect().name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(" ")),
             TimingWords.reported(editor.timing()), editor.design().tubes().stream()
                 .map(tube -> TimingWords.reported(tube.timing())).collect(Collectors.joining(" ")),
-            showing.library.entries().stream().map(entry -> entry.name() + (entry.template() ? "*" : ""))
-                .collect(Collectors.joining("|")),
-            showing.libraryShown().map(panel -> panel.left() + "," + panel.top() + "," + panel.card() + ","
-                + panel.scroll() + "," + panel.rowsShown() + "," + panel.across() + "," + (panel.card()
-                + LibraryPicker.GAP) + "," + (panel.cardHeight() + LibraryPicker.GAP)).orElse(""),
-            showing.library.isOpen() ? showing.library.tab().name().toLowerCase(Locale.ROOT) : "",
+            showing.libraryShelf.entriesReport(), showing.libraryShelf.panelReport(),
+            showing.libraryShelf.tabReport(),
             BillRow.report(showing.billed()),
             BillRow.at(showing.billed(), showing.billSpan()[0], showing.billSpan()[1], BILL_TOP),
             (long) showing.raster.moment(), showing.shown == null ? 0 : showing.shown.pointCount(),
@@ -409,23 +403,9 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             .icon(Icon.SMALLER, chromeIcons));
         larger = addRenderableWidget(NeonButton.of(Labels.of("letters.larger"), () -> stepLetters(1), at.larger())
             .icon(Icon.LARGER, chromeIcons));
-        // The library's tabs along the top of its panel, and on Saved its name and Save, shown while it is open.
-        templatesTab = addRenderableWidget(tabButton(Labels.of("library.tab.templates"),
-            LibraryPanel.Tab.TEMPLATES, at.templates()));
-        savedTab = addRenderableWidget(tabButton(Labels.of("library.tab.saved"), LibraryPanel.Tab.SAVED,
-            at.saved()));
-        nameBox = addRenderableWidget(field(at.name(), Labels.of("name")));
-        nameBox.setMaxLength(DesignLibrary.LONGEST_NAME);
-        nameBox.hinted(Labels.of("name.hint"));
-        saveButton = addRenderableWidget(NeonButton.of(Labels.of("save"), this::saveDesign, at.save()));
-        shelved();
+        libraryShelf.add(at);
         addRenderableWidget(NeonButton.of(Labels.of("done"), this::done, at.done()).primary());
         addRenderableWidget(NeonButton.of(Labels.of("cancel"), this::onClose, at.cancel()));
-    }
-
-    // A tab of the library: picking it, chosen while the panel shows it.
-    private NeonButton tabButton(Component label, LibraryPanel.Tab tab, Box box) {
-        return NeonButton.of(label, () -> showTab(tab), box).chosenWhile(() -> library.tab() == tab);
     }
 
     // A button of the rail: its icon, and its name beside it where the layout gave the rail room for names.
@@ -436,10 +416,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     // A button with an icon showing words beside it where the layout gave it their room, the icon alone elsewhere.
     private static NeonButton worded(NeonButton button, Box box, Supplier<String> words) {
         return box.width() > DesignerLayout.BUTTON ? button.showing(words) : button;
-    }
-
-    private NeonField field(Box box, Component label) {
-        return new NeonField(font, box.x(), box.y(), box.width(), box.height(), label);
     }
 
     // Where the controls lie on the screen as it is, for the labels in the player's language, the status line as many
@@ -461,20 +437,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         List<Component> hints = hints();
         return DesignerLayout.fit(width, height, widths,
             across -> hints.stream().mapToInt(hint -> font.split(hint, across).size()).max().orElse(1));
-    }
-
-    // The library's tabs shown while its panel is open, its name field and Save while it shows Saved, and the keyboard
-    // taken from those as they hide.
-    private void shelved() {
-        boolean open = library.isOpen();
-        templatesTab.visible = open;
-        savedTab.visible = open;
-        open = open && library.tab() == LibraryPanel.Tab.SAVED;
-        nameBox.visible = open;
-        saveButton.visible = open;
-        if (!open && (getFocused() == nameBox || getFocused() == saveButton)) {
-            setFocused(null);
-        }
     }
 
     // A tool's hint, said under the grid: Edit's naming the shortcut modifier.
@@ -504,7 +466,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
                 Labels.of("hint.done.floating"), Labels.of("brought_back"),
                 Labels.of("hint.edit.selected"), Labels.of("hint.edit.several"), Labels.of("hint.edit.older"),
                 Labels.of("hint.draw.clashes"), Labels.said("size.at_most", Limits.MAX_AREA)),
-                Stream.concat(Stream.concat(raisings(), libraryHints()), ClipPart.hints())),
+                Stream.concat(Stream.concat(raisings(), LibraryShelf.hints()), ClipPart.hints())),
                 BillRow.hints())).toList();
     }
 
@@ -512,15 +474,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     private static Stream<Component> raisings() {
         return Arrays.stream(Lettering.Style.values()).map(style -> Labels.said("font.raised", SettingWords.font(style),
             style.smallest()));
-    }
-
-    // Everything said of the library in the hint, of the widest name it shows, for the room it may take.
-    private static Stream<Component> libraryHints() {
-        String name = "W".repeat(DesignLibrary.LONGEST_NAME);
-        return Stream.of("saved", "replace", "replaced", "not_saved", "no_name", "no_library", "deleted", "not_deleted",
-            "template_kept", "hint.template", "hint.saved", "hint.asking", "hint.tab.templates", "hint.tab.saved",
-            "opened", "wrong_size")
-            .map(said -> LibraryPanel.said(said, name, 8, 6, 8, 6));
     }
 
     // A hint's lines, wrapped to the status line's width, so it never runs under Done.
@@ -732,19 +685,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         menus.shut();
     }
 
-    // A tab of the library picked, and what was said of the library let go, for the hint to name the design under the
-    // mouse.
-    private void showTab(LibraryPanel.Tab tab) {
-        notice = null;
-        library.show(tab);
-        shelved();
-    }
-
-    // The design saved in the library under the name typed, what came of it said in the hint.
-    private void saveDesign() {
-        tell(library.save(nameBox.getValue(), gestures.editor().finished().design(), DesignerKeys.now()));
-    }
-
     // Something said of the library or of the letters, shown in the hint a while.
     @Override
     public void tell(Component said) {
@@ -763,13 +703,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     // What was said of the library, while it still shows.
     private Optional<Component> noticeNow() {
         return notice != null && DesignerKeys.now() < noticeUntil ? Optional.of(notice) : Optional.empty();
-    }
-
-    // The library panel while it is open, on the stage under its tabs, and on Saved under its name and Save.
-    private Optional<LibraryPicker> libraryShown() {
-        int[] shelf = (library.tab() == LibraryPanel.Tab.SAVED ? layout.shelf() : layout.templateShelf()).corners();
-        return library.shown(new int[] {shelf[0] + DesignerLayout.TRAY, shelf[1], shelf[2] - DesignerLayout.TRAY,
-            shelf[3] - DesignerLayout.TRAY});
     }
 
     // Whether a click at a place goes to the widgets: not while the size picker is open, and only on the menu while
@@ -883,8 +816,13 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     }
 
     @Override
-    public NeonButton added(NeonButton button) {
-        return addRenderableWidget(button);
+    public <T extends GuiEventListener & Renderable & NarratableEntry> T added(T widget) {
+        return addRenderableWidget(widget);
+    }
+
+    @Override
+    public void hush() {
+        notice = null;
     }
 
     @Override
@@ -973,7 +911,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         Editor editor = gestures.editor();
         drawRefused = drawingTo != null && editor.refusesReaching(drawingTo);
         refresh(drawingTo);
-        shelved();
+        libraryShelf.shelved();
         covered.hide(children(), sizes.isOpen() ? sizes.frame() : menus.frame(), menus::holds);
         undoButton.active = editor.history().canUndo();
         redoButton.active = editor.history().canRedo();
@@ -998,7 +936,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         Swatch hovered = palette.draw(graphics, editor.color(), mouseX, mouseY);
         Optional<ShapePicker> shapesPanel = shapes.shown();
         Shape hoveredShape = shapesPanel.flatMap(panel -> panel.shapeAt(mouseX, mouseY)).orElse(null);
-        Optional<LibraryPicker> shelf = libraryShown();
+        Optional<LibraryPicker> shelf = libraryShelf.shown();
         List<BillRow.Shown> billed = billed();
         int[] billSpan = billSpan();
         boolean asking = discard.asking(discarding(), DesignerKeys.now());
@@ -1154,9 +1092,9 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             shapes.pressed(x, y);
             return true;
         }
-        Optional<LibraryPicker> shelf = libraryShown();
+        Optional<LibraryPicker> shelf = libraryShelf.shown();
         if (shelf.isPresent()) {
-            pressedLibrary(shelf.get(), x, y, button);
+            libraryShelf.pressed(shelf.get(), x, y, button);
             return true;
         }
         Grid grid = grid();
@@ -1180,32 +1118,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         return true;
     }
 
-    // A click on the library panel: a design opened, in place of the one in the designer as one change, the panel
-    // shut, unless the size is fixed and the design's another; a right click on one asking to delete it, or deleting
-    // it; a click off them shutting the panel.
-    private void pressedLibrary(LibraryPicker panel, double x, double y, int button) {
-        Optional<LibraryPanel.Entry> entry = library.entryAt(panel, x, y);
-        if (entry.isEmpty()) {
-            library.close();
-            return;
-        }
-        if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
-            library.rightClicked(entry.get()).ifPresent(this::tell);
-            return;
-        }
-        Design design = entry.get().design();
-        Design now = gestures.editor().design();
-        if (sizeFixed && (design.width() != now.width() || design.height() != now.height())) {
-            tell(LibraryPanel.said("wrong_size", entry.get().name(), design.width(), design.height(), now.width(),
-                now.height()));
-            return;
-        }
-        edit(gestures.editor().replaced(design));
-        library.opened(entry.get());
-        library.close();
-        tell(LibraryPanel.said("opened", entry.get().name()));
-    }
-
     private void dragged(double x, double y, boolean shift) {
         Grid grid = grid();
         gestures.drag(grid.pixelX(x), grid.pixelY(y), shift);
@@ -1218,14 +1130,14 @@ public final class DesignerScreen extends Screen implements DesignerHost {
      */
     private boolean keyed(int key, @Nullable String typed, boolean shortcut, boolean shift) {
         boolean escape = key == InputConstants.KEY_ESCAPE;
-        if (nameBox.isFocused() && DesignerKeys.named(key).equals("enter")) {
+        if (libraryShelf.naming() && DesignerKeys.named(key).equals("enter")) {
             if (!enterHeld) {
                 enterHeld = true;
-                saveDesign();
+                libraryShelf.save();
             }
             return true;
         }
-        if (nameBox.isFocused()) {
+        if (libraryShelf.naming()) {
             return escape && leftField();
         }
         if (escape && (sizes.isOpen() || shapes.isOpen() || library.isOpen() || menus.isOpen())) {
@@ -1350,7 +1262,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
-        return !nameBox.isFocused() && typing.typed(event.codepointAsString()) || super.charTyped(event);
+        return !libraryShelf.naming() && typing.typed(event.codepointAsString()) || super.charTyped(event);
     }
 
     @Override
@@ -1409,7 +1321,8 @@ public final class DesignerScreen extends Screen implements DesignerHost {
 
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
-        return !nameBox.isFocused() && typing.typed(String.valueOf(codePoint)) || super.charTyped(codePoint, modifiers);
+        return !libraryShelf.naming() && typing.typed(String.valueOf(codePoint))
+            || super.charTyped(codePoint, modifiers);
     }
 
     @Override
@@ -1423,7 +1336,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     /** The wheel over the library panel scrolls it a row. */
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        Optional<LibraryPicker> shelf = libraryShown();
+        Optional<LibraryPicker> shelf = libraryShelf.shown();
         if (shelf.isPresent() && shelf.get().contains(mouseX, mouseY)) {
             library.scrolled(shelf.get(), scrollY);
             return true;
