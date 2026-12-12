@@ -102,8 +102,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     @Nullable
     private Design saved;
     private final Gestures gestures;
-    private final Raster raster;
-    private final DesignerTexture texture = new DesignerTexture("designer");
     // The shapes panel, over the stage while it is open.
     private final ShapesPart shapes = new ShapesPart(this);
     // The bill, in survival, where the title is drawn otherwise.
@@ -128,8 +126,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     private boolean iconsUploaded;
     // The widgets the size picker or a menu hid, to show again once it is off them, and only them.
     private final CoveredWidgets covered = new CoveredWidgets();
-    // The design the picture shows, uploaded; null until the first frame uploads it.
-    private Design shown;
     private final SizePickerPart sizes;
     // The menu open, of a setting from its button or of what can be done to tubes, and the settings' menus.
     private final MenuPart menus = new MenuPart(this);
@@ -149,6 +145,8 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     private final TypingPart typing = new TypingPart(this, clipboard);
     // The board's lines and the handles and brackets marking its tubes.
     private final BoardView board = new BoardView(this);
+    // The picture of the design on the grid, painted and uploaded where it changed.
+    private final CanvasPart canvas;
     // The palette's swatches, a click on one coloring the next tube and the selected ones.
     private final PalettePart palette = new PalettePart(this);
 
@@ -172,7 +170,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         toolbar = new ToolbarPart(this, sizes, settings, shapes, library, menus, sizeFixed);
         Editor editor = Editor.of(opened);
         gestures = new Gestures(opened.tubes().isEmpty() ? editor : editor.using(Tool.EDIT), clipboard);
-        raster = Raster.canvas(opened);
+        canvas = new CanvasPart(this, opened, typing, clip);
         Optional<Design> back = RefusedDrawing.back(sign, opened, sizeFixed);
         broughtBack = back.isPresent();
         if (broughtBack) {
@@ -225,7 +223,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             showing.libraryShelf.tabReport(),
             BillRow.report(showing.billed()),
             BillRow.at(showing.billed(), showing.billSpan()[0], showing.billSpan()[1], BILL_TOP),
-            (long) showing.raster.moment(), showing.shown == null ? 0 : showing.shown.pointCount(),
+            showing.canvas.moment(), showing.canvas.shownPoints(),
             showing.board.hoveredTube(), showing.board.marked(),
             editor.chosen().stream().map(String::valueOf).collect(Collectors.joining(",")), showing.facesReport(),
             showing.clip.report()));
@@ -465,7 +463,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         if (!closedByPlayer && saved == null && !drawn.equals(opened)) {
             RefusedDrawing.keep(sign, opened, drawn);
         }
-        texture.release();
+        canvas.release();
         shapes.release();
         chromeIcons.release();
         iconsUploaded = false;
@@ -547,52 +545,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         return false;
     }
 
-    // The design the picture shows: the editor's, with the text typed on the board where it stands, or the tube being
-    // drawn in it, reaching where a click would lay its next point, unless a click there would lay none.
-    private Design shownNow(@Nullable Point drawingTo) {
-        Editor editor = gestures.editor();
-        Optional<Point> typingAt = gestures.typingAt();
-        if (typingAt.isPresent()) {
-            return typing.shown(editor, typingAt.get());
-        }
-        Optional<Floating> floating = gestures.floating();
-        if (floating.isPresent()) {
-            return clip.shown(editor, floating.get());
-        }
-        return drawingTo != null && !drawRefused ? editor.shownReaching(drawingTo) : editor.shown();
-    }
-
-    // Where a click would lay the next point of the tube being drawn: the point snapped under the mouse, finely with
-    // Shift, while a tube is being drawn and nothing lies over the grid; null otherwise.
-    @Nullable
-    private Point drawingTo(Grid grid, double mouseX, double mouseY) {
-        Editor editor = gestures.editor();
-        boolean over = editor.tool() == Tool.DRAW && editor.isDrawing() && stageClear()
-            && grid.contains(mouseX, mouseY, REACH);
-        return over ? Editor.snapped(editor.design(), grid.pixelX(mouseX), grid.pixelY(mouseY), hasShift()) : null;
-    }
-
-    // Paints and uploads the picture again where the design shown changed, or the game's clock moved on to a tick a
-    // tube in it looks otherwise at; only then.
-    private void refresh(@Nullable Point drawingTo) {
-        Design now = shownNow(drawingTo);
-        boolean changed = shown == null || !shown.equals(now);
-        if (changed) {
-            raster.paint(now);
-            shown = now;
-        }
-        boolean moved = !raster.steady() && raster.at(gameTicks()) > 0;
-        if (changed || moved) {
-            texture.upload(raster);
-        }
-    }
-
-    // The game's clock, in ticks, as the level the designer is opened in keeps it; 0 in none.
-    private static long gameTicks() {
-        ClientLevel level = Minecraft.getInstance().level;
-        return level == null ? 0 : level.getGameTime();
-    }
-
     // The designer drawn with the background, under the buttons: drawn any earlier, the background's blur would smear
     // it.
     private void drawDesigner(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -607,16 +559,16 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         }
         clip.said();
         Point letteringAt = typing.caretAt(grid, mouse[0], mouse[1]);
-        Point drawingTo = drawingTo(grid, mouse[0], mouse[1]);
+        Point drawingTo = canvas.drawingTo(grid, mouse[0], mouse[1]);
         Editor editor = gestures.editor();
         drawRefused = drawingTo != null && editor.refusesReaching(drawingTo);
-        refresh(drawingTo);
+        canvas.refresh(drawingTo, drawRefused);
         libraryShelf.shelved();
         covered.hide(children(), sizes.isOpen() ? sizes.frame() : menus.frame(), menus::holds);
         toolbar.refresh(editor);
         inspector.refresh(editor);
         drawChrome(graphics, grid);
-        texture.draw(graphics, grid.left(), grid.top(), grid.width(), grid.height());
+        canvas.draw(graphics, grid);
         board.draw(graphics, grid, editor, mouse[0], mouse[1], drawRefused);
         typing.draw(graphics, grid, editor, letteringAt);
         clip.draw(graphics, grid, editor);
