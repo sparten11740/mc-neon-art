@@ -382,13 +382,13 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         return across > to - from ? new int[] {0, 0} : new int[] {(from + to - across) / 2, (from + to + across) / 2};
     }
 
-    // The labels of the widgets shown, in order, for the play tests to see which hide.
     // Each button shown's face, for the play tests to measure, split by |.
     private String facesReport() {
         return children().stream().filter(child -> child instanceof NeonButton button && button.visible)
             .map(child -> ((NeonButton) child).face()).collect(Collectors.joining("|"));
     }
 
+    // The labels of the widgets shown, in order, for the play tests to see which hide.
     private String widgetsReport() {
         return children().stream().filter(child -> child instanceof AbstractWidget widget && widget.visible)
             .map(child -> ((AbstractWidget) child).getMessage().getString()).collect(Collectors.joining("|"));

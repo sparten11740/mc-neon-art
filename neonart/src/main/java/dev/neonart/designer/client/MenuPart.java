@@ -96,7 +96,7 @@ final class MenuPart {
     }
 
     /** Something picked that the menu does, done: the menu shut before the next frame is drawn. */
-    void pickedAfter() {
+    void shutAfterPick() {
         menuPicked = true;
     }
 

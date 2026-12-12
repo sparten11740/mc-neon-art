@@ -106,7 +106,7 @@ final class ClipPart {
     // Something picked from the edit menu, done as its key does it, the menu shut before the next frame is drawn.
     private void menuDid(Key gesture) {
         host.keyGesture(gesture);
-        menus.pickedAfter();
+        menus.shutAfterPick();
     }
 
     /**
