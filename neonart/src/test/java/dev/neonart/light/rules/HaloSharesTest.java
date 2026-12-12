@@ -18,7 +18,11 @@ import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Each quad of a sign's glow stands in for the nearest light of its color within a block, or for none. */
+/**
+ * Each quad of a sign's glow stands in for the nearest light of its kind within a block, or for none, at the sign's
+ * finest detail; at a coarser one, for the nearest light of its kind cast, however far, where one stood in for it at
+ * the finest.
+ */
 class HaloSharesTest {
     private static final int PINK = 0xFF2D95;
     private static final int BLUE = 0x2D6BFF;
@@ -26,7 +30,8 @@ class HaloSharesTest {
     @Test
     void aBarsGlowStandsInForItsLight() {
         Design bar = Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8), Point.sharp(28, 8))));
-        int[] lightOf = HaloShares.of(TubeMesh.of(bar).layer(Layer.GLOW), LightFit.fit(bar),
+        List<Segment> lights = LightFit.fit(bar);
+        int[] lightOf = HaloShares.of(TubeMesh.of(bar).layer(Layer.GLOW), lights, lights,
             TubeMesh.of(bar).animations());
         assertTrue(lightOf.length > 0);
         assertTrue(Arrays.stream(lightOf).allMatch(light -> light == 0), Arrays.toString(lightOf));
@@ -40,7 +45,7 @@ class HaloSharesTest {
             Tube.open(BLUE, List.of(Point.sharp(4, 9), Point.sharp(28, 9)))));
         List<Segment> lights = LightFit.fit(both);
         Quads glow = TubeMesh.of(both).layer(Layer.GLOW);
-        int[] lightOf = HaloShares.of(glow, lights, TubeMesh.of(both).animations());
+        int[] lightOf = HaloShares.of(glow, lights, lights, TubeMesh.of(both).animations());
         for (int quad = 0; quad < lightOf.length; quad++) {
             assertTrue(lightOf[quad] != HaloShares.NONE, "quad " + quad + " stands in for a light");
             assertEquals(glow.colors()[4 * quad] & 0xFFFFFF, lights.get(lightOf[quad]).color(), "quad " + quad);
@@ -60,7 +65,7 @@ class HaloSharesTest {
         assertEquals(2, lights.size(), "a light each, though of one color, side by side");
         TubeMesh mesh = TubeMesh.of(both);
         Quads glow = mesh.layer(Layer.GLOW);
-        int[] lightOf = HaloShares.of(glow, lights, mesh.animations());
+        int[] lightOf = HaloShares.of(glow, lights, lights, mesh.animations());
         for (int quad = 0; quad < lightOf.length; quad++) {
             Animation animation = mesh.animations().get(glow.tubes()[quad]);
             assertEquals(animation, lights.get(lightOf[quad]).stretch().animation(), "quad " + quad);
@@ -80,7 +85,7 @@ class HaloSharesTest {
         assertEquals(2, lights.size(), "a light each, though of one color and effect, side by side");
         TubeMesh mesh = TubeMesh.of(apart);
         Quads glow = mesh.layer(Layer.GLOW);
-        int[] lightOf = HaloShares.of(glow, lights, mesh.animations());
+        int[] lightOf = HaloShares.of(glow, lights, lights, mesh.animations());
         for (int quad = 0; quad < lightOf.length; quad++) {
             assertEquals(mesh.animations().get(glow.tubes()[quad]), lights.get(lightOf[quad]).stretch().animation(),
                 "quad " + quad);
@@ -95,10 +100,45 @@ class HaloSharesTest {
             Tube.open(PINK, List.of(Point.sharp(4, 40), Point.sharp(28, 40)))));
         List<Segment> lights = LightFit.fit(two, 1);
         Quads glow = TubeMesh.of(two).layer(Layer.GLOW);
-        int[] lightOf = HaloShares.of(glow, lights, TubeMesh.of(two).animations());
+        int[] lightOf = HaloShares.of(glow, lights, lights, TubeMesh.of(two).animations());
         for (int quad = 0; quad < lightOf.length; quad++) {
             float y = glow.corners()[12 * quad + 1] * 16;
             assertEquals(y < 20 ? 0 : HaloShares.NONE, lightOf[quad], "quad " + quad + " at " + y + " px");
+        }
+    }
+
+    /**
+     * The same two pink bars, a light each at the finest detail and one between them cast: every quad of either bar
+     * stands in for that one, however far, as one of its kind lies within a block of it at the finest.
+     */
+    @Test
+    void aQuadNearItsKindAtTheFinestDetailStandsInForTheNearestOfItsKindCastHoweverFar() {
+        Design two = Design.blank(2, 3).withTubes(List.of(
+            Tube.open(PINK, List.of(Point.sharp(2, 4), Point.sharp(30, 4))),
+            Tube.open(PINK, List.of(Point.sharp(4, 40), Point.sharp(28, 40)))));
+        List<Segment> finest = LightFit.fit(two);
+        assertEquals(2, finest.size(), "a light each at the finest");
+        Quads glow = TubeMesh.of(two).layer(Layer.GLOW);
+        int[] lightOf = HaloShares.of(glow, LightFit.fit(two, 1), finest, TubeMesh.of(two).animations());
+        assertTrue(lightOf.length > 0);
+        assertTrue(Arrays.stream(lightOf).allMatch(light -> light == 0), Arrays.toString(lightOf));
+    }
+
+    /**
+     * A pink bar and a blue one two blocks off, a light each at the finest detail, the pink one's alone cast: the blue
+     * glow stands in for none, as no light of its kind is cast, however near the pink one lies.
+     */
+    @Test
+    void aQuadStandsInForNoneWhereNoLightOfItsKindIsCast() {
+        Tube pink = Tube.open(PINK, List.of(Point.sharp(2, 4), Point.sharp(30, 4)));
+        Design both = Design.blank(2, 3).withTubes(List.of(pink,
+            Tube.open(BLUE, List.of(Point.sharp(4, 40), Point.sharp(28, 40)))));
+        List<Segment> lights = LightFit.fit(Design.blank(2, 3).withTube(pink), 1);
+        TubeMesh mesh = TubeMesh.of(both);
+        Quads glow = mesh.layer(Layer.GLOW);
+        int[] lightOf = HaloShares.of(glow, lights, LightFit.fit(both), mesh.animations());
+        for (int quad = 0; quad < lightOf.length; quad++) {
+            assertEquals(glow.tubes()[quad] == 0 ? 0 : HaloShares.NONE, lightOf[quad], "quad " + quad);
         }
     }
 }

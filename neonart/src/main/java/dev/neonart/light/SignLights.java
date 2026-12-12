@@ -247,7 +247,8 @@ public final class SignLights {
             }
             List<Placed> keyed = new ArrayList<>(lights.size());
             lights.forEach((key, light) -> keyed.add(light.withKey(key)));
-            LIT.put(at, new Lit(EffectClock.drawn(at.getLevel()), keyed, cast.fittedAt(detail.stretches())));
+            LIT.put(at, new Lit(EffectClock.drawn(at.getLevel()), keyed, cast.fittedAt(detail.stretches()),
+                cast.fittedAt(SignDetail.MOST)));
             renderer.cast(at, at.getLevel(), keyed);
         }
     }
@@ -270,8 +271,11 @@ public final class SignLights {
     private SignLights() {
     }
 
-    /** A sign's lights as last handed over, the tick the frames after drew them for, and as fitted, in order. */
-    private record Lit(long drawn, List<Placed> lights, List<Segment> fitted) {
+    /**
+     * A sign's lights as last handed over, the tick the frames after drew them for, and as fitted, in order; and as
+     * fitted at its finest detail, from the same fit.
+     */
+    private record Lit(long drawn, List<Placed> lights, List<Segment> fitted, List<Segment> finest) {
     }
 
     /** Casts the signs' lights through a light renderer from now on, in place of none: as the client starts. */
@@ -381,6 +385,15 @@ public final class SignLights {
     public static List<Segment> fittedBy(SignBlockEntity sign) {
         Lit lit = LIT.get(sign);
         return lit == null ? List.of() : lit.fitted();
+    }
+
+    /**
+     * The lights of the fit a sign cast last at its finest detail, in its own space, in pixels, in stretch order: those
+     * it casts where it casts that; none if it casts none.
+     */
+    public static List<Segment> finestBy(SignBlockEntity sign) {
+        Lit lit = LIT.get(sign);
+        return lit == null ? List.of() : lit.finest();
     }
 
     /**

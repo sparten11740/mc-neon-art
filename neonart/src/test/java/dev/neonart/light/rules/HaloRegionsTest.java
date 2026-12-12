@@ -101,7 +101,8 @@ class HaloRegionsTest {
     private static Cut cutOf(Design design) {
         TubeMesh mesh = TubeMesh.of(design);
         Quads glow = mesh.layer(Layer.GLOW);
-        return HaloRegions.of(glow, HaloShares.of(glow, LightFit.fit(design), mesh.animations()), mesh.pictures());
+        List<LightFit.Segment> lights = LightFit.fit(design);
+        return HaloRegions.of(glow, HaloShares.of(glow, lights, lights, mesh.animations()), mesh.pictures());
     }
 
     private static void assertCutMatchesCells(Design design) {
@@ -110,7 +111,7 @@ class HaloRegionsTest {
 
     private static void assertCutMatchesCells(TubeMesh mesh, List<LightFit.Segment> lights) {
         Quads glow = mesh.layer(Layer.GLOW);
-        int[] lightOf = HaloShares.of(glow, lights, mesh.animations());
+        int[] lightOf = HaloShares.of(glow, lights, lights, mesh.animations());
         Cut cut = HaloRegions.of(glow, lightOf, mesh.pictures());
         List<Picture> pictures = mesh.pictures();
         Set<String> taken = new HashSet<>();

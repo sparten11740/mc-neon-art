@@ -8,10 +8,13 @@ import dev.neonart.tube.rules.TubeMesh.Quads;
 import java.util.List;
 
 /**
- * Which of a sign's lights each quad of its glow stands in for: the nearest light of its tube's color, effect and
- * timing, and of its tube where the effect differs tube by tube or along one, where one lies within a block of it, so
- * its halo fades out as that light fades in; none, where no such light lies that near, as for a piece of tube past the
- * most lights a sign casts, so its halo stays whole.
+ * Which of a sign's lights each quad of its glow stands in for, so its halo fades out as that light fades in: the
+ * nearest light of its kind (its tube's color, effect and timing, and its tube where the effect differs tube by tube
+ * or along one) at the detail the sign casts, however far, where one lies within a block of it at the sign's finest
+ * detail. Each level's lights stand in for every lit cell of the sign, crossing them or boxed (DetailLevels), so a
+ * sign cut to fewer lights fades its glow with them as at its finest. None where no light of its kind lies that near
+ * at the finest detail, as for a piece of tube past the most lights a sign casts, nor where its kind has no light at
+ * the detail cast, so its halo stays whole.
  */
 public final class HaloShares {
     /** How far from a light, in pixels, a quad of its color may lie and stand in for it: a block. */
@@ -24,10 +27,10 @@ public final class HaloShares {
 
     /**
      * For each quad of a mesh's glow, in the sign's space in blocks, the index of the light it stands in for among
-     * those given, in the sign's space in pixels, or {@link #NONE}; each tube's effect with its timing, in the design's
-     * order.
+     * those cast, in the sign's space in pixels, or {@link #NONE}; the sign's lights at its finest detail, the same
+     * where it casts that; each tube's effect with its timing, in the design's order.
      */
-    public static int[] of(Quads glow, List<Segment> lights, List<Animation> animations) {
+    public static int[] of(Quads glow, List<Segment> lights, List<Segment> finest, List<Animation> animations) {
         int[] lightOf = new int[glow.count()];
         float[] corners = glow.corners();
         for (int quad = 0; quad < lightOf.length; quad++) {
@@ -38,22 +41,27 @@ public final class HaloShares {
                 y += corners[12 * quad + 3 * corner + 1];
             }
             int tube = glow.tubes()[quad];
-            lightOf[quad] = nearest(x / 4 * Limits.PIXELS, y / 4 * Limits.PIXELS, glow.colors()[4 * quad] & 0xFFFFFF,
-                animations.get(tube), tube, lights);
+            double px = x / 4 * Limits.PIXELS;
+            double py = y / 4 * Limits.PIXELS;
+            int color = glow.colors()[4 * quad] & 0xFFFFFF;
+            Animation animation = animations.get(tube);
+            boolean near = nearest(px, py, color, animation, tube, finest, NEAR) != NONE;
+            lightOf[quad] = near ? nearest(px, py, color, animation, tube, lights, Double.MAX_VALUE) : NONE;
         }
         return lightOf;
     }
 
-    // The nearest light of a color and a tube's effect and timing to a point, in pixels, within NEAR of it, or NONE.
-    private static int nearest(double x, double y, int color, Animation animation, int tube, List<Segment> lights) {
+    // The nearest light of a color and a tube's effect and timing to a point, in pixels, within a reach of it, or NONE.
+    private static int nearest(double x, double y, int color, Animation animation, int tube, List<Segment> lights,
+        double reach) {
         int nearest = NONE;
-        double least = NEAR;
+        double least = reach;
         for (int i = 0; i < lights.size(); i++) {
             Segment light = lights.get(i);
             boolean alike = light.color() == color && light.stretch().animation().equals(animation)
                 && (Effects.uniform(animation.effect()) || light.stretch().tube() == tube);
             double away = alike ? toSegment(x, y, light) : Double.MAX_VALUE;
-            if (away <= least) {
+            if (alike && away <= least) {
                 least = away;
                 nearest = i;
             }

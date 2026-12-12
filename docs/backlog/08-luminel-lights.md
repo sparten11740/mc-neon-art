@@ -29,9 +29,10 @@ pack Luminel leaves alone, or past Luminel's cap, the sign keeps its own glow (F
   from the renderer; the group made for the client's level, leased 10 ticks, forgotten when the sign goes; never for
   a contraption's level. The light holds under `/tick freeze`, while the signs stop ticking.
 - [x] The halo drawn over Luminel's light (`drawAfterLights`) into `frame.beforeTranslucents()`, blended, each glow quad
-  at `1 - shown` of the light it stands for (`HaloShares`, within a block, same color), whole where it stands for
-  none and where Luminel does not draw. Only signs drawn that frame, nearest first, each whole or not at all; a sign
-  without room draws its glow in the frame's pass for at least 20 frames (`Crowding`).
+  at `1 - shown` of the light it stands for (`HaloShares`: the nearest of its kind cast, where one lies within a block
+  at the sign's finest detail), whole where it stands for none and where Luminel does not draw. Only signs drawn that
+  frame, nearest first, each whole or not at all; a sign without room draws its glow in the frame's pass for at least 20
+  frames (`Crowding`).
 - [x] The board drawn in the world's light at each of its cells, the cores alone at full brightness: Luminel relights
   full-bright art dimmer than a white block as a surface, so a full-bright board washed pale (21 to 171 luma).
 - [x] Nothing of Luminel loaded where it is not installed (`Compat` enters `LuminelLights` by name); a node built
@@ -42,6 +43,10 @@ Open:
   halo; a bloom drawn apart from the halo is for the user to decide.
 - Shares lean dim: a light across a cell it lights alone and one it shares leaves part of the first cell's warm game
   light (the arrow's shaft, 0.54). Splitting lights at cells would fix it at the cost of more lights.
+- Glow that no light of its kind comes within a block of at the finest detail keeps its halo, though Luminel recolors
+  the game light there too: a letter past a lettering sign's eight lights ("NEON ART" at 16 px, 726 of 3,924 quads).
+  Fading it with the nearest light of its kind changes how near lettering looks. Identity is to judge it from shots,
+  and the user if they show a trade-off (halo panel, 12 Dec 2026).
 
 ## Design
 

@@ -39,8 +39,8 @@ import org.joml.Matrix4f;
  * by how bright its tube is in the frame, as its renderer drew it.
  */
 public final class SignHalos {
-    /** Each mesh's quads' lights and its pictures cut by them, for the lights they were worked out for. */
-    private record Shares(List<Segment> lights, int[] lightOf, HaloRegions.Cut cut) {
+    /** Each mesh's quads' lights and its pictures cut by them, for the two fits they were worked out for. */
+    private record Shares(List<Segment> lights, List<Segment> finest, int[] lightOf, HaloRegions.Cut cut) {
     }
 
     /**
@@ -231,18 +231,18 @@ public final class SignHalos {
         for (int i = 0; i < strength.length; i++) {
             strength[i] = 1 - SignLights.shown(sign, lights.get(i));
         }
-        Shares shares = sharesOf(mesh, SignLights.fittedBy(sign));
+        Shares shares = sharesOf(mesh, SignLights.fittedBy(sign), SignLights.finestBy(sign));
         return new Strengths(mesh.layer(Layer.GLOW), shares.lightOf(), shares.cut().pictured(), mesh.pictures(),
             shares.cut().regions(), strength, lit, held.mount().twoSided() ? 2 : 1);
     }
 
-    // A mesh's quads' lights and its pictures cut by them, worked out once for the lights a sign casts.
-    private static Shares sharesOf(TubeMesh mesh, List<Segment> lights) {
+    // A mesh's quads' lights and its pictures cut by them, worked out once for the lights a sign casts and its finest.
+    private static Shares sharesOf(TubeMesh mesh, List<Segment> lights, List<Segment> finest) {
         Shares shares = SHARES.get(mesh);
-        if (shares == null || shares.lights() != lights) {
+        if (shares == null || shares.lights() != lights || shares.finest() != finest) {
             TubeMesh.Quads glow = mesh.layer(Layer.GLOW);
-            int[] lightOf = HaloShares.of(glow, lights, mesh.animations());
-            shares = new Shares(lights, lightOf, HaloRegions.of(glow, lightOf, mesh.pictures()));
+            int[] lightOf = HaloShares.of(glow, lights, finest, mesh.animations());
+            shares = new Shares(lights, finest, lightOf, HaloRegions.of(glow, lightOf, mesh.pictures()));
             SHARES.put(mesh, shares);
         }
         return shares;

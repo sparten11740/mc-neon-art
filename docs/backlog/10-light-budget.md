@@ -21,8 +21,11 @@ the player walks.
   jittered) probes it back up by halves, and a probe that loses merges back and doubles the hold, up to 640. Changes 30
   ticks apart, `now` in client ticks. `light/rules/SignDetail` is the controller, which Luminel's panel reviewed.
   `SignLights` runs one for each sign over `DetailLevels`, and it sets the sign's Luminel group.
-- [ ] The halo drawn per key at 1 − `shown(key)`, and none at 0, so a far sign drawn whole draws no halo and a
-  sign cut to its last light draws one soft rectangle (9 quads).
+- [ ] The halo drawn per key at 1 − `shown(key)`, and none at 0, so a far sign drawn whole draws no halo. At fewer
+  lights each glow quad fades with the nearest light of its kind cast, however far, where one of its kind lies within
+  a block at the finest detail (`HaloShares`), as each level's lights stand in for every lit cell. So a board of one
+  kind (one color, its effect alike tube by tube) cut to two lights or its last writes no halo once they show, and a
+  glow picture at one strength is one quad. Played by halo-detail.
 - [x] A dense street (30 signs in view) measured with `/luminel owners`: drawn, set aside, and frame time, written in
   the commit; and the tubes' own meshes measured on the same street (quads drawn each frame), with far signs drawn
   from a coarser mesh (fewer samples along each curve, fewer faces round each tube) if they cost frames. The play
@@ -68,6 +71,13 @@ the player walks.
   - Luminel's panel advised a limit on how far merged lights lie (measured: about 1 block from the farthest tube a
     light stands for). Jan declined it on 2026-12-09: the pop is too small to keep lights for. The hold against
     flapping is `SignDetail`'s doubling hold.
+
+Open:
+- A merged light keeps the kind of its longer part, so the other part's kind can lose its last light while others
+  remain, and its glow comes back whole. A second color: on a board of alternating pink and blue rows, the four lights
+  at 4 are all pink (6,904 blue glow quads); pairing a color's lights first would keep it. A tube whose effect differs
+  tube by tube (chase, flicker, write-on) is a kind of its own: the board of rows chasing keeps 50%, 75% and 88% of its
+  glow whole at 4, 2 and 1 lights (all of it at 1 before). That needs a light to stand for several tubes' timings.
 
 ## Tests
 
