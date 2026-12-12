@@ -82,7 +82,7 @@ class LangFilesTest {
         Map.entry("DesignerScreen.java: speed.name()", () -> names(Speed.values())),
         Map.entry("DesignerScreen.java: gestures.editor().design().switching().name()",
             () -> names(Switching.values())),
-        Map.entry("DesignerScreen.java: tool.name()", () -> names(Tool.values())),
+        Map.entry("HintLine.java: tool.name()", () -> names(Tool.values())),
         Map.entry("DesignerScreen.java: style.name()", () -> names(Style.values())),
         Map.entry("DesignerScreen.java: gestures.editor().line().style().name()", () -> names(Style.values())),
         Map.entry("DesignerScreen.java: style.name().toLowerCase(Locale.ROOT)",

@@ -39,13 +39,10 @@ import dev.neonart.net.DesignPackets.EditHeldSign;
 import dev.neonart.net.DesignPackets.EditPlacedSign;
 import dev.neonart.shapes.rules.Shape;
 import dev.neonart.templates.rules.Templates;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
-import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -65,7 +62,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.InteractionHand;
 //? if <26.3
 import org.lwjgl.glfw.GLFW;
@@ -126,19 +122,13 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             true)).toList());
     // The library's tabs, name and Save, and what a click on the panel does.
     private final LibraryShelf libraryShelf;
-    // What was last said of the library, and until when it shows in the hint; null while nothing is.
-    @Nullable
-    private Component notice;
-    private long noticeUntil;
+    // The status line, the hint under the grid, and what was said in it a while.
+    private final HintLine hintLine = new HintLine(this);
     // Whether a click would lay nothing for the tube being drawn, its glass pressing into a tube's, as last drawn.
     private boolean drawRefused;
-    // Whether what was last said refuses something, as Done waiting on the bill does.
-    private boolean noticeRefusing;
     // Whether Enter is held since it saved from the name field: its repeats save nothing, so holding it never confirms
     // a Save's ask to replace.
     private boolean enterHeld;
-    // The hint's words as last drawn, for the play tests.
-    private String hintSaid = "";
     // Where the controls lie, by the screen's size, as last laid out.
     private DesignerLayout layout;
     // The chrome's icons, uploaded as the screen first lays out.
@@ -269,12 +259,13 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             editor.drawing().size(), editor.selected(), points, Palette.hex(editor.color()),
             editor.thickness().name().toLowerCase(Locale.ROOT),
             editor.design().backing().name().toLowerCase(Locale.ROOT),
-            editor.design().switching().name().toLowerCase(Locale.ROOT), showing.sizes.report(), showing.hintReport(),
+            editor.design().switching().name().toLowerCase(Locale.ROOT), showing.sizes.report(),
+            showing.hintLine.report(),
             showing.titleReport(), showing.roomReport(), showing.sizeFixed,
             editor.shape().name().toLowerCase(Locale.ROOT),
             showing.shapes.report(),
-            showing.hintSaid, showing.covered.report(showing.children()), showing.widgetsReport(),
-            showing.crowdedReport(), showing.menus.report(), editor.line().text(),
+            showing.hintLine.said(), showing.covered.report(showing.children()), showing.widgetsReport(),
+            showing.hintLine.crowdedReport(showing.children()), showing.menus.report(), editor.line().text(),
             editor.line().height(), editor.line().style().name().toLowerCase(Locale.ROOT),
             showing.typing.report(), showing.typing.caretReport(),
             editor.effect().name().toLowerCase(Locale.ROOT), editor.design().tubes().stream()
@@ -434,68 +425,9 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         DesignerLayout.Widths widths = new DesignerLayout.Widths(sizeWidth, font.width(Labels.of("done")),
             font.width(Labels.of("cancel")), font.width(Labels.of("save")), named, tab, effect, fonts,
             font.width(Labels.of("board")), mode);
-        List<Component> hints = hints();
+        List<Component> hints = HintLine.hints();
         return DesignerLayout.fit(width, height, widths,
             across -> hints.stream().mapToInt(hint -> font.split(hint, across).size()).max().orElse(1));
-    }
-
-    // A tool's hint, said under the grid: Edit's naming the shortcut modifier.
-    private static Component toolHint(Tool tool) {
-        return tool == Tool.EDIT ? Labels.said("hint.edit", Labels.SHORTCUT) : Labels.of("hint." + tool.name());
-    }
-
-    // The hint of the tool in hand: Edit's, once a tube is selected, of what can be done to it, or to the several
-    // selected, not how to select one; or, where the tube selected keeps a color off the palette, that a swatch picked
-    // changes it for good.
-    private static Component toolHint(Editor editor) {
-        boolean selected = editor.tool() == Tool.EDIT && editor.selected() != Editor.NONE;
-        if (selected && !Palette.has(editor.color())) {
-            return Labels.of("hint.edit.older");
-        }
-        return !selected ? toolHint(editor.tool())
-            : Labels.of(editor.chosen().size() > 1 ? "hint.edit.several" : "hint.edit.selected");
-    }
-
-    // Every hint said under the grid but a shape's or a swatch's name, which the grid leaves room for: each tool's,
-    // Edit's with a tube selected, why text typed isn't set, each way, typed or waiting, Escape's and Done's asking,
-    // and each font's raising the letters.
-    private static List<Component> hints() {
-        return Stream.concat(Stream.concat(Arrays.stream(Tool.values()).map(DesignerScreen::toolHint),
-            TypingPart.hints()),
-            Stream.concat(Stream.concat(Stream.of(Labels.of("hint.discard"), Labels.of("hint.done.unplaced"),
-                Labels.of("hint.done.floating"), Labels.of("brought_back"),
-                Labels.of("hint.edit.selected"), Labels.of("hint.edit.several"), Labels.of("hint.edit.older"),
-                Labels.of("hint.draw.clashes"), Labels.said("size.at_most", Limits.MAX_AREA)),
-                Stream.concat(Stream.concat(raisings(), LibraryShelf.hints()), ClipPart.hints())),
-                BillRow.hints())).toList();
-    }
-
-    // What picking each font says where it raises the letters to its smallest, for the room it may take.
-    private static Stream<Component> raisings() {
-        return Arrays.stream(Lettering.Style.values()).map(style -> Labels.said("font.raised", SettingWords.font(style),
-            style.smallest()));
-    }
-
-    // A hint's lines, wrapped to the status line's width, so it never runs under Done.
-    private List<FormattedCharSequence> hintLines(Component hint) {
-        return font.split(hint, layout.status().width());
-    }
-
-    // Where a hint's lines are drawn, each as left, top, right, bottom: from the status line's left, the last on its
-    // last row, beside Done.
-    private List<int[]> hintBoxes(List<FormattedCharSequence> lines) {
-        Box status = layout.status();
-        List<int[]> boxes = new ArrayList<>(lines.size());
-        for (int i = 0; i < lines.size(); i++) {
-            int top = hintTop(lines.size()) + i * DesignerLayout.HINT;
-            boxes.add(new int[] {status.x(), top, status.x() + font.width(lines.get(i)), top + font.lineHeight});
-        }
-        return boxes;
-    }
-
-    // The top of a hint's first line, of so many: centered on Done, as the layout places it.
-    private int hintTop(int lines) {
-        return layout.hintTop(lines);
     }
 
     // The bill of the design as Done would save it, for the player as they are now: nothing in creative, nor while
@@ -519,13 +451,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         return across > to - from ? new int[] {0, 0} : new int[] {(from + to - across) / 2, (from + to + across) / 2};
     }
 
-    // The hint's rows, widest line and top, as the tool's hint is drawn now, for the play tests.
-    private String hintReport() {
-        List<FormattedCharSequence> lines = hintLines(toolHint(gestures.editor().tool()));
-        int widest = lines.stream().mapToInt(font::width).max().orElse(0);
-        return lines.size() + "," + widest + "," + hintTop(lines.size());
-    }
-
     // The labels of the widgets shown, in order, for the play tests to see which hide.
     // Each button shown's face, for the play tests to measure, split by |.
     private String facesReport() {
@@ -536,26 +461,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     private String widgetsReport() {
         return children().stream().filter(child -> child instanceof AbstractWidget widget && widget.visible)
             .map(child -> ((AbstractWidget) child).getMessage().getString()).collect(Collectors.joining("|"));
-    }
-
-    // The labels of the widgets shown that any hint's lines would be drawn over, for the play tests: none where every
-    // hint keeps clear of the buttons and fields.
-    private String crowdedReport() {
-        Set<String> crowded = new TreeSet<>();
-        for (Component hint : hints()) {
-            for (int[] box : hintBoxes(hintLines(hint))) {
-                crowded.addAll(widgetsUnder(box));
-            }
-        }
-        return String.join(",", crowded);
-    }
-
-    // The labels of the widgets shown that a box, as left, top, right, bottom, lies over.
-    private List<String> widgetsUnder(int[] box) {
-        return children().stream().filter(child -> child instanceof AbstractWidget widget && widget.visible
-            && widget.getX() < box[2] && box[0] < widget.getX() + widget.getWidth() && widget.getY() < box[3]
-            && box[1] < widget.getY() + widget.getHeight())
-            .map(child -> ((AbstractWidget) child).getMessage().getString()).toList();
     }
 
     // The grid's room, as left, top, right, bottom, for the play tests.
@@ -667,7 +572,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         shapes.close();
         sizes.close();
         menus.shut();
-        notice = null;
+        hush();
         library.toggle();
     }
 
@@ -688,21 +593,13 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     // Something said of the library or of the letters, shown in the hint a while.
     @Override
     public void tell(Component said) {
-        notice = said;
-        noticeRefusing = false;
-        noticeUntil = DesignerKeys.now() + LibraryPanel.SAID_MILLIS;
+        hintLine.tell(said);
     }
 
     // Something refused, shown in the hint a while in the refusal's off-white.
     @Override
     public void refuse(Component said) {
-        tell(said);
-        noticeRefusing = true;
-    }
-
-    // What was said of the library, while it still shows.
-    private Optional<Component> noticeNow() {
-        return notice != null && DesignerKeys.now() < noticeUntil ? Optional.of(notice) : Optional.empty();
+        hintLine.refuse(said);
     }
 
     // Whether a click at a place goes to the widgets: not while the size picker is open, and only on the menu while
@@ -822,7 +719,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
 
     @Override
     public void hush() {
-        notice = null;
+        hintLine.hush();
     }
 
     @Override
@@ -942,23 +839,17 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         boolean asking = discard.asking(discarding(), DesignerKeys.now());
         boolean doneAsking = doneAsk.asking(typed(), DesignerKeys.now());
         Optional<Component> dropping = sizes.dropping(mouseX, mouseY);
-        Optional<Component> said = noticeNow().or(() -> dropping).or(() -> sizes.tooLarge(mouseX, mouseY))
+        Optional<Component> said = hintLine.noticeNow().or(() -> dropping).or(() -> sizes.tooLarge(mouseX, mouseY))
             .or(() -> shelf.flatMap(panel -> library.hint(panel, mouseX, mouseY)))
             .or(() -> bill.hint(billed, billSpan[0], billSpan[1], BILL_TOP, mouseX, mouseY)).or(menus::aboutUnderMouse)
-            .or(this::namedUnderMouse);
+            .or(() -> hintLine.namedUnder(children()));
         Component hint = asking ? Labels.of("hint.discard") : doneAsking ? Labels.of(gestures.typedAt().isEmpty()
             && gestures.floating().isPresent() ? "hint.done.floating" : "hint.done.unplaced")
             : said.orElseGet(() -> shelf.isPresent() ? library.resting() : hint(editor, hoveredShape, hovered));
-        boolean refusing = asking || doneAsking || noticeRefusing && noticeNow().isPresent() || noticeNow().isEmpty()
+        boolean refusing = asking || doneAsking || hintLine.refusing() || hintLine.noticeNow().isEmpty()
             && dropping.isPresent()
             || said.isEmpty() && hoveredShape == null && hovered == null && refused(editor).isPresent();
-        hintSaid = hint.getString();
-        List<FormattedCharSequence> lines = hintLines(hint);
-        List<int[]> boxes = hintBoxes(lines);
-        for (int i = 0; i < lines.size(); i++) {
-            Paint.text(graphics, font, lines.get(i), boxes.get(i)[0], boxes.get(i)[1],
-                refusing ? Chrome.REFUSED : Chrome.MUTED);
-        }
+        hintLine.draw(graphics, hint, refusing);
         int[] titleSpan = titleSpan();
         if (!billed.isEmpty()) {
             bill.draw(graphics, font, billed, billSpan[0], billSpan[1], BILL_TOP);
@@ -993,15 +884,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             grid.top() + grid.height() + 1, Chrome.INK, Chrome.RULE, Chrome.INK));
     }
 
-    // The name of the icon button under the mouse, or with the keyboard's focus while the keyboard was used last: it
-    // shows no words of its own.
-    private Optional<Component> namedUnderMouse() {
-        boolean keyboard = keyboardLast();
-        return children().stream().filter(child -> child instanceof NeonButton button && button.visible
-            && button.iconOnly() && (button.isHovered() || keyboard && button.isFocused()))
-            .map(child -> ((NeonButton) child).getMessage()).findFirst();
-    }
-
     // The hint under the grid: the shape or the swatch under the mouse named, why the text typed on the board won't
     // set where it stands, or else the tool's.
     private Component hint(Editor editor, @Nullable Shape shape, @Nullable Swatch swatch) {
@@ -1012,7 +894,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             return Labels.of("color." + swatch.name());
         }
         return refused(editor).orElseGet(() -> gestures.floating().isPresent() ? Labels.of("hint.paste")
-            : toolHint(editor));
+            : HintLine.toolHint(editor));
     }
 
     // Why a click on the grid would do nothing, or a drag stopped, said: the tube being drawn not reaching where it
@@ -1076,7 +958,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         boolean macRight = DesignerKeys.MAC && control && pressedButton == InputConstants.MOUSE_BUTTON_LEFT;
         int button = macRight ? InputConstants.MOUSE_BUTTON_RIGHT : pressedButton;
         boolean shortcut = pressedShortcut && !macRight;
-        notice = null;
+        hush();
         library.dropAsk();
         if (menus.isOpen()) {
             menus.shut();
