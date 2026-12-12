@@ -8,10 +8,7 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
-import dev.neonart.design.rules.Speed;
 import dev.neonart.design.rules.Switching;
-import dev.neonart.design.rules.Thickness;
-import dev.neonart.design.rules.Timing;
 import dev.neonart.designer.rules.Chrome;
 import dev.neonart.designer.rules.ChromeIcons;
 import dev.neonart.designer.rules.ChromeIcons.Icon;
@@ -31,10 +28,8 @@ import dev.neonart.designer.rules.Raster;
 import dev.neonart.designer.rules.ShapeIcons;
 import dev.neonart.designer.rules.ShapePicker;
 import dev.neonart.designer.rules.TimingWords;
-import dev.neonart.effects.rules.Effects;
 import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.lettering.rules.Lettering.Fit;
-import dev.neonart.lettering.rules.Lettering.Line;
 import dev.neonart.net.DesignPackets.EditHeldSign;
 import dev.neonart.net.DesignPackets.EditPlacedSign;
 import dev.neonart.shapes.rules.Shape;
@@ -142,22 +137,17 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     // The menu open, of a setting from its button or of what can be done to tubes, and the settings' menus.
     private final MenuPart menus = new MenuPart(this);
     private final SettingMenus settings = new SettingMenus(this, menus);
+    // The inspector's controls: the next tube's look and timing, and the text tool's font and letters.
+    private final InspectorPart inspector = new InspectorPart(this, settings);
     private Button sizeButton;
     private Button undoButton;
     private Button redoButton;
     private Button boardButton;
-    private Button effectButton;
-    private NeonButton delayButton;
-    private NeonButton speedButton;
-    private Button fontButton;
     private Button switchingButton;
     // Whether Escape closes now, or asks first, as something changed.
     private final DiscardAsk discard = new DiscardAsk();
     // Whether Done saves without text typed on the board that won't set: only when pressed again soon after it asked.
     private final DiscardAsk doneAsk = new DiscardAsk();
-    // The buttons stepping the letters' height down and up.
-    private Button smaller;
-    private Button larger;
     // The system's clipboard, which tubes are copied to and pasted from, and copying and pasting them.
     private final GameClipboard clipboard = new GameClipboard();
     private final ClipPart clip = new ClipPart(this, menus, clipboard);
@@ -334,30 +324,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             .chosenWhile(() -> !shapes.isOpen() && gestures.editor().tool() == Tool.TEXT));
         addRenderableWidget(railButton(Labels.of("clear"), () -> edit(gestures.editor().cleared()), at.clear(),
             Icon.CLEAR));
-        List<Icon> strokes = List.of(Icon.THIN, Icon.REGULAR, Icon.BOLD);
-        for (Thickness thickness : Thickness.values()) {
-            addRenderableWidget(NeonButton.of(Labels.of(thickness.name()),
-                () -> edit(gestures.editor().thickened(thickness)), at.strokes().get(thickness.ordinal()))
-                .icon(strokes.get(thickness.ordinal()), chromeIcons)
-                .chosenWhile(() -> gestures.editor().thickness() == thickness));
-        }
-        NeonButton effect = NeonButton.of(effectLabel(), () -> settings.effect(effectButton), at.effect())
-            .icon(() -> ChromeIcons.of(gestures.editor().effect()), chromeIcons);
-        // The effect named beside its icon where the column gives it its width, its icon alone beside its delay and
-        // speed elsewhere, named in the status line under the mouse as they are.
-        effectButton = addRenderableWidget(at.effectNamed() ? effect.showing(() -> SettingWords.effect(
-            gestures.editor().effect())) : effect);
-        delayButton = addRenderableWidget(NeonButton.of(delayLabel(), this::stepDelay, at.timing().get(0))
-            .icon(() -> ChromeIcons.delay(gestures.editor().timing().delay()), chromeIcons));
-        speedButton = addRenderableWidget(NeonButton.of(speedLabel(), this::stepSpeed, at.timing().get(1))
-            .icon(() -> ChromeIcons.of(gestures.editor().timing().speed()), chromeIcons));
-        fontButton = addRenderableWidget(NeonButton.of(fontLabel(), () -> settings.font(fontButton), at.font())
-            .icon(() -> ChromeIcons.of(gestures.editor().line().style()), chromeIcons)
-            .showing(() -> SettingWords.font(gestures.editor().line().style())));
-        smaller = addRenderableWidget(NeonButton.of(Labels.of("letters.smaller"), () -> stepLetters(-1), at.smaller())
-            .icon(Icon.SMALLER, chromeIcons));
-        larger = addRenderableWidget(NeonButton.of(Labels.of("letters.larger"), () -> stepLetters(1), at.larger())
-            .icon(Icon.LARGER, chromeIcons));
+        inspector.add(at);
         libraryShelf.add(at);
         addRenderableWidget(NeonButton.of(Labels.of("done"), this::done, at.done()).primary());
         addRenderableWidget(NeonButton.of(Labels.of("cancel"), this::onClose, at.cancel()));
@@ -447,43 +414,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         return Labels.of(gestures.editor().design().backing() == Backing.BOARD ? "board.on" : "board.off");
     }
 
-    // The font the text tool sets its lines in, which the font button shows.
-    private Component fontLabel() {
-        return Labels.of("font." + gestures.editor().line().style().name());
-    }
-
-    // The effect of the next tube, and of the selected one while editing, which the effect button shows.
-    private Component effectLabel() {
-        return Labels.of("effect." + gestures.editor().effect().name());
-    }
-
-    // The next tube's delay, and the selected tube's while editing, which the delay button's dial shows: in words, for
-    // the status line under the mouse and narration.
-    private Component delayLabel() {
-        int delay = gestures.editor().timing().delay();
-        return delay == 0 ? Labels.of("delay.none") : Labels.said("delay", TimingWords.share(delay));
-    }
-
-    // The next tube's speed, as the delay button its delay.
-    private Component speedLabel() {
-        Speed speed = gestures.editor().timing().speed();
-        return Labels.of("speed." + speed.name());
-    }
-
-    // The delay button pressed: the next twelfth of the cycle, or the one before with Shift, round from the last to
-    // none, for the next tube and every selected one, as the game's cycle buttons step.
-    private void stepDelay() {
-        int step = hasShift() ? Timing.STEPS - 1 : 1;
-        edit(gestures.editor().delayed((gestures.editor().timing().delay() + step) % Timing.STEPS));
-    }
-
-    // The speed button pressed: the next speed, or the one before with Shift, as the delay button steps.
-    private void stepSpeed() {
-        Speed[] speeds = Speed.values();
-        int step = hasShift() ? speeds.length - 1 : 1;
-        edit(gestures.editor().sped(speeds[(gestures.editor().timing().speed().ordinal() + step) % speeds.length]));
-    }
-
     // How the design answers redstone, which the switching button shows.
     private Component switchingLabel() {
         return Labels.of("switching." + gestures.editor().design().switching().name());
@@ -513,14 +443,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     private void take(Tool tool) {
         panelsShut();
         edit(gestures.editor().using(tool));
-    }
-
-    // The letters a step smaller or larger, through Lettering's heights, taking up the text tool; text typed on the
-    // board takes the new height at once.
-    private void stepLetters(int steps) {
-        panelsShut();
-        Line line = gestures.editor().line();
-        edit(gestures.editor().lettersHigh(Lettering.stepped(line.style(), line.height(), steps)));
     }
 
     private void toggleShapes() {
@@ -776,16 +698,9 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         covered.hide(children(), sizes.isOpen() ? sizes.frame() : menus.frame(), menus::holds);
         undoButton.active = editor.history().canUndo();
         redoButton.active = editor.history().canRedo();
-        smaller.active = editor.line().height() > editor.line().style().smallest();
-        larger.active = editor.line().height() < Lettering.HEIGHTS.get(Lettering.HEIGHTS.size() - 1);
         sizeButton.setMessage(sizeLabel());
         boardButton.setMessage(boardLabel());
-        effectButton.setMessage(effectLabel());
-        delayButton.setMessage(delayLabel());
-        delayButton.active = editor.shows(Effects::takesDelay);
-        speedButton.setMessage(speedLabel());
-        speedButton.active = editor.shows(Effects::takesSpeed);
-        fontButton.setMessage(fontLabel());
+        inspector.refresh(editor);
         switchingButton.setMessage(switchingLabel());
         drawChrome(graphics, grid);
         texture.draw(graphics, grid.left(), grid.top(), grid.width(), grid.height());
@@ -793,7 +708,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         typing.draw(graphics, grid, editor, letteringAt);
         clip.draw(graphics, grid, editor);
         typing.narrate();
-        drawLetters(graphics, editor);
+        inspector.drawLetters(graphics, editor);
         Swatch hovered = palette.draw(graphics, editor.color(), mouseX, mouseY);
         Optional<ShapePicker> shapesPanel = shapes.shown();
         Shape hoveredShape = shapesPanel.flatMap(panel -> panel.shapeAt(mouseX, mouseY)).orElse(null);
@@ -886,17 +801,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         double y = minecraft.mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight();
         boolean same = (int) Math.floor(x) == mouseX && (int) Math.floor(y) == mouseY;
         return same ? new double[] {x, y} : new double[] {mouseX, mouseY};
-    }
-
-    // The line's letters' height, between the buttons stepping it, while they show.
-    private void drawLetters(GuiGraphics graphics, Editor editor) {
-        if (!smaller.visible) {
-            return;
-        }
-        Component letters = Labels.said("letters", editor.line().height());
-        int middle = (smaller.getX() + smaller.getWidth() + larger.getX()) / 2;
-        Paint.text(graphics, font, letters.getString(), middle - font.width(letters) / 2,
-            Chrome.textTop(smaller.getY(), smaller.getHeight(), font.lineHeight), Chrome.TEXT);
     }
 
     // Whether no picker, menu or panel lies over the stage.
