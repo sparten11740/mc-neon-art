@@ -543,7 +543,8 @@ function checkMounts(node) {
 // player, it stands on a base, facing them, its slab 3/16 of a block either side of its blocks' middle. Walked into
 // from in front and from behind, the player sticks against that slab, their middle 0.3 off it, never passing;
 // screenshotted from the side, against its front. Then, a pig standing where the second cell of another would go, that
-// sign is refused, saying someone stands in the way, and stays in hand.
+// sign is refused, saying someone stands in the way, and stays in hand: used in survival, where a sign hung takes one
+// from the stack, as one in creative never does.
 function checkSolid(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 240;
@@ -567,25 +568,27 @@ function checkSolid(node) {
     + "wait 40t");
   screenshot(node, "solid-side");
   must(node, "camera reset; option hud on");
-  must(node, `server summon minecraft:pig ${x + 5.5} ${y} ${row + 0.5} {NoAI:1b}; `
+  must(node, `server summon minecraft:pig ${x + 5.5} ${y} ${row + 0.5} {NoAI:1b}; server gamemode survival @p; `
     + `server tp @p ${x + 4.5} ${y} ${row + 3.5} 180 0; wait 5t`);
+  const held = itemsIn(node, "entity @p", "weapon.mainhand", signOf(PINK_ARROW));
   const since = now(node);
   send(node, `wait ${USE_DELAY}; use ${x + 4},${y - 1},${row} at 0.5,1,0.5`);
   const refused = said(node, since, "*standing*where*").length;
   const placed = standing(node, [`${x + 4},${y},${row}`, `${x + 5},${y},${row}`].map((at) => ({ at })));
   const inHand = itemsIn(node, "entity @p", "weapon.mainhand", signOf(PINK_ARROW));
+  send(node, "?server gamemode creative @p");
   send(node, `?server kill @e[type=minecraft:pig,x=${x + 5},y=${y},z=${row},dx=1,dy=1,dz=1]`);
   takeDown(node, [[[x - 2, y, row - 4], [x + 7, y + 2, row + 4]]]);
   const near = (at, want) => Math.abs(at - want) < 0.01;
   const frontAt = row + 0.5 + half + body;
   const backAt = row + 0.5 - half - body;
   expect(based.mount === "base" && based.standing === 2 && front.stuck && near(front.at, frontAt) && behind.stuck
-    && near(behind.at, backAt) && refused > 0 && placed === 0 && inHand === 1,
+    && near(behind.at, backAt) && refused > 0 && placed === 0 && held > 0 && inHand === held,
   "a sign on a base stops a player walking into it from either side, and is refused where a pig stands in its way",
   `${based.standing} of 2 standing as ${based.mount}; from in front ${front.stuck ? "stuck" : "not stuck"} at `
     + `z ${front.at.toFixed(4)} (slab ${frontAt.toFixed(4)}), from behind ${behind.stuck ? "stuck" : "not stuck"} at `
     + `z ${behind.at.toFixed(4)} (slab ${backAt.toFixed(4)}); "standing where" said ${refused} times, ${placed} `
-    + `blocks placed, ${inHand} in hand`);
+    + `blocks placed, ${inHand} in hand of ${held} before`);
 }
 
 // Signs lying flat (F15), at midnight, the arrow on a board: used on the top of the ground a step before the player,
