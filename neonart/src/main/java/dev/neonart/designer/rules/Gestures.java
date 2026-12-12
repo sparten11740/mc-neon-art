@@ -178,21 +178,12 @@ public final class Gestures {
     }
 
     private Editor editor;
-    private final Clipboard clipboard;
-    // The tubes floating over the board to be pasted, null while none are; how far across and up from where they were
-    // copied they stand, and whether they paste there; and where they stood, and the mouse was, unsnapped, when they
-    // began to float or an arrow last moved them, so they move as far as the mouse has since: null till it moves.
-    private Design floating;
-    private Editor.Offset floatAt;
-    private Fit floatFit;
-    private Editor.Offset floatFrom;
-    private double[] pointerFrom;
+    // The clipboard's gestures, and the tubes floating to be pasted.
+    private final ClipGestures clip;
     // Where the mouse last was over the board, in the design's pixels, unsnapped, null till it moves, and whether Shift
     // was held.
     private double[] pointer;
     private boolean pointerFine;
-    // What a clipboard key or a float last came to, null once the designer has said it.
-    private Clipping clipped;
     // The point being dragged, or the corner a shape's box was pressed at, and the editor as either drag began; null
     // while neither is.
     private PointHit dragging;
@@ -237,7 +228,7 @@ public final class Gestures {
     /** Gestures on an editor, copying to a clipboard and pasting from it. */
     public Gestures(Editor editor, Clipboard clipboard) {
         this.editor = editor;
-        this.clipboard = clipboard;
+        this.clip = new ClipGestures(clipboard);
     }
 
     /** The editor as the gestures so far have left it. */
@@ -255,9 +246,7 @@ public final class Gestures {
         boolean leaving = isTyping() && changed.tool() != Tool.TEXT;
         editor = changed;
         escapeRefused = false;
-        if (floating != null) {
-            unfloat(Clip.NOT_PASTED);
-        }
+        clip.drop();
         if (leaving && (typing().isBlank() || placed())) {
             stopTyping();
         }
@@ -453,9 +442,9 @@ public final class Gestures {
      * them all, to carry them together, selecting it alone if let go where it was pressed.
      */
     public void press(double x, double y, Button button, boolean fine, boolean adding, double reach, long now) {
-        if (floating != null) {
+        if (clip.isFloating()) {
             pointed(x, y, fine);
-            floatingPress(button);
+            editor = clip.press(editor, button);
             return;
         }
         if (editor.tool() == Tool.SHAPE) {
@@ -617,8 +606,8 @@ public final class Gestures {
             typingGesture(key);
             return true;
         }
-        if (floating != null) {
-            floatingKey(key, fine);
+        if (clip.isFloating()) {
+            editor = clip.floatingKey(editor, key, fine, pointer);
             return true;
         }
         Editor was = editor;
@@ -632,7 +621,7 @@ public final class Gestures {
             case ALL -> was.tool() == Tool.EDIT ? editor.choosingAll() : editor;
             case REDO -> editor.redone();
             case LEFT, RIGHT, UP, DOWN -> nudging ? nudged(key, fine ? 1 : Editor.SNAP) : editor;
-            case COPY, CUT, PASTE, DUPLICATE -> clipKey(key);
+            case COPY, CUT, PASTE, DUPLICATE -> clip.key(editor, key, pointer);
         };
         ended();
         return switch (key) {
@@ -653,106 +642,6 @@ public final class Gestures {
         }
     }
 
-    // A clipboard key's gesture, a tube being drawn finished first, as Enter would: editing, the tubes selected copied,
-    // or cut, where the clipboard takes them, or floated from where they stand; nothing where none are selected. In any
-    // tool, the tubes on the clipboard floated where they were copied, held on the grid, where they have room.
-    private Editor clipKey(Key key) {
-        editor = editor.finished();
-        Editor done = editor;
-        Optional<Design> chosen = done.tool() == Tool.EDIT ? done.copied() : Optional.empty();
-        if (key == Key.PASTE) {
-            Optional<Design> tubes = clipboard.tubes();
-            Fit room = tubes.map(done::pasteRoom).orElse(Fit.EMPTY);
-            if (room == Fit.SET) {
-                floatOver(tubes.get(), done.heldIn(tubes.get(), 0, 0));
-            } else {
-                clipped = new Clipping(tubes.isEmpty() ? Clip.NO_CLIP : Clip.NO_ROOM, 0, room);
-            }
-            return done;
-        }
-        if (chosen.isEmpty()) {
-            return done;
-        }
-        int count = chosen.get().tubes().size();
-        if (key == Key.DUPLICATE) {
-            floatOver(chosen.get(), Editor.Offset.NONE);
-            return done;
-        }
-        boolean written = clipboard.write(chosen.get());
-        clipped = new Clipping(!written ? Clip.NOT_WRITTEN : key == Key.CUT ? Clip.CUT : Clip.COPIED, count, Fit.SET);
-        return written && key == Key.CUT ? done.deleted() : done;
-    }
-
-    // Tubes floating over the board from where they stand, as far across and up as given.
-    private void floatOver(Design tubes, Editor.Offset at) {
-        floating = tubes;
-        floatFrom = at;
-        pointerFrom = pointer == null ? null : pointer.clone();
-        floatTo(at);
-        clipped = new Clipping(Clip.FLOATING, tubes.tubes().size(), Fit.SET);
-    }
-
-    // The tubes floating moved as far across and up as given, held on the grid.
-    private void floatTo(Editor.Offset at) {
-        Editor.Offset held = editor.heldIn(floating, at.across(), at.up());
-        if (!held.equals(floatAt) || floatFit == null) {
-            floatAt = held;
-            floatFit = editor.pasteFit(floating, held.across(), held.up());
-        }
-    }
-
-    // A press while tubes float: the left button pastes them where they paste, and does nothing where they don't; the
-    // right drops them, nothing pasted.
-    private void floatingPress(Button button) {
-        if (button == Button.RIGHT) {
-            unfloat(Clip.NOT_PASTED);
-        } else {
-            pasteFloating();
-        }
-    }
-
-    // A key while tubes float: Enter pastes them where they paste, Escape and undo drop them, nothing pasted, and an
-    // arrow moves them a snap, or with Shift a pixel, held on the grid; the rest do nothing.
-    private void floatingKey(Key key, boolean fine) {
-        switch (key) {
-            case FINISH -> pasteFloating();
-            case ESCAPE, UNDO -> unfloat(Clip.NOT_PASTED);
-            case LEFT, RIGHT, UP, DOWN -> floatNudged(toward(key, fine ? 1 : Editor.SNAP));
-            default -> {
-            }
-        }
-    }
-
-    // The tubes floating moved by an arrow, held on the grid: the mouse moves them on from there.
-    private void floatNudged(Editor.Offset by) {
-        floatTo(new Editor.Offset(floatAt.across() + by.across(), floatAt.up() + by.up()));
-        floatFrom = floatAt;
-        pointerFrom = pointer == null ? null : pointer.clone();
-    }
-
-    // The tubes floating pasted where they stand, where they paste there: whether they were. Where the design changed
-    // under them since they last moved, as text typed setting for Done, they are asked of afresh.
-    private boolean pasteFloating() {
-        Editor pasted = floatFit == Fit.SET ? editor.pasted(floating, floatAt.across(), floatAt.up()) : editor;
-        if (pasted == editor) {
-            floatFit = editor.pasteFit(floating, floatAt.across(), floatAt.up());
-            return false;
-        }
-        editor = pasted;
-        unfloat(Clip.PASTED);
-        return true;
-    }
-
-    // The tubes floating no longer, as said.
-    private void unfloat(Clip said) {
-        clipped = new Clipping(said, floating.tubes().size(), Fit.SET);
-        floating = null;
-        floatAt = null;
-        floatFit = null;
-        floatFrom = null;
-        pointerFrom = null;
-    }
-
     /**
      * The mouse moved over the board, to a place in the design's pixels, its button held or not, Shift held or not:
      * tubes floating move as far as it has since they began to float, an arrow last moved them or it came back onto
@@ -764,18 +653,7 @@ public final class Gestures {
         }
         pointer = new double[] {x, y};
         pointerFine = fine;
-        if (floating == null) {
-            return;
-        }
-        if (pointerFrom == null) {
-            pointerFrom = pointer.clone();
-            floatFrom = floatAt;
-            return;
-        }
-        int step = fine ? 1 : Editor.SNAP;
-        int across = (int) Math.round((x - pointerFrom[0]) / step) * step;
-        int up = (int) Math.round((y - pointerFrom[1]) / step) * step;
-        floatTo(new Editor.Offset(floatFrom.across() + across, floatFrom.up() + up));
+        clip.pointed(editor, x, y, fine);
     }
 
     /**
@@ -784,13 +662,12 @@ public final class Gestures {
      */
     public void pointerLeft() {
         pointer = null;
-        pointerFrom = null;
+        clip.pointerLeft();
     }
 
     /** The tubes floating over the board to be pasted, where they stand and whether they paste there; none if none. */
     public Optional<Floating> floating() {
-        return floating == null ? Optional.empty()
-            : Optional.of(new Floating(floating, floatAt.across(), floatAt.up(), floatFit));
+        return clip.floating();
     }
 
     /**
@@ -798,21 +675,21 @@ public final class Gestures {
      * don't paste they float on, for Done to ask first.
      */
     public boolean placeFloating() {
-        return floating == null || pasteFloating();
+        if (!clip.isFloating()) {
+            return true;
+        }
+        editor = clip.paste(editor);
+        return !clip.isFloating();
     }
 
     /** The tubes floating dropped, nothing pasted, as a second Done drops tubes that don't paste. */
     public void dropFloating() {
-        if (floating != null) {
-            unfloat(Clip.NOT_PASTED);
-        }
+        clip.drop();
     }
 
     /** What a clipboard key or a float last came to, once: none once said, or where nothing has since. */
     public Optional<Clipping> clipped() {
-        Optional<Clipping> said = Optional.ofNullable(clipped);
-        clipped = null;
-        return said;
+        return clip.clipped();
     }
 
     // The selected tube carried a step the way an arrow points, up as the design's pixels count.
@@ -822,7 +699,7 @@ public final class Gestures {
     }
 
     // A step the way an arrow points, up as the design's pixels count.
-    private static Editor.Offset toward(Key arrow, int step) {
+    static Editor.Offset toward(Key arrow, int step) {
         return new Editor.Offset(arrow == Key.RIGHT ? step : arrow == Key.LEFT ? -step : 0,
             arrow == Key.UP ? step : arrow == Key.DOWN ? -step : 0);
     }
