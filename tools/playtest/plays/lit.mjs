@@ -3,10 +3,11 @@
 import { must, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { hangSquare, onSign } from "../sign.mjs";
+import { hangSquare, onSign, standBefore, takeDown } from "../sign.mjs";
 import { hangFramedStar } from "../framed-star.mjs";
-import { BLUE_ARROW, PINK_HEART } from "../designs.mjs";
-import { leans, LIT_LEANS } from "../light.mjs";
+import { BLUE, BLUE_ARROW, PINK, PINK_HEART } from "../designs.mjs";
+import { PINK_ROWS } from "../billboards.mjs";
+import { glow, leans, LIT_LEANS } from "../light.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
 export const plays = {
@@ -14,6 +15,8 @@ export const plays = {
     about: "a sign's tubes are drawn, bright at midnight and at noon" },
   "sign-lit": { run: checkSignLit, needs: "luminel",
     about: "with Luminel, signs light a white wall in their own colors" },
+  "halo-detail": { run: checkHaloDetail, needs: "luminel",
+    about: "with Luminel, a board held at two lights and at its last fades its glow with them" },
 };
 
 /**
@@ -130,4 +133,63 @@ function checkSignLit(node) {
     && Math.abs(later.luma - seen.pinkFloor.luma) <= seen.pinkFloor.luma / 10;
   expect(holds(frozen) && holds(stepped), "the signs' light holds while the game's ticks are frozen, and stepped",
     `floor by the heart ${rgb(seen.pinkFloor)}, ${rgb(frozen)} frozen 60 ticks, ${rgb(stepped)} once 20 stepped`);
+}
+
+// The billboard's board of rows, its rows pink and blue in turn.
+const PINK_AND_BLUE = {
+  ...PINK_ROWS, tubes: PINK_ROWS.tubes.map((tube, k) => ({ ...tube, color: k % 2 ? BLUE : PINK })),
+};
+
+// With Luminel, a sign's glow fades with its lights at each detail it is held at (neonart:detail), as the cap would
+// cut it far away. The billboard's 6×4 board of eight pink rows on a white wall at midnight, held at two lights and
+// then at its last, writes at most a tenth of its glow's cells over the light once they show (neonart:halos), as
+// sign-lit expects at the finest: each cell of its glow lies within a block of one of its eight lights, so it fades
+// with the nearest light of its kind cast, however far. Then the board with its rows pink and blue in turn, held at
+// its last light, pink or blue: the other color's glow has no light and is written whole, more than a quarter of it,
+// so the reading tells a halo kept from one faded. Each reading is taken against the halos the frame wrote before the
+// board was hung, from the same place, so signs left by earlier plays count for nothing; each also says the board hung
+// there, held at that detail. Built past every other play's row, nothing of theirs between the camera and the board.
+// Screenshotted at each.
+function checkHaloDetail(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 304;
+  const at = `${x},${y + 1},${row + 1}`;
+  standBefore(node, x, y, row);
+  must(node, `server fill ${x - 2} ${y} ${row} ${x + 8} ${y + 6} ${row} minecraft:white_concrete; `
+    + "server time set midnight; server weather clear");
+  const view = `server tp @p ${x + 3} ${y} ${row + 10.5} 180 0; `
+    + `camera at ${x + 3},${y + 3},${row + 9} look ${x + 3},${y + 3},${row + 1}; wait 20t`;
+  const held = (design, name, details) => {
+    must(node, view);
+    const [before] = send(node, "?neonart:halos");
+    hangSquare(node, design, x, y + 1, row);
+    const read = {};
+    for (const stretches of details) {
+      must(node, `neonart:detail ${at} ${stretches}; ${view}; wait 40t`);
+      const [halos] = send(node, "?neonart:halos");
+      const ok = before.ok !== false && halos.ok !== false;
+      const seen = glow(node, x, y + 1, row + 1);
+      read[stretches] = { ok, err: halos.err ?? before.err, hung: seen?.sign === true, detail: seen?.detail,
+        drawn: halos.drawn - before.drawn, whole: halos.whole - before.whole, written: halos.written - before.written };
+      screenshot(node, `halo-detail-${name}-${stretches}`);
+    }
+    must(node, `neonart:detail ${at} 0`);
+    takeDown(node, [[[x, y + 1, row + 1], [x + 5, y + 4, row + 1]]]);
+    return read;
+  };
+  const rows = held(PINK_ROWS, "rows", [2, 1]);
+  const mixed = held(PINK_AND_BLUE, "pink-and-blue", [1]);
+  takeDown(node, [[[x - 2, y, row], [x + 8, y + 6, row]]]);
+  must(node, "camera reset; server time set noon");
+  const told = (read) => !read.hung ? "no sign hung there" : read.ok ? `detail ${read.detail}, ${read.drawn} drawn `
+    + `over the light, ${read.written} of ${read.whole} cells written` : `not told: neonart:halos answers ${read.err}`;
+  for (const [stretches, lights] of [[2, "two lights"], [1, "its last light"]]) {
+    const read = rows[stretches];
+    expect(read.ok && read.hung && read.detail === stretches && read.drawn >= 1 && read.whole > 0
+      && read.written <= read.whole / 10,
+    `a board of rows held at ${lights} fades its whole glow with them as they show`, told(read));
+  }
+  const last = mixed[1];
+  expect(last.ok && last.hung && last.detail === 1 && last.drawn >= 1 && last.written > last.whole / 4,
+    "a board of pink and blue rows held at its last light keeps the other color's glow whole", told(last));
 }
