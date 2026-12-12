@@ -17,6 +17,7 @@ import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.designer.client.DesignerReport;
 import dev.neonart.designer.client.DesignerScreen;
 import dev.neonart.designer.rules.Palette;
 import dev.neonart.designer.rules.ShapePicker;
@@ -344,12 +345,12 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     }
 
     private static Result designer() {
-        Optional<DesignerScreen.Report> open = DesignerScreen.report();
+        Optional<DesignerReport> open = DesignerScreen.report();
         int textures = DesignerScreen.liveTextures();
         if (open.isEmpty()) {
             return Result.ok(new Fields().put("open", false).put("textures", textures));
         }
-        DesignerScreen.Report report = open.get();
+        DesignerReport report = open.get();
         return Result.ok(new Fields().put("open", true).put("textures", textures)
             .put("screen", report.screenWidth() + "," + report.screenHeight())
             .put("grid", report.gridLeft() + "," + report.gridTop())
