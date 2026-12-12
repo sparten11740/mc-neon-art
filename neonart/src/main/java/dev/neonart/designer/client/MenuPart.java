@@ -1,8 +1,8 @@
 package dev.neonart.designer.client;
 
 import dev.neonart.designer.rules.ButtonFace;
-import dev.neonart.designer.rules.ChromeIcons.Icon;
 import dev.neonart.designer.rules.Chrome;
+import dev.neonart.designer.rules.ChromeIcons.Icon;
 import dev.neonart.designer.rules.DesignerLayout.Box;
 import dev.neonart.designer.rules.Editor;
 import dev.neonart.designer.rules.Menu;
