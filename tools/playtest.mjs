@@ -571,7 +571,7 @@ function checkSolid(node) {
     + `server tp @p ${x + 4.5} ${y} ${row + 3.5} 180 0; wait 5t`);
   const since = now(node);
   send(node, `wait ${USE_DELAY}; use ${x + 4},${y - 1},${row} at 0.5,1,0.5`);
-  const refused = said(node, since, "*standing where*").length;
+  const refused = said(node, since, "*standing*where*").length;
   const placed = standing(node, [`${x + 4},${y},${row}`, `${x + 5},${y},${row}`].map((at) => ({ at })));
   const inHand = itemsIn(node, "entity @p", "weapon.mainhand", signOf(PINK_ARROW));
   send(node, `?server kill @e[type=minecraft:pig,x=${x + 5},y=${y},z=${row},dx=1,dy=1,dz=1]`);
