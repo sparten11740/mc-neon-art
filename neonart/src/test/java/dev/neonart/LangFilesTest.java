@@ -79,7 +79,7 @@ class LangFilesTest {
         Map.entry("InspectorPart.java: host.gestures().editor().effect().name()", () -> names(Effect.values())),
         Map.entry("DesignerScreen.java: switching.name()", () -> names(Switching.values())),
         Map.entry("InspectorPart.java: speed.name()", () -> names(Speed.values())),
-        Map.entry("DesignerScreen.java: gestures.editor().design().switching().name()",
+        Map.entry("ToolbarPart.java: host.gestures().editor().design().switching().name()",
             () -> names(Switching.values())),
         Map.entry("HintLine.java: tool.name()", () -> names(Tool.values())),
         Map.entry("InspectorPart.java: host.gestures().editor().line().style().name()", () -> names(Style.values())),

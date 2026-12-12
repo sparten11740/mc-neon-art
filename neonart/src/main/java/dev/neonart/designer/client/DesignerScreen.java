@@ -3,7 +3,6 @@ package dev.neonart.designer.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import dev.neonart.design.DesignLibrary;
-import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
@@ -11,7 +10,6 @@ import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Switching;
 import dev.neonart.designer.rules.Chrome;
 import dev.neonart.designer.rules.ChromeIcons;
-import dev.neonart.designer.rules.ChromeIcons.Icon;
 import dev.neonart.designer.rules.DesignerLayout;
 import dev.neonart.designer.rules.DesignerLayout.Box;
 import dev.neonart.designer.rules.DiscardAsk;
@@ -40,7 +38,6 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
@@ -139,11 +136,8 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     private final SettingMenus settings = new SettingMenus(this, menus);
     // The inspector's controls: the next tube's look and timing, and the text tool's font and letters.
     private final InspectorPart inspector = new InspectorPart(this, settings);
-    private Button sizeButton;
-    private Button undoButton;
-    private Button redoButton;
-    private Button boardButton;
-    private Button switchingButton;
+    // The size, board, switching, history and library buttons along the top, and the rail's tools.
+    private final ToolbarPart toolbar;
     // Whether Escape closes now, or asks first, as something changed.
     private final DiscardAsk discard = new DiscardAsk();
     // Whether Done saves without text typed on the board that won't set: only when pressed again soon after it asked.
@@ -175,6 +169,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         this.closing = closing;
         this.server = server;
         sizes = new SizePickerPart(this, sizeFixed);
+        toolbar = new ToolbarPart(this, sizes, settings, shapes, library, menus, sizeFixed);
         Editor editor = Editor.of(opened);
         gestures = new Gestures(opened.tubes().isEmpty() ? editor : editor.using(Tool.EDIT), clipboard);
         raster = Raster.canvas(opened);
@@ -298,46 +293,11 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         }
         layout = laidOut();
         DesignerLayout at = layout;
-        sizeButton = addRenderableWidget(NeonButton.of(sizeLabel(), () -> sizes.toggle(sizeButton), at.size()));
-        sizeButton.active = !sizeFixed;
-        boardButton = addRenderableWidget(worded(NeonButton.of(boardLabel(), this::toggleBoard, at.board())
-            .icon(Icon.BOARD, chromeIcons).onWhile(() -> gestures.editor().design().backing() == Backing.BOARD),
-            at.board(), () -> Labels.of("board").getString()));
-        switchingButton = addRenderableWidget(worded(NeonButton.of(switchingLabel(),
-            () -> settings.switching(switchingButton), at.redstone())
-            .icon(() -> ChromeIcons.of(gestures.editor().design().switching()), chromeIcons)
-            .onWhile(() -> gestures.editor().design().switching() != Switching.ALWAYS_ON), at.redstone(),
-            () -> switchingLabel().getString()));
-        undoButton = addRenderableWidget(NeonButton.of(Labels.of("undo"), () -> keyGesture(Key.UNDO), at.undo())
-            .icon(Icon.UNDO, chromeIcons));
-        redoButton = addRenderableWidget(NeonButton.of(Labels.of("redo"), () -> keyGesture(Key.REDO), at.redo())
-            .icon(Icon.REDO, chromeIcons));
-        addRenderableWidget(NeonButton.of(Labels.of("open"), this::toggleLibrary, at.library())
-            .icon(Icon.LIBRARY, chromeIcons).onWhile(library::isOpen));
-        addRenderableWidget(railButton(Labels.of(Tool.DRAW.name()), () -> take(Tool.DRAW), at.tools().get(0), Icon.DRAW)
-            .chosenWhile(() -> !shapes.isOpen() && gestures.editor().tool() == Tool.DRAW));
-        addRenderableWidget(railButton(Labels.of(Tool.EDIT.name()), () -> take(Tool.EDIT), at.tools().get(1), Icon.EDIT)
-            .chosenWhile(() -> !shapes.isOpen() && gestures.editor().tool() == Tool.EDIT));
-        addRenderableWidget(railButton(Labels.of("shapes"), this::toggleShapes, at.tools().get(2), Icon.SHAPES)
-            .chosenWhile(() -> shapes.isOpen() || gestures.editor().tool() == Tool.SHAPE));
-        addRenderableWidget(railButton(Labels.of("text"), () -> take(Tool.TEXT), at.tools().get(3), Icon.TEXT)
-            .chosenWhile(() -> !shapes.isOpen() && gestures.editor().tool() == Tool.TEXT));
-        addRenderableWidget(railButton(Labels.of("clear"), () -> edit(gestures.editor().cleared()), at.clear(),
-            Icon.CLEAR));
+        toolbar.add(at);
         inspector.add(at);
         libraryShelf.add(at);
         addRenderableWidget(NeonButton.of(Labels.of("done"), this::done, at.done()).primary());
         addRenderableWidget(NeonButton.of(Labels.of("cancel"), this::onClose, at.cancel()));
-    }
-
-    // A button of the rail: its icon, and its name beside it where the layout gave the rail room for names.
-    private NeonButton railButton(Component label, Runnable pressed, Box box, Icon icon) {
-        return worded(NeonButton.of(label, pressed, box).icon(icon, chromeIcons), box, label::getString);
-    }
-
-    // A button with an icon showing words beside it where the layout gave it their room, the icon alone elsewhere.
-    private static NeonButton worded(NeonButton button, Box box, Supplier<String> words) {
-        return box.width() > DesignerLayout.BUTTON ? button.showing(words) : button;
     }
 
     // Where the controls lie on the screen as it is, for the labels in the player's language, the status line as many
@@ -405,20 +365,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         return span[0] + "," + span[1] + "," + layout.titleFrom() + "," + layout.titleTo();
     }
 
-    private Component sizeLabel() {
-        Design design = gestures.editor().design();
-        return Labels.said("size", design.width(), design.height());
-    }
-
-    private Component boardLabel() {
-        return Labels.of(gestures.editor().design().backing() == Backing.BOARD ? "board.on" : "board.off");
-    }
-
-    // How the design answers redstone, which the switching button shows.
-    private Component switchingLabel() {
-        return Labels.of("switching." + gestures.editor().design().switching().name());
-    }
-
     /** Where the design's grid lies now: on the stage between the columns, as large as fits within its bezel. */
     @Override
     public Grid grid() {
@@ -436,30 +382,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     @Override
     public void edit(Editor changed) {
         gestures.set(changed);
-    }
-
-    // A tool taken up from the rail, to work on the grid: the panels shut off it. Taking up another than the text tool
-    // sets what was typed on the board.
-    private void take(Tool tool) {
-        panelsShut();
-        edit(gestures.editor().using(tool));
-    }
-
-    private void toggleShapes() {
-        shapes.toggle();
-        library.close();
-        sizes.close();
-        menus.shut();
-    }
-
-    // The library panel opened, read afresh, or shut; the shapes panel, the size picker and the menu shut, and what was
-    // said of the library let go, for the hint to name the design under the mouse.
-    private void toggleLibrary() {
-        shapes.close();
-        sizes.close();
-        menus.shut();
-        hush();
-        library.toggle();
     }
 
     @Override
@@ -492,11 +414,6 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     // one is, a click off it shutting it.
     private boolean widgetsTake(double x, double y) {
         return !sizes.isOpen() && (!menus.isOpen() || menus.contains(x, y));
-    }
-
-    private void toggleBoard() {
-        Backing now = gestures.editor().design().backing();
-        edit(gestures.editor().backed(now == Backing.BOARD ? Backing.NONE : Backing.BOARD));
     }
 
     // Done: text typed on the board set, as a click elsewhere would, tubes floating pasted, as a click would, a tube
@@ -696,12 +613,8 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         refresh(drawingTo);
         libraryShelf.shelved();
         covered.hide(children(), sizes.isOpen() ? sizes.frame() : menus.frame(), menus::holds);
-        undoButton.active = editor.history().canUndo();
-        redoButton.active = editor.history().canRedo();
-        sizeButton.setMessage(sizeLabel());
-        boardButton.setMessage(boardLabel());
+        toolbar.refresh(editor);
         inspector.refresh(editor);
-        switchingButton.setMessage(switchingLabel());
         drawChrome(graphics, grid);
         texture.draw(graphics, grid.left(), grid.top(), grid.width(), grid.height());
         board.draw(graphics, grid, editor, mouse[0], mouse[1], drawRefused);
