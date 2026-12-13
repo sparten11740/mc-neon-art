@@ -335,6 +335,21 @@ class DetailLevelsTest {
     }
 
     /**
+     * Two pink bars crossing in an X lie none apart, though each one's ends lie far from the other, so at two lights
+     * they pair, and a short blue bar by an end keeps a light of its own.
+     */
+    @Test
+    void crossingLightsPairAsTouching() {
+        DetailLevels levels = DetailLevels.of(Design.blank(4, 2).withTubes(List.of(
+            Tube.open(PINK, List.of(Point.sharp(2, 2), Point.sharp(60, 30))),
+            Tube.open(PINK, List.of(Point.sharp(2, 30), Point.sharp(60, 2))),
+            Tube.open(BLUE, List.of(Point.sharp(62, 24), Point.sharp(62, 30))))));
+        assertEquals(3, lit(levels, 8));
+        List<Integer> casts = lights(levels, 2).stream().map(Segment::cast).toList();
+        assertTrue(casts.contains(PINK) && casts.contains(BLUE), "the X pink, the blue bar blue: " + casts);
+    }
+
+    /**
      * Pink and blue rows in turn, two sets side by side: though each row lies nearer a row of the other color, rows of
      * one color pair first, so the sign casts pink and blue apart at four lights and at two, and both mixed at one.
      */

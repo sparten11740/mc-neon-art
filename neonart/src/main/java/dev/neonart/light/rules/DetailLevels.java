@@ -255,12 +255,28 @@ public final class DetailLevels {
         return apart(one, other) + (one.color() == other.color() ? 0 : OTHER_COLORS);
     }
 
-    // How far apart two lights lie, in pixels, nearest point to nearest point.
+    // How far apart two lights lie, in pixels, nearest point to nearest point: none for two crossing, else from an end
+    // of one to the other, where two lights not crossing lie nearest.
     private static double apart(Segment one, Segment other) {
+        if (crossing(one, other)) {
+            return 0;
+        }
         return Math.min(Math.min(other.distanceTo(one.x1(), one.y1()), other.distanceTo(one.x2(), one.y2())),
             Math.min(one.distanceTo(other.x1(), other.y1()), one.distanceTo(other.x2(), other.y2())));
     }
 
+    // Whether two lights cross, each one's ends lying on either side of the other's line; two touching, an end on the
+    // other, lie none apart by their ends.
+    private static boolean crossing(Segment one, Segment other) {
+        return side(one, other.x1(), other.y1()) * side(one, other.x2(), other.y2()) < 0
+            && side(other, one.x1(), one.y1()) * side(other, one.x2(), one.y2()) < 0;
+    }
+
+    // Which side of a light's line a point lies on, by the sign: the cross product of the light's way and the way to
+    // the point.
+    private static double side(Segment light, double x, double y) {
+        return (light.x2() - light.x1()) * (y - light.y1()) - (light.y2() - light.y1()) * (x - light.x1());
+    }
 
     // Two lights as one, known as the first is otherwise: down the middle of the pair where they lie near parallel, as
     // two tubes side by side or one split in two, held to the border, unless the border cuts it shorter than the
