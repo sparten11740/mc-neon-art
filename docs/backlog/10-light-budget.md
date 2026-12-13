@@ -21,7 +21,7 @@ the player walks.
   jittered) probes it back up by halves, and a probe that loses merges back and doubles the hold, up to 640. Changes 30
   ticks apart, `now` in client ticks. `light/rules/SignDetail` is the controller, which Luminel's panel reviewed.
   `SignLights` runs one for each sign over `DetailLevels`, and it sets the sign's Luminel group.
-- [ ] The halo drawn per key at 1 − `shown(key)`, and none at 0, so a far sign drawn whole draws no halo. At fewer
+- [x] The halo drawn per key at 1 − `shown(key)`, and none at 0, so a far sign drawn whole draws no halo. At fewer
   lights each glow quad fades with the nearest light of its kind cast, however far, where one of its kind lies within
   a block at the finest detail (`HaloShares`), as each level's lights stand in for every lit cell. So a board of one
   kind (one color, its effect alike tube by tube) cut to two lights or its last writes no halo once they show, and a
