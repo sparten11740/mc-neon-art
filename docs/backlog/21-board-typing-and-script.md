@@ -47,3 +47,13 @@ slanted, joined-up letters, one tube for a word.
 
 - Whether the parts of a split word count as one tube for redstone (asked of Jan).
 - **Deco**, tall narrow 1930s cinema capitals, is left for after Script.
+- A refused letter running off the grid's bottom or left shows only its dashed box: Lettering drops a glyph (a whole
+  joined run in Script) with any point below 0, so nothing is left to outline. Build it shifted onto the grid and
+  outline it moved back. The fitting's hint wording, a notice once letters are fitted, and the hint in the refusal's
+  color wait for their lang strings.
+- Script on a sign too short for its capitals says nothing until a capital is refused (game and visual designers,
+  2026-12-13): lowercase fits one block, so the empty board's hint stays "Click the grid and type". Say before
+  typing that capitals need a taller sign, and add "or make the sign taller" where the smallest Script is refused;
+  name the clash plainly ("your text overlaps tubes already there"). These wait for their lang strings.
+- A refused letter's caret stays solid in the tube's color; only the stub of a caret wholly past the board is dashed,
+  and no play shows that stub yet.

@@ -35,10 +35,12 @@ import net.minecraft.network.chat.Component;
  * The text itself, and where it stands, are {@link Gestures}'.
  */
 final class TypingPart {
-    // How long the caret shows steady after typing, and then how long it shows and hides in turn, in milliseconds.
+    // How long the caret shows steady after typing, a click, a move or the text tool taken back, and then how long it
+    // shows and hides in turn, in milliseconds, the blink starting afresh from each, shown first, as a text field's
+    // does.
     private static final long CARET_STEADY = 500;
     private static final long CARET_BLINK = 500;
-    // How far a caret lying wholly past the grid's room shows as a dashed stub at its edge, in the screen's units.
+    // How far a caret lying wholly past the board shows as a dashed stub at its edge, in the screen's units.
     private static final int CARET_STUB = 5;
     // How long typing pauses before the narrator reads the line, in milliseconds.
     private static final long NARRATION_PAUSE = 400;
@@ -71,12 +73,17 @@ final class TypingPart {
     // Where text typed on the board stands and whether it sets there (x,y,fit), or else where a click would put a
     // caret (x,y,caret), as last drawn, for the play tests.
     private String letteringSaid = "";
+    // The caret of text typed on the board as last drawn, shown or blinked off, for the play tests; empty where no
+    // caret is put, as while the text waits for the text tool under another.
+    private String caretSaid = "";
     // How text typed on the board shows, for the editor and the place it was worked out for, as finding where its
     // glass would press takes a while on a full design.
     private TypingLook typingLook;
     // When the text typed on the board or its caret last changed, for the caret to show steady while typing and blink
     // after, and for the narrator to read the line once typing pauses; whether it has read it since.
     private long typingChangedAt;
+    // Whether the text was typed with the text tool as last drawn, so the tool taken back to it shows its caret.
+    private boolean typingDrawn;
     private boolean typingNarrated = true;
 
     /** Typing on a screen's board, Ctrl+V typing from the system's clipboard. */
@@ -123,8 +130,17 @@ final class TypingPart {
         return letteringSaid;
     }
 
+    /**
+     * The caret of the text typed on the board as last drawn, shown or blinked off: x,top,bottom on the screen, a
+     * column a unit wide, bottom past its last unit, ,stub where it is the stub at the board's top or bottom, and ,off
+     * where it was blinked off; empty where no caret is put, as while the text waits for the text tool under another.
+     */
+    String caretDrawn() {
+        return caretSaid;
+    }
+
     /** Where the text typed stands and its caret's line and column (x,y,row,column) while it is typed; else empty. */
-    String caretReport() {
+    String typingReport() {
         Gestures gestures = host.gestures();
         return gestures.typingAt().map(at -> at.x() + "," + at.y() + "," + gestures.typing().row() + ","
             + gestures.typing().column()).orElse("");
@@ -265,11 +281,23 @@ final class TypingPart {
             BoardMarks.marker(graphics, grid.heldAcross(grid.screenX(hovered.x()), 0),
                 grid.heldDown(grid.screenY(hovered.y()), 0), true);
         }
+        caretSaid = "";
+        boolean typing = host.gestures().isTyping();
+        if (typing && !typingDrawn) {
+            caretPut();
+        }
+        typingDrawn = typing;
         if (typedAt.isEmpty()) {
             return;
         }
         Point at = typedAt.get();
-        boolean typing = host.gestures().isTyping();
+        CaretSpan caret = typing ? caretSpan(grid, editor, at) : null;
+        long since = DesignerKeys.now() - typingChangedAt;
+        boolean shown = since < CARET_STEADY || (since - CARET_STEADY) / CARET_BLINK % 2 == 0;
+        if (caret != null) {
+            caretSaid = caret.x() + "," + caret.top() + "," + caret.bottom() + (caret.stub() ? ",stub" : "")
+                + (shown ? "" : ",off");
+        }
         boolean sets = typing && fitAt(editor, at) == Fit.SET;
         int pad = grid.scale() + 1;
         editor.letteringBox(at).ifPresent(box -> BoardMarks.outlineWithin(graphics, host.controls().room().corners(),
@@ -283,37 +311,54 @@ final class TypingPart {
                     && fill.y1() <= room[3])
                 .toList());
         }
-        long now = DesignerKeys.now();
-        if (typing && (now - typingChangedAt < CARET_STEADY || now / CARET_BLINK % 2 == 0)) {
-            drawCaret(graphics, grid, editor, at);
+        if (caret != null && shown) {
+            drawCaret(graphics, caret, editor.color());
         }
     }
 
-    // The caret of text typed on the board, its first line's top left at a place: a line the letters' height, where
-    // Lettering puts it after the glyph before it ({@link Lettering#caret}), in the next tube's color; kept within the
-    // grid's room, as the letters drawn unlit are, cut where it runs past it, and where it lies wholly past its top or
-    // bottom, a short dashed stub in the refusal's color at that edge, so it still shows where typing goes.
-    private void drawCaret(GuiGraphics graphics, Grid grid, Editor editor, Point at) {
+    // The caret of text typed on the board, its first line's top left at a place, on the screen: a line the letters'
+    // height, where Lettering puts it after the glyph before it ({@link Lettering#caret}), held across within the
+    // grid's room, beside the letters drawn unlit there, and down within the board as much as the room shows of it,
+    // cut where it runs past it, as a line taller than the board does; where it lies wholly past the board's top or
+    // bottom, a short stub at that edge, so it still shows where typing goes.
+    private CaretSpan caretSpan(Grid grid, Editor editor, Point at) {
         Typing typing = host.gestures().typing();
         Lettering.Style style = editor.line().style();
         int height = editor.line().height();
         int top = at.y() - typing.row() * Lettering.leading(style, height);
         double caret = Lettering.caret(style, typing.lines().get(typing.row()), typing.column(), height);
         int[] room = host.controls().room().corners();
+        int boardTop = Math.max(room[1], grid.top());
+        int boardBottom = Math.min(room[3], grid.top() + grid.height());
         int x = Math.max(room[0], Math.min(room[2] - 1, grid.screenX(at.x() + caret)));
-        int y0 = Math.max(room[1], Math.min(room[3], grid.screenY(top)));
-        int y1 = Math.max(room[1], Math.min(room[3], grid.screenY(top - height)));
+        int y0 = Math.max(boardTop, Math.min(boardBottom, grid.screenY(top)));
+        int y1 = Math.max(boardTop, Math.min(boardBottom, grid.screenY(top - height)));
         if (y1 > y0) {
-            Paint.fill(graphics, List.of(new Chrome.Fill(x, y0, x + 1, y1, 0xFF000000 | editor.color())));
-            return;
+            return new CaretSpan(x, y0, y1, false);
         }
-        boolean below = y0 == room[3];
-        List<Chrome.Fill> stub = new ArrayList<>();
-        for (int dash = 0; dash < CARET_STUB; dash += 2) {
-            int y = below ? room[3] - 1 - dash : room[1] + dash;
-            stub.add(new Chrome.Fill(x, y, x + 1, y + 1, Chrome.REFUSED));
+        return y0 == boardBottom ? new CaretSpan(x, boardBottom - CARET_STUB, boardBottom, true)
+            : new CaretSpan(x, boardTop, boardTop + CARET_STUB, true);
+    }
+
+    // A caret worked out by caretSpan: its line in the next tube's color, or its stub dashed in the refusal's, each on
+    // an ink edge a unit wider either side, as the handles are, so it shows over its letters' glow in its own color.
+    private static void drawCaret(GuiGraphics graphics, CaretSpan caret, int color) {
+        List<Chrome.Fill> fills = new ArrayList<>();
+        fills.add(new Chrome.Fill(caret.x() - 1, caret.top(), caret.x() + 2, caret.bottom(), Chrome.INK));
+        if (!caret.stub()) {
+            fills.add(new Chrome.Fill(caret.x(), caret.top(), caret.x() + 1, caret.bottom(), 0xFF000000 | color));
         }
-        Paint.fill(graphics, stub);
+        for (int y = caret.top(); caret.stub() && y < caret.bottom(); y += 2) {
+            fills.add(new Chrome.Fill(caret.x(), y, caret.x() + 1, y + 1, Chrome.REFUSED));
+        }
+        Paint.fill(graphics, fills);
+    }
+
+    /**
+     * A caret on the screen: a column a unit wide at x, from top to bottom, bottom past its last unit, and whether it
+     * is the stub at the board's top or bottom.
+     */
+    private record CaretSpan(int x, int top, int bottom, boolean stub) {
     }
 
     /**

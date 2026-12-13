@@ -1,12 +1,12 @@
 // The designer's text tool (F07, F21): OPEN and two lines typed on the board, set and refused.
 
-import { must, send } from "../../blockpilot.mjs";
+import { must, mustAll, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
-import { screenshot } from "../shots.mjs";
+import { keepShot, screenshot } from "../shots.mjs";
 import { placed, SIGN } from "../sign.mjs";
 import {
-  clickButtons, clickOption, clickPixels, clickSwatch, designer, held, hoverPixel, hoverSize, openDesigner, RED_SWATCH,
-  SHORTCUT, sizeTo,
+  clickButtons, clickOption, clickPixels, clickSwatch, designer, held, hoverPixel, hoverSize, onGrid, openDesigner,
+  RED_SWATCH, SHORTCUT, sizeTo,
 } from "../designer-ui.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
@@ -44,15 +44,16 @@ function fineBetweenUnits(node) {
 // there. "opn" is typed on the board, then "_e" before its last letter, the "_" kept out as the Tube style hasn't it,
 // so the board shows OPEN lit, but nothing is set until Escape sets it whole, undone in one step. Letters made 20
 // pixels high, taller than the grid, are fitted to 16 as a click puts the caret. Script, at its smallest 24, leaves the
-// hint be, its lowercase fitting one block; back with Capitals, made 20 again, the hint says to make them smaller
-// before anything is typed. Typed at 20, what is typed shows unlit, the hint saying why. Taking up
-// Draw leaves it waiting, unlit, the hint saying it wasn't placed, and Done asks before saving without it. Back with
-// Text, Escape keeps it, a second throws it away. With Shift held, the caret's mark snaps where a click would, the
-// mouse a quarter of a GUI unit past a pixel's middle. A second sign, made 3 × 2,
-// takes JOE'S typed at 16 pixels, red as it is wider than the grid, the - button restyling it live to 10 so it fits;
-// a click lower sets it and puts the caret there, and BAR and a heart typed at 8 are set by Escape. Then A, Enter and
-// B type two lines, which the shortcut's Z throws away, the history left be. Done saves each, and both hang on the
-// wall, lit. Screenshotted typing, fitted, Script on one block, refused, waiting, red, the two lines, and hung.
+// hint be, its lowercase fitting one block, its caret, a line taller than the board, cut at the board's bottom; "ace"
+// typed there fits the grid, its caret on the board after it, cut at an edge, and is taken back. Back with Capitals,
+// made 20 again, the hint says to make them smaller before anything is typed. Typed at 20, what is typed shows unlit,
+// the hint saying why. Taking up Draw leaves it waiting, unlit, the hint saying it wasn't placed, and Done asks before
+// saving without it. Back with Text, Escape keeps it, a second throws it away. With Shift held, the caret's mark snaps
+// where a click would, the mouse a quarter of a GUI unit past a pixel's middle. A second sign, made 3 × 2, takes JOE'S
+// typed at 16 pixels, red as it is wider than the grid, the - button restyling it live to 10 so it fits; a click lower
+// sets it and puts the caret there, and BAR and a heart typed at 8 are set by Escape. Then A, Enter and B type two
+// lines, which the shortcut's Z throws away, the history left be. Done saves each, and both hang on the wall, lit.
+// Screenshotted typing, fitted, Script on one block and typed there, refused, waiting, red, the two lines, and hung.
 function checkLettering(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 112;
@@ -87,7 +88,11 @@ function checkLettering(node) {
   clickOption(node, "Font: Script");
   must(node, "wait 70t"); // past the font's raising, said 3 seconds
   const scriptOnOne = hoverPixel(node, sized, [4, 16]);
-  screenshot(node, "lettering-script-one-block");
+  // the caret put again where it stands, then "ace" typed after it, each shot in the caret's first shown second
+  const shotOnOne = caretShot(node, `click ${onGrid(designer(node), [4, 16]).join(",")}`, "lettering-script-one-block");
+  const shotTyped = caretShot(node, "type ace", "lettering-script-typed");
+  const scriptTyped = designer(node);
+  must(node, "key press backspace; key press backspace; key press backspace; wait 3t");
   clickButtons(node, "Font: Script");
   clickOption(node, "Font: Capitals");
   clickButtons(node, "Larger letters");
@@ -138,6 +143,18 @@ function checkLettering(node) {
     + "Capitals' at 20, to make them smaller",
   `${scriptOnOne.font} at ${scriptOnOne.letters}: "${scriptOnOne.said}"; ${tooTall.font} at ${tooTall.letters}: `
     + `"${tooTall.said}"`);
+  const oneBlock = caretOnBoard(scriptOnOne);
+  const typedScript = caretOnBoard(scriptTyped);
+  expect(!oneBlock.stub && oneBlock.from >= oneBlock.top && oneBlock.to === oneBlock.bottom && oneBlock.on
+    && scriptTyped.line === "ace" && !/,(off_grid|past_limits)$/.test(scriptTyped.lettering) && !typedScript.stub
+    && typedScript.on && typedScript.x > oneBlock.x
+    && (typedScript.from === typedScript.top || typedScript.to === typedScript.bottom)
+    && [shotOnOne, shotTyped].every((caret) => caret !== "" && !caret.endsWith(",off")),
+  "Script's caret on one block, a line taller than the board, is cut at its bottom, never running past it, and "
+    + "lowercase typed there fits the grid, its caret on the board after it, cut at an edge; shown in both shots",
+  `the board from ${oneBlock.top} to ${oneBlock.bottom}: the caret ${scriptOnOne.caret || "none"}; `
+    + `"${scriptTyped.line}" typed: ${scriptTyped.lettering || "none"}, the caret ${scriptTyped.caret || "none"}; `
+    + `in the shots ${shotOnOne || "none"} and ${shotTyped || "none"}`);
   expect(refused.letters === 20 && refused.lettering === "4,16,off_grid"
     && refused.said.startsWith("A line is too tall for the grid") && kept.typing !== "" && kept.tubes === 5
     && dropped.typing === "" && dropped.tubes === 5,
@@ -252,4 +269,23 @@ function checkLettering(node) {
   expect(hung.every((one) => one.sign === true), "the three lettered signs hang on the wall",
     hung.map((one) => (one.sign ? "hung" : "not hung")).join(", "));
   must(node, "server time set noon");
+}
+
+// The board's top and bottom on the screen, from a designer's report, and its caret's place across, top and bottom
+// there, whether it lies across the board, and whether it is the stub at the board's edge; NaN for a caret not drawn.
+function caretOnBoard(report) {
+  const [left, top] = report.grid.split(",").map(Number);
+  const [across, up] = report.pixels.split(",").map(Number);
+  const [x, from, to, stub] = (report.caret ?? "").split(",");
+  const on = Number(x) >= left && Number(x) < left + across * report.scale;
+  return { top, bottom: top + up * report.scale, x: Number(x), from: Number(from), to: Number(to), on,
+    stub: stub === "stub" };
+}
+
+// A screenshot kept under a name, taken in one run of commands with what puts the caret, a click or keys, so it falls
+// in the caret's first shown second however long the commands between take; the caret reported just before it.
+function caretShot(node, commands, name) {
+  const replies = mustAll(node, `${commands}; wait 3t; neonart:designer; screenshot 1280`);
+  keepShot(node, name, replies.find((reply) => reply.file)?.file);
+  return replies.find((reply) => "caret" in reply)?.caret ?? "";
 }

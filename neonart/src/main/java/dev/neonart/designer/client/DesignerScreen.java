@@ -229,7 +229,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             showing.hintLine.said(), showing.covered.report(showing.children()), showing.widgetsReport(),
             showing.hintLine.crowdedReport(showing.children()), showing.menus.report(), editor.line().text(),
             editor.line().height(), editor.line().style().name().toLowerCase(Locale.ROOT),
-            showing.typing.report(), showing.typing.caretReport(),
+            showing.typing.report(), showing.typing.typingReport(), showing.typing.caretDrawn(),
             editor.effect().name().toLowerCase(Locale.ROOT), editor.design().tubes().stream()
                 .map(tube -> tube.effect().name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(" ")),
             TimingWords.reported(editor.timing()), editor.design().tubes().stream()
@@ -742,9 +742,9 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         Optional<Point> typed = gestures.typedAt();
         gestures.press(grid.pixelX(x), grid.pixelY(y), button == InputConstants.MOUSE_BUTTON_LEFT ? Gestures.Button.LEFT
             : Gestures.Button.RIGHT, shift, shortcut, REACH / grid.scale(), System.nanoTime() / 1_000_000);
-        if (gestures.isTyping() && !gestures.typedAt().equals(typed)) {
-            if (gestures.typing().isBlank()) {
-                typing.caretPut(); // a caret put by the click: steady at once
+        if (gestures.isTyping()) {
+            if (gestures.typedAt().equals(typed) || gestures.typing().isBlank()) {
+                typing.caretPut(); // a caret put by the click, or left where it stood: steady at once
             } else {
                 typing.changed(); // text that doesn't set, moved by the click: its caret steady, and read anew
             }

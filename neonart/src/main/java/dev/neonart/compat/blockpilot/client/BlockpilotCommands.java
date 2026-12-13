@@ -155,6 +155,10 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
                 + "the text tool; else nothing")
             .field("typing", "where the text typed on the board stands and its caret's line and column, "
                 + "x,y,row,column, while it is typed with the text tool; nothing else")
+            .field("caret", "the caret of the text typed on the board, as last drawn, shown or blinked off, held "
+                + "down within the board: x,top,bottom on the screen, a column a unit wide, bottom past its last "
+                + "unit, ,stub for the stub at the board's top or bottom where it lies past it, and ,off where it was "
+                + "blinked off, while it is typed with the text tool; nothing else")
             .field("effect", "steady, flicker, blink, pulse, chase or write_on, of the next tube")
             .field("effects", "each tube's effect, in order")
             .field("timing", "the next tube's delay in twelfths of its cycle and its speed, as 6:fast")
@@ -408,7 +412,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("widgets", report.widgets()).put("crowded", report.crowded()).put("menu", report.menu())
             .put("line", report.line()).put("letters", report.letters()).put("font", report.font())
             .put("lettering", report.lettering())
-            .put("typing", report.typing())
+            .put("typing", report.typing()).put("caret", report.caret())
             .put("effect", report.effect()).put("effects", report.effects()).put("timing", report.timing())
             .put("timings", report.timings()).put("library", report.library())
             .put("libraryPanel", report.libraryPanel()).put("libraryTab", report.libraryTab())
