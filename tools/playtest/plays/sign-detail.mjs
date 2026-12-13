@@ -29,6 +29,37 @@ function levelOf(level) {
     standsFor: Number(standsFor) };
 }
 
+/** How many lights each of a sign's lights as last cast counts as, from the glow report. */
+const countsOf = (report) => (report.counts ?? "").split(" ").filter(Boolean).map(Number);
+
+/** Whether what a sign last cast counts as its detail's lights do. */
+const castAsLevel = (report) => countsOf(report).join() === levelsOf(report)
+  .find((level) => level.stretches === report.detail)?.counts.join();
+
+/**
+ * The street's signs' glow reports, each sign not cast as its detail counts read again 5 and then 40 ticks after:
+ * the report gives a sign's detail now and its lights as last cast, and a sign whose detail changed in the tick before
+ * is cast anew at its next tick, so it would differ for a tick. Each such sign logged with what each read gave; one
+ * still not cast so after 40 ticks is left so, for the check.
+ */
+function streetCast(node, signs) {
+  return signs.map(({ column, at: [sx, sy, sz] }, i) => {
+    let report = { column, ...glow(node, sx, sy, sz + 1) };
+    for (const ticks of [5, 35]) {
+      if (castAsLevel(report)) {
+        break;
+      }
+      console.log(`       sign ${i} (column ${column}) not cast as its detail counts: detail ${report.detail}, `
+        + `counts ${report.counts}, levels ${report.levels}, capped ${report.capped}; read again ${ticks} ticks on`);
+      must(node, `wait ${ticks}t`);
+      report = { column, ...glow(node, sx, sy, sz + 1) };
+      console.log(`         read again: detail ${report.detail}, counts ${report.counts}, `
+        + `${castAsLevel(report) ? "cast as its detail counts" : "still not"}`);
+    }
+    return report;
+  });
+}
+
 // With Luminel, a wall of 40 signs of eight lights each, ten across and four high, 320 lights against Luminel's 256 a
 // frame, seen along it from its west end: after 300 ticks the signs nearest keep all eight (F10's sign detail), the
 // farthest are cut to fewer, and none of the near half's lights are left out for the cap; a far sign may be caught
@@ -52,7 +83,7 @@ function checkSignDetail(node) {
   const view = `server tp @p ${x - 5.5} ${y + 4} ${row + 7.5} 225 0; `
     + `camera at ${x - 5},${y + 4.5},${row + 7} look ${x + 30},${y + 4.5},${row}`;
   must(node, `${view}; wait 300t`);
-  const street = signs.map(({ column, at: [sx, sy, sz] }) => ({ column, ...glow(node, sx, sy, sz + 1) }));
+  const street = streetCast(node, signs);
   const luminel = luminelOwned(node);
   const inColumn = (rows, column, field) => rows.filter((each) => each.column === column).map((each) => each[field]);
   const byColumn = (rows, field) => [...Array(10).keys()].map((column) => inColumn(rows, column, field).join(","))
@@ -89,15 +120,12 @@ function checkSignDetail(node) {
   must(node, "camera reset; server time set noon");
   // At every detail a sign's lights count alike, as the lights they stand for: their shares times their counts add up
   // to its finest lights' (one each), or they count one where their shares add up to more. What it casts now counts
-  // as its detail's lights do.
-  const counts = (each) => (each.counts ?? "").split(" ").filter(Boolean).map(Number);
+  // as its detail's lights do, a sign that differs read again (streetCast).
   const finest = (each) => levelsOf(each).find((level) => level.stretches === 8);
   const standsIn = (each) => finest(each)?.counts.every((count) => count === 1) && levelsOf(each).every((level) =>
     level.counts.every((count) => count === level.counts[0])
     && (Math.abs(level.standsFor - finest(each).standsFor) <= 0.05
       || level.standsFor > finest(each).standsFor && level.counts.every((count) => count === 1)));
-  const castAsLevel = (each) => counts(each).join() === levelsOf(each)
-    .find((level) => level.stretches === each.detail)?.counts.join();
   const counted = street.some((each) => levelsOf(each).some((level) => level.counts[0] > 1));
   const shown = levelsOf(street[0]).map((level) => `${level.stretches}: ${level.counts.length} lights each `
     + `${level.counts[0] ?? "-"}, ${level.standsFor}`);
