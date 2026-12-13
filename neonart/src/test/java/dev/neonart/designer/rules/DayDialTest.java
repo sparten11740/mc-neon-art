@@ -174,6 +174,40 @@ class DayDialTest {
         assertEquals(new LitHours(23, 0), DayDial.begun(23, DayDial.End.TO));
     }
 
+    /** An arc slid round keeps its length, both ends moving together round midnight; all day stays all day. */
+    @Test
+    void anArcSlidesWhole() {
+        assertEquals(new LitHours(20, 8), DayDial.slid(NIGHT, 2));
+        assertEquals(new LitHours(11, 23), DayDial.slid(NIGHT, -7), "earlier");
+        assertEquals(new LitHours(1, 5), DayDial.slid(new LitHours(22, 2), 3), "over midnight");
+        assertEquals(NIGHT, DayDial.slid(NIGHT, 24), "a whole day round");
+        assertEquals(LitHours.ALL_DAY, DayDial.slid(LitHours.ALL_DAY, 4));
+    }
+
+    /** A short arc, its ends' grips meeting, is not taken by an end at its middle, so it slides from there. */
+    @Test
+    void aShortArcIsGrabbedAtItsMiddle() {
+        LitHours hour = new LitHours(12, 13);
+        double[] from = DIAL.at(12);
+        double[] to = DIAL.at(13);
+        double[] middle = place(12.5);
+        assertTrue(Math.hypot(middle[0] - from[0], middle[1] - from[1]) < DayDial.GRIP, "within an end's grip");
+        assertEquals(Optional.empty(), DIAL.endAt(hour, middle[0], middle[1]), "the middle slides");
+        assertEquals(Optional.of(DayDial.End.FROM), DIAL.endAt(hour, from[0], from[1]));
+        assertEquals(Optional.of(DayDial.End.TO), DIAL.endAt(hour, to[0], to[1]));
+        double[] dusk = DIAL.at(18);
+        assertEquals(Optional.of(DayDial.End.FROM), DIAL.endAt(NIGHT, dusk[0] + 3, dusk[1]), "a long arc's end");
+    }
+
+    /** How far a drag has gone round is the shorter way, over midnight too, later or earlier. */
+    @Test
+    void aDragGoesTheShorterWayRound() {
+        assertEquals(1.0, DayDial.way(23.5, 0.5), 1e-9);
+        assertEquals(-1.0, DayDial.way(0.5, 23.5), 1e-9);
+        assertEquals(0.25, DayDial.way(10, 10.25), 1e-9);
+        assertEquals(-5.5, DayDial.way(3, 21.5), 1e-9);
+    }
+
     /** A preset's hours shown under the mouse are drawn as the arc is, but with no ends to drag. */
     @Test
     void aPreviewHasNoEndsToDrag() {

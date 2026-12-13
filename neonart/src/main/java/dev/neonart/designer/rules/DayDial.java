@@ -139,19 +139,29 @@ public record DayDial(int left, int top) {
 
     /** The middle of the track at an hour, on the screen: where an end's ring stands. */
     public double[] at(int hour) {
+        return onTrackAt(hour);
+    }
+
+    // The middle of the track at a time of day, in hours, on the screen.
+    private double[] onTrackAt(double hour) {
         double angle = angle(hour);
         double radius = OUTER - TRACK / 2.0;
         return new double[] {middleX() + radius * Math.cos(angle), middleY() - radius * Math.sin(angle)};
     }
 
-    /** The end of lit hours whose ring a place lies on, the nearer where both are near; none all day. */
+    /**
+     * The end of lit hours whose ring a place lies on, the nearer where both are near; none all day, nor where the
+     * place lies nearer the arc's middle than either end, so a short arc, its rings' grips meeting, slides from there.
+     */
     public Optional<End> endAt(LitHours hours, double x, double y) {
         if (hours.allDay()) {
             return Optional.empty();
         }
         double toFrom = distance(at(hours.from()), x, y);
         double toTo = distance(at(hours.to()), x, y);
-        if (Math.min(toFrom, toTo) > GRIP) {
+        double middle = hours.from() + Math.floorMod(hours.to() - hours.from(), LitHours.HOURS) / 2.0;
+        double nearer = Math.min(toFrom, toTo);
+        if (nearer > GRIP || distance(onTrackAt(middle), x, y) < nearer) {
             return Optional.empty();
         }
         return Optional.of(toFrom <= toTo ? End.FROM : End.TO);
@@ -188,6 +198,28 @@ public record DayDial(int left, int top) {
         int next = (hour + 1) % LitHours.HOURS;
         int last = (hour + LitHours.HOURS - 1) % LitHours.HOURS;
         return held == End.TO ? new LitHours(hour, next) : new LitHours(last, hour);
+    }
+
+    /**
+     * Lit hours slid some hours round, later or earlier where fewer than none, both ends together, as a drag inside the
+     * arc takes it: as many hours lit; all day stays all day.
+     */
+    public static LitHours slid(LitHours hours, int by) {
+        if (hours.allDay()) {
+            return hours;
+        }
+        return new LitHours(Math.floorMod(hours.from() + by, LitHours.HOURS),
+            Math.floorMod(hours.to() + by, LitHours.HOURS));
+    }
+
+    /**
+     * The hours from one place on the dial to another, the shorter way round, later or earlier where fewer than none,
+     * to the minute: as far as a drag has gone round.
+     */
+    public static double way(double from, double to) {
+        int minutes = LitHours.HOURS * 60;
+        long round = Math.floorMod(Math.round((to - from) * 60), minutes);
+        return (round > minutes / 2 ? round - minutes : round) / 60.0;
     }
 
     /**

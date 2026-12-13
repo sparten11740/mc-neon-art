@@ -27,7 +27,7 @@ import dev.neonart.designer.rules.TimingWords;
  * face ({@link NeonButton#face}), split by |; and the tubes floating to be pasted, how far across and up from where
  * they were copied, whether they paste there and how many (across,up,fit,tubes), or empty while none float; the hours
  * the design is lit (from-to, 0-0 all day); and while the day's dial is open, the hours it shows (from-to, then after
- * a colon the end a drag holds, pressed or preview, as {@link DayDialPart#report} says) and where it stands
+ * a colon the end a drag holds, slid, pressed or preview, as {@link DayDialPart#report} says) and where it stands
  * (left,top,middleX,middleY), split by @, empty while it is shut.
  */
 public record DesignerReport(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
