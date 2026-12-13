@@ -28,11 +28,12 @@ const TRACK_MIDDLE = 39;
 // this client agreeing, and at 19:00 on, each read 40 ticks after the time is set, as a sign with hours looks at the
 // clock once a second; the sign hung says its hours. Screenshotted at both. In the designer, the hours button opens
 // the day's dial beside its presets, all day held; the dial shows a preset's hours under the mouse; At night picked;
-// the arc's off end dragged from 6:00 to 2:00, read and shot while held, set as it is let go and undone as one change;
-// the off end stepped two hours later by Right with the keyboard's focus on it; a bare press on the track at 3:00
-// moving the nearer end there; a press at noon dragged back to 10:00 beginning an arc of its own, its on end held; the
-// wheel over the off end's option stepping it an hour later; the hours button, pointed at, saying whether the sign is
-// lit now; and Done saves the hours into the sign in hand. The build is taken down after.
+// the arc's off end dragged from 6:00 to 2:00, read and shot while held, the options following it, set as it is let go
+// and undone as one change; the off end stepped two hours later by Right with the keyboard's focus on it; a bare press
+// on the track at 3:00 moving the nearer end there; a press at noon dragged back to 10:00 beginning an arc of its own,
+// its on end held; the wheel over the off end's option stepping it an hour later; the arc pressed inside and dragged
+// two hours later sliding whole, the options following; the hours button, pointed at, saying whether the sign is lit
+// now; and Done saves the hours into the sign in hand. The build is taken down after.
 function checkHours(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 216;
@@ -57,16 +58,18 @@ function checkHours(node) {
   expect(evening.server === true && evening.night.on === true,
     "at 19:00 it is switched on within a second", `at 19:00 ${told(evening)}`);
   expect(set.button === "Lit: Always" && set.menu.startsWith("Always*|At night|In the evening|By day|")
-    && set.opened.startsWith("0-0@") && set.preview.startsWith("18-6@")
+    && set.opened.startsWith("0-0@") && set.preview.startsWith("18-6:preview@")
     && set.startHint === "Press the ring at the hour it should come on",
   "the hours button opens the day's dial beside its presets, all day held, saying where to press to begin, and "
-    + "shows a preset's hours under the mouse",
+    + "shows a preset's hours under the mouse, without ends to drag",
   `button ${set.button}; listed ${set.menu || "nothing"}; the dial showed ${set.opened || "nothing"}, `
     + `${set.preview || "nothing"} over At night; the hint said "${set.startHint}"`);
-  expect(set.picked === "18-6" && set.holding.startsWith("18-2:to@") && set.dragged === "18-2"
-    && set.undone === "18-6",
-  "At night picked; the arc's off end dragged from 6:00 to 2:00, held as it goes, set as it is let go, undone as one",
-  `picked ${set.picked}; while held ${set.holding || "nothing"}; let go ${set.dragged}; undone ${set.undone}`);
+  expect(set.picked === "18-6" && set.holding.startsWith("18-2:to@") && set.holdingMenu.includes("|Off at 2:00")
+    && !set.holdingMenu.includes("At night*") && set.dragged === "18-2" && set.undone === "18-6",
+  "At night picked; the arc's off end dragged from 6:00 to 2:00, held as it goes, the options following it, set as it "
+    + "is let go, undone as one",
+  `picked ${set.picked}; while held ${set.holding || "nothing"}, listed ${set.holdingMenu || "nothing"}; let go `
+    + `${set.dragged}; undone ${set.undone}`);
   expect(set.stepped === "18-8",
     "the off end stepped two hours later by Right with the keyboard", `stepped ${set.stepped}`);
   expect(set.clicked === "18-3" && set.begun.startsWith("10-12:from@") && set.dragged2 === "10-12"
@@ -75,7 +78,11 @@ function checkHours(node) {
     + "the hours it crossed, its on end held; the wheel over the off end's option steps it an hour later",
   `pressed at 3:00: ${set.clicked}; dragged back from noon: ${set.begun || "nothing"} held, ${set.dragged2} let go; `
     + `the wheel: ${set.wheeled}`);
-  expect(set.now === "Lit now, off at 13:00" && set.saved === "10-13",
+  expect(set.slid.startsWith("12-15:slid@") && set.slidMenu.includes("|On at 12:00|Off at 15:00")
+    && !set.slidMenu.includes("*") && set.dragged3 === "12-15",
+  "the arc pressed inside at 11:30 and dragged two hours later slides whole, the options following",
+  `while held ${set.slid || "nothing"}, listed ${set.slidMenu || "nothing"}; let go ${set.dragged3}`);
+  expect(set.now === "Lit now, off at 15:00" && set.saved === "12-15",
     "the hours button, pointed at noon, says the sign is lit now and when it goes off; Done saves the hours",
     `the button said "${set.now}"; the sign in hand lit ${set.saved}`);
 }
@@ -103,8 +110,9 @@ function signsAt(node, x, y, row, time, label) {
 function hoursSet(node, x, y, row) {
   send(node, "?server clear @p");
   must(node, `server give @p ${SIGN} 1; wait 5t; select 0`);
-  const none = { button: "", menu: "", opened: "", preview: "", picked: "", holding: "", dragged: "", undone: "",
-    stepped: "", saved: "", startHint: "", clicked: "", begun: "", dragged2: "", wheeled: "", now: "" };
+  const none = { button: "", menu: "", opened: "", preview: "", picked: "", holding: "", holdingMenu: "", dragged: "",
+    undone: "", stepped: "", saved: "", startHint: "", clicked: "", begun: "", dragged2: "", wheeled: "", slid: "",
+    slidMenu: "", dragged3: "", now: "" };
   if (openDesigner(node, x, y, row).open !== true) {
     return none;
   }
@@ -127,12 +135,14 @@ function hoursSet(node, x, y, row) {
   const pulled = mustAll(node, `cursor ${ring(6)}; wait 3t; mouse down left; wait 3t; cursor ${ring(4)}; wait 3t; `
     + `cursor ${ring(2)}; wait 3t; neonart:designer; screenshot 1280; mouse up left; wait 3t`);
   const holding = pulled.find((reply) => "dial" in reply)?.dial ?? "";
+  const holdingMenu = pulled.find((reply) => "dial" in reply)?.menu ?? "";
   keepShot(node, "hours-dragging", pulled.find((reply) => reply.file)?.file);
   const dragged = designer(node).hours;
   must(node, `key press ${SHORTCUT}+z; wait 3t`);
   const undone = designer(node).hours;
   const stepped = stepOffEnd(node);
   const { clicked, begun, dragged2, wheeled } = pressAndWheel(node, ring);
+  const { slid, slidMenu, dragged3 } = slide(node, ring);
   must(node, "key press escape; wait 3t");
   clickPixels(node, [[4, 8], [28, 8]]);
   must(node, "key press enter; wait 3t");
@@ -142,8 +152,9 @@ function hoursSet(node, x, y, row) {
   screenshot(node, "hours-designer");
   clickButtons(node, "Done");
   must(node, "wait 10t");
-  return { button, menu: opened.menu, opened: opened.dial, preview, picked, holding, dragged, undone, stepped,
-    saved: held(node).hours, startHint: opened.said, clicked, begun, dragged2, wheeled, now };
+  return { button, menu: opened.menu, opened: opened.dial, preview, picked, holding, holdingMenu, dragged, undone,
+    stepped, saved: held(node).hours, startHint: opened.said, clicked, begun, dragged2, wheeled, slid, slidMenu,
+    dragged3, now };
 }
 
 // With the dial open on 18:00 to 8:00: a bare press on the track at 3:00, inside the arc and nearer its off end; a
@@ -160,6 +171,16 @@ function pressAndWheel(node, ring) {
   const [left, top, across, up] = buttonRow(node, "Off at 12:00").bounds;
   must(node, `scroll 1 ${left + Math.floor(across / 2)},${top + Math.floor(up / 2)}; wait 3t`);
   return { clicked, begun, dragged2, wheeled: designer(node).hours };
+}
+
+// With the dial open on 10:00 to 13:00: a press inside the arc at 11:30, clear of both ends' rings, dragged through
+// 12:30 to 13:30, read and shot while held, then let go. The dial and its options while held, and the hours after.
+function slide(node, ring) {
+  const pulled = mustAll(node, `cursor ${ring(11.5)}; wait 3t; mouse down left; wait 3t; cursor ${ring(12.5)}; `
+    + `wait 3t; cursor ${ring(13.5)}; wait 3t; neonart:designer; screenshot 1280; mouse up left; wait 3t`);
+  const read = pulled.find((reply) => "dial" in reply);
+  keepShot(node, "hours-slid", pulled.find((reply) => reply.file)?.file);
+  return { slid: read?.dial ?? "", slidMenu: read?.menu ?? "", dragged3: designer(node).hours };
 }
 
 // The last button on the screen with a label, as a menu's options are added after the buttons behind them.
