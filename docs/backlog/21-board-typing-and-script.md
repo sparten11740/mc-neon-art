@@ -37,7 +37,8 @@ slanted, joined-up letters, one tube for a word.
 - [x] Script read cold at 24 pixels: three fresh readers, 20 made-up words with on, oc, or, ot, rn, nm, vi, wn, br
   and st joins: 20, 20 and 19 right once a j at a line's start was fixed (64118f0).
 - [ ] The parts of a split word write on in order, as one word (or a backlog item, if not feasible yet).
-- [ ] Played: typing, restyling and placing on the board, Escape and Ctrl+Z, both styles hung lit.
+- [x] Played: typing, restyling and placing on the board, Escape and Ctrl+Z, both styles hung lit: lettering, on the
+  five nodes above (13 Dec 2026), Script's "Bar" hung lit beside Capitals' OPEN and JOE'S BAR.
 
 ## Decided
 
