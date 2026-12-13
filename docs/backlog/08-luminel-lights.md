@@ -33,26 +33,24 @@ pack Luminel leaves alone, or past Luminel's cap, the sign keeps its own glow (F
   one lies within a block at the sign's finest detail), whole where it stands for none and where Luminel does not draw.
   Only signs drawn that frame, nearest first, each whole or not at all; a sign without room draws its glow in the
   frame's pass for at least 20 frames (`Crowding`).
-- [ ] A light shown whole keeps part of its halo, `KEEP`, where its glow is a picture (steady, blink, pulse), as
-  Luminel's light barely brightens the board near the tube (Jan, 11 Dec 2026): 0.9, the least of 0.3 to 1 at which the
-  glow's first half block out from Shop Frame's corner comes within 10 of 255 of the look without Luminel, no pixel
-  brighter (9 and 10 short on 1.21.1-fabric and 26.3-neoforge; 0.6 falls 45 short). Chase, flicker and write-on glow,
-  drawn a quad a cell, gives way whole (1 − shown), as before: kept, it would take thousands of the 8,192 quads a frame
-  Luminel holds for every mod (Open 3,313, a chasing 6×4 board 15,328; panel, 13 Dec 2026). Kept quads go after every
-  sign's owed ones, nearest first, each sign's whole or not, at most 1,024 a frame (`HaloRoom`); a sign without room for
-  them gives way whole, never crowded for them. Played by sign-lit and halo-detail (a chasing board keeps none); its
-  cost timed against the halo that gives way whole.
+- [ ] A light shown whole keeps part of its halo, `KEEP`, for every effect, as Luminel's light barely brightens the
+  board near the tube (Jan, 11 Dec 2026): 0.9, the least of 0.3 to 1 at which the glow's first half block out from
+  Shop Frame's corner comes within 10 of 255 of the look without Luminel, no pixel brighter (9 and 10 short on
+  1.21.1-fabric and 26.3-neoforge; 0.6 falls 45 short). The halo is drawn as pictures, a quad for each rectangle of
+  one (`HaloPictures`): each group's at its brightness where its effect is alike all along a tube (steady, blink,
+  pulse, flicker); chase and write-on each on its step's picture, chase in 16 steps of its cycle and write-on in 20 to
+  40 by its front (`EffectSteps`), each made the first time it is drawn. A chasing 6×4 board's halo takes 8 quads, one
+  a row, where as cells it took 15,328 of the 8,192 quads a frame Luminel holds for every mod. Kept quads go after
+  every sign's owed ones, nearest first, each sign's whole or not, at most 1,024 a frame (`HaloRoom`); a sign without
+  room for them gives way whole, never crowded for them. Played by sign-lit and halo-detail (a chasing board keeps
+  its share on its step's picture, 16,288 of 16,288 cells at KEEP, on both nodes); its cost to be timed against the
+  halo that gives way whole.
 - [x] The board drawn in the world's light at each of its cells, the cores alone at full brightness: Luminel relights
   full-bright art dimmer than a white block as a surface, so a full-bright board washed pale (21 to 171 luma).
 - [x] Nothing of Luminel loaded where it is not installed (`Compat` enters `LuminelLights` by name); a node built
   without its API leaves the integration out; a Luminel without `standInShare` is refused as it is entered.
 
 Open:
-- Chase, flicker and write-on keep no halo, so Open's chasing frame reads flat beside its letters kept at 0.9; the look
-  panelist (13 Dec 2026) ranks that split worst. Shot beside Shop Frame, up close and on a chasing 6×4 board from 4 and
-  24 blocks, with Luminel and without (look turn, 13 Dec 2026): the frame and the board lose their glow whole, as they
-  did before KEEP. To close it: flicker as pictures, as it is alike all along a tube, and chase and write-on as pictures
-  cut in 4 px bands along the tube, their brightness in the corners. For Identity, then Jan.
 - Worth asking Luminel for, never naming Neon Art there: a best-effort tier for drawings, room offered after every
   drawing's first call; a stated room per drawing once it shares the frame out; a near-field core on segment lights,
   drawn in the light pass, which would leave nothing for the kept halo to do.
@@ -65,7 +63,8 @@ Open:
 
 ## Design
 
-- `light/rules/LightFit`, `light/rules/StandInShares`, `light/rules/HaloShares`, `light/client/Crowding`: pure.
+- `light/rules/LightFit`, `light/rules/StandInShares`, `light/rules/HaloShares`, `tube/rules/HaloPictures`,
+  `effects/rules/EffectSteps`, `light/client/Crowding`: pure.
 - `light/SignLights`: the seam a light renderer casts through, ticked by the anchor; `light/client/OverLight` and
   `SignHalos`: the halo over a renderer's light. Glowline's `GlowLights` and `OverLight` shapes.
 - `compat/luminel/client/LuminelLights`: both seams through Luminel, entered by name.
