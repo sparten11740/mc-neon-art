@@ -1,6 +1,7 @@
 package dev.neonart.sign;
 
 import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.LitHours;
 import dev.neonart.design.rules.Switching;
 import dev.neonart.effects.SignBuzz;
 import dev.neonart.light.SignLights;
@@ -163,16 +164,36 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
 
     /**
      * On a client, the anchor's block entity ticks, to cast the sign's light where a light renderer is installed
-     * ({@link SignLights}) and to buzz where a tube flickers ({@link SignBuzz}); nowhere else does a sign tick.
+     * ({@link SignLights}) and to buzz where a tube flickers ({@link SignBuzz}); on the server, to switch a sign lit
+     * through some hours of the day on or off as the hour comes ({@link #serverTick}).
      */
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state,
         BlockEntityType<T> type) {
-        if (!level.isClientSide() || type != Signs.blockEntityType()) {
+        if (type != Signs.blockEntityType()) {
             return null;
         }
+        if (!level.isClientSide()) {
+            return (tickLevel, pos, tickState, sign) -> serverTick(tickLevel, pos, (SignBlockEntity) sign);
+        }
         return (tickLevel, pos, tickState, sign) -> clientTick((SignBlockEntity) sign);
+    }
+
+    /**
+     * A sign's server tick: once a second, each sign on its own tick of it ({@link LitHours#checkedOn}), a sign lit
+     * through some hours of the day looks at the time, and where that has taken it into or out of its hours since it
+     * last looked, or it never had, it is worked out afresh ({@link #repower}): it switches within a second of the
+     * hour, the time set or a night slept through as much as passing. Redstone and a new design switch it as they come.
+     */
+    private static void serverTick(Level level, BlockPos pos, SignBlockEntity sign) {
+        if (!LitHours.checkedOn(level.getGameTime(), pos.asLong())) {
+            return;
+        }
+        Design design = sign.design();
+        if (design != null && !design.litHours().allDay() && sign.hoursTurned(litNow(level, design.litHours()))) {
+            repower(level, pos);
+        }
     }
 
     // A sign's client tick: its light cast where a light renderer is installed, and flicker's buzz.
@@ -255,13 +276,39 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
     }
 
     /**
-     * Whether a sign of a design hung from an anchor, lying one way, is switched on now: as its design answers a
-     * redstone signal at any of its cells, the signal not looked for where the design always lights. A cell in a
-     * chunk not loaded counts as unpowered, so working it out loads no chunk.
+     * Whether a sign of a design hung from an anchor, lying one way, is switched on now: within the hours of the day
+     * its design is lit, in a level whose day goes round, and as its design answers a redstone signal at any of its
+     * cells, the signal not looked for where the design always lights. A cell in a chunk not loaded counts as
+     * unpowered, so working it out loads no chunk.
      */
     public static boolean switchedOn(Level level, BlockPos anchor, Lie lie, Design design) {
         Switching switching = design.switching();
-        return switching.on(switching != Switching.ALWAYS_ON && powered(level, anchor, lie, design));
+        return litNow(level, design.litHours())
+            && switching.on(switching != Switching.ALWAYS_ON && powered(level, anchor, lie, design));
+    }
+
+    /** Whether a level's time of day lies within hours a sign is lit, as {@link LitHours#litIn} tells. */
+    static boolean litNow(Level level, LitHours hours) {
+        return hours.litIn(dayGoesRound(level), dayTime(level));
+    }
+
+    /**
+     * Whether a level's day goes round: not where its time stands still, as the Nether's and the End's do, nor, from
+     * 26.1, where it has no clock to keep its time, as a data pack's level may not.
+     */
+    public static boolean dayGoesRound(Level level) {
+        //? if >=26.1 {
+        /*return !level.dimensionType().hasFixedTime() && level.dimensionType().defaultClock().isPresent();
+        *///?} else
+        return !level.dimensionType().hasFixedTime();
+    }
+
+    /** A level's time of day in the game's ticks: from 26.1, its own clock's, as each kind of level has its clock. */
+    public static long dayTime(Level level) {
+        //? if >=26.1 {
+        /*return level.getDefaultClockTime();
+        *///?} else
+        return level.getDayTime();
     }
 
     // Whether a redstone signal reaches any loaded cell of a sign of a design hung from an anchor.
@@ -378,9 +425,9 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
         for (Cell cell : SignCells.cells(design.width(), design.height())) {
             BlockPos at = cellPos(anchor, lie, cell);
             BlockState there = level.getBlockState(at);
-            boolean litNow = lit.contains(cell);
-            if (there.getBlock() instanceof SignBlock && cellOf(there).equals(cell) && there.getValue(LIT) != litNow) {
-                level.setBlock(at, there.setValue(LIT, litNow), Block.UPDATE_ALL);
+            boolean tubeLit = lit.contains(cell);
+            if (there.getBlock() instanceof SignBlock && cellOf(there).equals(cell) && there.getValue(LIT) != tubeLit) {
+                level.setBlock(at, there.setValue(LIT, tubeLit), Block.UPDATE_ALL);
             }
         }
         if (level.getBlockEntity(anchor) instanceof SignBlockEntity sign) {

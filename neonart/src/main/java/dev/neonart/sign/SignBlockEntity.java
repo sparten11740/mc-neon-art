@@ -37,6 +37,9 @@ public abstract class SignBlockEntity extends BlockEntity {
     private int bytes;
     private Mount mount = Mount.WALL;
     private List<String> glass = List.of();
+    // Whether the sign's hours lit it as its server tick last looked; none before it first looks, as after loading.
+    @Nullable
+    private Boolean hoursLit;
 
     protected SignBlockEntity(BlockPos pos, BlockState state) {
         super(Signs.blockEntityType(), pos, state);
@@ -55,6 +58,16 @@ public abstract class SignBlockEntity extends BlockEntity {
     public boolean switchedOn() {
         BlockState state = getBlockState();
         return !state.hasProperty(SignBlock.ON) || state.getValue(SignBlock.ON);
+    }
+
+    /**
+     * Whether the sign's hours light it now, as its server tick finds, kept for its next look: whether that turned
+     * since it last looked, or it never had.
+     */
+    public boolean hoursTurned(boolean lit) {
+        boolean turned = hoursLit == null || hoursLit != lit;
+        hoursLit = lit;
+        return turned;
     }
 
     /** How many bytes the design takes in its chunk's data. */
