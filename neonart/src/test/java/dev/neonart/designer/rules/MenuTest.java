@@ -43,6 +43,25 @@ class MenuTest {
             "within the stage, off its foot and its right");
     }
 
+    /**
+     * Under its button with room at its options' left for a picture: the frame reaching round both from under the
+     * button's left, as high as the taller, and held within a 320-wide screen by moving left as a whole.
+     */
+    @Test
+    void underItsButtonWithRoomAtItsOptionsLeft() {
+        Box button = new Box(150, 6, 20, 20);
+        Menu menu = Menu.belowBeside(button, 70, 6, 118, 114, SCREEN);
+        assertEquals(new Box(268, 32, 70, 20), menu.options().get(0));
+        assertEquals(new Box(147, 29, 194, 136), menu.frame());
+        assertEquals(button.x(), menu.frame().x() + Menu.REACH, "the room starts under the button's left");
+        assertEquals(120, Menu.belowBeside(button, 70, 2, 118, 114, SCREEN).frame().height(),
+            "as high as the room where the options are fewer");
+        Box narrow = new Box(6, 6, 308, 228);
+        Menu held = Menu.belowBeside(button, 70, 6, 118, 114, narrow);
+        assertEquals(narrow.right(), held.frame().right(), "held off a 320-wide screen's right edge");
+        assertEquals(held.options().get(0).x() - 118 - Menu.REACH, held.frame().x(), "the room moved with it");
+    }
+
     @Test
     void atAPlaceFromItsFrameTopLeftHeldWithinTheStage() {
         Menu menu = Menu.at(100, 50, 80, 5, SCREEN);

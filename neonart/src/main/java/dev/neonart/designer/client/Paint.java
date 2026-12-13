@@ -23,6 +23,17 @@ final class Paint {
         }
     }
 
+    /**
+     * Fills drawn in order as one batch where the game would draw each alone, as before 1.21.2: so many, as a dial's,
+     * cost one draw.
+     */
+    static void fillAll(GuiGraphics graphics, List<Chrome.Fill> fills) {
+        //? if >=1.21.2 {
+        /*fill(graphics, fills);
+        *///?} else
+        graphics.drawManaged(() -> fill(graphics, fills));
+    }
+
     /** Text with its top left at a place, an ink shadow a unit down and right under it. */
     static void text(GuiGraphics graphics, Font font, String text, int x, int y, int argb) {
         graphics.drawString(font, text, x + 1, y + 1, Chrome.INK, false);

@@ -124,6 +124,19 @@ public final class ChromeIcons implements Picture {
         LIBRARY(".........", "XXXX.....", "X...X....", "X....XXXX", "X.......X", "X.......X", "X.......X", "XXXXXXXXX",
             "........."),
         SAVE("....X....", "....X....", "....X....", "..X.X.X..", "...XXX...", "....X....", "X.......X", "X.......X",
+            "XXXXXXXXX"),
+        // The hours a sign is lit: a clock with hands, not a filled wedge, so it never reads as a delay's dial.
+        CLOCK("...XXX...", ".XX...XX.", ".X..X..X.", "X...X...X", "X...XXX.X", "X.......X", ".X.....X.", ".XX...XX.",
+            "...XXX..."),
+        // The marks round the day's dial: the sun at noon, the moon at midnight, and half the sun on the horizon at
+        // dawn and dusk, an arrow over it rising and setting.
+        SUN("....X....", ".X.....X.", "...XXX...", "..XXXXX..", "X.XXXXX.X", "..XXXXX..", "...XXX...", ".X.....X.",
+            "....X...."),
+        MOON("....XXX..", "..XXX....", "..XX.....", ".XX......", ".XX......", ".XX......", "..XX.....", "..XXX....",
+            "....XXX.."),
+        SUNRISE("....X....", "...XXX...", "..X.X.X..", "....X....", ".........", "...XXX...", "..XXXXX..", "..XXXXX..",
+            "XXXXXXXXX"),
+        SUNSET("....X....", "..X.X.X..", "...XXX...", "....X....", ".........", "...XXX...", "..XXXXX..", "..XXXXX..",
             "XXXXXXXXX");
 
         private final List<String> rows;
@@ -191,6 +204,16 @@ public final class ChromeIcons implements Picture {
             case ALWAYS_ON -> Icon.ALWAYS_ON;
             case ON_WHILE_POWERED -> Icon.ON_WHILE_POWERED;
             case OFF_WHILE_POWERED -> Icon.OFF_WHILE_POWERED;
+        };
+    }
+
+    /** The mark of the day's dial at a quarter. */
+    public static Icon of(DayDial.Mark mark) {
+        return switch (mark) {
+            case SUN -> Icon.SUN;
+            case MOON -> Icon.MOON;
+            case SUNRISE -> Icon.SUNRISE;
+            case SUNSET -> Icon.SUNSET;
         };
     }
 

@@ -4,6 +4,7 @@ import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
+import dev.neonart.design.rules.LitHours;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Speed;
 import dev.neonart.design.rules.Switching;
@@ -710,6 +711,11 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
     /** The design answering redstone another way, undone as any change is. */
     public Editor switched(Switching switching) {
         return changed(design().withSwitching(switching), selected);
+    }
+
+    /** The design lit through other hours of the day, undone as any change is. */
+    public Editor lit(LitHours hours) {
+        return changed(design().withLitHours(hours), selected);
     }
 
     /** The design at another size, keeping the tubes that still fit; nothing at a size past the limits. */

@@ -132,6 +132,9 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("thickness", "thin, regular or bold, of the next tube")
             .field("backing", "none or board")
             .field("switching", "how the design answers redstone: always_on, on_while_powered or off_while_powered")
+            .field("hours", "the hours of the day the design is lit, from-to on a 24-hour clock, 0-0 all day")
+            .field("dial", "while the day's dial is open, the hours it shows, from-to, the end a drag holds after a "
+                + "colon, then @ and where it stands: left,top,middleX,middleY")
             .field("picker", "the size picker's top left and cell, x,y,cell, while it is open")
             .field("hint", "the tool's hint: rows,widest,top")
             .field("title", "the title's span and the room between the buttons: left,right,from,to, the span 0,0 "
@@ -217,7 +220,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("colors", "its tubes' colors, as hex, in order")
             .field("timings", "its tubes' delays in twelfths of their cycles and speeds, as 6:fast, in order")
             .field("backing", "none or board")
-            .field("switching", "how it answers redstone: always_on, on_while_powered or off_while_powered"));
+            .field("switching", "how it answers redstone: always_on, on_while_powered or off_while_powered")
+            .field("hours", "the hours of the day it is lit, from-to on a 24-hour clock, 0-0 all day"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("template",
             (context, args) -> template(args.word(NAME))).arg(NAME, ArgType.WORD)
             .help("a template's design, by its id, as open or shop_frame, written as a give takes a Neon Sign's")
@@ -229,6 +233,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("timings", "its tubes' delays in twelfths of their cycles and speeds, as 6:fast, in order")
             .field("backing", "none or board")
             .field("switching", "how it answers redstone: always_on, on_while_powered or off_while_powered")
+            .field("hours", "the hours of the day it is lit, from-to on a 24-hour clock, 0-0 all day")
             .field("design", "the design as the sign's design component takes it, for a give; blank for none"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("lettered",
             (context, args) -> lettered(args.integer(HEIGHT, 0), args.text(TEXT)))
@@ -243,6 +248,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("timings", "its tubes' delays in twelfths of their cycles and speeds, as 6:fast, in order")
             .field("backing", "none or board")
             .field("switching", "how it answers redstone: always_on, on_while_powered or off_while_powered")
+            .field("hours", "the hours of the day it is lit, from-to on a 24-hour clock, 0-0 all day")
             .field("design", "the design as the sign's design component takes it, for a give; blank for none"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("placed", (context, args) -> placed(args.position(AT)))
             .arg(AT, ArgType.POSITION)
@@ -254,7 +260,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("colors", "its tubes' colors, as hex, in order")
             .field("timings", "its tubes' delays in twelfths of their cycles and speeds, as 6:fast, in order")
             .field("backing", "none or board")
-            .field("switching", "how it answers redstone: always_on, on_while_powered or off_while_powered"));
+            .field("switching", "how it answers redstone: always_on, on_while_powered or off_while_powered")
+            .field("hours", "the hours of the day it is lit, from-to on a 24-hour clock, 0-0 all day"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("glow", (context, args) -> glow(args.position(AT)))
             .arg(AT, ArgType.POSITION)
             .help("how bright the tubes of the Neon Sign hung at a block, by any of its cells, are now, and its lights")
@@ -405,7 +412,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("tool", report.tool()).put("tubes", report.tubes()).put("points", report.points())
             .put("drawing", report.drawing()).put("selected", report.selected()).put("shape", report.selectedPoints())
             .put("color", report.color()).put("thickness", report.thickness())
-            .put("backing", report.backing()).put("switching", report.switching()).put("picker", report.picker())
+            .put("backing", report.backing()).put("switching", report.switching()).put("hours", report.hours())
+            .put("dial", report.dial()).put("picker", report.picker())
             .put("hint", report.hint())
             .put("title", report.title()).put("room", report.room()).put("fixed", report.sizeFixed())
             .put("holding", report.holding())
@@ -533,7 +541,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         return fields.put("size", design.width() + "x" + design.height()).put("tubes", design.tubes().size())
             .put("points", design.pointCount()).put("colors", colors).put("timings", timings)
             .put("backing", design.backing().name().toLowerCase(Locale.ROOT))
-            .put("switching", design.switching().name().toLowerCase(Locale.ROOT));
+            .put("switching", design.switching().name().toLowerCase(Locale.ROOT))
+            .put("hours", design.litHours().from() + "-" + design.litHours().to());
     }
 
     private static Result glow(Position at) {

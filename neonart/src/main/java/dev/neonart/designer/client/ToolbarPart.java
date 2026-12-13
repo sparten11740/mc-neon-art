@@ -10,18 +10,21 @@ import dev.neonart.designer.rules.DesignerLayout.Box;
 import dev.neonart.designer.rules.Editor;
 import dev.neonart.designer.rules.Editor.Tool;
 import dev.neonart.designer.rules.Gestures.Key;
+import java.util.Optional;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 
 /**
- * The designer's toolbar: along the top, the sign's size, its board, how it answers redstone, undo, redo and the
- * library; down the rail, the tools, the shapes panel and Clear. Each frame the top row's faces follow the design.
+ * The designer's toolbar: along the top, the sign's size, its board, how it answers redstone, the hours it is lit,
+ * undo, redo and the library; down the rail, the tools, the shapes panel and Clear. Each frame the top row's faces
+ * follow the design.
  */
 final class ToolbarPart {
     private final DesignerHost host;
     private final SizePickerPart sizes;
     private final SettingMenus settings;
+    private final DayDialPart dial;
     private final ShapesPart shapes;
     private final LibraryPanel library;
     private final MenuPart menus;
@@ -32,13 +35,17 @@ final class ToolbarPart {
     private Button redoButton;
     private Button boardButton;
     private Button switchingButton;
+    private Button hoursButton;
 
-    /** The toolbar of a screen, opening its size picker, switching menu, shapes panel and library panel. */
-    ToolbarPart(DesignerHost host, SizePickerPart sizes, SettingMenus settings, ShapesPart shapes, LibraryPanel library,
-        MenuPart menus, boolean sizeFixed) {
+    /**
+     * The toolbar of a screen, opening its size picker, switching menu, day's dial, shapes panel and library panel.
+     */
+    ToolbarPart(DesignerHost host, SizePickerPart sizes, SettingMenus settings, DayDialPart dial, ShapesPart shapes,
+        LibraryPanel library, MenuPart menus, boolean sizeFixed) {
         this.host = host;
         this.sizes = sizes;
         this.settings = settings;
+        this.dial = dial;
         this.shapes = shapes;
         this.library = library;
         this.menus = menus;
@@ -57,6 +64,10 @@ final class ToolbarPart {
             .icon(() -> ChromeIcons.of(host.gestures().editor().design().switching()), host.icons())
             .onWhile(() -> host.gestures().editor().design().switching() != Switching.ALWAYS_ON), at.redstone(),
             () -> switchingLabel().getString()));
+        hoursButton = host.added(worded(NeonButton.of(hoursLabel(), () -> dial.toggle(hoursButton), at.hours())
+            .icon(Icon.CLOCK, host.icons())
+            .onWhile(() -> !host.gestures().editor().design().litHours().allDay()), at.hours(),
+            () -> DayDialPart.words(host.gestures().editor().design().litHours()).getString()));
         undoButton = host.added(NeonButton.of(Labels.of("undo"), () -> host.keyGesture(Key.UNDO), at.undo())
             .icon(Icon.UNDO, host.icons()));
         redoButton = host.added(NeonButton.of(Labels.of("redo"), () -> host.keyGesture(Key.REDO), at.redo())
@@ -75,6 +86,15 @@ final class ToolbarPart {
             Icon.CLEAR));
     }
 
+    /**
+     * While the hours button is shown and pointed at, or has the keyboard's focus where the keyboard was used last,
+     * whether the design's hours light it now and when that turns; nothing all day, so an icon alone is named instead.
+     */
+    Optional<Component> hoursHint() {
+        boolean pointed = hoursButton.isHovered() || host.keyboardLast() && hoursButton.isFocused();
+        return hoursButton.visible && pointed ? dial.now() : Optional.empty();
+    }
+
     /** The top row's faces as the editor is now: undo and redo pressable while there is a change to undo or redo. */
     void refresh(Editor editor) {
         undoButton.active = editor.history().canUndo();
@@ -82,6 +102,7 @@ final class ToolbarPart {
         sizeButton.setMessage(sizeLabel());
         boardButton.setMessage(boardLabel());
         switchingButton.setMessage(switchingLabel());
+        hoursButton.setMessage(hoursLabel());
     }
 
     // A button of the rail: its icon, and its name beside it where the layout gave the rail room for names.
@@ -106,6 +127,11 @@ final class ToolbarPart {
     // How the design answers redstone, which the switching button shows.
     private Component switchingLabel() {
         return Labels.of("switching." + host.gestures().editor().design().switching().name());
+    }
+
+    // The hours the design is lit, which the hours button says.
+    private Component hoursLabel() {
+        return Labels.said("hours", DayDialPart.words(host.gestures().editor().design().litHours()));
     }
 
     // A tool taken up from the rail, to work on the grid: the panels shut off it. Taking up another than the text tool

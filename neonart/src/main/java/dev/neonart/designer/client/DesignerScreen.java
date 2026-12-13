@@ -133,6 +133,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     // The menu open, of a setting from its button or of what can be done to tubes, and the settings' menus.
     private final MenuPart menus = new MenuPart(this);
     private final SettingMenus settings = new SettingMenus(this, menus);
+    private final DayDialPart dial = new DayDialPart(this, menus);
     // The inspector's controls: the next tube's look and timing, and the text tool's font and letters.
     private final InspectorPart inspector = new InspectorPart(this, settings);
     // The size, board, switching, history and library buttons along the top, and the rail's tools.
@@ -170,7 +171,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         this.closing = closing;
         this.server = server;
         sizes = new SizePickerPart(this, sizeFixed);
-        toolbar = new ToolbarPart(this, sizes, settings, shapes, library, menus, sizeFixed);
+        toolbar = new ToolbarPart(this, sizes, settings, dial, shapes, library, menus, sizeFixed);
         Editor editor = Editor.of(opened);
         gestures = new Gestures(opened.tubes().isEmpty() ? editor : editor.using(Tool.EDIT), clipboard);
         canvas = new CanvasPart(this, opened, typing, clip);
@@ -241,7 +242,8 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             showing.canvas.moment(), showing.canvas.shownPoints(),
             showing.board.hoveredTube(), showing.board.marked(),
             editor.chosen().stream().map(String::valueOf).collect(Collectors.joining(",")), showing.facesReport(),
-            showing.clip.report()));
+            showing.clip.report(), editor.design().litHours().from() + "-" + editor.design().litHours().to(),
+            showing.dial.isOpen() ? showing.dial.report() + "@" + showing.dial.placed() : ""));
     }
 
     /** The shapes panel of the designer open now, for a play test to find a shape's cell; none while it is shut. */
@@ -328,7 +330,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             .mapToInt(switching -> font.width(Labels.of("switching." + switching.name()))).max().orElse(0);
         DesignerLayout.Widths widths = new DesignerLayout.Widths(sizeWidth, font.width(Labels.of("done")),
             font.width(Labels.of("cancel")), font.width(Labels.of("save")), named, tab, effect, fonts,
-            font.width(Labels.of("board")), mode);
+            font.width(Labels.of("board")), mode, DayDialPart.widest(font));
         List<Component> hints = HintLine.hints();
         return DesignerLayout.fit(width, height, widths,
             across -> hints.stream().mapToInt(hint -> font.split(hint, across).size()).max().orElse(1));
@@ -601,6 +603,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         Optional<Component> said = hintLine.noticeNow().or(() -> dropping).or(() -> sizes.tooLarge(mouseX, mouseY))
             .or(() -> shelf.flatMap(panel -> library.hint(panel, mouseX, mouseY)))
             .or(() -> bill.hint(billed, billSpan[0], billSpan[1], BILL_TOP, mouseX, mouseY)).or(menus::aboutUnderMouse)
+            .or(dial::hint).or(toolbar::hoursHint)
             .or(() -> hintLine.namedUnder(children()));
         Component hint = asking ? Labels.of("hint.discard") : doneAsking ? Labels.of(gestures.typedAt().isEmpty()
             && gestures.floating().isPresent() ? "hint.done.floating" : "hint.done.unplaced")
@@ -622,6 +625,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             library.draw(graphics, font, shelf.get(), mouseX, mouseY);
         }
         menus.draw(graphics);
+        dial.draw(graphics);
     }
 
     // The panel over the world, the trays the controls stand in, every control's glow under all the controls, the
@@ -693,6 +697,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     // the left one's under way.
     private void mouseLetGo(int button) {
         if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+            dial.letGo();
             gestures.release();
         }
     }
@@ -708,6 +713,9 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         boolean shortcut = pressedShortcut && !macRight;
         hush();
         library.dropAsk();
+        if (dial.pressed(x, y, button == InputConstants.MOUSE_BUTTON_LEFT)) {
+            return true;
+        }
         if (menus.isOpen()) {
             menus.shut();
             return true;
@@ -752,7 +760,12 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         return true;
     }
 
+    // A drag: the dial's end held, or the grid's gesture under way.
     private void dragged(double x, double y, boolean shift) {
+        if (dial.isDragging()) {
+            dial.dragged(x, y);
+            return;
+        }
         Grid grid = grid();
         gestures.drag(grid.pixelX(x), grid.pixelY(y), shift);
     }
@@ -869,7 +882,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (gestures.isDragging()) {
+        if (dial.isDragging() || gestures.isDragging()) {
             dragged(event.x(), event.y(), event.hasShiftDown());
             return true;
         }
@@ -930,7 +943,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (gestures.isDragging()) {
+        if (dial.isDragging() || gestures.isDragging()) {
             dragged(mouseX, mouseY, hasShiftDown());
             return true;
         }
@@ -971,9 +984,12 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     }
     //?}
 
-    /** The wheel over the library panel scrolls it a row. */
+    /** The wheel over the library panel scrolls it a row; over a menu's option stepped by the arrows, steps it. */
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (menus.isOpen() && menus.scrolled(mouseX, mouseY, scrollY, hasShift())) {
+            return true;
+        }
         Optional<LibraryPicker> shelf = libraryShelf.shown();
         if (shelf.isPresent() && shelf.get().contains(mouseX, mouseY)) {
             library.scrolled(shelf.get(), scrollY);

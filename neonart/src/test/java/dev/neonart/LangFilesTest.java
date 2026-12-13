@@ -9,6 +9,7 @@ import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Speed;
 import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
+import dev.neonart.designer.rules.DayDial;
 import dev.neonart.designer.rules.Editor.Tool;
 import dev.neonart.designer.rules.Palette;
 import dev.neonart.designer.rules.Palette.Swatch;
@@ -103,7 +104,18 @@ class LangFilesTest {
         Map.entry("BillRow.java: reason(item.item())",
             () -> List.of("copper", "glass", "concrete", "redstone", "dye")),
         Map.entry("DesignPackets.java: key", () -> List.of("edit_refused.gone", "edit_refused.changed",
-            "edit_refused.too_far", "refused.not_allowed", "refused.chunk_full")));
+            "edit_refused.too_far", "refused.not_allowed", "refused.chunk_full")),
+        // The day's dial: its presets by name and what each does, and its arc's two ends.
+        Map.entry("DayDialPart.java: presetKey(preset)", () -> presets("")),
+        Map.entry("DayDialPart.java: presetKey(preset) + \".about\"", () -> presets(".about")),
+        Map.entry("DayDialPart.java: endKey(end)", () -> Arrays.stream(DayDial.End.values())
+            .map(end -> "hours." + end.name().toLowerCase(Locale.ROOT)).toList()));
+
+    // The day's dial's presets' keys, each with an ending.
+    private static List<String> presets(String ending) {
+        return Arrays.stream(DayDial.Preset.values())
+            .map(preset -> "hours." + preset.name().toLowerCase(Locale.ROOT) + ending).toList();
+    }
 
     /** A Java file of the code: its name and class's, its code without comments, and its string constants. */
     private record Source(String file, String type, String code, Map<String, String> constants) {

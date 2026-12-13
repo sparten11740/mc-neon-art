@@ -25,7 +25,9 @@ import dev.neonart.designer.rules.TimingWords;
  * hand under the mouse, -1 for none, how the tube selected shows: by the dragged point's handle alone (dragged),
  * carried, by its handles, by brackets, or empty for none; every tube selected, in order, as 0,2; each button shown's
  * face ({@link NeonButton#face}), split by |; and the tubes floating to be pasted, how far across and up from where
- * they were copied, whether they paste there and how many (across,up,fit,tubes), or empty while none float.
+ * they were copied, whether they paste there and how many (across,up,fit,tubes), or empty while none float; the hours
+ * the design is lit (from-to, 0-0 all day); and while the day's dial is open, the hours it shows (from-to, the end a
+ * drag holds after a colon) and where it stands (left,top,middleX,middleY), split by @, empty while it is shut.
  */
 public record DesignerReport(int screenWidth, int screenHeight, int gridLeft, int gridTop, int scale, int pixelsAcross,
     int pixelsUp, int paletteLeft, int paletteTop, int swatchStep, String tool, int tubes, int points, int drawing,
@@ -35,5 +37,6 @@ public record DesignerReport(int screenWidth, int screenHeight, int gridLeft, in
     int letters, String font, String lettering, String typing, String caret,
     String effect, String effects, String timing, String timings, String library, String libraryPanel,
     String libraryTab, String bill, String billAt,
-    long painted, int shownPoints, int hoveredTube, String marked, String chosen, String faces, String floating) {
+    long painted, int shownPoints, int hoveredTube, String marked, String chosen, String faces, String floating,
+    String hours, String dial) {
 }

@@ -21,6 +21,22 @@ public record Menu(Box frame, List<Box> options) {
         return held(button.x(), button.bottom() + OFF + REACH, width, count, within);
     }
 
+    /**
+     * A menu of so many options so wide under its button, with room kept at its options' left inside its frame, so
+     * many units across and up, for a picture of what they set: the frame reaching round both, from under the button's
+     * left, held within a box.
+     */
+    public static Menu belowBeside(Box button, int width, int count, int roomAcross, int roomUp, Box within) {
+        int high = Math.max(height(count), roomUp);
+        int left = Math.max(within.x() + REACH + roomAcross, Math.min(button.x() + roomAcross,
+            within.right() - REACH - width));
+        int top = Math.max(within.y() + REACH, Math.min(button.bottom() + OFF + REACH, within.bottom() - REACH - high));
+        Menu options = of(left, top, width, count);
+        Box frame = options.frame();
+        return new Menu(new Box(frame.x() - roomAcross, frame.y(), frame.width() + roomAcross, high + 2 * REACH),
+            options.options());
+    }
+
     /** A menu of so many options so wide to its button's left, from its top, held within a box. */
     public static Menu beside(Box button, int width, int count, Box within) {
         return held(button.x() - OFF - REACH - width, button.y(), width, count, within);
