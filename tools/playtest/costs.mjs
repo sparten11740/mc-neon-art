@@ -111,12 +111,15 @@ export function sceneCost(node, scene, eye, looks, seconds = 10) {
 }
 
 /**
- * The cells of the signs' glow the last frame wrote over a light renderer's light, and the signs whose halos found
- * no room there, drawn in the frame's pass instead; none where no light renderer draws over its light.
+ * The cells of the signs' glow the last frame wrote over a light renderer's light, those of them kept as their lights
+ * show, the signs whose halos found no room there, drawn in the frame's pass instead, and those whose halos gave way
+ * whole for want of room to keep part; none where no light renderer draws over its light, and nothing kept where a
+ * build keeps none.
  */
 function halosNow(node) {
   const halos = send(node, "neonart:halos")[0];
-  return halos?.ok === false || !halos?.drawn ? {} : { haloCells: halos.written, crowded: halos.crowded };
+  return halos?.ok === false || !halos?.drawn ? {} : { haloCells: halos.written, crowded: halos.crowded,
+    ...(halos.kept == null ? {} : { keptCells: halos.kept, unkept: halos.unkept }) };
 }
 
 // How long each look of a scene is shown before its costs are measured, in ticks: 15 seconds.
