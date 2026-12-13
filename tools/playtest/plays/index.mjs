@@ -23,6 +23,7 @@ import { plays as library } from "./library.mjs";
 import { plays as shapes } from "./shapes.mjs";
 import { plays as lettering } from "./lettering.mjs";
 import { plays as redstone } from "./redstone.mjs";
+import { plays as hours } from "./hours.mjs";
 import { plays as signEdge } from "./sign-edge.mjs";
 import { plays as effects } from "./effects.mjs";
 import { plays as timing } from "./timing.mjs";
@@ -59,6 +60,7 @@ export const CHECKS = {
   ...shapes,
   ...lettering,
   ...redstone,
+  ...hours,
   ...signEdge,
   ...effects,
   ...timing,

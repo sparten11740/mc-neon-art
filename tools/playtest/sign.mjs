@@ -14,13 +14,14 @@ const packed = ([x, y, sharp = true]) => x | (y << 8) | ((sharp ? 1 : 0) << 16);
  * A sign carrying a design, as a command names the item: the design written out as its component, each tube's points
  * a list of ints, as the `[I;` of an int array would end a Blockpilot command at its `;`.
  */
-export function signOf({ width, height, backing, switching, tubes }) {
+export function signOf({ width, height, backing, switching, hours, tubes }) {
   const tube = ({ points, closed, color, effect, thickness, delay, speed }) => `{points:[${points.map(packed)
     .join(",")}],closed:${closed},color:${color}${effect ? `,effect:"${effect}"` : ""}`
     + `${thickness ? `,thickness:"${thickness}"` : ""}${delay ? `,delay:${delay}` : ""}`
     + `${speed ? `,speed:"${speed}"` : ""}}`;
   return `${SIGN}[${MOD_ID}:design={width:${width},height:${height},backing:"${backing}",`
-    + `${switching ? `switching:"${switching}",` : ""}tubes:[${tubes.map(tube).join(",")}]}]`;
+    + `${switching ? `switching:"${switching}",` : ""}`
+    + `${hours ? `lit_hours:{from:${hours[0]},to:${hours[1]}},` : ""}tubes:[${tubes.map(tube).join(",")}]}]`;
 }
 
 /** How many items matching an item predicate a command's target holds in its slots, as `execute if items` counts. */
