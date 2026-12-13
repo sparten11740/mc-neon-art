@@ -201,14 +201,14 @@ public final class Effects {
 
     // Chase: bands of light running from the tube's start to its end, as many as fit about a spacing apart, so a
     // closed tube's run meets itself.
-    private static float chase(double ticks, float along, float length) {
+    static float chase(double ticks, float along, float length) {
         int bands = Math.max(1, Math.round(length / CHASE_SPACING));
         double band = wave(along * bands - ticks / CHASE);
         return (float) (CHASE_LOW + (1 - CHASE_LOW) * band * band);
     }
 
     // Write-on: lit from its start to its end, then held lit, then dark, and again; behind its front lit whole.
-    private static float writeOn(double ticks, float along, float length) {
+    static float writeOn(double ticks, float along, float length) {
         double into = ticks - Math.floor(ticks / (WRITING + HOLD + DARK)) * (WRITING + HOLD + DARK);
         if (into >= WRITING + HOLD) {
             return 0;

@@ -67,6 +67,16 @@ public final class Brightness {
     }
 
     /**
+     * The step of its cycle a tube's glow is drawn at where it is drawn in steps ({@link EffectSteps}), by its place
+     * among the design's tubes: -1 where none is, as for a tube alike all along it, one past the tubes, and every tube
+     * where all are dark.
+     */
+    public int step(int tube) {
+        return dark || tube < 0 || tube >= animations.length ? -1 : EffectSteps.at(animations[tube], ticks,
+            lengths[tube]);
+    }
+
+    /**
      * How bright a tube is, by its place among the design's tubes, at a share of its length from its start, 0 to 1;
      * lit whole for a place past the tubes, as the board's; dark everywhere where every tube is.
      */

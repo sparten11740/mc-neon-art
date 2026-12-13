@@ -57,4 +57,23 @@ class BrightnessTest {
         }
         assertEquals(1, Brightness.at(effects, lengths, 0, 0, PLACE).of(effects.size(), 0.5F), "past the tubes");
     }
+
+    /** Each tube's step where its glow is drawn in steps, as the rules have it; none dark or past the tubes. */
+    @Test
+    void eachTubeIsAtItsStepAsTheRulesHaveIt() {
+        List<Animation> effects = Arrays.stream(Effect.values()).map(Animation::of).toList();
+        float[] lengths = new float[effects.size()];
+        Arrays.fill(lengths, LENGTH);
+        for (double ticks = 0; ticks < 200; ticks += 3.25) {
+            Brightness now = Brightness.at(effects, lengths, (long) Math.floor(ticks), (float) (ticks % 1), PLACE);
+            for (int tube = 0; tube < effects.size(); tube++) {
+                assertEquals(EffectSteps.at(effects.get(tube), ticks, LENGTH), now.step(tube),
+                    effects.get(tube) + " at " + ticks);
+            }
+            assertEquals(-1, now.step(effects.size()), "past the tubes");
+        }
+        for (int tube = 0; tube < effects.size(); tube++) {
+            assertEquals(-1, Brightness.DARK.step(tube), "dark");
+        }
+    }
 }
