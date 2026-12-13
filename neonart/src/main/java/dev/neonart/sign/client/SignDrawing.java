@@ -247,12 +247,13 @@ public final class SignDrawing {
 
     /**
      * Draws a whole sign's see-through layers, as it is held, in each of its frames ({@link #frames}): its glass alone
-     * where its glow is drawn over a light renderer's light instead, or it has nothing to glow on ({@link Held#glows}).
+     * where its glow is drawn over a light renderer's light instead, or it has nothing to glow on ({@link Held#glows});
+     * its whole glow as cells where asked, for a renderer that draws no pictures.
      */
     public static void drawSeeThrough(VertexConsumer to, Matrix4f anchor, Held held, TubeMesh mesh,
-        boolean glowOverLight, Brightness lit) {
+        boolean glowOverLight, Brightness lit, boolean glowAsCells) {
         for (Matrix4f frame : frames(anchor, held)) {
-            drawSeeThrough(to, frame, mesh, glowOverLight || !held.glows(), lit);
+            drawSeeThrough(to, frame, mesh, glowOverLight || !held.glows(), lit, glowAsCells);
         }
     }
 
@@ -426,9 +427,19 @@ public final class SignDrawing {
      */
     public static void drawSeeThrough(VertexConsumer to, Matrix4f frame, TubeMesh mesh, boolean glassAlone,
         Brightness lit) {
+        drawSeeThrough(to, frame, mesh, glassAlone, lit, false);
+    }
+
+    /**
+     * Draws a sign's see-through layers as {@link #drawSeeThrough(VertexConsumer, Matrix4f, TubeMesh, boolean,
+     * Brightness)} does, the whole glow as cells where asked ({@link Layer#GLOW}), pictured or not, for a renderer that
+     * draws no pictures: one whose pictures' faint texels the game would cut off.
+     */
+    public static void drawSeeThrough(VertexConsumer to, Matrix4f frame, TubeMesh mesh, boolean glassAlone,
+        Brightness lit, boolean glowAsCells) {
         Corners corners = vertices(to, LightTexture.FULL_BRIGHT);
         if (!glassAlone && !lit.dark()) {
-            draw(mesh.glowCells(), frame, corners, lit, TubeLook::faded);
+            draw(glowAsCells ? mesh.layer(Layer.GLOW) : mesh.glowCells(), frame, corners, lit, TubeLook::faded);
         }
         draw(mesh.layer(Layer.GLASS), frame, corners, lit, TubeLook::dimmed);
     }

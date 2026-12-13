@@ -55,7 +55,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
             buffers.getBuffer(GlowRenderType.on(GlowPictures.texture(picture)))), held, mesh,
             glowOverLight, lit);
         SignDrawing.drawSeeThrough(buffers.getBuffer(RenderType.entityTranslucentEmissive(SignDrawing.WHITE)), anchor,
-            held, mesh, glowOverLight, lit);
+            held, mesh, glowOverLight, lit, false);
     }
 
     // Where a glass block's texture lies on the block atlas: its model's particle texture, as glass is one texture.

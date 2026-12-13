@@ -369,6 +369,40 @@ class SignDrawingTest {
     }
 
     /**
+     * Where a renderer draws no pictures, as from 26.3 while the game's Improved Transparency is on, the see-through
+     * layer draws the whole glow as cells, its pictured cells too, at full brightness, a steady tube's as built; else
+     * only the cells no picture draws; the glass alone where the glow goes over a light renderer's light.
+     */
+    @Test
+    void aRendererThatDrawsNoPicturesDrawsTheWholeGlowAsCells() {
+        TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8),
+            Point.sharp(28, 8)))).withTube(Tube.open(0x40E0FF, List.of(Point.sharp(4, 2), Point.sharp(28, 2)))
+            .withEffect(Effect.CHASE)));
+        Quads glow = mesh.layer(Layer.GLOW);
+        assertFalse(mesh.pictures().isEmpty(), "the steady tube's glow is a picture");
+        assertTrue(mesh.glowCells().count() > 0 && mesh.glowCells().count() < glow.count(),
+            "the chasing tube's glow cells, and not the picture's");
+        Brightness lit = Brightness.at(mesh.animations(), mesh.lengths(), 1, 0, 0);
+        List<Corner> asPictures = new ArrayList<>();
+        SignDrawing.drawSeeThrough(recording(asPictures), new Matrix4f(), mesh, false, lit, false);
+        assertEquals(4 * (mesh.glowCells().count() + mesh.layer(Layer.GLASS).count()), asPictures.size());
+        List<Corner> asCells = new ArrayList<>();
+        SignDrawing.drawSeeThrough(recording(asCells), new Matrix4f(), mesh, false, lit, true);
+        assertEquals(4 * (glow.count() + mesh.layer(Layer.GLASS).count()), asCells.size(), "every glow cell");
+        assertTrue(asCells.stream().allMatch(corner -> corner.light() == FULL_BRIGHT));
+        long steady = IntStream.range(0, glow.count()).filter(quad -> glow.tubes()[quad] == 0).count();
+        assertTrue(steady > 0, "the steady tube's cells among them");
+        for (int corner = 0; corner < 4 * glow.count(); corner++) {
+            if (glow.tubes()[corner / 4] == 0) {
+                assertEquals(glow.colors()[corner], asCells.get(corner).argb(), "the steady tube's glow, as built");
+            }
+        }
+        List<Corner> glassAlone = new ArrayList<>();
+        SignDrawing.drawSeeThrough(recording(glassAlone), new Matrix4f(), mesh, true, lit, true);
+        assertEquals(4 * mesh.layer(Layer.GLASS).count(), glassAlone.size(), "the glass alone over the light");
+    }
+
+    /**
      * A rectangle of a picture's grid drawn over a light renderer's light is one quad on the picture's texture from its
      * first point to its last, at their texels' middles, as the whole picture's quad has them; in its color as bright
      * as its strength; none where the batch has no room.

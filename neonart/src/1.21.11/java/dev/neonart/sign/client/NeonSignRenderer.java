@@ -42,7 +42,8 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
     private static final int GLASS_ORDER = 3;
     /**
      * What a frame draws of a sign: its mesh, none where it carries no design or none is built yet, how it is held, the
-     * light the world gives each of its cells, how bright its tubes are, and the glass round it inside glass.
+     * light the world gives each of its cells, how bright its tubes are, whether its glow is drawn as cells alone
+     * ({@link #glowAsCells}), and the glass round it inside glass.
      */
     public static final class State extends BlockEntityRenderState {
         @Nullable
@@ -51,6 +52,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         private SignDrawing.CellLights cellLights = SignDrawing.CellLights.all(1, 1, 0);
         private boolean glowOverLight;
         private Brightness brightness = Brightness.STEADY;
+        private boolean glowAsCells;
         private List<SignGlassDrawing.Face> glass = List.of();
     }
 
@@ -71,7 +73,20 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         state.cellLights = SignDrawing.cellLights(sign);
         state.brightness = SignDrawing.brightness(sign, state.mesh, partialTick);
         state.glowOverLight = SignHalos.overLight(sign, state.brightness);
+        state.glowAsCells = glowAsCells();
         state.glass = SignGlassDrawing.faces(sign, camera, NeonSignRenderer::uv);
+    }
+
+    // Whether the glow is drawn as cells alone, its pictures not drawn: from 26.3, while the game draws with Improved
+    // Transparency (its option on, as the game renderer tells it), the eyes render type draws by its order-independent
+    // pipeline (OIT_EYES), which cuts texels less than a tenth opaque by the texture alone, cutting a picture's glow
+    // off where it fades out; a cell, on a white texture, fades by its corners. Before 26.3 the option swaps no
+    // pipeline.
+    private static boolean glowAsCells() {
+        //? if >=26.3 {
+        /*return Minecraft.getInstance().gameRenderer.useImprovedTransparency();
+        *///?} else
+        return false;
     }
 
     // Where a glass block's texture lies on the block atlas: its model's particle texture, as glass is one texture.
@@ -110,17 +125,21 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         SignDrawing.Held held = state.held;
         SignDrawing.CellLights cellLights = state.cellLights;
         boolean glowOverLight = state.glowOverLight;
+        boolean glowAsCells = state.glowAsCells;
         Brightness lit = state.brightness;
         collector.submitCustomGeometry(pose, RenderTypes.entityCutout(SignDrawing.WHITE), (last, consumer) ->
             SignDrawing.drawSolid(consumer, last.pose(), held, mesh, cellLights, lit));
         // The glow's pictures drawn as the game draws eyes: blended, unlit, writing no depth, as emissive translucent
         // entities are, but keeping every texel however faint, where the emissive translucent pipeline's alpha cutout
         // drops those less than a tenth opaque by the texture alone, cutting a picture's glow off where it fades out.
-        SignDrawing.drawPictures((picture, writing) -> collector.order(PICTURES_ORDER).submitCustomGeometry(pose,
-            RenderTypes.eyes(GlowPictures.texture(picture)), (last, consumer) ->
-                writing.write(last.pose(), consumer)), held, mesh, glowOverLight, lit);
+        // None while the eyes render type cuts them too (glowAsCells), the whole glow drawn as cells instead.
+        if (!glowAsCells) {
+            SignDrawing.drawPictures((picture, writing) -> collector.order(PICTURES_ORDER).submitCustomGeometry(pose,
+                RenderTypes.eyes(GlowPictures.texture(picture)), (last, consumer) ->
+                    writing.write(last.pose(), consumer)), held, mesh, glowOverLight, lit);
+        }
         collector.order(SEE_THROUGH_ORDER).submitCustomGeometry(pose,
             RenderTypes.entityTranslucentEmissive(SignDrawing.WHITE), (last, consumer) ->
-                SignDrawing.drawSeeThrough(consumer, last.pose(), held, mesh, glowOverLight, lit));
+                SignDrawing.drawSeeThrough(consumer, last.pose(), held, mesh, glowOverLight, lit, glowAsCells));
     }
 }
