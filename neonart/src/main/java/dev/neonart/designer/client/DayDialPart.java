@@ -26,8 +26,8 @@ import net.minecraft.world.level.Level;
  * The hours a sign is lit, set on the day's dial ({@link DayDial}): a menu under the hours button of the presets, then
  * the arc's two ends, each stepped an hour by Left and Right, three with Shift; the dial at its left, where a press on
  * an end's ring drags it, and one elsewhere on the track draws a new arc from the hour pressed. The dial shows the
- * hours of the preset under the mouse or with the keyboard's focus, else the design's, and while dragged the hours as
- * letting go sets them: a drag is one change, undone as one.
+ * hours of the preset under the mouse or with the keyboard's focus, without the ends to drag, else the design's; while
+ * dragged, it and the options show the hours as letting go sets them: a drag is one change, undone as one.
  */
 final class DayDialPart {
     // The room the dial takes beside the menu's options: its square and a section's gap.
@@ -67,9 +67,7 @@ final class DayDialPart {
     /** The menu and its dial opened under the hours button, or shut where they are open. */
     void toggle(Button button) {
         opener = button;
-        held = null;
-        dragged = null;
-        pressedAt = null;
+        dropDrag();
         int least = ButtonFace.width(false, List.of(DayDial.End.values()).stream()
             .mapToInt(end -> host.font().width(Labels.said(endKey(end), hour(WIDEST_HOUR)))).max().orElse(0));
         menus.toggle(button, options(), least, ROOM, DayDial.SIZE);
@@ -83,13 +81,16 @@ final class DayDialPart {
     /**
      * A press while the dial is open: with the left button, on an end's ring, the end held to drag, and elsewhere on
      * the track kept, to begin an arc where it is dragged or to set an end where it is let go; any press on the dial's
-     * square taken, the menu kept open. None taken off the dial.
+     * square taken, the menu kept open. None taken off the dial. A drag whose release went astray, as the window lost
+     * the mouse, ends here, the options saying the design's hours again.
      */
     boolean pressed(double x, double y, boolean left) {
         if (left) {
-            held = null; // a drag whose release went astray, as the window lost the mouse, ends here
-            dragged = null;
-            pressedAt = null;
+            boolean shown = dragged != null;
+            dropDrag();
+            if (shown && isOpen()) {
+                menus.refresh(options());
+            }
         }
         Optional<DayDial> dial = dial();
         if (dial.isEmpty() || !dial.get().contains(x, y)) {
@@ -117,7 +118,7 @@ final class DayDialPart {
     /**
      * The end held pulled toward the hour nearest a place, the shorter way round, short of the other end. A press on
      * the track dragged half an hour round begins an arc of an hour from the hour nearest it the way the drag went,
-     * holding that way's end.
+     * holding that way's end. The options say the hours as they go.
      */
     void dragged(double x, double y) {
         Optional<DayDial> open = dial();
@@ -125,6 +126,7 @@ final class DayDialPart {
             return;
         }
         DayDial dial = open.get();
+        LitHours before = dragged;
         if (pressedAt != null) {
             double way = Math.floorMod(Math.round((dial.hourOf(x, y) - pressedAt) * 60), LitHours.HOURS * 60) / 60.0;
             way = way > LitHours.HOURS / 2.0 ? way - LitHours.HOURS : way;
@@ -136,11 +138,15 @@ final class DayDialPart {
             pressedAt = null;
         }
         dragged = DayDial.pulled(dragged, held, dial.nearestHour(x, y));
+        if (!dragged.equals(before)) {
+            menus.refresh(options());
+        }
     }
 
     /**
-     * The drag let go: the hours it set made the design's, as one change, where they differ and the dial is still open;
-     * a drag the dial shut under, by Escape, a key's gesture or the screen laid out afresh, dropped. None held after.
+     * The drag let go: the hours it set made the design's, as one change, where they differ and the dial is still
+     * open, the options, which said them as the drag went, saying a bare press's too; a drag the dial shut under, by
+     * Escape, a key's gesture or the screen laid out afresh, dropped. None held after.
      */
     void letGo() {
         if (held == null && pressedAt == null) {
@@ -148,9 +154,7 @@ final class DayDialPart {
         }
         LitHours set = pressedAt != null ? DayDial.clicked(hours(), (int) Math.round(pressedAt) % LitHours.HOURS)
             : dragged;
-        held = null;
-        dragged = null;
-        pressedAt = null;
+        dropDrag();
         if (isOpen() && !set.equals(hours())) {
             host.edit(editor().lit(set));
             menus.refresh(options());
@@ -159,9 +163,9 @@ final class DayDialPart {
 
     /**
      * The dial in the open menu's room: the track and arc for the hours shown, the end held or with the keyboard's
-     * focus marked, its fills kept from frame to frame while nothing they show changes; the marks round it in the
-     * text's tint; in its middle what it shows, and the hours under it, all day where it is, the hour of the end held
-     * in the spark as a drag takes it round.
+     * focus marked, a preset's hours shown under the mouse without the ends, its fills kept from frame to frame while
+     * nothing they show changes; the marks round it in the text's tint; in its middle what it shows, and the hours
+     * under it, all day where it is, the hour of the end held in the spark as a drag takes it round.
      */
     void draw(GuiGraphics graphics) {
         Optional<DayDial> open = dial();
@@ -171,9 +175,10 @@ final class DayDialPart {
         DayDial dial = open.get();
         LitHours shown = shown();
         DayDial.End marked = held != null ? held : endFocused();
-        List<Object> key = Arrays.asList(dial, shown, marked);
+        boolean previewed = previewed(shown);
+        List<Object> key = Arrays.asList(dial, shown, marked, previewed);
         if (!key.equals(drawnFor)) {
-            drawn = dial.fills(shown, marked);
+            drawn = previewed ? dial.preview(shown) : dial.fills(shown, marked);
             drawnFor = key;
         }
         Paint.fillAll(graphics, drawn);
@@ -248,11 +253,14 @@ final class DayDialPart {
         return Optional.of(Labels.said(lit ? "hours.now.lit" : "hours.now.dark", hour(turns)));
     }
 
-    /** The dial's hours shown, for the play tests: from-to, the end held after a colon where one is. */
+    /**
+     * The dial's hours shown, for the play tests: from-to, after a colon the end held, a press kept or a preset's hours
+     * previewed.
+     */
     String report() {
         LitHours shown = shown();
         String holding = held != null ? ":" + held.name().toLowerCase(Locale.ROOT)
-            : pressedAt != null ? ":pressed" : "";
+            : pressedAt != null ? ":pressed" : previewed(shown) ? ":preview" : "";
         return isOpen() ? shown.from() + "-" + shown.to() + holding : "";
     }
 
@@ -263,16 +271,17 @@ final class DayDialPart {
     }
 
     // The menu's options: the presets, the one in force marked, a pick setting it; then the arc's ends, stepped by Left
-    // and Right or the wheel, greyed all day, which has none, a dash for their hours.
+    // and Right or the wheel, greyed all day, which has none, a dash for their hours. While a drag holds hours, they
+    // are the ones in force.
     private List<MenuPart.Option> options() {
         List<MenuPart.Option> options = new ArrayList<>();
         for (DayDial.Preset preset : DayDial.Preset.values()) {
             Component name = Labels.of(presetKey(preset));
             options.add(new MenuPart.Option(name, name.getString(), null, Labels.of(presetKey(preset) + ".about"),
                 () -> menus.picked(editor().lit(preset.hours())),
-                () -> DayDial.Preset.of(hours()).filter(preset::equals).isPresent()));
+                () -> DayDial.Preset.of(current()).filter(preset::equals).isPresent()));
         }
-        LitHours now = hours();
+        LitHours now = current();
         for (DayDial.End end : DayDial.End.values()) {
             String at = now.allDay() ? DASH : hour(end == DayDial.End.FROM ? now.from() : now.to());
             Component said = Labels.said(endKey(end), at);
@@ -283,11 +292,11 @@ final class DayDialPart {
     }
 
     // An end stepped some hours on or back from the arrows: the design's hours changed where it moves, as one change,
-    // and the menu's ends say so.
+    // and the menu's ends say so; none while a drag holds hours, which its letting go sets.
     private void step(DayDial.End end, int steps) {
         LitHours now = hours();
-        if (now.allDay()) {
-            return; // all day picked while the options still offered its ends
+        if (now.allDay() || isDragging()) {
+            return; // all day picked while the options still offered its ends, or a drag under way
         }
         LitHours stepped = DayDial.stepped(now, end, steps);
         if (!stepped.equals(now)) {
@@ -305,6 +314,24 @@ final class DayDialPart {
         int pointed = menus.pointed();
         DayDial.Preset[] presets = DayDial.Preset.values();
         return pointed >= 0 && pointed < presets.length ? presets[pointed].hours() : hours();
+    }
+
+    // Whether the hours shown are a preset's under the mouse or with the keyboard's focus, not the design's: drawn
+    // without the ends, as nothing there is held to drag.
+    private boolean previewed(LitHours shown) {
+        return dragged == null && !shown.equals(hours());
+    }
+
+    // The hours in force: those a drag holds, else the design's.
+    private LitHours current() {
+        return dragged != null ? dragged : hours();
+    }
+
+    // No drag held or pressed.
+    private void dropDrag() {
+        held = null;
+        dragged = null;
+        pressedAt = null;
     }
 
     // The end whose option has the keyboard's focus, or none.

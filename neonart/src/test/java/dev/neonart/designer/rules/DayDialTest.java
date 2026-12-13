@@ -174,6 +174,18 @@ class DayDialTest {
         assertEquals(new LitHours(23, 0), DayDial.begun(23, DayDial.End.TO));
     }
 
+    /** A preset's hours shown under the mouse are drawn as the arc is, but with no ends to drag. */
+    @Test
+    void aPreviewHasNoEndsToDrag() {
+        List<Chrome.Fill> preview = DIAL.preview(NIGHT);
+        assertTrue(DIAL.fills(NIGHT, null).containsAll(preview), "drawn as the arc");
+        assertEquals(0, preview.stream().filter(fill -> fill.argb() == Chrome.INK).count(), "no rings");
+        double[] ring = DIAL.at(18);
+        ring[0] = Math.round(ring[0]) + 1;
+        assertEquals(Chrome.SPARK, colorAt(DIAL.fills(NIGHT, null), ring), "the arc's on end has its ring");
+        assertTrue(colorAt(preview, ring) != Chrome.SPARK, "the preview's none");
+    }
+
     /** The time it is now stands as a dot between the track's glow and the marks, at its place round the dial. */
     @Test
     void theTimeNowIsADotJustOutsideTheTrack() {

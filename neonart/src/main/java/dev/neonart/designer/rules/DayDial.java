@@ -31,7 +31,7 @@ public record DayDial(int left, int top) {
     private static final double CORE = 1.0;
     private static final int LONG_TICK = GLOW;
     // The track's colors through the day and the night unlit: a dim warm and a dim blue, as far from the popup's plum.
-    static final int DAY = 0xFF4A3515;
+    static final int DAY = 0xFF553410;
     static final int NIGHT = 0xFF2C3566;
     // The ticks' color: plain on the warm day and the blue night alike.
     static final int TICK = Chrome.DISABLED;
@@ -238,13 +238,22 @@ public record DayDial(int left, int top) {
      * the keyboard's focus a solid square.
      */
     public List<Chrome.Fill> fills(LitHours hours, @Nullable End lit) {
-        List<Chrome.Fill> fills = new ArrayList<>();
-        for (int row = 0; row < SIZE; row++) {
-            addRow(fills, hours, row);
-        }
+        List<Chrome.Fill> fills = preview(hours);
         if (!hours.allDay()) {
             fills.addAll(ring(hours.from(), lit == End.FROM));
             fills.addAll(ring(hours.to(), lit == End.TO));
+        }
+        return fills;
+    }
+
+    /**
+     * The dial drawn for hours only shown, as a preset's under the mouse: as {@link #fills} draws them, but without the
+     * ends' rings, as nothing there is held to drag.
+     */
+    public List<Chrome.Fill> preview(LitHours hours) {
+        List<Chrome.Fill> fills = new ArrayList<>();
+        for (int row = 0; row < SIZE; row++) {
+            addRow(fills, hours, row);
         }
         return fills;
     }
