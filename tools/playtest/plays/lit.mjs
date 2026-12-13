@@ -85,11 +85,11 @@ function seenInNether(node, x, row, [backX, backY, backZ]) {
 // With Luminel, a pink heart and a blue arrow hung five blocks apart on a white concrete wall at midnight light it in
 // their own colors: the wall a block left of the heart reads pink and a block right of the arrow blue, as the sign's
 // own warm game light, which the signs' light stands in for, never would; so does the floor in front of each, the
-// arrow's though no tube runs through the cell it is anchored in. Each sign's halo gives way to its light, which shows
-// whole: both signs drawn with their glow left out of the frame's pass, and at most a tenth of their glow's cells
-// written over the light (neonart:halos, from Neon Art's Blockpilot integration). The light holds while the game's
-// ticks are frozen (/tick freeze), though the signs stop ticking, and once 20 are stepped: the floor by the heart as
-// pink, within a tenth of its brightness. Screenshotted from the front, frozen, and along the wall.
+// arrow's though no tube runs through the cell it is anchored in. Each sign's halo fades to the part it keeps as its
+// light shows whole: both signs drawn with their glow left out of the frame's pass, and at least nine tenths of their
+// glow's cells written over the light at KEEP (neonart:halos, from Neon Art's Blockpilot integration). The light holds
+// while the game's ticks are frozen (/tick freeze), though the signs stop ticking, and once 20 are stepped: the floor
+// by the heart as pink, within a tenth of its brightness. Screenshotted from the front, frozen, and along the wall.
 function checkSignLit(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 72;
@@ -123,32 +123,40 @@ function checkSignLit(node) {
     "with Luminel, a pink and a blue sign light the white wall and floor beside them pink and blue",
     `wall ${rgb(seen.pinkWall)} by the heart and ${rgb(seen.blueWall)} by the arrow, floor ${rgb(seen.pinkFloor)} `
       + `and ${rgb(seen.blueFloor)}`);
-  expect(halos.ok !== false && halos.drawn >= 2 && halos.whole > 0 && halos.written <= halos.whole / 10,
-    "each sign's halo gives way to its light, which shows whole", halos.ok === false
+  expect(halos.ok !== false && halos.drawn >= 2 && halos.whole > 0 && halos.kept >= halos.whole * 9 / 10,
+    "each sign's halo fades to the part it keeps as its light shows whole", halos.ok === false
       ? `not told: neonart:halos answers ${halos.err}, as Neon Art was built without blockpilot-api in the local Maven `
         + "repository (./gradlew :blockpilot-api:publishToMavenLocal in Blockpilot's repository)"
-      : `${halos.drawn} signs drawn with their halos over the light, ${halos.written} of their ${halos.whole} cells `
-        + `written, ${halos.crowded} crowded`);
+      : `${halos.drawn} signs drawn with their halos over the light, ${halos.kept} of their ${halos.whole} cells `
+        + `written at KEEP, ${halos.written} at any strength, ${halos.crowded} crowded`);
   const holds = (later) => leans(later, "r") >= LIT_LEANS
     && Math.abs(later.luma - seen.pinkFloor.luma) <= seen.pinkFloor.luma / 10;
   expect(holds(frozen) && holds(stepped), "the signs' light holds while the game's ticks are frozen, and stepped",
     `floor by the heart ${rgb(seen.pinkFloor)}, ${rgb(frozen)} frozen 60 ticks, ${rgb(stepped)} once 20 stepped`);
 }
 
+// The finest detail a sign casts at, its most lights (SignDetail.MOST).
+const FINEST = 8;
+
+// The billboard's board of rows, its rows chasing: its glow drawn cell by cell, not as a picture.
+const CHASING_ROWS = { ...PINK_ROWS, tubes: PINK_ROWS.tubes.map((tube) => ({ ...tube, effect: "chase" })) };
+
 // The billboard's board of rows, its rows pink and blue in turn.
 const PINK_AND_BLUE = {
   ...PINK_ROWS, tubes: PINK_ROWS.tubes.map((tube, k) => ({ ...tube, color: k % 2 ? BLUE : PINK })),
 };
 
-// With Luminel, a sign's glow fades with its lights at each detail it is held at (neonart:detail), as the cap would
-// cut it far away. The billboard's 6×4 board of eight pink rows on a white wall at midnight, held at two lights and
-// then at its last, writes at most a tenth of its glow's cells over the light once they show (neonart:halos), as
+// With Luminel, a sign's glow fades with its lights at each detail it is held at (neonart:detail), as the cap would cut
+// it far away. The billboard's 6×4 board of eight pink rows on a white wall at midnight, held at two lights and then at
+// its last, writes at least nine tenths of its glow's cells over the light at KEEP once they show (neonart:halos), as
 // sign-lit expects at the finest: each cell of its glow lies within a block of one of its eight lights, so it fades
-// with the nearest light of its kind cast, however far. Then the board with its rows pink and blue in turn, held at
-// its last light, pink or blue: the other color's glow has no light and is written whole, more than a quarter of it,
-// so the reading tells a halo kept from one faded. Each reading is taken against the halos the frame wrote before the
-// board was hung, from the same place, so signs left by earlier plays count for nothing; each also says the board hung
-// there, held at that detail. Built past every other play's row, nothing of theirs between the camera and the board.
+// with the nearest light of its kind cast, however far. Then the board with its rows pink and blue in turn, held at its
+// last light, pink or blue: the other color's glow has no light and is written whole, past KEEP, more than a quarter of
+// it, so the reading tells a halo kept whole from one faded. Then the board with its rows chasing, at its finest: glow
+// drawn cell by cell keeps none, as kept it would cost a quad a cell each frame, so at most a tenth of its cells are
+// written once its lights show, none at KEEP. Each reading is taken against the halos the frame wrote before the board
+// was hung, from the same place, so signs left by earlier plays count for nothing; each also says the board hung there,
+// held at that detail. Built past every other play's row, nothing of theirs between the camera and the board.
 // Screenshotted at each.
 function checkHaloDetail(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
@@ -170,7 +178,8 @@ function checkHaloDetail(node) {
       const ok = before.ok !== false && halos.ok !== false;
       const seen = glow(node, x, y + 1, row + 1);
       read[stretches] = { ok, err: halos.err ?? before.err, hung: seen?.sign === true, detail: seen?.detail,
-        drawn: halos.drawn - before.drawn, whole: halos.whole - before.whole, written: halos.written - before.written };
+        drawn: halos.drawn - before.drawn, whole: halos.whole - before.whole, written: halos.written - before.written,
+        kept: halos.kept - before.kept, unkept: halos.unkept - before.unkept };
       screenshot(node, `halo-detail-${name}-${stretches}`);
     }
     must(node, `neonart:detail ${at} 0`);
@@ -179,17 +188,25 @@ function checkHaloDetail(node) {
   };
   const rows = held(PINK_ROWS, "rows", [2, 1]);
   const mixed = held(PINK_AND_BLUE, "pink-and-blue", [1]);
+  const chasing = held(CHASING_ROWS, "chasing", [FINEST])[FINEST];
   takeDown(node, [[[x - 2, y, row], [x + 8, y + 6, row]]]);
   must(node, "camera reset; server time set noon");
   const told = (read) => !read.hung ? "no sign hung there" : read.ok ? `detail ${read.detail}, ${read.drawn} drawn `
-    + `over the light, ${read.written} of ${read.whole} cells written` : `not told: neonart:halos answers ${read.err}`;
+    + `over the light, ${read.written} of ${read.whole} cells written, ${read.kept} at KEEP, `
+    + `${read.unkept} giving way for want of room to keep`
+    : `not told: neonart:halos answers ${read.err}`;
   for (const [stretches, lights] of [[2, "two lights"], [1, "its last light"]]) {
     const read = rows[stretches];
     expect(read.ok && read.hung && read.detail === stretches && read.drawn >= 1 && read.whole > 0
-      && read.written <= read.whole / 10,
+      && read.kept >= read.whole * 9 / 10,
     `a board of rows held at ${lights} fades its whole glow with them as they show`, told(read));
   }
   const last = mixed[1];
-  expect(last.ok && last.hung && last.detail === 1 && last.drawn >= 1 && last.written > last.whole / 4,
-    "a board of pink and blue rows held at its last light keeps the other color's glow whole", told(last));
+  expect(last.ok && last.hung && last.detail === 1 && last.drawn >= 1 && last.written - last.kept > last.whole / 4
+    && last.kept >= last.whole / 4,
+  "a board of pink and blue rows held at its last light keeps the other color's glow whole, its own in part",
+  told(last));
+  expect(chasing.ok && chasing.hung && chasing.detail === FINEST && chasing.drawn >= 1 && chasing.whole > 0
+    && chasing.kept === 0 && chasing.unkept === 0 && chasing.written <= chasing.whole / 10,
+  "a board of chasing rows, its glow drawn cell by cell, keeps none of its halo as its lights show", told(chasing));
 }

@@ -25,7 +25,7 @@ const answered = (reply) => reply !== undefined && reply.ok !== false && !reply.
  * upper left corner from a block off, where the frame's two tubes' glows meet, the whole sign from eight, and from
  * three blinded, its glow fading into the fog as the tubes do. Up close its glow must fade out smoothly: along a row
  * out from the frame and one inside it, clear of the tubes, no two neighboring pixels may differ by more than
- * GLOW_STEP, as they do where the glow is cut off. With a light renderer, whose light the halo gives way to, the
+ * GLOW_STEP, as they do where the glow is cut off. With a light renderer, whose light the halo fades to KEEP for, the
  * corner is shot too as soon as a frame writes the halo over the light as the sign is hung (neonart:halos), kept for
  * review with its steps measured; else it says why not.
  */
