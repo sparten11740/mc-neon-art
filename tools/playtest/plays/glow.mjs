@@ -1,7 +1,7 @@
 // A sign's glow at midnight: Shop Frame's up close, from afar and in fog, and one's glow before another sign.
 
 import { join } from "node:path";
-import { must, send } from "../../blockpilot.mjs";
+import { must, REPLY_SECONDS, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { keepShot, screenshot, SHOTS } from "../shots.mjs";
 import { readPng } from "../png.mjs";
@@ -27,7 +27,8 @@ const answered = (reply) => reply !== undefined && reply.ok !== false && !reply.
  * out from the frame and one inside it, clear of the tubes, no two neighboring pixels may differ by more than
  * GLOW_STEP, as they do where the glow is cut off. With a light renderer, whose light the halo fades to KEEP for, the
  * corner is shot too as soon as a frame writes the halo over the light as the sign is hung (neonart:halos), kept for
- * review with its steps measured; else it says why not.
+ * review with its steps measured; else it says why not. Where the game has Improved Transparency (from 1.21.11),
+ * the corner is shot again with it on and held to the same steps (transparentCorner).
  */
 function checkGlowClose(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
@@ -49,6 +50,7 @@ function checkGlowClose(node) {
     screenshot(node, "glow-close-corner");
     const steps = glowSteps(join(SHOTS, node, "glow-close-corner.png"));
     expect(steps.most <= GLOW_STEP, "Shop Frame's glow fades out smoothly up close, never cut off", steps.text);
+    transparentCorner(node, atCorner);
     const middle = `${left + shop.size[0] / 2},${y + 1 + shop.size[1] / 2}`;
     must(node, `camera at ${middle},${row + 9} look ${middle},${row + 1}; wait 40t`);
     screenshot(node, "glow-close-8-blocks");
@@ -75,6 +77,34 @@ function fadingShot(node, fading, shot) {
   const steps = glowSteps(keepShot(node, "glow-close-fading", shot.file));
   console.log(`       the halo over a light as Shop Frame was hung, shot as a frame first wrote it (`
     + `${fading.written} of ${fading.whole} cells, at a strength not told), for review: ${steps.text}`);
+}
+
+// Where the game has Improved Transparency (from 1.21.11), Shop Frame's corner shot again with it on and held to the
+// same steps: from 26.3 the eyes render type then cuts a picture's texels less than a tenth opaque, so the glow is
+// drawn as cells instead. With a light renderer, whose light the glow is drawn over instead, it measures the halo. The
+// option and the graphics preset it turns to custom put back as they were after, the put-back checked; where the game
+// has no such option, said.
+function transparentCorner(node, atCorner) {
+  const [was] = send(node, "?option improvedTransparency");
+  if (!answered(was)) {
+    console.log("       Shop Frame's corner not shot with Improved Transparency: this game has no such option");
+    return;
+  }
+  const [preset] = send(node, "?option graphicsPreset");
+  try {
+    must(node, "option improvedTransparency on", 30 + REPLY_SECONDS);
+    must(node, `${atCorner}; wait 40t`);
+    screenshot(node, "glow-close-corner-transparency");
+    const steps = glowSteps(join(SHOTS, node, "glow-close-corner-transparency.png"));
+    expect(steps.most <= GLOW_STEP, "with Improved Transparency on, Shop Frame's glow still fades out smoothly up "
+      + "close, never cut off", steps.text);
+  } finally {
+    const back = [send(node, `?option improvedTransparency ${was.value}`, 30 + REPLY_SECONDS)[0],
+      ...answered(preset) ? send(node, `?option graphicsPreset ${preset.value}`, 30 + REPLY_SECONDS) : []];
+    expect(back.every(answered), "Improved Transparency and the graphics preset put back as they were",
+      `improvedTransparency ${was.value}${answered(preset) ? `, graphicsPreset ${preset.value}` : ""}: `
+        + back.map((reply) => (answered(reply) ? "back" : `not back (${reply?.err ?? "no reply"})`)).join(", "));
+  }
 }
 
 // The most a glow's color may change between neighboring pixels of a row, 0-255, seen from a block off: far past
