@@ -21,11 +21,12 @@ the player walks.
   jittered) probes it back up by halves, and a probe that loses merges back and doubles the hold, up to 640. Changes 30
   ticks apart, `now` in client ticks. `light/rules/SignDetail` is the controller, which Luminel's panel reviewed.
   `SignLights` runs one for each sign over `DetailLevels`, and it sets the sign's Luminel group.
-- [x] The halo drawn per key at 1 − `shown(key)`, and none at 0, so a far sign drawn whole draws no halo. At fewer
-  lights each glow quad fades with the nearest light of its kind cast, however far, where one of its kind lies within
-  a block at the finest detail (`HaloShares`), as each level's lights stand in for every lit cell. So a board of one
-  kind (one color, its effect alike tube by tube) cut to two lights or its last writes no halo once they show, and a
-  glow picture at one strength is one quad. Played by halo-detail.
+- [x] The halo drawn per key at `HaloShares.strength(shown(key))`, so a far sign drawn whole keeps `KEEP` of its picture
+  glow's halo, room allowing (F08). At fewer lights each glow quad fades with the nearest light of its kind cast,
+  however far, where one of its kind lies within a block at the finest detail (`HaloShares`), as each level's lights
+  stand in for every lit cell. So a board of one kind (one color, its effect alike tube by tube) cut to two lights or
+  its last writes its halo at `KEEP` (none where it chases, flickers or writes on) once they show, and a glow picture at
+  one strength is one quad. Played by halo-detail.
 - [x] A dense street (30 signs in view) measured with `/luminel owners`: drawn, set aside, and frame time, written in
   the commit; and the tubes' own meshes measured on the same street (quads drawn each frame), with far signs drawn
   from a coarser mesh (fewer samples along each curve, fewer faces round each tube) if they cost frames. The play
