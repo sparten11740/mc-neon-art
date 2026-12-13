@@ -36,7 +36,8 @@ slanted, joined-up letters, one tube for a word.
 - [x] Script accepted by Identity at 24 pixels on offline renders of the runtime's strokes (in-game shots to follow).
 - [x] Script read cold at 24 pixels: three fresh readers, 20 made-up words with on, oc, or, ot, rn, nm, vi, wn, br
   and st joins: 20, 20 and 19 right once a j at a line's start was fixed (64118f0).
-- [ ] The parts of a split word write on in order, as one word (or a backlog item, if not feasible yet).
+- [x] The parts of a split word write on in order, as one word (or a backlog item, if not feasible yet): F26, as tubes
+  carry no run between them yet (13 Dec 2026).
 - [x] Played: typing, restyling and placing on the board, Escape and Ctrl+Z, both styles hung lit: lettering, on the
   five nodes above (13 Dec 2026), Script's "Bar" hung lit beside Capitals' OPEN and JOE'S BAR.
 

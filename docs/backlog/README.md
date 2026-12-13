@@ -66,3 +66,4 @@ the work.
 | F16 | [Claims on Fabric](16-fabric-claims.md) | done | F03 |
 | F22 | [More templates](22-more-templates.md) | todo | F12, F21 |
 | F23 | [Sign frames](23-sign-frames.md) | todo | F06 |
+| F26 | [Split words write on as one](26-split-words-write-on.md) | todo | F21, F09 |
