@@ -450,7 +450,7 @@ public final class SignLights {
         Effect effect = segment.stretch().animation().effect();
         Direction out = lie.out();
         return new Placed(0, effect, one.x, one.y, one.z, other.x, other.y, other.z, free ? 0 : out.getStepX(),
-            free ? 0 : out.getStepY(), free ? 0 : out.getStepZ(), segment.color(), Signs.LIGHT, segment.share(), 1,
+            free ? 0 : out.getStepY(), free ? 0 : out.getStepZ(), segment.cast(), Signs.LIGHT, segment.share(), 1,
             !Effects.snaps(effect), null, 1);
     }
 

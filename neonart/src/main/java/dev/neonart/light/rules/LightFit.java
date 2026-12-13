@@ -46,11 +46,18 @@ public final class LightFit {
     private static final double SAME_WAY = Math.cos(Math.toRadians(20));
 
     /**
-     * A light along the sign from one end to the other, in pixels, in a color as RGB, its rank among its color's of its
-     * effect, its share, from 0 to 1, of the game light of the cells it stands in for ({@link StandInShares}), and the
-     * stretch of its tube it lies along.
+     * A light along the sign from one end to the other, in pixels, in a color as RGB, by which its kind is known, its
+     * rank among its color's of its effect, its share, from 0 to 1, of the game light of the cells it stands in for
+     * ({@link StandInShares}), the stretch of its tube it lies along, and the color it casts, as RGB: its own, or for a
+     * light merged from lights of other colors, theirs mixed ({@link LightColors}).
      */
-    public record Segment(float x1, float y1, float x2, float y2, int color, int rank, float share, Stretch stretch) {
+    public record Segment(float x1, float y1, float x2, float y2, int color, int rank, float share, Stretch stretch,
+        int cast) {
+        /** A light casting its own color. */
+        public Segment(float x1, float y1, float x2, float y2, int color, int rank, float share, Stretch stretch) {
+            this(x1, y1, x2, y2, color, rank, share, stretch, color);
+        }
+
         /** A steady tube's light. */
         public Segment(float x1, float y1, float x2, float y2, int color, int rank, float share) {
             this(x1, y1, x2, y2, color, rank, share, Stretch.STEADY);
@@ -72,7 +79,12 @@ public final class LightFit {
 
         /** The same light with another share of its cells' game light. */
         public Segment withShare(float share) {
-            return new Segment(x1, y1, x2, y2, color, rank, share, stretch);
+            return new Segment(x1, y1, x2, y2, color, rank, share, stretch, cast);
+        }
+
+        /** The same light casting another color, as RGB. */
+        public Segment withCast(int other) {
+            return new Segment(x1, y1, x2, y2, color, rank, share, stretch, other);
         }
     }
 
@@ -93,6 +105,14 @@ public final class LightFit {
          */
         public float brightness(double ticks, long place) {
             return Effects.over(animation, ticks, Effects.seed(place, tube), from, to, length);
+        }
+
+        /**
+         * Whether lights along this stretch and another are as bright as each other at every moment: of one animation,
+         * alike on every tube, or along the same stretch of one tube.
+         */
+        public boolean inStepWith(Stretch other) {
+            return animation.equals(other.animation) && (Effects.uniform(animation.effect()) || equals(other));
         }
 
         // This stretch and another of the same tube's as one, from the start of either to the end of either; this

@@ -7,8 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Speed;
 import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.light.rules.LightFit.Segment;
@@ -159,11 +162,11 @@ class DetailLevelsTest {
     }
 
     /**
-     * Each merged pair puts its longer part first, so splitting it leaves its key on the light that looks as it did:
-     * two short tubes paired first and two long ones after, the long pair comes first at 2.
+     * Each merged pair puts the part standing for more tube first, so splitting it leaves its key on the light that
+     * looks most as it did: two short tubes paired first and two long ones after, the long pair comes first at 2.
      */
     @Test
-    void theLongerPartOfAPairComesFirst() {
+    void theHeavierPartOfAPairComesFirst() {
         Design design = Design.blank(6, 1).withTubes(List.of(
             Tube.open(PINK, List.of(Point.sharp(2, 4), Point.sharp(40, 4))),
             Tube.open(BLUE, List.of(Point.sharp(2, 12), Point.sharp(40, 12))),
@@ -175,7 +178,7 @@ class DetailLevelsTest {
         for (Design each : designs) {
             DetailLevels levels = DetailLevels.of(each);
             for (int stretches = 4; stretches >= 1; stretches /= 2) {
-                assertLongerFirst(levels, stretches);
+                assertHeavierFirst(levels, stretches);
             }
         }
         assertEquals(PINK, DetailLevels.of(design).fitted(2, 0).color(), "the long pair first");
@@ -231,13 +234,130 @@ class DetailLevelsTest {
             + " from the far end of one to the far end of the other");
     }
 
-    /** A merged light keeps the color and effect of its longer part. */
+    /**
+     * A merged light keeps the color its kind is known by, and its effect, of its longer part, but casts its parts'
+     * colors mixed, each weighing as much tube as it stands for.
+     */
     @Test
     void aMergedLightKeepsItsLongerPartsColor() {
         Design design = Design.blank(1, 1).withTubes(List.of(
             Tube.open(PINK, List.of(Point.sharp(2, 6), Point.sharp(14, 6))),
             Tube.open(BLUE, List.of(Point.sharp(2, 10), Point.sharp(6, 10)))));
-        assertEquals(PINK, DetailLevels.of(design).fitted(1, 0).color());
+        Segment last = DetailLevels.of(design).fitted(1, 0);
+        assertEquals(PINK, last.color());
+        assertEquals(LightColors.mixed(PINK, 12, BLUE, 4), last.cast());
+    }
+
+    /**
+     * Two short pink bars on one line and a longer blue bar below: the pink bars pair first, their light running the
+     * longer, but the blue bar stands for more tube, so the last light is known by blue and casts it mixed with pink,
+     * each by the tube it stands for, not by how long the merged lights run.
+     */
+    @Test
+    void aMergedLightIsKnownByThePartStandingForMoreTube() {
+        DetailLevels levels = DetailLevels.of(Design.blank(4, 2).withTubes(List.of(
+            Tube.open(PINK, List.of(Point.sharp(2, 4), Point.sharp(8, 4))),
+            Tube.open(PINK, List.of(Point.sharp(40, 4), Point.sharp(46, 4))),
+            Tube.open(BLUE, List.of(Point.sharp(20, 28), Point.sharp(44, 28))))));
+        assertEquals(3, lit(levels, 8));
+        Segment pinks = lights(levels, 2).stream().filter(light -> light.color() == PINK).findFirst().orElseThrow();
+        assertTrue(pinks.length() > 24, pinks + " runs longer than the blue bar");
+        Segment last = levels.fitted(1, 0);
+        assertEquals(BLUE, last.color());
+        assertEquals(LightColors.mixed(BLUE, 24, PINK, 12), last.cast());
+    }
+
+    /**
+     * Two pink bars at either end of a sign and two blue bars between: the pink bars pair each with the blue bar beside
+     * it, not with each other across the sign, a pair of two colors counting only a block farther apart.
+     */
+    @Test
+    void lightsOfTwoColorsPairWhereOneColorWouldCrossTheSign() {
+        DetailLevels levels = DetailLevels.of(Design.blank(6, 1).withTubes(List.of(
+            Tube.open(PINK, List.of(Point.sharp(3, 2), Point.sharp(3, 14))),
+            Tube.open(PINK, List.of(Point.sharp(93, 2), Point.sharp(93, 14))),
+            Tube.open(BLUE, List.of(Point.sharp(12, 8), Point.sharp(44, 8))),
+            Tube.open(BLUE, List.of(Point.sharp(52, 8), Point.sharp(84, 8))))));
+        assertEquals(2, lit(levels, 2));
+        for (Segment light : lights(levels, 2)) {
+            assertTrue(Math.max(light.x1(), light.x2()) <= 48 || Math.min(light.x1(), light.x2()) >= 48,
+                light + " lies in one half");
+            assertEquals(LightColors.mixed(BLUE, 32, PINK, 12), light.cast());
+        }
+    }
+
+    /**
+     * Three pink bars in a column and a short blue one beside the top bar: the blue bar pairs with the top bar beside
+     * it, the other two with each other, the lights lying nearest altogether, though the top two pink bars lie nearest.
+     */
+    @Test
+    void lightsArePairedNearestAltogether() {
+        DetailLevels levels = DetailLevels.of(Design.blank(4, 1).withTubes(List.of(
+            Tube.open(PINK, List.of(Point.sharp(2, 2), Point.sharp(18, 2))),
+            Tube.open(PINK, List.of(Point.sharp(2, 8), Point.sharp(18, 8))),
+            Tube.open(PINK, List.of(Point.sharp(2, 14), Point.sharp(18, 14))),
+            Tube.open(BLUE, List.of(Point.sharp(24, 2), Point.sharp(24, 6))))));
+        assertEquals(4, lit(levels, 8));
+        Segment mixed = lights(levels, 2).stream().filter(light -> light.cast() != PINK).findFirst().orElseThrow();
+        assertTrue(Math.max(mixed.y1(), mixed.y2()) <= 6, mixed + " pairs the blue bar with the top one");
+    }
+
+    /**
+     * A steady pink bar merged with a shorter blinking blue one casts pink alone, as the merged light follows the pink
+     * bar's steady light and the blue bar is dark half the time; two bars blinking alike, or steady whatever their
+     * timing, cast both mixed, and two blinking half a cycle apart the first's color alone.
+     */
+    @Test
+    void onlyLightsLitInStepMixTheirColors() {
+        Tube pink = Tube.open(PINK, List.of(Point.sharp(2, 6), Point.sharp(14, 6)));
+        Tube blue = Tube.open(BLUE, List.of(Point.sharp(2, 10), Point.sharp(6, 10)));
+        Timing half = new Timing(Timing.STEPS / 2, Speed.NORMAL);
+        int mixed = LightColors.mixed(PINK, 12, BLUE, 4);
+        assertEquals(PINK, castAtOne(pink, blue.withEffect(Effect.BLINK)), "steady with blinking");
+        assertEquals(mixed, castAtOne(pink.withEffect(Effect.BLINK), blue.withEffect(Effect.BLINK)), "blinking alike");
+        assertEquals(PINK, castAtOne(pink.withEffect(Effect.BLINK), blue.withEffect(Effect.BLINK).withTiming(half)),
+            "blinking half a cycle apart");
+        assertEquals(mixed, castAtOne(pink, blue.withTiming(half)), "steady, its timing showing nothing");
+    }
+
+    /**
+     * A steady pink bar paired with a blinking pink one, then with a steady blue bar: the last light mixes blue by the
+     * tube its pink stands for, the steady bar's, not the blinking one's too.
+     */
+    @Test
+    void aMixWeighsOnlyTheTubeItsColorStandsFor() {
+        DetailLevels levels = DetailLevels.of(Design.blank(2, 1).withTubes(List.of(
+            Tube.open(PINK, List.of(Point.sharp(2, 4), Point.sharp(14, 4))),
+            Tube.open(PINK, List.of(Point.sharp(2, 8), Point.sharp(10, 8))).withEffect(Effect.BLINK),
+            Tube.open(BLUE, List.of(Point.sharp(20, 12), Point.sharp(30, 12))))));
+        assertEquals(3, lit(levels, 8));
+        assertEquals(LightColors.mixed(PINK, 12, BLUE, 10), levels.fitted(1, 0).cast());
+    }
+
+    /**
+     * Pink and blue rows in turn, two sets side by side: though each row lies nearer a row of the other color, rows of
+     * one color pair first, so the sign casts pink and blue apart at four lights and at two, and both mixed at one.
+     */
+    @Test
+    void lightsOfOneColorPairFirst() {
+        List<Tube> rows = new ArrayList<>();
+        for (int row = 0; row < 4; row++) {
+            for (int left : new int[] {2, 38}) {
+                rows.add(Tube.open(row % 2 == 0 ? PINK : BLUE, List.of(Point.sharp(left, 4 + 6 * row),
+                    Point.sharp(left + 24, 4 + 6 * row))));
+            }
+        }
+        DetailLevels levels = DetailLevels.of(Design.blank(4, 2).withTubes(rows));
+        assertEquals(8, lit(levels, 8));
+        for (int stretches = 4; stretches >= 2; stretches /= 2) {
+            List<Integer> casts = new ArrayList<>();
+            for (int stretch = 0; stretch < stretches; stretch++) {
+                casts.add(levels.fitted(stretches, stretch).cast());
+            }
+            assertEquals(stretches / 2, casts.stream().filter(cast -> cast == PINK).count(), stretches + ": " + casts);
+            assertEquals(stretches / 2, casts.stream().filter(cast -> cast == BLUE).count(), stretches + ": " + casts);
+        }
+        assertEquals(LightColors.mixed(PINK, 96, BLUE, 96), levels.fitted(1, 0).cast(), "both mixed at one");
     }
 
     /** A sign without tubes casts nothing at any detail. */
@@ -308,15 +428,32 @@ class DetailLevelsTest {
             && Stream.of(light.y1(), light.y2()).allMatch(y -> y >= low && y <= up), light + " on " + design);
     }
 
-    // Each light of so many merged from two lights has its longer part first.
-    private static void assertLongerFirst(DetailLevels levels, int stretches) {
+    // Each light of so many merged from two lights has the part standing for more tube first.
+    private static void assertHeavierFirst(DetailLevels levels, int stretches) {
         for (int stretch = 0; stretch < stretches; stretch++) {
             Segment first = levels.fitted(2 * stretches, 2 * stretch);
             Segment second = levels.fitted(2 * stretches, 2 * stretch + 1);
             assertTrue(first != null || second == null, "a light before an empty stretch");
-            assertTrue(first == null || second == null || first.length() >= second.length(), first + " before "
-                + second);
+            assertTrue(first == null || second == null || weight(levels, 2 * stretches, 2 * stretch)
+                >= weight(levels, 2 * stretches, 2 * stretch + 1) - 1e-4, first + " before " + second);
         }
+    }
+
+    // How much tube a light of so many stands for, in pixels: the finest lights' lengths under it added up, in their
+    // order, so within a rounding of the pairs' sums.
+    private static double weight(DetailLevels levels, int stretches, int stretch) {
+        int each = SignDetail.MOST / stretches;
+        double weight = 0;
+        for (int finest = stretch * each; finest < (stretch + 1) * each; finest++) {
+            Segment light = levels.fitted(SignDetail.MOST, finest);
+            weight += light == null ? 0 : light.length();
+        }
+        return weight;
+    }
+
+    // The color the one light of a 1 x 1 sign of two tubes casts.
+    private static int castAtOne(Tube one, Tube other) {
+        return DetailLevels.of(Design.blank(1, 1).withTubes(List.of(one, other))).fitted(1, 0).cast();
     }
 
     // The lights of so many stretches, in order, the empty ones left out.

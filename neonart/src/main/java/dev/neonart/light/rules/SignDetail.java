@@ -14,13 +14,14 @@ import javax.annotation.Nullable;
  * and with it that part's place, so the light shown stays and the rest fade out); a quiet hold, 40 to 70 ticks set
  * apart for signs side by side, probes it back up by halves, and a probe that loses merges back and doubles the hold,
  * up to 640. Changes come at least 30 ticks apart, past the second in which a light moving twice stands in for nothing.
- * Where a merged light looks as its first part does (DetailLevels puts the longer first), a split keeps each key's
- * look, and so does a merge but where the second part was shown more: its key then takes the merged light's look, a
- * color eased or an effect changed under a kept key. A sign none of whose lights was in sight in the last frame (its
- * light's box, grown by its reach, in the camera's view) is let be: the light renderer ranks lights in sight first, so
- * nothing out of sight says whether the cap leaves it room, and a probe there would pass for new lights ranked below
- * every one in view. Back in sight, its first check gives no verdict and counts no capped check: Luminel ranks its
- * lights afresh then, and one chosen reads past the cap for a few ticks while it waits for a place.
+ * A merged light looks as its first part does, the one standing for more tube (DetailLevels), but for a second part's
+ * other color mixed into what it casts: a split keeps each key's look, that color eased out, and so does a merge, that
+ * color eased in, but where the second part was shown more: its key then takes the merged light's look, a color eased
+ * or an effect changed under a kept key. A sign none of whose lights was in sight in the last frame (its light's box,
+ * grown by its reach, in the camera's view) is let be: the light renderer ranks lights in sight first, so nothing out
+ * of sight says whether the cap leaves it room, and a probe there would pass for new lights ranked below every one in
+ * view. Back in sight, its first check gives no verdict and counts no capped check: Luminel ranks its lights afresh
+ * then, and one chosen reads past the cap for a few ticks while it waits for a place.
  * Reviewed by Luminel's panel against its 1.1 API; the light group is a stand-in here, so the rule reaches no Luminel
  * class.
  */

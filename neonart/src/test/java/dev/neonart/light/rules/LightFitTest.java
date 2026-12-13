@@ -205,6 +205,7 @@ class LightFitTest {
         for (int i = 1; i < lights.size(); i++) {
             assertTrue(lights.get(i - 1).length() >= lights.get(i).length(), "the longest first");
         }
+        assertEquals(BLUE, lights.get(lights.size() - 1).cast(), "a light casts its own color");
     }
 
     /**

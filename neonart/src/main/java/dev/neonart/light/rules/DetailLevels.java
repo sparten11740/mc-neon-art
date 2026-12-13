@@ -7,6 +7,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
 import java.util.Objects;
@@ -14,29 +15,45 @@ import javax.annotation.Nullable;
 
 /**
  * A design's lights at each detail its sign steps through under the cap ({@link SignDetail}): 8, 4, 2 and 1. The 8 are
- * the design's own fit ({@link LightFit}), as many as it has, and each coarser level pairs the nearest lights of the
- * one before, once for the design, so stretch k of n lights is exactly stretches 2k and 2k + 1 of 2n, as the detail
- * merges and splits them, the longer of a pair first. A pair lying within 30 degrees of parallel, as two tubes side by
- * side or one split in two, merges down its middle, along the pair's mean way, spanning both, held INSIDE the border as
- * the fit's lights are; any other pair runs between its farthest ends, cutting across what lies between, which nearest
- * pairing keeps short; it keeps the color, effect and rank of its longer part, and its reach and brightness are a
- * part's, never wider. Each level's lights take their shares of the game light of the cells they cross afresh ({@link
- * StandInShares}), so a sign stands in for its own game light as one light of its level does at every detail; a lit
- * cell a level's lights leave to the game light, as merged lights cutting across a board or a loop of large Script
- * may, is handed to the light lying nearest it, which stands in for it by a box ({@link StandInShares#boxes}). A
- * level's lights each count as the lights they stand for ({@link #countsAs}), so fewer lights light as much as the
- * finest.
+ * the design's own fit ({@link LightFit}), as many as it has, and each coarser level pairs the lights of the one
+ * before, those lying nearest altogether, a pair of two colors counting a block farther apart, so lights of one color
+ * pair where that costs little more way across the sign, once for the design, so stretch k of n lights is exactly
+ * stretches 2k and 2k + 1 of 2n, as the detail merges and splits them, the part standing for more tube first. A pair
+ * lying within 30 degrees of parallel, as two tubes side by side or one split in two, merges down its middle, along the
+ * pair's mean way, spanning both, held INSIDE the border as the fit's lights are; any other pair runs between its
+ * farthest ends, cutting across what lies between, which near pairing keeps short; it keeps the color its kind is known
+ * by, effect and rank of its first part, and its reach and brightness are a part's, never wider, but casts its parts'
+ * colors mixed, each weighing as much tube as it stands for ({@link LightColors}), where they light in step, as steady
+ * tubes do; a part of another effect or timing adds no color, as it may be off while the first is on. Each level's
+ * lights take their shares of the game light of the cells they cross afresh ({@link StandInShares}), so a sign stands
+ * in for its own game light as one light of its level does at every detail; a lit cell a level's lights leave to the
+ * game light, as merged lights cutting across a board or a loop of large Script may, is handed to the light lying
+ * nearest it, which stands in for it by a box ({@link StandInShares#boxes}). A level's lights each count as the lights
+ * they stand for ({@link #countsAs}), so fewer lights light as much as the finest.
  */
 public final class DetailLevels {
     // The cosine of the widest angle two lights may lie apart and still merge down their middle: 30 degrees.
     private static final double NEAR_PARALLEL = Math.cos(Math.toRadians(30));
+    // How much farther than they lie two lights of other colors count as lying, to pair them, in pixels: a block, so
+    // lights of one color pair where that costs little more way across the sign.
+    private static final double OTHER_COLORS = 16;
+    // How much nearer, in pixels, one way of pairing a level's lights must lie than another to be taken before it.
+    private static final double NEARER = 1e-6;
     private final Design design;
     private final List<List<Segment>> levels;
     // Each level's lights' boxes, in its stretches' order, null for none.
     private final List<List<CellBox>> boxes;
 
-    /** A part of the tree: a light, none for an empty stretch, and the two it was merged from, none for a leaf. */
-    private record Node(@Nullable Segment light, List<Node> parts) {
+    /**
+     * A part of the tree: a light, none for an empty stretch, the two it was merged from, none for a leaf, how much
+     * tube it stands for, in pixels: the finest lights' lengths under it added up, and how much of that its light's
+     * cast color stands for, the lights mixed into it.
+     */
+    private record Node(@Nullable Segment light, List<Node> parts, double weight, double casting) {
+        static Node leaf(@Nullable Segment light) {
+            double weight = light == null ? 0 : light.length();
+            return new Node(light, List.of(), weight, weight);
+        }
     }
 
     private DetailLevels(Design design, List<List<Segment>> levels, List<List<CellBox>> boxes) {
@@ -54,7 +71,7 @@ public final class DetailLevels {
     public static DetailLevels of(Design design, List<Segment> fit) {
         List<Node> nodes = new ArrayList<>();
         for (int leaf = 0; leaf < SignDetail.MOST; leaf++) {
-            nodes.add(new Node(leaf < fit.size() ? fit.get(leaf) : null, List.of()));
+            nodes.add(Node.leaf(leaf < fit.size() ? fit.get(leaf) : null));
         }
         Border border = Border.of(design);
         while (nodes.size() > 1) {
@@ -135,17 +152,21 @@ public final class DetailLevels {
     }
 
     // A level's nodes, paired into half as many: only as many pairs of lights merged as the level has too many lights
-    // for, nearest first, each other light paired with an empty stretch, and the empty ones with each other.
+    // for, those lying nearest altogether, nearest first, each other light paired with an empty stretch, and the empty
+    // ones with each other.
     private static List<Node> paired(List<Node> nodes, Border border) {
         List<Node> lights = nodes.stream().filter(node -> node.light() != null).toList();
         Deque<Node> empty = new ArrayDeque<>(nodes.stream().filter(node -> node.light() == null).toList());
         boolean[] taken = new boolean[lights.size()];
         List<Node> paired = new ArrayList<>();
-        for (int merges = Math.max(0, lights.size() - nodes.size() / 2); merges > 0; merges--) {
-            int[] nearest = nearest(lights, taken);
-            taken[nearest[0]] = true;
-            taken[nearest[1]] = true;
-            paired.add(longerFirst(lights.get(nearest[0]), lights.get(nearest[1]), border));
+        Pairing nearest = nearest(lights, new boolean[lights.size()], 0, Math.max(0, lights.size() - nodes.size() / 2));
+        List<int[]> pairs = new ArrayList<>(nearest.pairs());
+        pairs.sort(Comparator.comparingDouble(pair -> counted(lights.get(pair[0]).light(),
+            lights.get(pair[1]).light())));
+        for (int[] pair : pairs) {
+            taken[pair[0]] = true;
+            taken[pair[1]] = true;
+            paired.add(heavierFirst(lights.get(pair[0]), lights.get(pair[1]), border));
         }
         for (int light = 0; light < lights.size(); light++) {
             if (!taken[light]) {
@@ -158,30 +179,80 @@ public final class DetailLevels {
         return paired;
     }
 
-    // Two nodes as one, their lights merged.
+    // Two nodes as one, their lights merged. The merged light follows the first's effect, so it casts their colors
+    // mixed by the tube each cast stands for where the second's light is lit in step with the first's, else the
+    // first's color alone: a tube switched off adds none.
     private static Node pair(Node first, Node second, Border border) {
-        return new Node(merged(first.light(), second.light(), border), List.of(first, second));
+        Segment light = merged(first.light(), second.light(), border);
+        double casting = first.casting();
+        if (first.light() != null && second.light() != null) {
+            boolean inStep = second.light().stretch().inStepWith(first.light().stretch());
+            light = light.withCast(inStep ? LightColors.mixed(first.light().cast(), first.casting(),
+                second.light().cast(), second.casting()) : first.light().cast());
+            casting += inStep ? second.casting() : 0;
+        }
+        return new Node(light, List.of(first, second), first.weight() + second.weight(), casting);
     }
 
-    // Two lights as one, the longer first: the merged light looks as its longer part does, so the detail's splitting
-    // it, which leaves its key on the first, keeps the key's look.
-    private static Node longerFirst(Node one, Node other, Border border) {
-        return one.light().length() >= other.light().length() ? pair(one, other, border) : pair(other, one, border);
+    // Two lights as one, the one standing for more tube first: the merged light is known by that part's color,
+    // effect and rank, and casts mostly its color, so the detail's splitting it, which leaves its key on the first,
+    // keeps the key's look but for a second color eased out.
+    private static Node heavierFirst(Node one, Node other, Border border) {
+        return one.weight() >= other.weight() ? pair(one, other, border) : pair(other, one, border);
     }
 
-    // The two lights not yet taken lying nearest each other, by their places, first by place.
-    private static int[] nearest(List<Node> lights, boolean[] taken) {
-        int[] nearest = {-1, -1};
-        double best = Double.POSITIVE_INFINITY;
-        for (int first = 0; first < lights.size(); first++) {
-            for (int second = first + 1; second < lights.size() && !taken[first]; second++) {
-                double apart = taken[second] ? Double.POSITIVE_INFINITY
-                    : apart(lights.get(first).light(), lights.get(second).light());
-                nearest = apart < best || nearest[0] < 0 && !taken[second] ? new int[] {first, second} : nearest;
-                best = Math.min(best, apart);
+    /** Pairs of lights, by their places, and how far apart they count as lying, added up. */
+    private record Pairing(double apart, List<int[]> pairs) {
+    }
+
+    // The way to merge so many pairs of the lights not taken from the first on, the lights paired lying nearest
+    // altogether as counted, of equally near ways the one pairing the earliest lights by place; none where too few
+    // lights are left. A level has at most 8 lights, so every way is tried.
+    private static @Nullable Pairing nearest(List<Node> lights, boolean[] taken, int from, int merges) {
+        int first = from;
+        while (first < lights.size() && taken[first]) {
+            first++;
+        }
+        int left = 0;
+        for (int light = first; light < lights.size(); light++) {
+            left += taken[light] ? 0 : 1;
+        }
+        if (merges == 0 || left < 2 * merges) {
+            return merges == 0 ? new Pairing(0, List.of()) : null;
+        }
+        taken[first] = true;
+        Pairing best = null;
+        for (int second = first + 1; second < lights.size(); second++) {
+            if (!taken[second]) {
+                taken[second] = true;
+                best = nearer(best, nearest(lights, taken, first + 1, merges - 1), first, second,
+                    counted(lights.get(first).light(), lights.get(second).light()));
+                taken[second] = false;
             }
         }
-        return nearest;
+        best = nearer(best, nearest(lights, taken, first + 1, merges), -1, -1, 0);
+        taken[first] = false;
+        return best;
+    }
+
+    // The nearer of a way of pairing and another with one more pair, first with second lying so far apart, before the
+    // rest; none for neither, and the way had where the other is no nearer.
+    private static @Nullable Pairing nearer(@Nullable Pairing had, @Nullable Pairing rest, int first, int second,
+        double apart) {
+        if (rest == null || had != null && rest.apart() + apart >= had.apart() - NEARER) {
+            return had;
+        }
+        List<int[]> pairs = new ArrayList<>(rest.pairs());
+        if (first >= 0) {
+            pairs.add(0, new int[] {first, second});
+        }
+        return new Pairing(rest.apart() + apart, pairs);
+    }
+
+    // How far apart two lights count as lying, to pair them: as they lie, or for two of other colors, OTHER_COLORS
+    // farther.
+    private static double counted(Segment one, Segment other) {
+        return apart(one, other) + (one.color() == other.color() ? 0 : OTHER_COLORS);
     }
 
     // How far apart two lights lie, in pixels, nearest point to nearest point.
@@ -190,10 +261,11 @@ public final class DetailLevels {
             Math.min(one.distanceTo(other.x1(), other.y1()), one.distanceTo(other.x2(), other.y2())));
     }
 
-    // Two lights as one, as the longer is otherwise: down the middle of the pair where they lie near parallel, as two
-    // tubes side by side or one split in two, held to the border, unless the border cuts it shorter than the longer,
-    // as it may a slanted pair, else between their farthest ends, which lie inside; the one there is where the other
-    // is none.
+
+    // Two lights as one, known as the first is otherwise: down the middle of the pair where they lie near parallel, as
+    // two tubes side by side or one split in two, held to the border, unless the border cuts it shorter than the
+    // longer, as it may a slanted pair, else between their farthest ends, which lie inside; the one there is where the
+    // other is none.
     private static @Nullable Segment merged(@Nullable Segment one, @Nullable Segment other, Border border) {
         if (one == null || other == null) {
             return one == null ? other : one;
@@ -203,8 +275,7 @@ public final class DetailLevels {
         float[] middle = nearParallel(longer, shorter) ? alongMiddle(longer, shorter, border) : null;
         float[] ends = middle != null && Math.hypot(middle[2] - middle[0], middle[3] - middle[1]) >= longer.length()
             ? middle : farthestEnds(one, other);
-        return new Segment(ends[0], ends[1], ends[2], ends[3], longer.color(), longer.rank(), longer.share(),
-            longer.stretch());
+        return new Segment(ends[0], ends[1], ends[2], ends[3], one.color(), one.rank(), one.share(), one.stretch());
     }
 
     // Whether two lights, both of some length, lie within 30 degrees of parallel either way.
