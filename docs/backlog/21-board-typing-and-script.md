@@ -1,6 +1,6 @@
 # F21 Typing on the board and a Script style
 
-Milestone: M3 · Status: doing · Depends on: F07
+Milestone: M3 · Status: done · Depends on: F07
 
 ## Why
 
