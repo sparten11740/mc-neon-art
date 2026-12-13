@@ -75,6 +75,8 @@ function checkLettering(node) {
   must(node, "type opn; key press left; type _e; wait 3t");
   const typed = designer(node);
   screenshot(node, "lettering-typing");
+  must(node, "wait 10t"); // past the pause typing waits for before its line is read out
+  const readOut = designer(node);
   must(node, "key press escape; wait 3t");
   const set = designer(node);
   clickButtons(node, "Undo");
@@ -132,6 +134,9 @@ function checkLettering(node) {
       + "step, which Done saves",
   `"${typed.line}", the caret at ${typed.typing || "none"}, ${typed.lettering || "no fit"}, ${typed.tubes} tubes `
       + `while typed; ${set.tubes} after Escape, ${undone.tubes} after Undo; the sign carries ${first.tubes}`);
+  expect(readOut.narrations > caret.narrations && readOut.narrated === "Typed: open. Caret after 3 of 4 characters",
+    "the line typed read out once typing pauses, with where the caret stands in it, as the game's fields are read",
+    `${readOut.narrations - caret.narrations} times since the click, last "${readOut.narrated || "nothing"}"`);
   expect(fitted.letters === 16 && fitted.typing === "4,16,0,0",
     "letters made taller than the grid are fitted to it as a click puts the caret, before anything is typed",
     `${fitted.letters} pixels high, the caret at ${fitted.typing || "none"}`);

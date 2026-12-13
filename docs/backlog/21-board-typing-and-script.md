@@ -29,8 +29,9 @@ slanted, joined-up letters, one tube for a word.
 
 - [x] Every glyph of the Tube style reaches its lines exactly at every height from 6 to 32 pixels (flat where a
   diagonal meets a line), and keeps every dot from 6 to 40.
-- [ ] Typing on the board as above, in every node's key and character events, and read out by the narrator as the
-  field was. (Built; waiting on its play.)
+- [x] Typing on the board as above, in every node's key and character events, and read out by the narrator as the
+  field was. Played by lettering on 1.21.1 on both loaders, 1.21.11-neoforge, 26.1.2-fabric and 26.3-neoforge (13 Dec
+  2026): "open" typed, the caret moved back, and "Typed: open. Caret after 3 of 4 characters" said once it paused.
 - [x] The Font menu, and Script with every lowercase and capital letter, the digits and the marks Tube has.
 - [x] Script accepted by Identity at 24 pixels on offline renders of the runtime's strokes (in-game shots to follow).
 - [x] Script read cold at 24 pixels: three fresh readers, 20 made-up words with on, oc, or, ot, rn, nm, vi, wn, br
