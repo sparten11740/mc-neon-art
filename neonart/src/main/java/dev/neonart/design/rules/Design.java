@@ -4,12 +4,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A neon sign's drawing: its size in blocks across and up, the tubes drawn on its grid, what stands behind them and how
- * it answers redstone.
+ * A neon sign's drawing: its size in blocks across and up, the tubes drawn on its grid, what stands behind them, how
+ * it answers redstone and the hours of the day it is lit.
  * Held to {@link Limits} as it is made, so every design the game holds keeps them: its size, its tubes and points
  * counted, and every point on its grid, from 0 to {@link Limits#PIXELS} times its width across and its height up.
  */
-public record Design(int width, int height, List<Tube> tubes, Backing backing, Switching switching) {
+public record Design(int width, int height, List<Tube> tubes, Backing backing, Switching switching,
+    LitHours litHours) {
     public Design {
         if (!Limits.sizeFits(width, height)) {
             throw new IllegalArgumentException("a design " + width + " by " + height + " blocks, past the limits");
@@ -33,11 +34,14 @@ public record Design(int width, int height, List<Tube> tubes, Backing backing, S
         if (switching == null) {
             throw new IllegalArgumentException("a design with no switching");
         }
+        if (litHours == null) {
+            throw new IllegalArgumentException("a design with no lit hours");
+        }
     }
 
-    /** A design of a size with nothing drawn on it yet, always on. */
+    /** A design of a size with nothing drawn on it yet, always on, all day. */
     public static Design blank(int width, int height) {
-        return new Design(width, height, List.of(), Backing.NONE, Switching.ALWAYS_ON);
+        return new Design(width, height, List.of(), Backing.NONE, Switching.ALWAYS_ON, LitHours.ALL_DAY);
     }
 
     /** The grid's pixels across. */
@@ -67,7 +71,7 @@ public record Design(int width, int height, List<Tube> tubes, Backing backing, S
 
     /** The same design with other tubes. */
     public Design withTubes(List<Tube> newTubes) {
-        return new Design(width, height, newTubes, backing, switching);
+        return new Design(width, height, newTubes, backing, switching, litHours);
     }
 
     /** The same design with a tube added at the end, drawn over the others. */
@@ -79,12 +83,17 @@ public record Design(int width, int height, List<Tube> tubes, Backing backing, S
 
     /** The same design with another backing. */
     public Design withBacking(Backing newBacking) {
-        return new Design(width, height, tubes, newBacking, switching);
+        return new Design(width, height, tubes, newBacking, switching, litHours);
     }
 
     /** The same design answering redstone another way. */
     public Design withSwitching(Switching newSwitching) {
-        return new Design(width, height, tubes, backing, newSwitching);
+        return new Design(width, height, tubes, backing, newSwitching, litHours);
+    }
+
+    /** The same design lit through other hours of the day. */
+    public Design withLitHours(LitHours newLitHours) {
+        return new Design(width, height, tubes, backing, switching, newLitHours);
     }
 
     /**
@@ -95,6 +104,6 @@ public record Design(int width, int height, List<Tube> tubes, Backing backing, S
         int across = newWidth * Limits.PIXELS;
         int up = newHeight * Limits.PIXELS;
         return new Design(newWidth, newHeight, tubes.stream().filter(tube -> tube.fitsWithin(across, up)).toList(),
-            backing, switching);
+            backing, switching, litHours);
     }
 }

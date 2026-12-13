@@ -16,6 +16,7 @@ import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Speed;
+import dev.neonart.design.rules.LitHours;
 import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Timing;
@@ -84,7 +85,8 @@ class DesignCodecsTest {
     /**
      * The largest design: 8 by 3 blocks, 64 closed tubes of 16 points making 1,024, every point far out on the grid,
      * and every field that can be left out as its default set otherwise, each tube's effect and speed and its switching
-     * the one with the longest name, as names are saved in full, and each tube's delay its longest.
+     * the one with the longest name, as names are saved in full, each tube's delay its longest, and its lit hours two
+     * of two digits.
      */
     private static Design largest() {
         List<Tube> tubes = new ArrayList<>();
@@ -103,7 +105,8 @@ class DesignCodecsTest {
         }
         Switching switching = Arrays.stream(Switching.values())
             .max(Comparator.comparingInt(each -> each.name().length())).orElseThrow();
-        return Design.blank(8, 3).withBacking(Backing.BOARD).withSwitching(switching).withTubes(tubes);
+        return Design.blank(8, 3).withBacking(Backing.BOARD).withSwitching(switching)
+            .withLitHours(new LitHours(18, 23)).withTubes(tubes);
     }
 
     @Test
@@ -202,6 +205,33 @@ class DesignCodecsTest {
         }
     }
 
+    /** Lit hours are saved as their two hours, all day left out, and a design saved before them loads lit all day. */
+    @Test
+    void litHoursAreSavedAsTheirTwoHoursAllDayLeftOut() {
+        Design night = HEART_AND_LINE.withLitHours(new LitHours(18, 6));
+        JsonObject json = saved(night);
+        assertEquals(18, json.getAsJsonObject("lit_hours").get("from").getAsInt());
+        assertEquals(6, json.getAsJsonObject("lit_hours").get("to").getAsInt());
+        assertEquals(night, DesignCodecs.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+        assertTrue(arrives(json), "over the network");
+        assertFalse(saved(HEART_AND_LINE).has("lit_hours"), "all day, the default, is left out");
+        assertFalse(saved(HEART_AND_LINE.withLitHours(new LitHours(5, 5))).has("lit_hours"), "so is all day by 5 to 5");
+        assertEquals(LitHours.ALL_DAY,
+            DesignCodecs.CODEC.parse(JsonOps.INSTANCE, saved(HEART_AND_LINE)).getOrThrow().litHours());
+    }
+
+    /** Lit hours not of a day read as all day, as an unknown name reads as its default, the rest of the design kept. */
+    @Test
+    void litHoursNotOfADayReadAsAllDayAndTheRestStillLoads() {
+        for (JsonObject hours : List.of(hours(24, 6), hours(18, -1), hours(18, null))) {
+            JsonObject json = saved(HEART_AND_LINE.withLitHours(new LitHours(18, 6)));
+            json.add("lit_hours", hours);
+            Design loaded = DesignCodecs.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+            assertEquals(HEART_AND_LINE, loaded, "lit " + hours);
+            assertTrue(arrives(json), "over the network, lit " + hours);
+        }
+    }
+
     @Test
     void aNameNotKnownReadsAsTheDefaultAndTheRestStillLoads() {
         JsonObject json = saved(HEART_AND_LINE);
@@ -254,6 +284,16 @@ class DesignCodecsTest {
             assertFalse(loads(json), "saved form took " + breaking.getKey());
             assertFalse(arrives(json), "network form took " + breaking.getKey());
         }
+    }
+
+    // Lit hours as saved, from an hour to another, the second left out where none.
+    private static JsonObject hours(int from, Integer to) {
+        JsonObject hours = new JsonObject();
+        hours.addProperty("from", from);
+        if (to != null) {
+            hours.addProperty("to", to);
+        }
+        return hours;
     }
 
     private static void twentyFiveBlocks(JsonObject json) {

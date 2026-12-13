@@ -7,6 +7,7 @@ import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
+import dev.neonart.design.rules.LitHours;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Speed;
 import dev.neonart.design.rules.Switching;
@@ -29,8 +30,9 @@ import net.minecraft.network.codec.StreamCodec;
  * would no longer load. A tube's points are packed an int
  * each, its x in the low byte, its y in the next and whether it is sharp in the bit above. Sizes and kinds are saved by
  * name, lower case; a name this version does not know (a newer version's effect, say) reads as the default, so the rest
- * of the design still loads. A field this version does not know is passed over, so an older version reads a tube's
- * timing as none and saves it so. A field at its default is left out.
+ * of the design still loads; so do lit hours that are not hours of a day, read as all day. A field this version does
+ * not know is passed over, so an older version reads a tube's timing as none and saves it so. A field at its default
+ * is left out.
  */
 public final class DesignCodecs {
     /** The bits of a packed point that hold its x, its y, and whether it is sharp; no other bit may be set. */
@@ -48,8 +50,16 @@ public final class DesignCodecs {
     }
 
     /** A design as saved, before its checks. */
-    private record SavedDesign(int width, int height, List<Tube> tubes, Backing backing, Switching switching) {
+    private record SavedDesign(int width, int height, List<Tube> tubes, Backing backing, Switching switching,
+        LitHours litHours) {
     }
+
+    /** The hours a design is lit, as its two hours. */
+    private static final Codec<LitHours> LIT_HOURS = RecordCodecBuilder.<int[]>create(fields -> fields.group(
+        Codec.INT.fieldOf("from").forGetter(hours -> hours[0]),
+        Codec.INT.fieldOf("to").forGetter(hours -> hours[1])
+    ).apply(fields, (from, to) -> new int[] {from, to})).comapFlatMap(
+        hours -> made(() -> new LitHours(hours[0], hours[1])), hours -> new int[] {hours.from(), hours.to()});
 
     private static final Codec<Tube> TUBE = RecordCodecBuilder.<SavedTube>create(fields -> fields.group(
         PACKED.fieldOf("points").forGetter(SavedTube::points),
@@ -69,7 +79,8 @@ public final class DesignCodecs {
         TUBE.listOf(0, Limits.MAX_TUBES).optionalFieldOf("tubes", List.of()).forGetter(SavedDesign::tubes),
         byName(Backing.class, Backing.NONE).optionalFieldOf("backing", Backing.NONE).forGetter(SavedDesign::backing),
         byName(Switching.class, Switching.ALWAYS_ON).optionalFieldOf("switching", Switching.ALWAYS_ON)
-            .forGetter(SavedDesign::switching)
+            .forGetter(SavedDesign::switching),
+        LIT_HOURS.lenientOptionalFieldOf("lit_hours", LitHours.ALL_DAY).forGetter(SavedDesign::litHours)
     ).apply(fields, SavedDesign::new)).comapFlatMap(DesignCodecs::design, DesignCodecs::saved);
 
     /**
@@ -140,11 +151,13 @@ public final class DesignCodecs {
     }
 
     private static DataResult<Design> design(SavedDesign saved) {
-        return made(() -> new Design(saved.width(), saved.height(), saved.tubes(), saved.backing(), saved.switching()));
+        return made(() -> new Design(saved.width(), saved.height(), saved.tubes(), saved.backing(), saved.switching(),
+            saved.litHours()));
     }
 
     private static SavedDesign saved(Design design) {
-        return new SavedDesign(design.width(), design.height(), design.tubes(), design.backing(), design.switching());
+        return new SavedDesign(design.width(), design.height(), design.tubes(), design.backing(), design.switching(),
+            design.litHours());
     }
 
     /** What a constructor makes, or the reason its checks refused it. */
