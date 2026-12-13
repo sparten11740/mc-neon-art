@@ -93,6 +93,9 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     private final boolean broughtBack;
     // Whether the player closed the designer, by Done, Cancel or Escape, rather than the game.
     private boolean closedByPlayer;
+    // How many times the designer has given the narrator words since it opened, and the words last given.
+    private int narrations;
+    private String narrated = "";
     // Whether the design's size is fixed, as a placed sign's is: the size picker shut.
     private final boolean sizeFixed;
     // What the server is sent as the screen closes, if anything, given the design Done saved, or none.
@@ -187,6 +190,18 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     /** How many of the designer's textures are made and not yet let go: none once every designer has closed. */
     public static int liveTextures() {
         return DesignerTexture.live();
+    }
+
+    /**
+     * What the designer open now has given the narrator to say since it opened, for a play test: how many times, and
+     * the words last given; nothing while none is open.
+     */
+    public static Optional<Narrated> narrated() {
+        return Optional.ofNullable(showing).map(screen -> new Narrated(screen.narrations, screen.narrated));
+    }
+
+    /** How many times a designer has given the narrator words since it opened, and the words it gave last. */
+    public record Narrated(int times, String last) {
     }
 
     /** What a play test reads of the designer open now; nothing while none is. */
@@ -882,6 +897,8 @@ public final class DesignerScreen extends Screen implements DesignerHost {
 
     @Override
     public void say(Component said) {
+        narrations++;
+        narrated = said.getString();
         if (minecraft != null) {
             minecraft.getNarrator().saySystemNow(said);
         }
@@ -942,6 +959,8 @@ public final class DesignerScreen extends Screen implements DesignerHost {
 
     @Override
     public void say(Component said) {
+        narrations++;
+        narrated = said.getString();
         if (minecraft != null) {
             minecraft.getNarrator().sayNow(said);
         }

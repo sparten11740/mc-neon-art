@@ -170,7 +170,9 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
                 + "handles, brackets, or empty for none")
             .field("chosen", "every tube selected, in order, as 0,2")
             .field("floating", "the tubes floating to be pasted: how far across and up from where they were copied, "
-                + "set or clashes, and how many, as across,up,fit,tubes; empty while none float"));
+                + "set or clashes, and how many, as across,up,fit,tubes; empty while none float")
+            .field("narrations", "how many times the designer has given the narrator words since it opened")
+            .field("narrated", "the words it gave the narrator last"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("clipboard", (context, args) -> clipboard())
             .help("the system's clipboard, as the designer copies tubes to it and pastes them from it")
             .field("text", "its text, in base64, to set again after a play test")
@@ -382,7 +384,9 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             return Result.ok(new Fields().put("open", false).put("textures", textures));
         }
         DesignerReport report = open.get();
+        DesignerScreen.Narrated narrated = DesignerScreen.narrated().orElse(new DesignerScreen.Narrated(0, ""));
         return Result.ok(new Fields().put("open", true).put("textures", textures)
+            .put("narrations", narrated.times()).put("narrated", narrated.last())
             .put("screen", report.screenWidth() + "," + report.screenHeight())
             .put("grid", report.gridLeft() + "," + report.gridTop())
             .put("scale", report.scale()).put("pixels", report.pixelsAcross() + "," + report.pixelsUp())
