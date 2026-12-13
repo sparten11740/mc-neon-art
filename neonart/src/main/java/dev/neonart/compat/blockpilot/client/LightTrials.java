@@ -37,10 +37,9 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * own lights at a detail of its own: the finest, or its far one, each far light whole or stacked, as many copies at one
  * point as the finest lights' shares it stands for add up to (or half as many), each at its share, at full brightness
  * or at half; or its two or four lights a level or two nearer, each stacked so, the two at full brightness or at half;
- * or each of those lights alone, counting as the copies it would stack (Luminel 1.0.0-alpha.5).
- * Laid between the signs and the light renderer, so the sign's detail goes on as it does but for what is cast; its halo
- * given way whole, as to its own light drawn whole. The sign is cast afresh as a layout is set or cleared. Client main
- * thread only.
+ * or each of those lights alone, counting as the copies it would stack (Luminel 1.0.0-alpha.5). Laid between the signs
+ * and the light renderer, so the sign's detail goes on as it does but for what is cast; its halo faded as for its own
+ * light drawn whole. The sign is cast afresh as a layout is set or cleared. Client main thread only.
  */
 final class LightTrials implements SignLights.Renderer {
     private static final Map<SignBlockEntity, Layout> TRIED = new WeakHashMap<>();

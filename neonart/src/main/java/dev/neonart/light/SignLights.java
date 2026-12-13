@@ -74,7 +74,8 @@ public final class SignLights {
 
         /**
          * How strongly a light the sign cast shows in the frame being drawn, by its key, from 0 to 1, so its halo is
-         * drawn as strongly as it does not: 0 from a renderer that cannot tell, so the halo shows whole.
+         * drawn the stronger the less it does ({@code HaloShares.strength}): 0 from a renderer that cannot tell, so the
+         * halo shows whole.
          */
         default float shown(Object sign, int key) {
             return 0;

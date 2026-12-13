@@ -1,5 +1,6 @@
 package dev.neonart.light.rules;
 
+import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.effects.rules.Animation;
 import dev.neonart.effects.rules.Effects;
@@ -8,7 +9,7 @@ import dev.neonart.tube.rules.TubeMesh.Quads;
 import java.util.List;
 
 /**
- * Which of a sign's lights each quad of its glow stands in for, so its halo fades out as that light fades in: the
+ * Which of a sign's lights each quad of its glow stands in for, so its halo fades as that light fades in: the
  * nearest light of its kind (its tube's color, effect and timing, and its tube where the effect differs tube by tube
  * or along one) at the detail the sign casts, however far, where one lies within a block of it at the sign's finest
  * detail. Each level's lights stand in for every lit cell of the sign, crossing them or boxed (DetailLevels), so a
@@ -21,8 +22,32 @@ public final class HaloShares {
     static final double NEAR = Limits.PIXELS;
     /** The light a quad stands in for where it stands in for none. */
     public static final int NONE = -1;
+    /**
+     * How much of its halo a light whose glow is a picture keeps once it shows whole: a light renderer's light, spread
+     * over a block and more, barely brightens the board near the tube, so the glow there is mostly kept. Picked by
+     * measurement (Luminel 1.0.0-alpha.10, 13 Dec 2026): the least of 0.3, 0.45, 0.6, 0.75, 0.9 and 1 at which the
+     * glow's first half block out from Shop Frame's corner, its light shown whole, comes within 10 of 255 of the look
+     * without a light renderer, no pixel brighter than it: 9 short on 1.21.1-fabric and 10 on 26.3-neoforge, where
+     * 0.75 falls 27 and 28 short and 1 runs over by 5 and 4.
+     */
+    public static final float KEEP = 0.9F;
 
     private HaloShares() {
+    }
+
+    /**
+     * The strength the halo of a light of an effect is drawn at while so much of the light shows, from 0 to 1: whole
+     * while none does; once it all does, {@link #KEEP} where its glow is a picture ({@link Effects#uniform}: steady,
+     * blink or pulse), a quad at one strength, else none, as glow drawn cell by cell would cost a quad a cell each
+     * frame of a room every mod shares.
+     */
+    public static float strength(float shown, Effect effect) {
+        return Effects.uniform(effect) ? 1 - shown * (1 - KEEP) : givenWay(shown);
+    }
+
+    /** The strength a light's halo is drawn at while so much of the light shows where it keeps none: 1 - shown. */
+    public static float givenWay(float shown) {
+        return 1 - shown;
     }
 
     /**

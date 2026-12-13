@@ -27,16 +27,18 @@ import org.joml.Matrix4f;
 
 /**
  * A casting sign's halo, its glow, blended over the light it casts rather than drawn in the frame's pass, as strongly
- * as its light does not show: each cell of it at {@code 1 - shown} of the light it stands in for ({@link HaloShares}),
- * whole where it stands in for none, so as a light fades in its halo fades out, and a light left out, past the light
- * renderer's cap or waiting, keeps its halo. The glow of tubes lit alike is drawn on its picture's texture ({@link
- * GlowPictures}), a quad for each rectangle of it standing in for one light ({@link HaloRegions}), or one for the
- * whole picture where its lights all stand at one strength; the rest of the glow, chasing or writing on, cell by
- * cell. Quads at no strength are skipped, so a sign whose light all shows writes none. Only the signs drawn this frame
- * with their glow left out are written, the nearest first, each whole or not at all, as the batch holds only so many
- * quads a frame: a sign that finds no room draws its glow in the pass from the next frame, one frame without it, and
- * goes back over the light once there is room again, no sooner than {@link Crowding} lets it. Each quad is faded too
- * by how bright its tube is in the frame, as its renderer drew it.
+ * as its light does not show: each cell of it at {@link HaloShares#strength} of how much the light it stands in for
+ * shows ({@link HaloShares}), whole where it stands in for none, so as a light fades in its halo fades, to {@link
+ * HaloShares#KEEP} where its glow is a picture and to nothing where it is drawn cell by cell, and a light left out,
+ * past the light renderer's cap or waiting, keeps its halo whole. The glow of tubes lit alike is drawn on its picture's
+ * texture ({@link GlowPictures}), a quad for each rectangle of it standing in for one light ({@link HaloRegions}), or
+ * one for the whole picture where its lights all stand at one strength; the rest of the glow, chasing or writing on,
+ * cell by cell. Quads at no strength are skipped. Only the signs drawn this frame with their glow left out are written,
+ * the nearest first, each whole or not at all, as the batch holds only so many quads a frame: first each halo as it
+ * would give way whole, then, in the room left, the part each keeps ({@link HaloRoom}), a sign without room for that
+ * giving its halo way whole; a sign that finds no room for even the first draws its glow in the pass from the next
+ * frame, one frame without it, and goes back over the light once there is room again, no sooner than {@link Crowding}
+ * lets it. Each quad is faded too by how bright its tube is in the frame, as its renderer drew it.
  */
 public final class SignHalos {
     /** Each mesh's quads' lights and its pictures cut by them, for the two fits they were worked out for. */
@@ -45,17 +47,21 @@ public final class SignHalos {
 
     /**
      * What the last frame wrote over the light: the signs drawn with their glow left out, the cells of the glow their
-     * halos hold whole, the cells written, as cells or in pictures, and the signs whose halos found no room.
+     * halos hold whole, the cells written, as cells or in pictures, those of them written at {@link HaloShares#KEEP}
+     * as their light shows whole, the signs whose halos found no room, and those over the light whose halos gave way
+     * whole, finding no room to keep part of them ({@link HaloRoom}).
      */
-    public record Frame(int drawn, int whole, int written, int crowded) {
+    public record Frame(int drawn, int whole, int written, int kept, int crowded, int unkept) {
     }
 
+    // How near KEEP a halo's strength counts as kept, past a float's rounding of 1 - (1 - KEEP).
+    private static final float KEPT_WITHIN = 1e-4F;
     private static final Map<TubeMesh, Shares> SHARES = new WeakHashMap<>();
     // The signs drawn this frame while their halos are drawn over the light, and how bright their tubes are.
     private static final Map<SignBlockEntity, Brightness> DRAWN = new WeakHashMap<>();
-    // Which signs' halos find room, frame by frame.
-    private static final Crowding<SignBlockEntity> CROWDING = new Crowding<>();
-    private static volatile Frame last = new Frame(0, 0, 0, 0);
+    // Which signs' halos find room, frame by frame, and which of those keep part of their halo too.
+    private static final HaloRoom<SignBlockEntity> ROOM = new HaloRoom<>();
+    private static volatile Frame last = new Frame(0, 0, 0, 0, 0, 0);
     // The time spent writing halos since the game started, in nanoseconds: written on the render thread only.
     private static volatile long writingNanos;
 
@@ -71,7 +77,7 @@ public final class SignHalos {
             return false;
         }
         DRAWN.put(sign, lit);
-        return CROWDING.leftOut(sign);
+        return ROOM.leftOut(sign);
     }
 
     /**
@@ -84,18 +90,23 @@ public final class SignHalos {
         List<SignBlockEntity> nearestFirst = lit.keySet().stream().sorted(Comparator.comparingDouble(
             (SignBlockEntity sign) -> Vec3.atCenterOf(sign.getBlockPos()).distanceToSqr(camera))).toList();
         DRAWN.clear();
-        Map<SignBlockEntity, Strengths> halos = new IdentityHashMap<>();
-        List<Crowding.Drawn<SignBlockEntity>> drawn = new ArrayList<>();
+        Map<SignBlockEntity, Ways> ways = new IdentityHashMap<>();
+        List<HaloRoom.Drawn<SignBlockEntity>> drawn = new ArrayList<>();
         for (SignBlockEntity sign : nearestFirst) {
-            Strengths strengths = strengths(sign, lit.get(sign));
-            halos.put(sign, strengths);
-            drawn.add(new Crowding.Drawn<>(sign, quads(strengths)));
+            Ways both = ways(sign, lit.get(sign));
+            ways.put(sign, both);
+            int owed = quads(both == null ? null : both.givingWay());
+            int keeping = quads(both == null ? null : both.keeping());
+            drawn.add(new HaloRoom.Drawn<>(sign, owed, Math.max(0, keeping - owed)));
         }
-        List<SignBlockEntity> leftOut = nearestFirst.stream().filter(CROWDING::leftOut).toList();
+        List<SignBlockEntity> leftOut = nearestFirst.stream().filter(ROOM::leftOut).toList();
+        HaloRoom.Planned<SignBlockEntity> plan = ROOM.next(drawn, batch::room);
+        Map<SignBlockEntity, Strengths> halos = new IdentityHashMap<>();
+        ways.forEach((sign, both) -> halos.put(sign, both == null ? null
+            : plan.keeping().contains(sign) ? both.keeping() : both.givingWay()));
         Set<SignBlockEntity> written = Collections.newSetFromMap(new IdentityHashMap<>());
-        int crowded = CROWDING.next(drawn, batch::room,
-            sign -> written.add(write(sign, halos.get(sign), batch, camera))).size();
-        last = frame(leftOut, halos, written, crowded);
+        plan.over().forEach(sign -> written.add(write(sign, halos.get(sign), batch, camera)));
+        last = frame(leftOut, halos, written, plan.crowded(), plan.unkept());
         writingNanos += System.nanoTime() - start;
     }
 
@@ -113,15 +124,17 @@ public final class SignHalos {
     }
 
     private static Frame frame(List<SignBlockEntity> leftOut, Map<SignBlockEntity, Strengths> halos,
-        Set<SignBlockEntity> written, int crowded) {
+        Set<SignBlockEntity> written, int crowded, int unkept) {
         int whole = 0;
         int cells = 0;
+        int kept = 0;
         for (SignBlockEntity sign : leftOut) {
             Strengths strengths = halos.get(sign);
             whole += strengths == null ? 0 : whole(strengths);
             cells += written.contains(sign) ? cells(strengths) : 0;
+            kept += written.contains(sign) ? kept(strengths) : 0;
         }
-        return new Frame(leftOut.size(), whole, cells, crowded);
+        return new Frame(leftOut.size(), whole, cells, kept, crowded, unkept);
     }
 
     // A sign's halo quads at any strength this frame, on each side it is drawn: the room it takes in a batch.
@@ -140,7 +153,8 @@ public final class SignHalos {
     }
 
     // The cells of a sign's glow its halo draws at any strength this frame, as cells or in its pictures, on each side
-    // it is drawn: those standing in for a light not shown whole, or for none.
+    // it is drawn: every cell but those of a light shown whole whose halo gives way, as glow drawn cell by cell does
+    // and as a sign without room to keep does.
     private static int cells(@Nullable Strengths strengths) {
         if (strengths == null) {
             return 0;
@@ -148,6 +162,19 @@ public final class SignHalos {
         int cells = 0;
         for (int quad = 0; quad < strengths.glow().count(); quad++) {
             cells += strengths.light(strengths.lightOf()[quad]) > 0 ? 1 : 0;
+        }
+        return cells * strengths.sides();
+    }
+
+    // The cells of a sign's glow its halo draws at KEEP this frame, on each side it is drawn: those standing in for a
+    // light shown whole, by their strength alone, so glow drawn at KEEP where it should be whole counts too.
+    private static int kept(@Nullable Strengths strengths) {
+        if (strengths == null) {
+            return 0;
+        }
+        int cells = 0;
+        for (int quad = 0; quad < strengths.glow().count(); quad++) {
+            cells += Math.abs(strengths.light(strengths.lightOf()[quad]) - HaloShares.KEEP) < KEPT_WITHIN ? 1 : 0;
         }
         return cells * strengths.sides();
     }
@@ -199,6 +226,11 @@ public final class SignHalos {
     private record Strengths(TubeMesh.Quads glow, int[] lightOf, boolean[] pictured, List<TubeMesh.Picture> pictures,
         List<List<HaloRegions.Region>> regions, float[] strength, Brightness lit, int sides)
         implements SignDrawing.Strength {
+        // The same glow at other strengths.
+        Strengths at(float[] others) {
+            return new Strengths(glow, lightOf, pictured, pictures, regions, others, lit, sides);
+        }
+
         // The strength a cell is drawn at as a cell: none where a picture draws it.
         @Override
         public float of(int quad) {
@@ -217,23 +249,31 @@ public final class SignHalos {
         }
     }
 
-    // A sign's glow and its quads' strengths this frame; null where it has no mesh, casts no light or has nothing to
-    // glow on.
+    /** A sign's halo this frame two ways: keeping part of it where its lights show whole, and giving it way whole. */
+    private record Ways(Strengths keeping, Strengths givingWay) {
+    }
+
+    // A sign's glow and its quads' strengths this frame, both ways; null where it has no mesh, casts no light or has
+    // nothing to glow on.
     @Nullable
-    private static Strengths strengths(SignBlockEntity sign, Brightness lit) {
+    private static Ways ways(SignBlockEntity sign, Brightness lit) {
         TubeMesh mesh = SignMeshes.of(sign);
         List<Placed> lights = SignLights.castBy(sign);
         SignDrawing.Held held = SignDrawing.Held.of(sign);
         if (mesh == null || lights.isEmpty() || !held.glows()) {
             return null;
         }
-        float[] strength = new float[lights.size()];
-        for (int i = 0; i < strength.length; i++) {
-            strength[i] = 1 - SignLights.shown(sign, lights.get(i));
+        float[] keeping = new float[lights.size()];
+        float[] givingWay = new float[lights.size()];
+        for (int i = 0; i < keeping.length; i++) {
+            float shown = SignLights.shown(sign, lights.get(i));
+            keeping[i] = HaloShares.strength(shown, lights.get(i).effect());
+            givingWay[i] = HaloShares.givenWay(shown);
         }
         Shares shares = sharesOf(mesh, SignLights.fittedBy(sign), SignLights.finestBy(sign));
-        return new Strengths(mesh.layer(Layer.GLOW), shares.lightOf(), shares.cut().pictured(), mesh.pictures(),
-            shares.cut().regions(), strength, lit, held.mount().twoSided() ? 2 : 1);
+        Strengths kept = new Strengths(mesh.layer(Layer.GLOW), shares.lightOf(), shares.cut().pictured(),
+            mesh.pictures(), shares.cut().regions(), keeping, lit, held.mount().twoSided() ? 2 : 1);
+        return new Ways(kept, kept.at(givingWay));
     }
 
     // A mesh's quads' lights and its pictures cut by them, worked out once for the lights a sign casts and its finest.
