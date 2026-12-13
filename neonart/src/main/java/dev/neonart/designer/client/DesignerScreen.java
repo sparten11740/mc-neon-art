@@ -742,8 +742,12 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         Optional<Point> typed = gestures.typedAt();
         gestures.press(grid.pixelX(x), grid.pixelY(y), button == InputConstants.MOUSE_BUTTON_LEFT ? Gestures.Button.LEFT
             : Gestures.Button.RIGHT, shift, shortcut, REACH / grid.scale(), System.nanoTime() / 1_000_000);
-        if (gestures.isTyping() && !gestures.typing().isBlank() && !gestures.typedAt().equals(typed)) {
-            typing.changed(); // text that doesn't set, moved by the click: its caret steady, and read anew
+        if (gestures.isTyping() && !gestures.typedAt().equals(typed)) {
+            if (gestures.typing().isBlank()) {
+                typing.caretPut(); // a caret put by the click: steady at once
+            } else {
+                typing.changed(); // text that doesn't set, moved by the click: its caret steady, and read anew
+            }
         }
         return true;
     }

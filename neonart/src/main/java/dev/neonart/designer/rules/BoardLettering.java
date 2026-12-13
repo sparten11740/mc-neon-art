@@ -11,6 +11,7 @@ import dev.neonart.lettering.rules.Lettering.Line;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.stream.IntStream;
 
 /**
@@ -58,6 +59,42 @@ record BoardLettering(Editor editor) {
                 .isPresent());
         boolean lines = box(Point.sharp(0, 0)).filter(box -> tall(box) > most).isPresent();
         return letters ? Editor.OffGrid.LETTERS : lines ? Editor.OffGrid.LINES : Editor.OffGrid.SIDE;
+    }
+
+    /**
+     * Whether even the line's shortest letters stand taller than the grid at its height, so no letter typed would set:
+     * a capital in the Tube style, which has capitals alone, and an n in Script, its lowercase without ascender or
+     * descender. Asked before anything is typed, as the caret shows.
+     */
+    boolean lettersTooTall() {
+        return tallAt(shortest(), line().height()) > editor.design().pixelsUp();
+    }
+
+    /**
+     * Where even the line's shortest letters stand taller than the grid ({@link #lettersTooTall}), the largest height a
+     * line is set at, under the line's and down to its style's smallest, at which they don't; none where they fit
+     * already, or at no height. So a click fits only what the hint would tell of: Script's capitals, taller than its n,
+     * are refused as they are typed where its n fits.
+     */
+    OptionalInt fittingHeight() {
+        int most = editor.design().pixelsUp();
+        int height = line().height();
+        if (tallAt(shortest(), height) <= most) {
+            return OptionalInt.empty();
+        }
+        return Lettering.HEIGHTS.reversed().stream().mapToInt(Integer::intValue)
+            .filter(each -> each < height && each >= line().style().smallest() && tallAt(shortest(), each) <= most)
+            .findFirst();
+    }
+
+    // The line's style's shortest letter: a capital in the Tube style, an n in Script.
+    private String shortest() {
+        return line().style() == Lettering.Style.SCRIPT ? "n" : "N";
+    }
+
+    // How tall a letter stands, its key points, set at a height in the line's style.
+    private int tallAt(String letter, int height) {
+        return Lettering.bounds(line().style(), letter, height, 0, 0).map(BoardLettering::tall).orElse(height);
     }
 
     // How tall a box is.

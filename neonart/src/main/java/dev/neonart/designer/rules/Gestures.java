@@ -381,8 +381,9 @@ public final class Gestures {
         escapeRefused = false;
     }
 
-    // A click on the board with the text tool: what was typed set, and a caret put where clicked, for more; where what
-    // was typed doesn't set, it is moved where clicked, its caret where it was in it.
+    // A click on the board with the text tool: what was typed set, and a caret put where clicked, for more, the
+    // letters made as small as their style's shortest letter needs to fit the grid where it is too tall for it; where
+    // what was typed doesn't set, it is moved where clicked, its caret where it was in it.
     private void clickedToType(Point at) {
         if (clicked != null && !typing().isBlank() && !placed()) {
             clicked = at;
@@ -390,6 +391,7 @@ public final class Gestures {
             return;
         }
         stopTyping();
+        editor = editor.lettersFitted();
         clicked = at;
     }
 

@@ -18,6 +18,7 @@ import dev.neonart.designer.rules.Typing;
 import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.lettering.rules.Lettering.Fit;
 import dev.neonart.lettering.rules.Lettering.Line;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -37,6 +38,8 @@ final class TypingPart {
     // How long the caret shows steady after typing, and then how long it shows and hides in turn, in milliseconds.
     private static final long CARET_STEADY = 500;
     private static final long CARET_BLINK = 500;
+    // How far a caret lying wholly past the grid's room shows as a dashed stub at its edge, in the screen's units.
+    private static final int CARET_STUB = 5;
     // How long typing pauses before the narrator reads the line, in milliseconds.
     private static final long NARRATION_PAUSE = 400;
     private final DesignerHost host;
@@ -52,6 +55,10 @@ final class TypingPart {
     private Editor.OffGrid offGrid = Editor.OffGrid.SIDE;
     @Nullable
     private Editor offGridEditor;
+    // Whether the line's shortest letters stand taller than the grid, as last asked, and the editor it was asked for.
+    private boolean tooTall;
+    @Nullable
+    private Editor tooTallEditor;
     // Where a click would put a caret, as last worked out, and the editor, mouse's place and text's place it was
     // worked out for: text that doesn't set is laid out whole to place it.
     @Nullable
@@ -91,10 +98,12 @@ final class TypingPart {
 
     /**
      * Why the text typed on the board won't set where it stands, or why text waiting for the text tool under another
-     * wasn't placed, or that it would be now; none where nothing is typed, or it sets.
+     * wasn't placed, or that it would be now; with nothing typed yet, that its letters are too tall for the grid where
+     * even its shortest are; none where it sets, or nothing is typed and its shortest letters fit.
      */
     Optional<Component> refusal(Editor editor) {
-        return refusedAt(editor).map(fit -> refusal(fit, editor.line(), offGridOf(editor))).or(() -> waiting(editor));
+        return refusedAt(editor).map(fit -> refusal(fit, editor.line(), offGridOf(editor)))
+            .or(() -> tooTallBlank(editor)).or(() -> waiting(editor));
     }
 
     /** Characters typed: on the board while text is typed there; whether they were. */
@@ -181,6 +190,20 @@ final class TypingPart {
         return refused ? Optional.of(fit) : Optional.empty();
     }
 
+    // With nothing typed yet, that even the line's shortest letters are too tall for the grid, as a line of them would
+    // be: to make the letters smaller, or at the font's smallest, to pick another. Asked again only for another editor,
+    // as it lays a letter out.
+    private Optional<Component> tooTallBlank(Editor editor) {
+        if (!host.gestures().isTyping() || !host.gestures().typing().isBlank()) {
+            return Optional.empty();
+        }
+        if (editor != tooTallEditor) {
+            tooTall = editor.lettersTooTall();
+            tooTallEditor = editor;
+        }
+        return tooTall ? Optional.of(refusal(Fit.OFF_GRID, editor.line(), Editor.OffGrid.LETTERS)) : Optional.empty();
+    }
+
     // Which way the text typed doesn't fit the grid: asked again only for another editor, as it lays the text out.
     private Editor.OffGrid offGridOf(Editor editor) {
         if (editor != offGridEditor) {
@@ -239,7 +262,8 @@ final class TypingPart {
             + fitAt(editor, at).name().toLowerCase(Locale.ROOT))
             .orElse(hovered == null ? "" : hovered.x() + "," + hovered.y() + ",caret");
         if (hovered != null) {
-            BoardMarks.marker(graphics, grid.screenX(hovered.x()), grid.screenY(hovered.y()), true);
+            BoardMarks.marker(graphics, grid.heldAcross(grid.screenX(hovered.x()), 0),
+                grid.heldDown(grid.screenY(hovered.y()), 0), true);
         }
         if (typedAt.isEmpty()) {
             return;
@@ -266,16 +290,30 @@ final class TypingPart {
     }
 
     // The caret of text typed on the board, its first line's top left at a place: a line the letters' height, where
-    // Lettering puts it after the glyph before it ({@link Lettering#caret}), in the next tube's color.
+    // Lettering puts it after the glyph before it ({@link Lettering#caret}), in the next tube's color; kept within the
+    // grid's room, as the letters drawn unlit are, cut where it runs past it, and where it lies wholly past its top or
+    // bottom, a short dashed stub in the refusal's color at that edge, so it still shows where typing goes.
     private void drawCaret(GuiGraphics graphics, Grid grid, Editor editor, Point at) {
         Typing typing = host.gestures().typing();
         Lettering.Style style = editor.line().style();
         int height = editor.line().height();
         int top = at.y() - typing.row() * Lettering.leading(style, height);
         double caret = Lettering.caret(style, typing.lines().get(typing.row()), typing.column(), height);
-        int x = grid.screenX(at.x() + caret);
-        Paint.fill(graphics, List.of(new Chrome.Fill(x, grid.screenY(top), x + 1, grid.screenY(top - height),
-            0xFF000000 | editor.color())));
+        int[] room = host.controls().room().corners();
+        int x = Math.max(room[0], Math.min(room[2] - 1, grid.screenX(at.x() + caret)));
+        int y0 = Math.max(room[1], Math.min(room[3], grid.screenY(top)));
+        int y1 = Math.max(room[1], Math.min(room[3], grid.screenY(top - height)));
+        if (y1 > y0) {
+            Paint.fill(graphics, List.of(new Chrome.Fill(x, y0, x + 1, y1, 0xFF000000 | editor.color())));
+            return;
+        }
+        boolean below = y0 == room[3];
+        List<Chrome.Fill> stub = new ArrayList<>();
+        for (int dash = 0; dash < CARET_STUB; dash += 2) {
+            int y = below ? room[3] - 1 - dash : room[1] + dash;
+            stub.add(new Chrome.Fill(x, y, x + 1, y + 1, Chrome.REFUSED));
+        }
+        Paint.fill(graphics, stub);
     }
 
     /**
@@ -292,6 +330,11 @@ final class TypingPart {
             String line = typing.lines().get(typing.row());
             host.say(Labels.said("typing.narration", line, typing.column(), line.length()));
         }
+    }
+
+    /** A caret put by a click, nothing typed there yet: it shows steady a while, as a caret moved does. */
+    void caretPut() {
+        typingChangedAt = DesignerKeys.now();
     }
 
     /**

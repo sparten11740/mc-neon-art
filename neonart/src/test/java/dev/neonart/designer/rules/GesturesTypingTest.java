@@ -48,6 +48,23 @@ class GesturesTypingTest {
     }
 
     /**
+     * A click putting a caret on a grid too low for a capital at the letters' height fits the letters to it before
+     * anything is typed, as the caret shows; text typed that doesn't set is moved by a click, never resized.
+     */
+    @Test
+    void aClickPuttingACaretFitsLettersTooTallForTheGrid() {
+        Gestures gestures = new Gestures(Editor.of(Design.blank(2, 1)).lettersHigh(20));
+        gestures.press(4, 14, Button.LEFT, false, REACH, 0);
+        assertTrue(gestures.isTyping());
+        assertEquals(16, gestures.editor().line().height());
+        gestures.type("I");
+        gestures.set(gestures.editor().lettersHigh(20));
+        gestures.press(8, 14, Button.LEFT, false, REACH, 0);
+        assertEquals(20, gestures.editor().line().height(), "text typed that doesn't set moved as it stands");
+        assertEquals(new Typing("I", 1), gestures.typing());
+    }
+
+    /**
      * Typing keys edit what is typed and move its caret; Enter starts a new line. Escape sets it and ends typing; where
      * it doesn't fit, the first Escape keeps it and the next throws it away. Undo throws the typing away, leaving the
      * history be. Another tool sets it, or keeps it for the text tool where it doesn't fit. With no caret on the board,
@@ -164,13 +181,14 @@ class GesturesTypingTest {
     /**
      * An Escape refused for text that doesn't set counts no more once a button changes it: letters made taller still
      * refuse the next Escape again, and once made small enough to fit, the next Escape sets them, not throwing them
-     * away.
+     * away. The letters are made too tall once the caret is put, as putting it fits them.
      */
     @Test
     void anEscapeRefusedCountsNoMoreOnceAButtonChangesTheText() {
-        Gestures gestures = new Gestures(Editor.of(Design.blank(3, 1)).lettersHigh(20));
+        Gestures gestures = new Gestures(Editor.of(Design.blank(3, 1)).lettersHigh(8));
         gestures.press(4, 8, Button.LEFT, false, REACH, 0);
         gestures.release();
+        gestures.set(gestures.editor().lettersHigh(20));
         gestures.type("A");
         assertTrue(gestures.key(Key.ESCAPE), "refused: 20 pixels in 16");
         assertEquals("A", gestures.typing().text(), "kept");

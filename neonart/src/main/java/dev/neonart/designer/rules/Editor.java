@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.IntSummaryStatistics;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
@@ -214,6 +215,20 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
      */
     public OffGrid letteringOffGrid() {
         return new BoardLettering(this).offGrid();
+    }
+
+    /** Whether even the text tool's shortest letters stand taller than the grid, as BoardLettering tells. */
+    public boolean lettersTooTall() {
+        return new BoardLettering(this).lettersTooTall();
+    }
+
+    /**
+     * The text tool's letters set to the largest height their style's shortest letter fits the grid at, where it
+     * doesn't at theirs ({@link #lettersTooTall}), as BoardLettering finds it; as they are where it fits, or none does.
+     */
+    public Editor lettersFitted() {
+        OptionalInt fit = new BoardLettering(this).fittingHeight();
+        return fit.isPresent() ? lettersHigh(fit.getAsInt()) : this;
     }
 
     /** The design as the board shows it while text is typed at a point, as BoardLettering shows it. */

@@ -194,6 +194,49 @@ class EditorLetteringTest {
     }
 
     /**
+     * Before anything is typed, the board tells letters too tall for it where even the shortest are: Capitals 20 px
+     * high on a sign one block high, not 16; Script at 40 there, its n 17 px, not at its smallest, 24, where an n
+     * sets though a capital doesn't.
+     */
+    @Test
+    void lettersTooTallForTheGridAreToldBeforeAnythingIsTyped() {
+        Editor oneBlock = Editor.of(Design.blank(2, 1));
+        assertTrue(oneBlock.lettersHigh(20).lettersTooTall());
+        assertFalse(oneBlock.lettersHigh(16).lettersTooTall());
+        Editor script = oneBlock.inStyle(Style.SCRIPT);
+        assertTrue(script.lettersHigh(40).lettersTooTall());
+        assertFalse(script.lettersTooTall());
+        Editor n = script.writing("n");
+        assertEquals(Fit.SET, n.letteringFit(n.letteringPlace(Point.sharp(2, 8))), "its n sets");
+        Editor capital = script.writing("H");
+        assertEquals(Fit.OFF_GRID, capital.letteringFit(capital.letteringPlace(Point.sharp(2, 8))), "its H doesn't");
+    }
+
+    /**
+     * Letters too tall for the grid are fitted to the largest height their style's shortest letter fits at, exactly
+     * where the hint tells they are too tall: Capitals at 40 px on one block to 16; Script at 40 on one block, where
+     * even its n is too tall, to 32. Letters that fit are kept, and so are Script's wherever its n fits: at 48 on two
+     * blocks, and at 32 and its smallest on one, its capitals refused as they are typed.
+     */
+    @Test
+    void lettersTooTallAreFittedToTheLargestHeightTheirShortestLetterFitsAt() {
+        Editor oneBlock = Editor.of(Design.blank(2, 1));
+        assertEquals(16, oneBlock.lettersHigh(40).lettersFitted().line().height());
+        assertEquals(16, oneBlock.lettersHigh(16).lettersFitted().line().height(), "fits already");
+        Editor scriptOnOne = oneBlock.inStyle(Style.SCRIPT);
+        assertEquals(32, scriptOnOne.lettersHigh(40).lettersFitted().line().height(), "its n fits at 32");
+        Editor scriptAt32 = scriptOnOne.lettersHigh(32);
+        assertSame(scriptAt32, scriptAt32.lettersFitted(), "its n fits, so no hint");
+        assertSame(scriptOnOne, scriptOnOne.lettersFitted(), "nothing smaller than 24 in Script");
+        Editor scriptOnTwo = Editor.of(Design.blank(2, 2)).inStyle(Style.SCRIPT).lettersHigh(48);
+        assertSame(scriptOnTwo, scriptOnTwo.lettersFitted(), "its n fits at 48 on two blocks");
+        for (Editor each : List.of(oneBlock.lettersHigh(40), scriptOnOne.lettersHigh(40), scriptAt32, scriptOnTwo)) {
+            assertEquals(each.lettersTooTall(), each.lettersFitted() != each, "fitted exactly where the hint tells");
+            assertFalse(each.lettersFitted().lettersTooTall(), "no hint once fitted");
+        }
+    }
+
+    /**
      * Script's letters without descenders sit low on a sign two blocks high, where a line with one is taller than the
      * grid and hangs from its top; a bracket reaching above the capitals is kept on the grid.
      */
