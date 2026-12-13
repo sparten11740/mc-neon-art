@@ -42,7 +42,7 @@ the work.
 | F08 | [Luminel lights](08-luminel-lights.md) | done | F04 |
 | F09 | [Effects](09-effects.md) | done | F04, F08 |
 | F10 | [Light budget and detail](10-light-budget.md) | todo | F08 |
-| F24 | [Effect timing](24-effect-timing.md) | doing | F09 |
+| F24 | [Effect timing](24-effect-timing.md) | done | F09 |
 
 **M3, finish v1**
 

@@ -1,6 +1,6 @@
 # F24 Effect timing
 
-Milestone: M2 · Status: doing · Depends on: F09
+Milestone: M2 · Status: done · Depends on: F09
 
 ## Why
 
@@ -50,6 +50,9 @@ letter, blink two arrows in turn, ripple a pulse along a row, or run one tube sl
 ## Known
 
 - Library cards paint each tube at tick 0, so a blink delayed half a cycle shows dark there and a delayed pulse dim.
+- A hand-edited delay past 11 refuses the whole design, so the sign loses it; reading it as none, as an unknown speed
+  reads as normal, would keep the rest (closing review, 13 Dec 2026).
+- A step of delay or speed on tubes timed differently sets them all from the last selected (closing review).
 
 ## Tests
 
