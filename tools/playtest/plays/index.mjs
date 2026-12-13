@@ -34,6 +34,7 @@ import { plays as creative } from "./creative.mjs";
 import { plays as glow } from "./glow.mjs";
 import { plays as smallLettering } from "./small-lettering.mjs";
 import { plays as wallCost } from "./wall-cost.mjs";
+import { plays as standIn } from "./stand-in.mjs";
 
 /** Every play by name, in the order they run: the families' in the order imported, each family's in its own. */
 export const CHECKS = {
@@ -69,4 +70,5 @@ export const CHECKS = {
   ...glow,
   ...smallLettering,
   ...wallCost,
+  ...standIn,
 };

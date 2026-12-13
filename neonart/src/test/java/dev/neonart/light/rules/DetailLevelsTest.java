@@ -8,8 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.light.rules.LightFit.Segment;
+import dev.neonart.light.rules.StandInShares.CellBox;
+import dev.neonart.sign.rules.SignCells;
+import dev.neonart.sign.rules.SignCells.Cell;
 import dev.neonart.templates.rules.Templates;
 import java.util.ArrayList;
 import java.util.List;
@@ -79,21 +84,64 @@ class DetailLevelsTest {
     }
 
     /**
-     * A level whose merged lights leave a lit cell to the game light stands in for the sign's every cell, each light
-     * by length among them all, so its shares add up to one; a level covering every lit cell keeps its cells' shares: a
-     * board of eight rows of tubes, two a block row, cut to one light a row, then two along the edges between rows,
-     * each standing in for both, then one along the middle edge.
+     * A level whose merged lights leave a lit cell to the game light hands it to the nearest light's box; a level
+     * covering every lit cell keeps its cells' shares: a board of eight rows of tubes, two a block row, cut to one
+     * light a row, then two along the edges between rows, each standing in for both, then one along the middle edge,
+     * whose box, holding the top and bottom rows it leaves, is the sign's.
      */
     @Test
-    void aLevelLeavingALitCellUncoveredStandsInForTheSignsBox() {
+    void aLevelLeavingALitCellUncoveredHandsItToTheNearestLightsBox() {
         DetailLevels levels = DetailLevels.of(rows());
         assertFalse(levels.boxed(8), "every tube's own light");
         assertFalse(levels.boxed(4), "one light through each block row");
         assertFalse(levels.boxed(2), "two lights along the edges between block rows, each standing in for both");
         assertTrue(levels.boxed(1), "one light along the middle edge, leaving the top and bottom rows");
+        assertEquals(new CellBox(0, 0, 5, 3), levels.box(1, 0), "the sign's cells");
         assertEquals(1, lights(levels, 1).stream().mapToDouble(Segment::share).sum(), 1e-4, "sharing the box's light");
         assertEquals(2, lights(levels, 2).stream().mapToDouble(Segment::share).sum(), 1e-4, "each two rows' light");
         assertEquals(4, lights(levels, 4).stream().mapToDouble(Segment::share).sum(), 1e-4, "each its row's light");
+    }
+
+    /**
+     * At every level of every template and of large Script, Hello 40 pixels high on 8 × 3, whose loops leave lit cells
+     * to none of its finest lights: every lit cell stood in for, by a light crossing it or holding it in its box, each
+     * box holding or touching a cell its light crosses, as Luminel asks, and no cell's lights adding up to more than
+     * its light.
+     * Hello's finest lights, boxed, light as their own cells do, not as one light standing in for the sign's box.
+     */
+    @Test
+    void everyLitCellIsStoodInForAtEveryLevelNoneAboveItsLight() {
+        Stream.concat(Templates.ALL.stream(), Stream.of(hello())).forEach(design -> {
+            DetailLevels levels = DetailLevels.of(design);
+            for (int stretches = SignDetail.MOST; stretches >= 1; stretches /= 2) {
+                for (Cell cell : SignCells.lit(design)) {
+                    double sum = 0;
+                    int standing = 0;
+                    for (int stretch = 0; stretch < stretches; stretch++) {
+                        Segment light = levels.fitted(stretches, stretch);
+                        CellBox box = levels.box(stretches, stretch);
+                        if (light != null && (StandInShares.crosses(light, cell) || box != null && box.holds(cell))) {
+                            sum += light.share();
+                            standing++;
+                        }
+                    }
+                    String at = cell + " at " + stretches + " of " + design;
+                    assertTrue(standing > 0, at + ": left to the game light");
+                    assertTrue(sum <= 1 + 1e-4, at + ": " + sum);
+                }
+                for (int stretch = 0; stretch < stretches; stretch++) {
+                    Segment light = levels.fitted(stretches, stretch);
+                    CellBox box = levels.box(stretches, stretch);
+                    assertTrue(box == null || SignCells.cells(design.width(), design.height()).stream()
+                        .anyMatch(cell -> box.touches(cell) && StandInShares.crosses(light, cell)),
+                        stretch + " of " + stretches + ": a box touching no cell its light crosses");
+                }
+            }
+        });
+        DetailLevels hello = DetailLevels.of(hello());
+        assertTrue(hello.boxed(8), "Hello's loops leave cells to its finest lights");
+        assertTrue(lights(hello, 8).stream().mapToDouble(Segment::share).sum() > 3,
+            "its finest lights lighting as their cells do, not as the sign's one light");
     }
 
     /**
@@ -201,6 +249,15 @@ class DetailLevelsTest {
                 assertNull(levels.fitted(stretches, stretch));
             }
         }
+    }
+
+    // Hello in Script 40 pixels high, in the middle of a blank 8 × 3 grid: its loops reach cells its lights don't.
+    private static Design hello() {
+        Design blank = Design.blank(8, 3);
+        Lettering.Bounds box = Lettering.bounds(Lettering.Style.SCRIPT, "Hello", 40, 0, 0).orElseThrow();
+        int x = (blank.pixelsAcross() - box.left() - box.right()) / 2;
+        int y = (blank.pixelsUp() - box.bottom() - box.top()) / 2;
+        return blank.withTubes(Lettering.set(Lettering.Style.SCRIPT, blank, "Hello", 40, x, y, PINK, Thickness.BOLD));
     }
 
     // Eight rows of tubes across a 6 x 4 sign, two a block row.

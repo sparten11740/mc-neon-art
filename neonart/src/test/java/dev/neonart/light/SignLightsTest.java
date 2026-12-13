@@ -21,6 +21,7 @@ import dev.neonart.sign.Plane;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.sign.Signs;
 import dev.neonart.sign.rules.Mount;
+import dev.neonart.templates.rules.Templates;
 import dev.neonart.tube.rules.TubeMesh;
 import dev.neonart.tube.rules.TubeMesh.Layer;
 import dev.neonart.tube.rules.TubeMesh.Quads;
@@ -160,11 +161,56 @@ class SignLightsTest {
     }
 
     /**
-     * The lights of a level standing in for its sign's every cell are cast with the sign's cells as their box, and the
-     * others with none: a 6×4 board facing south, its cells running east and up from the anchor, cut to one light.
+     * A light handed a lit cell no light crosses is cast with a box of its own, its cells corner to corner whichever
+     * way the sign lies, and the others with none: two bars and a long one on a 4 × 1 board, given two lights, the
+     * long bar's two cells the second light's, upright facing north, its cells running west, and on a floor facing
+     * east, running north.
+     * Every light cast of every template, at every detail and lie, boxed within its sign's cells.
      */
     @Test
-    void aBoxedLevelsLightsStandInForTheSignsCells() {
+    void aLightHandedACellIsCastWithItsOwnBox() {
+        Design bars = Design.blank(4, 1).withTubes(List.of(bar(2, 14), bar(18, 30), bar(34, 60)));
+        DetailLevels levels = DetailLevels.of(bars, List.of(new Segment(2, 8, 14, 8, PINK, 0, 1),
+            new Segment(18, 8, 30, 8, PINK, 0, 1)));
+        SignLights.Cast north = SignLights.cast(null, ANCHOR, Lie.upright(Direction.NORTH), Mount.WALL, levels);
+        assertEquals(Arrays.asList(null, new BoundingBox(97, 64, -20, 98, 64, -20)),
+            cast(north, SignDetail.MOST).stream().map(Placed::box).toList(), "the third and fourth cells, west");
+        SignLights.Cast floor = SignLights.cast(null, ANCHOR, new Lie(Direction.EAST, Plane.FLOOR), Mount.WALL,
+            levels);
+        assertEquals(Arrays.asList(null, new BoundingBox(100, 64, -23, 100, 64, -22)),
+            cast(floor, SignDetail.MOST).stream().map(Placed::box).toList(), "the third and fourth cells, north");
+        for (Design design : Templates.ALL) {
+            for (Plane plane : Plane.values()) {
+                List.of(Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST)
+                    .forEach(facing -> assertBoxedWithin(design, new Lie(facing, plane)));
+            }
+        }
+    }
+
+    // Asserts every light of a design's signs lying a way, at every detail, boxed within its sign's cells, if at all.
+    private static void assertBoxedWithin(Design design, Lie lie) {
+        BoundingBox sign = SignLights.cellsOf(ANCHOR, lie, design);
+        SignLights.Cast cast = SignLights.cast(null, ANCHOR, lie, Mount.WALL, DetailLevels.of(design));
+        for (int stretches = SignDetail.MOST; stretches >= 1; stretches /= 2) {
+            cast(cast, stretches).stream().map(Placed::box).filter(box -> box != null).forEach(box ->
+                assertTrue(box.minX() >= sign.minX() && box.minY() >= sign.minY() && box.minZ() >= sign.minZ()
+                    && box.maxX() <= sign.maxX() && box.maxY() <= sign.maxY() && box.maxZ() <= sign.maxZ(),
+                    box + " outside " + sign + ", " + lie));
+        }
+    }
+
+    // A pink bar across a sign's middle, from one place across to another.
+    private static Tube bar(int from, int to) {
+        return Tube.open(PINK, List.of(Point.sharp(from, 8), Point.sharp(to, 8)));
+    }
+
+    /**
+     * A level's one light, leaving the top and bottom rows of a 6×4 board facing south to no light, is cast with them
+     * in its box, here the sign's cells, running east and up from the anchor; the finest lights, each tube's own, with
+     * none.
+     */
+    @Test
+    void aLightLeavingRowsToNoneIsCastWithThemInItsBox() {
         List<Tube> rows = new ArrayList<>();
         for (int row = 0; row < 8; row++) {
             rows.add(Tube.open(PINK, List.of(Point.sharp(4, 4 + 8 * row), Point.sharp(92, 4 + 8 * row))));

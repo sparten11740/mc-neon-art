@@ -8,6 +8,7 @@ import dev.neonart.effects.EffectClock;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.light.rules.DetailLevels;
 import dev.neonart.light.rules.LightFit.Segment;
+import dev.neonart.light.rules.StandInShares.CellBox;
 import dev.neonart.light.rules.SignDetail;
 import dev.neonart.sign.Lie;
 import dev.neonart.sign.SignBlock;
@@ -107,11 +108,11 @@ public final class SignLights {
      * A sign's light in the world, in blocks: its stretch's key among the sign's lights, its tubes' effect, from one
      * end to the other along its tubes' axis, facing out of its front (its length one), or none (0, 0, 0) for a
      * free sign, which lights both ways from its middle between its two faces' tubes, its color as RGB, the
-     * game light it stands in for and its share of that light among the sign's lights crossing the same cells
+     * game light it stands in for and its share of that light among the sign's lights standing in for the same cells
      * ({@link dev.neonart.light.rules.StandInShares}), how bright it is now, from 0 to 1, whether it is eased between
-     * ticks, the blocks it stands in for besides those it lies in, its sign's cells ({@link #cellsOf}), its share
-     * then counting in each of them, null for none, and how many lights it counts as, as one standing in for several
-     * lights' worth of light does, one for itself alone.
+     * ticks, the blocks it stands in for besides those it lies in, some or all of its sign's cells ({@link CellBox}),
+     * its share then counting in each of them, null for none, and how many lights it counts as, as one standing in for
+     * several lights' worth of light does, one for itself alone.
      */
     public record Placed(int key, Effect effect, double x1, double y1, double z1, double x2, double y2, double z2,
         double facingX, double facingY, double facingZ, int color, int light, float share, float intensity,
@@ -455,8 +456,13 @@ public final class SignLights {
 
     /** The blocks a sign of a design anchored at a place, lying a way, takes: its cells, corner to corner. */
     public static BoundingBox cellsOf(BlockPos anchor, Lie lie, Design design) {
-        return BoundingBox.fromCorners(anchor,
-            SignSpace.cellPos(anchor, lie, new Cell(design.width() - 1, design.height() - 1)));
+        return cellsOf(anchor, lie, new CellBox(0, 0, design.width() - 1, design.height() - 1));
+    }
+
+    // The blocks of a box on a sign's grid, the sign anchored at a place, lying a way: its cells, corner to corner.
+    private static BoundingBox cellsOf(BlockPos anchor, Lie lie, CellBox box) {
+        return BoundingBox.fromCorners(SignSpace.cellPos(anchor, lie, new Cell(box.minCol(), box.minRow())),
+            SignSpace.cellPos(anchor, lie, new Cell(box.maxCol(), box.maxRow())));
     }
 
     /**
@@ -478,14 +484,15 @@ public final class SignLights {
     }
 
     // A level's lights placed stretch by stretch, none for an empty one, each counting as the lights it stands for,
-    // each fitted one added to those given.
+    // in its box where it has one, each fitted one added to those given.
     private static List<Placed> placedLevel(BlockPos anchor, Lie lie, Mount mount,
         @Nullable DetailLevels levels, int stretches, List<Segment> fitted) {
         List<Placed> placed = new ArrayList<>(stretches);
-        BoundingBox box = levels != null && levels.boxed(stretches) ? cellsOf(anchor, lie, levels.design()) : null;
         float counts = levels == null ? 1 : levels.countsAs(stretches);
         for (int stretch = 0; stretch < stretches; stretch++) {
             Segment segment = levels == null ? null : levels.fitted(stretches, stretch);
+            CellBox cells = levels == null ? null : levels.box(stretches, stretch);
+            BoundingBox box = cells == null ? null : cellsOf(anchor, lie, cells);
             placed.add(segment == null ? null
                 : placed(anchor, lie, mount, segment).withBox(box).withCountsAs(counts));
             if (segment != null) {

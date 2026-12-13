@@ -54,6 +54,15 @@ public final class LightFit {
             return Math.hypot(x2 - x1, y2 - y1);
         }
 
+        /** How far a place lies from it, its nearest point on it, in pixels. */
+        public double distanceTo(double x, double y) {
+            double dx = x2 - x1;
+            double dy = y2 - y1;
+            double squared = dx * dx + dy * dy;
+            double along = squared == 0 ? 0 : Math.clamp(((x - x1) * dx + (y - y1) * dy) / squared, 0, 1);
+            return Math.hypot(x - x1 - along * dx, y - y1 - along * dy);
+        }
+
         /** The same light with another share of its cells' game light. */
         public Segment withShare(float share) {
             return new Segment(x1, y1, x2, y2, color, rank, share, stretch);

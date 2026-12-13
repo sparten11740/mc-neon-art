@@ -2,6 +2,7 @@ package dev.neonart.light.rules;
 
 import dev.neonart.design.rules.Design;
 import dev.neonart.light.rules.LightFit.Segment;
+import dev.neonart.light.rules.StandInShares.CellBox;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -20,26 +21,28 @@ import javax.annotation.Nullable;
  * the fit's lights are; any other pair runs between its farthest ends, cutting across what lies between, which nearest
  * pairing keeps short; it keeps the color, effect and rank of its longer part, and its reach and brightness are a
  * part's, never wider. Each level's lights take their shares of the game light of the cells they cross afresh ({@link
- * StandInShares}), so a sign stands in for its own game light as one light of its level does at every detail; a level
- * whose lights leave a lit cell to the game light, as merged lights cutting across a board may, stands in for the
- * sign's every cell instead, its box, each light by length. A level's lights each count as the lights they stand for
- * ({@link #countsAs}), so fewer lights light as much as the finest.
+ * StandInShares}), so a sign stands in for its own game light as one light of its level does at every detail; a lit
+ * cell a level's lights leave to the game light, as merged lights cutting across a board or a loop of large Script
+ * may, is handed to the light lying nearest it, which stands in for it by a box ({@link StandInShares#boxes}). A
+ * level's lights each count as the lights they stand for ({@link #countsAs}), so fewer lights light as much as the
+ * finest.
  */
 public final class DetailLevels {
     // The cosine of the widest angle two lights may lie apart and still merge down their middle: 30 degrees.
     private static final double NEAR_PARALLEL = Math.cos(Math.toRadians(30));
     private final Design design;
     private final List<List<Segment>> levels;
-    private final List<Boolean> boxed;
+    // Each level's lights' boxes, in its stretches' order, null for none.
+    private final List<List<CellBox>> boxes;
 
     /** A part of the tree: a light, none for an empty stretch, and the two it was merged from, none for a leaf. */
     private record Node(@Nullable Segment light, List<Node> parts) {
     }
 
-    private DetailLevels(Design design, List<List<Segment>> levels, List<Boolean> boxed) {
+    private DetailLevels(Design design, List<List<Segment>> levels, List<List<CellBox>> boxes) {
         this.design = design;
         this.levels = levels;
-        this.boxed = boxed;
+        this.boxes = boxes;
     }
 
     /** A design's lights at every detail, from its own fit. */
@@ -58,19 +61,19 @@ public final class DetailLevels {
             nodes = paired(nodes, border);
         }
         List<List<Segment>> levels = new ArrayList<>();
-        List<Boolean> boxed = new ArrayList<>();
+        List<List<CellBox>> boxes = new ArrayList<>();
         List<Node> level = nodes;
         while (true) {
             List<Segment> lights = level.stream().map(Node::light).filter(Objects::nonNull).toList();
-            boolean box = !StandInShares.coverEveryLitCell(design, lights);
-            levels.add(0, inPlace(level, box ? StandInShares.boxed(lights) : StandInShares.shared(design, lights)));
-            boxed.add(0, box);
+            List<CellBox> boxed = StandInShares.boxes(design, lights);
+            levels.add(0, inPlace(level, StandInShares.shared(design, lights, boxed)));
+            boxes.add(0, inPlace(level, boxed));
             if (level.get(0).parts().isEmpty()) {
                 break;
             }
             level = level.stream().flatMap(node -> node.parts().stream()).toList();
         }
-        return new DetailLevels(design, List.copyOf(levels), List.copyOf(boxed));
+        return new DetailLevels(design, List.copyOf(levels), List.copyOf(boxes));
     }
 
     /** The design the levels are of. */
@@ -79,11 +82,22 @@ public final class DetailLevels {
     }
 
     /**
-     * Whether the lights of so many stretches, 8, 4, 2 or 1, stand in for the sign's every cell, its box, as they
-     * leave a lit cell to the game light otherwise; their shares then by length among them all.
+     * Whether any light of so many stretches, 8, 4, 2 or 1, stands in by a box for a lit cell it doesn't cross, as the
+     * level's lights leave it to the game light otherwise.
      */
     public boolean boxed(int stretches) {
-        return boxed.get(Integer.numberOfTrailingZeros(SignDetail.MOST / stretches));
+        return boxes.get(Integer.numberOfTrailingZeros(SignDetail.MOST / stretches)).stream()
+            .anyMatch(Objects::nonNull);
+    }
+
+    /**
+     * The box of the light of a stretch, from 0, of so many, 8, 4, 2 or 1, on the sign's grid: the cells corner to
+     * corner over the lit cells handed it, which no light crosses, grown to a cell it crosses where none touches it,
+     * other lights' cells it holds shared with them ({@link StandInShares#boxes}); none for a light without, or a
+     * stretch with no tube.
+     */
+    public @Nullable CellBox box(int stretches, int stretch) {
+        return boxes.get(Integer.numberOfTrailingZeros(SignDetail.MOST / stretches)).get(stretch);
     }
 
     /**
@@ -110,9 +124,9 @@ public final class DetailLevels {
         return levels.get(level).get(stretch);
     }
 
-    // The lights of a level with their shares, in its stretches' order, none kept none.
-    private static List<Segment> inPlace(List<Node> level, List<Segment> shares) {
-        List<Segment> placed = new ArrayList<>(level.size());
+    // What is worked out for each light of a level, in its stretches' order, null for a stretch with no tube.
+    private static <T> List<T> inPlace(List<Node> level, List<T> shares) {
+        List<T> placed = new ArrayList<>(level.size());
         int next = 0;
         for (Node node : level) {
             placed.add(node.light() == null ? null : shares.get(next++));
@@ -172,17 +186,8 @@ public final class DetailLevels {
 
     // How far apart two lights lie, in pixels, nearest point to nearest point.
     private static double apart(Segment one, Segment other) {
-        return Math.min(Math.min(toSegment(one.x1(), one.y1(), other), toSegment(one.x2(), one.y2(), other)),
-            Math.min(toSegment(other.x1(), other.y1(), one), toSegment(other.x2(), other.y2(), one)));
-    }
-
-    // How far a point lies from a light's line, its nearest point on it.
-    private static double toSegment(double x, double y, Segment light) {
-        double dx = light.x2() - light.x1();
-        double dy = light.y2() - light.y1();
-        double squared = dx * dx + dy * dy;
-        double along = squared == 0 ? 0 : Math.clamp(((x - light.x1()) * dx + (y - light.y1()) * dy) / squared, 0, 1);
-        return Math.hypot(x - light.x1() - along * dx, y - light.y1() - along * dy);
+        return Math.min(Math.min(other.distanceTo(one.x1(), one.y1()), other.distanceTo(one.x2(), one.y2())),
+            Math.min(one.distanceTo(other.x1(), other.y1()), one.distanceTo(other.x2(), other.y2())));
     }
 
     // Two lights as one, as the longer is otherwise: down the middle of the pair where they lie near parallel, as two

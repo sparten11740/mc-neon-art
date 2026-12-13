@@ -56,11 +56,12 @@ the player walks.
   Luminel 1.0.0-alpha.3 adds a light standing in for a box:
   the billboard's box1 and box2 give every light the sign's cells. That ends the wash: a rows board cut to one light
   reads 103 to 112% of its own (middle: 133 to 160%) and pops by 12 to 16 luma, half of middle's, though less red and
-  dim under the awning (36%). Columns and lettering pop as before (about 24 and 15). A sign's merged lights now take
-  the box wherever they leave a lit cell uncovered, so keeping merging no longer washes out. Known and intended, as
+  dim under the awning (36%). Columns and lettering pop as before (about 24 and 15). A lit cell a sign's lights leave
+  uncovered is now handed to the nearest light's own box, so keeping merging no longer washes out, and a sign whose
+  finest lights miss a cell (large Script's loops) lights as its cells do, not as one cell. Known and intended, as
   Luminel said on 2026-12-08:
-  - Luminel ranks a light by its share, so a boxed level's lights rank by their share of the box, by length (1/N where
-    alike), and under the cap a boxed sign settles at fewer lights. A boxed light at 0.5 is worth half a slot.
+  - Luminel ranks a light by its share, so a light whose box holds other lights' cells ranks by its share of them, by
+    length, and under the cap such a sign settles at fewer lights. A light at 0.5 is worth half a slot.
   - A merged light gives at most one light's worth of direct light, against the several of the sign's own, so the
     awning stays dim however it lies: boxv, one light upright through the middle, reads 35% as box1 does.
   - A light standing for several comes as `countsAs` in Luminel 1.0.0-alpha.5, decided on the copies check's numbers
@@ -79,6 +80,15 @@ Open:
   at 4 are all pink (6,904 blue glow quads); pairing a color's lights first would keep it. A tube whose effect differs
   tube by tube (chase, flicker, write-on) is a kind of its own: the board of rows chasing keeps 50%, 75% and 88% of its
   glow whole at 4, 2 and 1 lights (all of it at 1 before). That needs a light to stand for several tubes' timings.
+- Luminel takes a joined box whole or none, but blocks no box holds one by one, so at its cap of lit blocks or a
+  window's edge a sign whose lights have boxes of their own can be stood in for in part, a cell left warm beside pink
+  ones, as a sign without boxes already can. Ask Luminel for a box that joins a group's blocks without its share
+  counting there. A cell handed to the nearest light takes its color in the outer ring past that light's own reach,
+  though another color's tube lights it; preferring the nearest light of the cell's own color would keep it.
+- Seen in boxed-lit (outcome review, 13 Dec 2026): nine short bars on a 6x4 board stand in for 7 cells' light where
+  eight stand in for 8, so a tube more lights the sign a little less, backwards though hard to see; and the nine's
+  upper-right bars sit in a dim corner of its face (luma 24 to 37 against 45 to 54 on the eight's). Find which
+  cells' light the nine's lights leave out before changing the handing.
 
 ## Tests
 

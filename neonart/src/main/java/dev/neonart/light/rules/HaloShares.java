@@ -83,21 +83,12 @@ public final class HaloShares {
             Segment light = lights.get(i);
             boolean alike = light.color() == color && light.stretch().animation().equals(animation)
                 && (Effects.uniform(animation.effect()) || light.stretch().tube() == tube);
-            double away = alike ? toSegment(x, y, light) : Double.MAX_VALUE;
+            double away = alike ? light.distanceTo(x, y) : Double.MAX_VALUE;
             if (alike && away <= least) {
                 least = away;
                 nearest = i;
             }
         }
         return nearest;
-    }
-
-    private static double toSegment(double x, double y, Segment light) {
-        double dx = light.x2() - light.x1();
-        double dy = light.y2() - light.y1();
-        double lengthSquared = dx * dx + dy * dy;
-        double t = lengthSquared == 0 ? 0
-            : Math.max(0, Math.min(1, ((x - light.x1()) * dx + (y - light.y1()) * dy) / lengthSquared));
-        return Math.hypot(x - light.x1() - t * dx, y - light.y1() - t * dy);
     }
 }
