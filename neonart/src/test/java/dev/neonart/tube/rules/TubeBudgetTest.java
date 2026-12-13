@@ -16,7 +16,6 @@ import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
-import dev.neonart.effects.rules.EffectSteps;
 import dev.neonart.templates.rules.Templates;
 import dev.neonart.tube.rules.TubeMesh.Layer;
 import dev.neonart.tube.rules.TubeMesh.Picture;
@@ -119,7 +118,7 @@ class TubeBudgetTest {
         Picture chasing = mesh.halo().pictures().get(1);
         assertEquals((mesh.quads() + mesh.glowCells().count()) * 84L + mesh.layer(Layer.GLASS).count() * 4L
             * Integer.BYTES + 2 * 4 + picture.across() * picture.up() + chasing.across() * chasing.up() * (1
-            + EffectSteps.CHASE_STEPS + Float.BYTES), mesh.bytes(), "its glass's unlit colors too");
+            + Float.BYTES), mesh.bytes(), "its glass's unlit colors too, and none of its halo's steps");
     }
 
     /**

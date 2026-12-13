@@ -119,7 +119,7 @@ class HaloRegionsTest {
             int tube = glow.tubes()[quad];
             int p = IntStream.range(0, pictures.size()).filter(each -> pictures.get(each).tube() == tube).findFirst()
                 .orElse(-1);
-            assertEquals(p >= 0, cut.pictured()[quad], "quad " + quad + " drawn by a picture where its tube's is one");
+            assertEquals(p, cut.pictureOf()[quad], "quad " + quad + " drawn by its tube's picture, where it has one");
             if (p < 0) {
                 continue;
             }

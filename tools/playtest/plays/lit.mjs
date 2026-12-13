@@ -138,8 +138,12 @@ function checkSignLit(node) {
 // The finest detail a sign casts at, its most lights (SignDetail.MOST).
 const FINEST = 8;
 
-// The billboard's board of rows, its rows chasing: its halo drawn on its step's picture.
-const CHASING_ROWS = { ...PINK_ROWS, tubes: PINK_ROWS.tubes.map((tube) => ({ ...tube, effect: "chase" })) };
+// The billboard's board of rows, its first two steady, one picture, and the six after chasing: their halos drawn on
+// their steps' pictures, each picture's place among them one less than its tube's.
+const STEADY_ROWS = 2;
+const CHASING_ROWS = {
+  ...PINK_ROWS, tubes: PINK_ROWS.tubes.map((tube, k) => (k < STEADY_ROWS ? tube : { ...tube, effect: "chase" })),
+};
 
 // The billboard's board of rows, its rows pink and blue in turn.
 const PINK_AND_BLUE = {
@@ -152,12 +156,12 @@ const PINK_AND_BLUE = {
 // sign-lit expects at the finest: each cell of its glow lies within a block of one of its eight lights, so it fades
 // with the nearest light of its kind cast, however far. Then the board with its rows pink and blue in turn, held at its
 // last light, pink or blue: the other color's glow has no light and is written whole, past KEEP, more than a quarter of
-// it, so the reading tells a halo kept whole from one faded. Then the board with its rows chasing, at its finest: its
-// halo keeps its share as a steady one does, at least nine tenths of its cells at KEEP, some of its quads on a step's
-// picture, none giving way for want of room. Each reading is taken against the halos the frame wrote before the board
-// was hung, from the same place, so signs left by earlier plays count for nothing; each also says the board hung there,
-// held at that detail. Built past every other play's row, nothing of theirs between the camera and the board.
-// Screenshotted at each.
+// it, so the reading tells a halo kept whole from one faded. Then the board with its first two rows steady and the rest
+// chasing, at its finest: its halo keeps its share as a steady one does, at least nine tenths of its cells at KEEP, a
+// quad at least on each chasing row's step's picture, none giving way for want of room. Each reading is taken against
+// the halos the frame wrote before the board was hung, from the same place, so signs left by earlier plays count for
+// nothing; each also says the board hung there, held at that detail. Built past every other play's row, nothing of
+// theirs between the camera and the board. Screenshotted at each.
 function checkHaloDetail(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 304;
@@ -208,6 +212,8 @@ function checkHaloDetail(node) {
   "a board of pink and blue rows held at its last light keeps the other color's glow whole, its own in part",
   told(last));
   expect(chasing.ok && chasing.hung && chasing.detail === FINEST && chasing.drawn >= 1 && chasing.whole > 0
-    && chasing.kept >= chasing.whole * 9 / 10 && chasing.unkept === 0 && chasing.stepped > 0,
-  "a board of chasing rows keeps its halo's share as its lights show, drawn on its step's picture", told(chasing));
+    && chasing.kept >= chasing.whole * 9 / 10 && chasing.unkept === 0
+    && chasing.stepped >= PINK_ROWS.tubes.length - STEADY_ROWS,
+  "a board of chasing rows keeps its halo's share as its lights show, each row drawn on its step's picture",
+  told(chasing));
 }

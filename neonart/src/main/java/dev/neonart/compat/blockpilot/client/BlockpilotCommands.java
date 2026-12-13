@@ -93,14 +93,14 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .help("what the last frame wrote of the signs' halos over a light renderer's light")
             .field("drawn", "signs drawn with their glow left out of the frame's pass, for their halo over the light")
             .field("whole", "the cells of the glow those halos hold, whole")
-            .field("written", "the cells written, at any strength, as cells or in pictures")
+            .field("written", "the cells written, at any strength, as cells or in pictures drawn that frame")
             .field("kept", "the cells of those written at the strength a light keeps its halo at once it shows whole "
                 + "(KEEP): glow standing in for a light shown whole, of signs with room to keep it; never a sign "
                 + "giving way for want of room")
             .field("crowded", "signs whose halos found no room, drawing their glow in the pass")
             .field("unkept", "signs whose halos went over the light but gave way whole, finding no room to keep part "
                 + "of them")
-            .field("stepped", "the quads written on a step's picture, of chasing or writing tubes")
+            .field("stepped", "the quads written on a step's tile, of chasing or writing tubes")
             .field("writingNanos", "the nanoseconds spent writing halos since the client started"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("meshes", (context, args) -> meshes())
             .help("what the signs' meshes have cost the frames so far")

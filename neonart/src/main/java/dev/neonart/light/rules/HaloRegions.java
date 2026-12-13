@@ -27,9 +27,9 @@ public final class HaloRegions {
 
     /**
      * A sign's glow cut for its pictures: each picture's rectangles, in the pictures' order, and for each quad of its
-     * glow whether a picture draws it, the rest drawn as cells.
+     * glow the picture drawing it, by its place, or -1 for one drawn as a cell.
      */
-    public record Cut(List<List<Region>> regions, boolean[] pictured) {
+    public record Cut(List<List<Region>> regions, int[] pictureOf) {
     }
 
     // A cell no quad of the glow is drawn in: no glow shows there.
@@ -52,14 +52,15 @@ public final class HaloRegions {
             cells[p] = new int[(pictures.get(p).across() - 1) * (pictures.get(p).up() - 1)];
             Arrays.fill(cells[p], EMPTY);
         }
-        boolean[] pictured = new boolean[glow.count()];
+        int[] pictured = new int[glow.count()];
+        Arrays.fill(pictured, -1);
         float[] corners = glow.corners();
         for (int quad = 0; quad < glow.count(); quad++) {
             Integer p = pictureOf.get(glow.tubes()[quad]);
             if (p == null) {
                 continue;
             }
-            pictured[quad] = true;
+            pictured[quad] = p;
             Picture picture = pictures.get(p);
             int i = cell(middle(corners, quad, 0), picture.left(), picture.step());
             int j = cell(middle(corners, quad, 1), picture.bottom(), picture.step());

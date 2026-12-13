@@ -1,5 +1,6 @@
 package dev.neonart.light.client;
 
+import dev.neonart.design.rules.Effect;
 import dev.neonart.effects.rules.Brightness;
 import dev.neonart.light.SignLights;
 import dev.neonart.light.SignLights.Placed;
@@ -19,6 +20,7 @@ import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.WeakHashMap;
 import javax.annotation.Nullable;
@@ -58,6 +60,8 @@ public final class SignHalos {
 
     // How near KEEP a halo's strength counts as kept, past a float's rounding of 1 - (1 - KEEP).
     private static final float KEPT_WITHIN = 1e-4F;
+    // The places along a chasing tube its brightness on the whole is taken at.
+    private static final int ALONG_SAMPLES = 16;
     private static final Map<TubeMesh, Shares> SHARES = new WeakHashMap<>();
     // The signs drawn this frame while their halos are drawn over the light, and how bright their tubes are.
     private static final Map<SignBlockEntity, Brightness> DRAWN = new WeakHashMap<>();
@@ -141,14 +145,16 @@ public final class SignHalos {
         return new Frame(leftOut.size(), whole, cells, kept, crowded, unkept, stepped);
     }
 
-    // The quads of a sign's halo written on a step's picture this frame, on each side it is drawn.
+    // The quads of a sign's halo written on a step's tile this frame, on each side it is drawn: not those of a picture
+    // drawn whole while there is no room for its steps.
     private static int stepped(@Nullable Strengths strengths) {
         if (strengths == null) {
             return 0;
         }
         int quads = 0;
         for (int p = 0; p < strengths.pictures().size(); p++) {
-            boolean onStep = strengths.halo().steps(p) > 0 && strengths.onto(p) != null;
+            boolean onStep = strengths.halo().steps(p) > 0 && strengths.shows(p)
+                && GlowPictures.onSteps(strengths.halo(), p);
             quads += onStep ? strengths.drawn(p).size() : 0;
         }
         return quads * strengths.sides();
@@ -165,34 +171,38 @@ public final class SignHalos {
             quads += strengths.of(quad) > 0 ? 1 : 0;
         }
         for (int p = 0; p < strengths.pictures().size(); p++) {
-            quads += strengths.onto(p) == null ? 0 : strengths.drawn(p).size();
+            quads += strengths.shows(p) ? strengths.drawn(p).size() : 0;
         }
         return quads * strengths.sides();
     }
 
-    // The cells of a sign's glow its halo draws at any strength this frame, as cells or in its pictures, on each side
-    // it is drawn: every cell but those of a light shown whole whose halo gives way, as a sign's without room to keep
-    // does.
+    // The cells of a sign's glow its halo draws at any strength this frame, as cells or in its pictures shown, on each
+    // side it is drawn: every cell but those of a light shown whole whose halo gives way, as a sign's without room to
+    // keep does, and those of a picture drawn on nothing this frame, as a writing tube's in its dark is.
     private static int cells(@Nullable Strengths strengths) {
         if (strengths == null) {
             return 0;
         }
+        boolean[] shown = strengths.shown();
         int cells = 0;
         for (int quad = 0; quad < strengths.glow().count(); quad++) {
-            cells += strengths.light(strengths.lightOf()[quad]) > 0 ? 1 : 0;
+            cells += shown[quad] && strengths.light(strengths.lightOf()[quad]) > 0 ? 1 : 0;
         }
         return cells * strengths.sides();
     }
 
     // The cells of a sign's glow its halo draws at KEEP this frame, on each side it is drawn: those standing in for a
-    // light shown whole, by their strength alone, so glow drawn at KEEP where it should be whole counts too.
+    // light shown whole, by their strength, so glow drawn at KEEP where it should be whole counts too, in a picture
+    // only where it is shown.
     private static int kept(@Nullable Strengths strengths) {
         if (strengths == null) {
             return 0;
         }
+        boolean[] shown = strengths.shown();
         int cells = 0;
         for (int quad = 0; quad < strengths.glow().count(); quad++) {
-            cells += Math.abs(strengths.light(strengths.lightOf()[quad]) - HaloShares.KEEP) < KEPT_WITHIN ? 1 : 0;
+            float strength = strengths.light(strengths.lightOf()[quad]);
+            cells += shown[quad] && Math.abs(strength - HaloShares.KEEP) < KEPT_WITHIN ? 1 : 0;
         }
         return cells * strengths.sides();
     }
@@ -221,21 +231,37 @@ public final class SignHalos {
     }
 
     // Writes a sign's picture's rectangles drawn this frame, placed by a frame, each as strong as its light's halo, on
-    // the picture's texture as bright as its tubes, or on its step's picture, as bright as its tube at that step,
-    // where it is drawn in steps; none where it is drawn on none.
+    // the picture's texture as bright as its tubes, or on its step's tile, as bright as its tube at that step, where
+    // it is drawn in steps, or whole while there is no room for its steps yet (unstepped); none where it is drawn on
+    // none.
     private static void writePicture(Strengths strengths, int p, OverLight.Batch batch, Matrix4f frame) {
         List<HaloRegions.Region> drawn = strengths.drawn(p);
-        TubeMesh.Picture picture = strengths.onto(p);
-        if (drawn.isEmpty() || picture == null) {
+        GlowPictures.Tile tile = drawn.isEmpty() ? null : strengths.onto(p);
+        if (tile == null) {
             return;
         }
+        TubeMesh.Picture picture = strengths.pictures().get(p);
         Brightness lit = strengths.lit();
-        float bright = strengths.halo().steps(p) > 0 || lit.steady() ? 1 : lit.of(picture.tube(), 0);
-        String texture = GlowPictures.texture(picture).toString();
+        HaloPictures halo = strengths.halo();
+        boolean stepped = halo.steps(p) > 0;
+        float bright = lit.steady() || stepped && GlowPictures.onSteps(halo, p) ? 1
+            : stepped ? unstepped(lit, picture.tube(), halo.effect(p)) : lit.of(picture.tube(), 0);
         for (HaloRegions.Region region : drawn) {
-            SignDrawing.drawRegionFaded(batch, frame, picture, texture, region,
-                strengths.light(region.light()) * bright);
+            SignDrawing.drawRegionFaded(batch, frame, picture, tile, region, strengths.light(region.light()) * bright);
         }
+    }
+
+    // How bright a picture drawn in steps is drawn whole while there is no room for its steps yet: write-on's once its
+    // tube is written, never ahead of its front; chase's, as bright as its tube is on the whole.
+    private static float unstepped(Brightness lit, int tube, Effect effect) {
+        if (effect == Effect.WRITE_ON) {
+            return lit.of(tube, 1);
+        }
+        float sum = 0;
+        for (int at = 0; at < ALONG_SAMPLES; at++) {
+            sum += lit.of(tube, (at + 0.5F) / ALONG_SAMPLES);
+        }
+        return sum / ALONG_SAMPLES;
     }
 
     /**
@@ -243,12 +269,12 @@ public final class SignHalos {
      * rectangles, the strength each light's halo is drawn at this frame, how bright its tubes are, and on how many
      * sides it is drawn: two for a free sign.
      */
-    private record Strengths(TubeMesh.Quads glow, int[] lightOf, boolean[] pictured, HaloPictures halo,
+    private record Strengths(TubeMesh.Quads glow, int[] lightOf, int[] pictureOf, HaloPictures halo,
         List<List<HaloRegions.Region>> regions, float[] strength, Brightness lit, int sides)
         implements SignDrawing.Strength {
         // The same glow at other strengths.
         Strengths at(float[] others) {
-            return new Strengths(glow, lightOf, pictured, halo, regions, others, lit, sides);
+            return new Strengths(glow, lightOf, pictureOf, halo, regions, others, lit, sides);
         }
 
         // Every group's picture.
@@ -256,17 +282,47 @@ public final class SignHalos {
             return halo.pictures();
         }
 
-        // What a picture is drawn on this frame: itself, or its tube's step's picture; none where it is drawn on none.
+        // Where a picture is drawn this frame: on its texture whole, or on its tube's step's tile, made as it is first
+        // asked for, whole while there is no room for it yet; none where it is drawn on none.
         @Nullable
-        TubeMesh.Picture onto(int p) {
-            int step = halo.steps(p) > 0 ? lit.step(pictures().get(p).tube()) : -1;
-            return halo.drawnAt(p, step);
+        GlowPictures.Tile onto(int p) {
+            OptionalInt step = stepOf(p);
+            if (step.isEmpty()) {
+                return null;
+            }
+            return step.getAsInt() < 0 ? new GlowPictures.Tile(GlowPictures.texture(pictures().get(p)),
+                GlowPictures.Area.WHOLE) : GlowPictures.step(halo, p, step.getAsInt());
+        }
+
+        // Whether a picture is drawn this frame, as far as is known without making a texture, as the room is planned
+        // before any is written.
+        boolean shows(int p) {
+            OptionalInt step = stepOf(p);
+            return step.isPresent() && (step.getAsInt() < 0 || GlowPictures.drawsStep(halo, p, step.getAsInt()));
+        }
+
+        // Whether each quad of the glow is drawn this frame where a picture draws it: whether that picture shows.
+        boolean[] shown() {
+            boolean[] shows = new boolean[pictures().size()];
+            for (int p = 0; p < shows.length; p++) {
+                shows[p] = shows(p);
+            }
+            boolean[] shown = new boolean[glow.count()];
+            for (int quad = 0; quad < shown.length; quad++) {
+                shown[quad] = pictureOf[quad] < 0 || shows[pictureOf[quad]];
+            }
+            return shown;
+        }
+
+        // The step a picture is drawn at this frame, -1 for whole, none for none ({@link HaloPictures#drawnAt}).
+        private OptionalInt stepOf(int p) {
+            return halo.drawnAt(p, halo.steps(p) > 0 ? lit.step(pictures().get(p).tube()) : -1);
         }
 
         // The strength a cell is drawn at as a cell: none where a picture draws it.
         @Override
         public float of(int quad) {
-            return pictured[quad] ? 0 : light(lightOf[quad]);
+            return pictureOf[quad] >= 0 ? 0 : light(lightOf[quad]);
         }
 
         // The strength the halo standing in for a light is drawn at: whole for none.
@@ -303,7 +359,7 @@ public final class SignHalos {
             givingWay[i] = HaloShares.givenWay(shown);
         }
         Shares shares = sharesOf(mesh, SignLights.fittedBy(sign), SignLights.finestBy(sign));
-        Strengths kept = new Strengths(mesh.layer(Layer.GLOW), shares.lightOf(), shares.cut().pictured(),
+        Strengths kept = new Strengths(mesh.layer(Layer.GLOW), shares.lightOf(), shares.cut().pictureOf(),
             mesh.halo(), shares.cut().regions(), keeping, lit, held.mount().twoSided() ? 2 : 1);
         return new Ways(kept, kept.at(givingWay));
     }

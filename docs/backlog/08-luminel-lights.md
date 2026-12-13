@@ -39,12 +39,15 @@ pack Luminel leaves alone, or past Luminel's cap, the sign keeps its own glow (F
   1.21.1-fabric and 26.3-neoforge; 0.6 falls 45 short). The halo is drawn as pictures, a quad for each rectangle of
   one (`HaloPictures`): each group's at its brightness where its effect is alike all along a tube (steady, blink,
   pulse, flicker); chase and write-on each on its step's picture, chase in 16 steps of its cycle and write-on in 20 to
-  40 by its front (`EffectSteps`), each made the first time it is drawn. A chasing 6×4 board's halo takes 8 quads, one
-  a row, where as cells it took 15,328 of the 8,192 quads a frame Luminel holds for every mod. Kept quads go after
-  every sign's owed ones, nearest first, each sign's whole or not, at most 1,024 a frame (`HaloRoom`); a sign without
-  room for them gives way whole, never crowded for them. Played by sign-lit and halo-detail (a chasing board keeps
-  its share on its step's picture, 16,288 of 16,288 cells at KEEP, on both nodes); its cost to be timed against the
-  halo that gives way whole.
+  40 by its front, at the last it has reached (`EffectSteps`). A picture's steps are one texture, a tile a step,
+  shared by pictures alike, made as any is first drawn, at most 256 Ki texels made a tick and 48 MiB held
+  (`GlowPictures`); a picture with no room yet is drawn whole till there is, write-on's once written and chase's as
+  bright as its tube on the whole. A mesh weighs none of them. A write-on's halo front steps a fortieth of a long
+  tube a tick, where its glass glides. A chasing 6×4 board's halo takes 8 quads, one a row, where as cells it took
+  15,328 of the 8,192 quads a frame Luminel holds for every mod. Kept quads go after every sign's owed ones, nearest
+  first, each sign's whole or not, at most 1,024 a frame (`HaloRoom`); a sign without room for them gives way whole,
+  never crowded for them. Played by sign-lit and halo-detail (a chasing board keeps its share on its step's picture,
+  16,288 of 16,288 cells at KEEP, on both nodes); its cost to be timed against the halo that gives way whole.
 - [x] The board drawn in the world's light at each of its cells, the cores alone at full brightness: Luminel relights
   full-bright art dimmer than a white block as a surface, so a full-bright board washed pale (21 to 171 luma).
 - [x] Nothing of Luminel loaded where it is not installed (`Compat` enters `LuminelLights` by name); a node built
@@ -63,7 +66,8 @@ Open:
 - Glow that no light of its kind comes within a block of at the finest detail keeps its halo, though Luminel recolors
   the game light there too: a letter past a lettering sign's eight lights ("NEON ART" at 16 px, 726 of 3,924 quads). At
   KEEP 0.9 that letter's halo is whole where the others keep nine tenths, and NEON ART at its finest reads even (look
-  turn, 13 Dec 2026), so it may close. Identity is to judge it from those shots (halo panel, 12 Dec 2026).
+  turn, 13 Dec 2026), so it may close. Identity is to judge it from those shots (halo panel, 12 Dec 2026). Up close
+  its edge is a hard step about a tenth brighter (beside Open's E, on both nodes; visual review, 13 Dec 2026).
 
 ## Design
 

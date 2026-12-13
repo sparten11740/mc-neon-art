@@ -18,7 +18,6 @@ import dev.neonart.design.rules.Speed;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
-import dev.neonart.effects.rules.EffectSteps;
 import dev.neonart.shapes.rules.Shape;
 import dev.neonart.shapes.rules.Shapes;
 import dev.neonart.tube.rules.TubeMesh.Layer;
@@ -117,8 +116,8 @@ class TubeGlowTest {
 
     /**
      * Where no tube's glow is a picture in the frame's pass, as where every tube chases, its cells drawn as quads are
-     * its glow, held and counted once; its halo's picture, drawn in steps, with each step and how far along its tube
-     * each point lies.
+     * its glow, held and counted once; its halo's picture, drawn in steps, with how far along its tube each point lies,
+     * its steps held by the textures they are drawn on.
      */
     @Test
     void aGlowWithoutPicturesIsHeldOnce() {
@@ -128,7 +127,7 @@ class TubeGlowTest {
         assertSame(mesh.layer(Layer.GLOW), mesh.glowCells());
         Picture chasing = mesh.halo().pictures().getFirst();
         assertEquals(mesh.quads() * 84L + mesh.layer(Layer.GLASS).count() * 4L * Integer.BYTES + 4
-            + chasing.across() * chasing.up() * (1 + EffectSteps.CHASE_STEPS + Float.BYTES), mesh.bytes());
+            + chasing.across() * chasing.up() * (1 + Float.BYTES), mesh.bytes());
     }
 
     /**

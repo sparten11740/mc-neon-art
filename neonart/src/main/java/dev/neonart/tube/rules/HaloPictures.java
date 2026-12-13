@@ -5,29 +5,53 @@ import dev.neonart.design.rules.Tube;
 import dev.neonart.effects.rules.EffectSteps;
 import dev.neonart.tube.rules.TubeMesh.Picture;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
-import javax.annotation.Nullable;
+import java.util.Objects;
+import java.util.OptionalInt;
 
 /**
  * A design's glow as pictures for its halo drawn over a light renderer's light, every group's glow one, so the halo
  * takes a quad for each rectangle of a picture rather than one for each cell of its grid: the pictures of the tubes lit
  * alike, which the frame's own pass draws too ({@link #framePictures}), and one for each other tube, drawn at its
  * brightness where its effect is alike all along it (flicker), else in steps of its cycle (chase, write-on:
- * {@link EffectSteps}), each step's picture its glow point by point as bright as its tube is there at that step, made
- * the first time it is asked for and kept, and counted in its bytes from the start, so a mesh weighs the same as its
- * steps are made. Steps are asked for on the render thread only.
+ * {@link EffectSteps}), each step's alpha its glow point by point as bright as its tube is there at that step. The
+ * steps are worked out as they are asked for, kept by whatever draws them (the textures their glow is drawn on), not
+ * here, so a mesh weighs only its pictures and how far along its tube each stepped picture's points lie.
  */
 public final class HaloPictures {
+    /**
+     * What a picture's steps are worked out from: its alpha so many points across and up, its tube's effect and length
+     * in pixels, and how far along it each point lies; equal for pictures whose steps are equal, as the pictures of
+     * signs of one design are, so they may share what their steps are drawn on.
+     */
+    public record StepsKey(int across, int up, byte[] alpha, Effect effect, float length, float[] shares) {
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof StepsKey that && across == that.across && up == that.up && effect == that.effect
+                && Float.compare(length, that.length) == 0 && Arrays.equals(alpha, that.alpha)
+                && Arrays.equals(shares, that.shares);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(across, up, effect, length, Arrays.hashCode(alpha), Arrays.hashCode(shares));
+        }
+
+        @Override
+        public String toString() {
+            return "StepsKey[" + across + "x" + up + ", " + effect + ", " + length + " px]";
+        }
+    }
+
     private final List<Picture> pictures;
     private final List<Picture> framePictures;
     // Each picture's tube's effect and length in pixels, how far along it each point's nearest part lies, as shares,
-    // and its steps made so far: none for a picture drawn whole.
+    // and how many steps it is drawn in: none for a picture drawn whole.
     private final Effect[] effects;
     private final float[] lengths;
     private final float[][] shares;
-    private final Picture[][] steps;
-    // Whether each step made so far is clear, no point of it glowing, so none is drawn.
-    private final boolean[][] clear;
+    private final int[] steps;
 
     private HaloPictures(List<Picture> pictures, List<Picture> framePictures, Effect[] effects, float[] lengths,
         float[][] shares) {
@@ -36,11 +60,9 @@ public final class HaloPictures {
         this.effects = effects;
         this.lengths = lengths;
         this.shares = shares;
-        this.steps = new Picture[pictures.size()][];
-        this.clear = new boolean[pictures.size()][];
+        this.steps = new int[pictures.size()];
         for (int p = 0; p < steps.length; p++) {
-            steps[p] = new Picture[EffectSteps.count(effects[p], lengths[p])];
-            clear[p] = new boolean[steps[p].length];
+            steps[p] = EffectSteps.count(effects[p], lengths[p]);
         }
     }
 
@@ -78,70 +100,56 @@ public final class HaloPictures {
 
     /** How many steps a picture, by its place among them, is drawn in: none for one drawn whole. */
     public int steps(int p) {
-        return steps[p].length;
-    }
-
-    /** A picture's step, by their places: its glow as bright as its tube is at that step, made the first time. */
-    public Picture step(int p, int step) {
-        Picture made = steps[p][step];
-        if (made == null) {
-            made = stepped(p, step);
-            steps[p][step] = made;
-            clear[p][step] = isClear(made);
-        }
-        return made;
+        return steps[p];
     }
 
     /**
-     * What a picture, by its place, is drawn on with its tube at a step ({@link EffectSteps#at}): itself where it is
-     * drawn whole; else its step's picture; none at no step, at one past its steps, as a step worked out for an older
-     * mesh of the sign's may be, or where the step's picture is clear.
+     * A picture's alpha at a step, by their places, point by point as {@link Picture#alpha} lays them out: its glow as
+     * bright as its tube is there at that step, worked out anew each time.
      */
-    @Nullable
-    public Picture drawnAt(int p, int step) {
-        if (steps[p].length == 0) {
-            return pictures.get(p);
+    public byte[] stepAlpha(int p, int step) {
+        byte[] whole = pictures.get(p).alpha();
+        byte[] alpha = new byte[whole.length];
+        for (int point = 0; point < alpha.length; point++) {
+            float bright = EffectSteps.brightness(effects[p], step, shares[p][point], lengths[p]);
+            alpha[point] = (byte) Math.round((whole[point] & 0xFF) * Math.max(0, Math.min(1, bright)));
         }
-        if (step < 0 || step >= steps[p].length) {
-            return null;
-        }
-        Picture made = step(p, step);
-        return clear[p][step] ? null : made;
+        return alpha;
+    }
+
+    /** What a picture drawn in steps, by its place, has its steps worked out from. */
+    public StepsKey stepsKey(int p) {
+        Picture picture = pictures.get(p);
+        return new StepsKey(picture.across(), picture.up(), picture.alpha(), effects[p], lengths[p], shares[p]);
+    }
+
+    /** The effect of a picture's tube, by the picture's place. */
+    public Effect effect(int p) {
+        return effects[p];
     }
 
     /**
-     * The bytes it holds: its pictures' alpha, the frame's included, and for one drawn in steps each step's, made or
-     * not, and how far along its tube each point lies.
+     * The step a picture, by its place, is drawn at with its tube at a step ({@link EffectSteps#at}): -1 where it is
+     * drawn whole; else that step; none at no step, or at one past its steps, as a step worked out for an older mesh
+     * of the sign's may be.
+     */
+    public OptionalInt drawnAt(int p, int step) {
+        if (steps[p] == 0) {
+            return OptionalInt.of(-1);
+        }
+        return step < 0 || step >= steps[p] ? OptionalInt.empty() : OptionalInt.of(step);
+    }
+
+    /**
+     * The bytes it holds: its pictures' alpha, the frame's included, and for one drawn in steps how far along its tube
+     * each point lies; its steps' alpha is held by what draws them, as they are drawn.
      */
     long bytes() {
         long bytes = 0;
         for (int p = 0; p < pictures.size(); p++) {
             long points = pictures.get(p).alpha().length;
-            bytes += points * (1 + steps[p].length);
-            bytes += shares[p] == null ? 0 : Float.BYTES * points;
+            bytes += points + (shares[p] == null ? 0 : Float.BYTES * points);
         }
         return bytes;
-    }
-
-    // Whether no point of a picture glows.
-    private static boolean isClear(Picture picture) {
-        for (byte alpha : picture.alpha()) {
-            if (alpha != 0) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    // A picture's glow at a step: each point's alpha scaled by how bright its tube is at its nearest part.
-    private Picture stepped(int p, int step) {
-        Picture whole = pictures.get(p);
-        byte[] alpha = new byte[whole.alpha().length];
-        for (int point = 0; point < alpha.length; point++) {
-            float bright = EffectSteps.brightness(effects[p], step, shares[p][point], lengths[p]);
-            alpha[point] = (byte) Math.round((whole.alpha()[point] & 0xFF) * Math.max(0, Math.min(1, bright)));
-        }
-        return new Picture(whole.tube(), whole.color(), whole.left(), whole.bottom(), whole.step(), whole.across(),
-            whole.up(), alpha, whole.at());
     }
 }
