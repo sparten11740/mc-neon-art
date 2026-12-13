@@ -1,7 +1,21 @@
 // Drives the designer as a player would: opens it, reads its report, and clicks its buttons, menus, grid, swatches,
 // size picker and fields.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { must, send } from "../blockpilot.mjs";
+import { ROOT } from "../nodes.mjs";
+import { MOD_ID } from "./sign.mjs";
+
+/**
+ * The designer's words in a language, as Neon Art's language file gives them, alike on every node: a word by its name
+ * under the designer's keys.
+ */
+export function designerWords(language) {
+  const words = JSON.parse(readFileSync(join(ROOT, "neonart", "src", "generated", "1.21.1", "assets", MOD_ID, "lang",
+    `${language}.json`), "utf8"));
+  return (key) => words[`${MOD_ID}.designer.${key}`];
+}
 
 /** What Neon Art's Blockpilot command says of the open designer: where its grid and palette lie, what it holds. */
 export function designer(node) {

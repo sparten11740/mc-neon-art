@@ -1,15 +1,12 @@
 // The library's templates: its tabs in English and German, and each template opened, lit and hung on a wall.
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { must, send } from "../../blockpilot.mjs";
-import { ROOT } from "../../nodes.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { MOD_ID, placed, SIGN, takeDown } from "../sign.mjs";
+import { placed, SIGN, takeDown } from "../sign.mjs";
 import { glow } from "../light.mjs";
 import { BLINK, stepToPhase } from "../phases.mjs";
-import { cellMiddle, clickButtons, designer, held, openDesigner } from "../designer-ui.mjs";
+import { cellMiddle, clickButtons, designer, designerWords, held, openDesigner } from "../designer-ui.mjs";
 import { TEMPLATES } from "../template-signs.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
@@ -123,9 +120,7 @@ function checkTemplateTabs(node, x, y, row) {
  * lists them; and of the name field and Save, by their labels, those shown on each tab.
  */
 function templateTabs(node, [x, y, row], language) {
-  const words = JSON.parse(readFileSync(join(ROOT, "neonart", "src", "generated", "1.21.1", "assets", MOD_ID,
-    "lang", `${language}.json`), "utf8"));
-  const label = (key) => words[`${MOD_ID}.designer.${key}`];
+  const label = designerWords(language);
   const names = TEMPLATES.map(([name]) => `${label(`template.${name.toLowerCase().replaceAll(" ", "_")}`)}*`)
     .join("|");
   const naming = (report) => [label("name"), label("save")].filter((one) => report.widgets.split("|").includes(one));
