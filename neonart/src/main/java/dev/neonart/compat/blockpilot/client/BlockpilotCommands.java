@@ -95,11 +95,12 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("whole", "the cells of the glow those halos hold, whole")
             .field("written", "the cells written, at any strength, as cells or in pictures")
             .field("kept", "the cells of those written at the strength a light keeps its halo at once it shows whole "
-                + "(KEEP): picture glow (steady, blink, pulse) standing in for a light shown whole, of signs with room "
-                + "to keep it; never glow that chases, flickers or writes on, nor a sign giving way for want of room")
+                + "(KEEP): glow standing in for a light shown whole, of signs with room to keep it; never a sign "
+                + "giving way for want of room")
             .field("crowded", "signs whose halos found no room, drawing their glow in the pass")
             .field("unkept", "signs whose halos went over the light but gave way whole, finding no room to keep part "
                 + "of them")
+            .field("stepped", "the quads written on a step's picture, of chasing or writing tubes")
             .field("writingNanos", "the nanoseconds spent writing halos since the client started"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("meshes", (context, args) -> meshes())
             .help("what the signs' meshes have cost the frames so far")
@@ -608,7 +609,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         SignHalos.Frame frame = SignHalos.lastFrame();
         return Result.ok(new Fields().put("drawn", frame.drawn()).put("whole", frame.whole())
             .put("written", frame.written()).put("kept", frame.kept()).put("crowded", frame.crowded())
-            .put("unkept", frame.unkept())
+            .put("unkept", frame.unkept()).put("stepped", frame.stepped())
             .put("writingNanos", SignHalos.writingNanos()));
     }
 }

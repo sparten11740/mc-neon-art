@@ -1,6 +1,5 @@
 package dev.neonart.light.rules;
 
-import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.effects.rules.Animation;
 import dev.neonart.effects.rules.Effects;
@@ -23,7 +22,7 @@ public final class HaloShares {
     /** The light a quad stands in for where it stands in for none. */
     public static final int NONE = -1;
     /**
-     * How much of its halo a light whose glow is a picture keeps once it shows whole: a light renderer's light, spread
+     * How much of its halo a light keeps once it shows whole: a light renderer's light, spread
      * over a block and more, barely brightens the board near the tube, so the glow there is mostly kept. Picked by
      * measurement (Luminel 1.0.0-alpha.10, 13 Dec 2026): the least of 0.3, 0.45, 0.6, 0.75, 0.9 and 1 at which the
      * glow's first half block out from Shop Frame's corner, its light shown whole, comes within 10 of 255 of the look
@@ -36,13 +35,12 @@ public final class HaloShares {
     }
 
     /**
-     * The strength the halo of a light of an effect is drawn at while so much of the light shows, from 0 to 1: whole
-     * while none does; once it all does, {@link #KEEP} where its glow is a picture ({@link Effects#uniform}: steady,
-     * blink or pulse), a quad at one strength, else none, as glow drawn cell by cell would cost a quad a cell each
-     * frame of a room every mod shares.
+     * The strength a light's halo is drawn at while so much of the light shows, from 0 to 1: whole while none does,
+     * {@link #KEEP} once it all does, whatever its effect, as every halo is drawn as pictures, a quad for each
+     * rectangle of one ({@link dev.neonart.tube.rules.HaloPictures}).
      */
-    public static float strength(float shown, Effect effect) {
-        return Effects.uniform(effect) ? 1 - shown * (1 - KEEP) : givenWay(shown);
+    public static float strength(float shown) {
+        return 1 - shown * (1 - KEEP);
     }
 
     /** The strength a light's halo is drawn at while so much of the light shows where it keeps none: 1 - shown. */

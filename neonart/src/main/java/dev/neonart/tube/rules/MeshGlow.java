@@ -120,15 +120,23 @@ record MeshGlow(List<Grid> grids, List<int[]> alphas, List<float[]> shares, int[
         }
     }
 
-    /** Each group lit alike's grid as a picture at a depth, in the groups' order. */
+    /** Each group's grid as a picture at a depth, in the groups' order. */
     List<Picture> pictures(float at) {
         List<Picture> pictures = new ArrayList<>();
         for (int g = 0; g < grids.size(); g++) {
-            if (pictured[g]) {
-                pictures.add(picture(g, at));
-            }
+            pictures.add(picture(g, at));
         }
         return List.copyOf(pictures);
+    }
+
+    /** Whether a group's glow is a picture in the frame's own pass, its tubes lit alike: by its place in the groups. */
+    boolean pictured(int g) {
+        return pictured[g];
+    }
+
+    /** How far along its tube the nearest part of it lies at each point of a group's grid, by its place, as shares. */
+    float[] shares(int g) {
+        return shares.get(g);
     }
 
     private Picture picture(int g, float at) {

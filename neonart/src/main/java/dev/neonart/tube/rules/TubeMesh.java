@@ -123,19 +123,19 @@ public final class TubeMesh {
     private final Quads glass;
     private final Quads glow;
     private final Quads glowCells;
-    private final List<Picture> pictures;
+    private final HaloPictures halo;
     private final List<Animation> animations;
     private final float[] lengths;
     private final boolean steady;
 
-    private TubeMesh(Quads[] layers, Quads glowCells, List<Picture> pictures, List<Animation> animations,
+    private TubeMesh(Quads[] layers, Quads glowCells, HaloPictures halo, List<Animation> animations,
         float[] lengths) {
         this.board = layers[0];
         this.solid = layers[1];
         this.glass = layers[2];
         this.glow = layers[3];
         this.glowCells = glowCells;
-        this.pictures = pictures;
+        this.halo = halo;
         this.animations = animations;
         this.lengths = lengths;
         this.steady = animations.stream().allMatch(animation -> animation.effect() == Effect.STEADY);
@@ -188,14 +188,15 @@ public final class TubeMesh {
             TubeQuads.tube(design.tubes().get(i), new Line(paths[i], along, axes), buried[i], solid, glass);
         }
         fit.glow().draw(glow, glowAt, true);
-        List<Picture> pictures = fit.glow().pictures(glowAt);
+        HaloPictures halo = HaloPictures.of(fit.glow(), glowAt, design.tubes(), lengths);
+        List<Picture> pictures = halo.framePictures();
         Quads glowQuads = glow.build(design);
         // Where no tube's glow is a picture its cells are all drawn as quads: the glow itself, held once.
         if (!pictures.isEmpty()) {
             fit.glow().draw(glowCells, glowAt, false);
         }
         return new TubeMesh(new Quads[] {board.build(design), solid.build(design), glass.build(design), glowQuads},
-            pictures.isEmpty() ? glowQuads : glowCells.build(design), pictures,
+            pictures.isEmpty() ? glowQuads : glowCells.build(design), halo,
             design.tubes().stream().map(Animation::of).toList(), lengths);
     }
 
@@ -225,10 +226,8 @@ public final class TubeMesh {
 
     /** The bytes its quads take as held: their arrays' contents. */
     public long bytes() {
-        long pictured = pictures.stream().mapToLong(picture -> picture.alpha().length).sum();
         return bytes(board) + bytes(solid) + bytes(glass) + bytes(glow) + (glowCells == glow ? 0 : bytes(glowCells))
-            + pictured
-            + Float.BYTES * (long) lengths.length;
+            + halo.bytes() + Float.BYTES * (long) lengths.length;
     }
 
     private static long bytes(Quads quads) {
@@ -254,7 +253,12 @@ public final class TubeMesh {
 
     /** The glow of each group of tubes lit alike in one color, as a picture, in the design's order of their first. */
     public List<Picture> pictures() {
-        return pictures;
+        return halo.framePictures();
+    }
+
+    /** The glow as pictures for its halo drawn over a light renderer's light: every group's. */
+    public HaloPictures halo() {
+        return halo;
     }
 
     /** Each tube's effect with its timing, in the design's order. */

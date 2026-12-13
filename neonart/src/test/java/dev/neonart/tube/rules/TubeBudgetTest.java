@@ -16,6 +16,7 @@ import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.effects.rules.EffectSteps;
 import dev.neonart.templates.rules.Templates;
 import dev.neonart.tube.rules.TubeMesh.Layer;
 import dev.neonart.tube.rules.TubeMesh.Picture;
@@ -105,8 +106,9 @@ class TubeBudgetTest {
 
     /**
      * A mesh's bytes are its quads' as held, each quad's four corners and how far along its tube each lies, their
-     * colors and its tube, 84 bytes, the glow's cells drawn as quads among them, with each tube's length and a byte for
-     * each point of each glow picture.
+     * colors and its tube, 84 bytes, the glow's cells drawn as quads among them, with each tube's length, a byte for
+     * each point of each glow picture, the halo's too, and for one drawn in steps a byte for each point of each step
+     * and a float for each point, how far along its tube it lies.
      */
     @Test
     void aMeshsBytesAreItsQuadsAsHeld() {
@@ -114,8 +116,10 @@ class TubeBudgetTest {
             Point.sharp(28, 8)))).withTube(Tube.open(BLUE, List.of(Point.sharp(4, 4), Point.sharp(28, 4)))
             .withEffect(Effect.CHASE)));
         Picture picture = mesh.pictures().getFirst();
+        Picture chasing = mesh.halo().pictures().get(1);
         assertEquals((mesh.quads() + mesh.glowCells().count()) * 84L + mesh.layer(Layer.GLASS).count() * 4L
-            * Integer.BYTES + 2 * 4 + picture.across() * picture.up(), mesh.bytes(), "its glass's unlit colors too");
+            * Integer.BYTES + 2 * 4 + picture.across() * picture.up() + chasing.across() * chasing.up() * (1
+            + EffectSteps.CHASE_STEPS + Float.BYTES), mesh.bytes(), "its glass's unlit colors too");
     }
 
     /**

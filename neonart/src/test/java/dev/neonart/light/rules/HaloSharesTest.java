@@ -21,31 +21,26 @@ import org.junit.jupiter.api.Test;
 /**
  * Each quad of a sign's glow stands in for the nearest light of its kind within a block, or for none, at the sign's
  * finest detail; at a coarser one, for the nearest light of its kind cast, however far, where one stood in for it at
- * the finest. A light's halo is whole while the light does not show and, where its glow is a picture, keeps KEEP of
- * itself once it shows whole.
+ * the finest. A light's halo is whole while the light does not show and keeps KEEP of itself once it shows whole.
  */
 class HaloSharesTest {
     private static final int PINK = 0xFF2D95;
     private static final int BLUE = 0x2D6BFF;
 
     @Test
-    void aPicturesHaloIsWholeWhileItsLightDoesNotShowAndKeepsSomeOfItselfOnceItDoes() {
+    void aHaloIsWholeWhileItsLightDoesNotShowAndKeepsSomeOfItselfOnceItDoes() {
         assertTrue(HaloShares.KEEP > 0 && HaloShares.KEEP < 1, "some of the halo kept, not all: " + HaloShares.KEEP);
-        for (Effect effect : List.of(Effect.STEADY, Effect.BLINK, Effect.PULSE)) {
-            assertEquals(1, HaloShares.strength(0, effect), 1e-6, effect.name());
-            assertEquals(HaloShares.KEEP, HaloShares.strength(1, effect), 1e-6, effect.name());
-            assertEquals((1 + HaloShares.KEEP) / 2, HaloShares.strength(0.5F, effect), 1e-6, effect.name());
-        }
+        assertEquals(1, HaloShares.strength(0), 1e-6);
+        assertEquals(HaloShares.KEEP, HaloShares.strength(1), 1e-6);
+        assertEquals((1 + HaloShares.KEEP) / 2, HaloShares.strength(0.5F), 1e-6);
     }
 
-    /** Glow drawn cell by cell, chasing, flickering or writing on, keeps none: kept, it would cost a quad a cell. */
+    /** A halo without room to keep part of itself gives way whole as its light shows. */
     @Test
-    void aHaloDrawnCellByCellGivesWayWholeAsItsLightShows() {
-        for (Effect effect : List.of(Effect.CHASE, Effect.FLICKER, Effect.WRITE_ON)) {
-            assertEquals(1, HaloShares.strength(0, effect), 1e-6, effect.name());
-            assertEquals(0, HaloShares.strength(1, effect), 1e-6, effect.name());
-            assertEquals(HaloShares.givenWay(0.25F), HaloShares.strength(0.25F, effect), 1e-6, effect.name());
-        }
+    void aHaloGivingWayIsGoneOnceItsLightShowsWhole() {
+        assertEquals(1, HaloShares.givenWay(0), 1e-6);
+        assertEquals(0.75F, HaloShares.givenWay(0.25F), 1e-6);
+        assertEquals(0, HaloShares.givenWay(1), 1e-6);
     }
 
     @Test
