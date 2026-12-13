@@ -5,7 +5,8 @@ import dev.neonart.design.rules.Effect;
 /**
  * The steps of its cycle the glow of a tube whose effect varies along it (chase, write-on: {@link Effects#alongTube})
  * is drawn in where it is drawn as pictures, a picture a step: each step a moment of the effect's own clock, and each
- * moment drawn at the step nearest it. Chase's bands run on by a sixteenth of their spacing a step, about a pixel;
+ * moment drawn at the step nearest it, or for write-on the last its front has reached, so its halo never runs ahead of
+ * its tube. Chase's bands run on by a sixteenth of their spacing a step, about a pixel;
  * write-on's front by a quarter of chase's spacing a step, in twenty steps at the least and forty at the most, a tick's
  * run apiece at its own speed, so a long tube's is held to forty pictures, then one step more for its tube held lit;
  * dark, it is at none.
@@ -36,8 +37,8 @@ public final class EffectSteps {
 
     /**
      * The step a tube's glow is drawn at at a moment of the game's clock, in ticks, by its effect with its timing and
-     * its length in pixels: the step nearest the moment, or -1 where none is, as in write-on's dark and for an effect
-     * alike all along its tube.
+     * its length in pixels: chase's nearest the moment, write-on's last reached by it, or -1 where none is, as in
+     * write-on's dark and for an effect alike all along its tube.
      */
     public static int at(Animation animation, double ticks, float length) {
         double clock = Effects.clock(animation, ticks);
@@ -60,14 +61,15 @@ public final class EffectSteps {
         };
     }
 
-    // Write-on's step at a moment of its own clock: by its front while it writes, the last once written, none dark.
+    // Write-on's step at a moment of its own clock: the last its front has reached while it writes, the last once
+    // written, none dark.
     private static int writeOnStep(double clock, int writing) {
         int cycle = Effects.cycle(Effect.WRITE_ON);
         double into = clock - Math.floor(clock / cycle) * cycle;
         if (into >= Effects.WRITING + Effects.HOLD) {
             return -1;
         }
-        return into >= Effects.WRITING ? writing : (int) Math.round(into / Effects.WRITING * writing);
+        return into >= Effects.WRITING ? writing : (int) Math.floor(into / Effects.WRITING * writing);
     }
 
     // The steps write-on writes a tube so many pixels long in, its front at its start in the first and past its end

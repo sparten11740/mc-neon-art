@@ -74,6 +74,11 @@ class EffectStepsTest {
             assertEquals(step, EffectSteps.at(WRITES, ticks, LENGTH), "at " + ticks);
             assertStepIsTheEffect(WRITES, step, ticks);
         }
+        for (double ticks = 0; ticks < Effects.WRITING; ticks += 0.25) {
+            int step = EffectSteps.at(WRITES, ticks, LENGTH);
+            assertTrue((double) step / writing * Effects.WRITING <= ticks + 1e-9, "never ahead at " + ticks);
+            assertTrue((double) (step + 1) / writing * Effects.WRITING > ticks, "the last reached at " + ticks);
+        }
         for (double ticks = Effects.WRITING; ticks < Effects.WRITING + Effects.HOLD; ticks += 0.5) {
             assertEquals(writing, EffectSteps.at(WRITES, ticks, LENGTH), "held at " + ticks);
         }
@@ -93,12 +98,13 @@ class EffectStepsTest {
         assertEquals(40, EffectSteps.count(Effect.WRITE_ON, LONG) - 1, "a long tube's, a tick's run apiece");
     }
 
+    /** A moment between two of write-on's steps is drawn at the first, so its halo never runs ahead of its front. */
     @Test
-    void aMomentBetweenWriteOnStepsIsDrawnAtTheNearest() {
+    void aMomentBetweenWriteOnStepsIsDrawnAtTheLastReached() {
         int writing = EffectSteps.count(Effect.WRITE_ON, LENGTH) - 1;
         double step = (double) Effects.WRITING / writing;
         assertEquals(5, EffectSteps.at(WRITES, 5.4 * step, LENGTH));
-        assertEquals(6, EffectSteps.at(WRITES, 5.6 * step, LENGTH));
-        assertEquals(writing, EffectSteps.at(WRITES, Effects.WRITING - 0.3 * step, LENGTH), "nearly written");
+        assertEquals(5, EffectSteps.at(WRITES, 5.6 * step, LENGTH));
+        assertEquals(writing - 1, EffectSteps.at(WRITES, Effects.WRITING - 0.3 * step, LENGTH), "nearly written");
     }
 }
