@@ -8,20 +8,27 @@ import dev.neonart.effects.rules.Effects;
 import dev.neonart.tube.rules.TubePath;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * A design's tubes as a few segment lights, in the sign's own space ({@link dev.neonart.tube.rules.TubeMesh}'s, in
  * pixels): each tube's path simplified to within half a block, its straight pieces of one color, effect and timing
  * merged where they run the same way close beside each other, and of one tube too where its effect differs tube by tube
- * or along a tube, the longest kept first, at most 8 for a sign (4 for a single block). Each light keeps the stretch of
- * its tube it lies along, with the tube's effect and timing, to be lit as brightly as that is ({@link Stretch}), and
- * its color and its rank among its color's lights of its effect and timing, longest first, so a light can be known by
- * those whatever the sign's other colors and effects do. Every light is kept {@link #INSIDE} inside the sign's border,
- * so it stands in for no block beyond the sign, a lamp or another sign there, as Luminel counts the blocks a light
- * touches; the edges between the sign's own cells are not kept clear, so a light along one stands in for both.
+ * or along a tube, at most 8 kept for a sign (4 for a single block), longest first: each color's longest, a quarter
+ * block long at least, as many colors as there is room for, so a short tube of its own color lights the world in it
+ * beside longer ones of another, then the longest of the rest. Each light keeps the stretch of its tube it lies along,
+ * with the tube's effect and timing, to be lit as brightly as that is ({@link Stretch}), and its color and its rank
+ * among its color's lights of its effect and timing, longest first, so a light can be known by those whatever the
+ * sign's other colors and effects do. Every light is kept {@link #INSIDE} inside the sign's border, so it stands in for
+ * no block beyond the sign, a lamp or another sign there, as Luminel counts the blocks a light touches; the edges
+ * between the sign's own cells are not kept clear, so a light along one stands in for both.
  */
 public final class LightFit {
+    // The shortest piece, in pixels, that keeps a light for its color however long the other colors' are: a quarter
+    // block, so a dot of a color takes none from a tube.
+    private static final double OWN = 4;
     /** The most lights a sign of more than one block casts. */
     public static final int MOST = 8;
     /** The most lights a sign of a single block casts. */
@@ -127,13 +134,42 @@ public final class LightFit {
         List<Segment> kept = new ArrayList<>();
         double across = design.pixelsAcross() - INSIDE;
         double up = design.pixelsUp() - INSIDE;
-        for (Piece piece : pieces.subList(0, Math.min(most, pieces.size()))) {
+        for (Piece piece : chosen(pieces, most)) {
             int rank = (int) kept.stream().filter(segment -> segment.color() == piece.color()
                 && segment.stretch().animation().equals(piece.stretch().animation())).count();
             kept.add(new Segment(inside(piece.x1(), across), inside(piece.y1(), up), inside(piece.x2(), across),
                 inside(piece.y2(), up), piece.color(), rank, 1, piece.stretch()));
         }
         return StandInShares.shared(design, kept);
+    }
+
+    // The pieces lit, at most so many, longest first, from all of them longest first: each color's longest, of OWN
+    // pixels at least, as many colors as there is room for, those with the longest pieces first, then the longest of
+    // the rest.
+    private static List<Piece> chosen(List<Piece> longestFirst, int most) {
+        boolean[] taken = new boolean[longestFirst.size()];
+        Set<Integer> colors = new HashSet<>();
+        int count = 0;
+        for (int piece = 0; piece < longestFirst.size() && count < most && longestFirst.get(piece).length() >= OWN;
+            piece++) {
+            if (colors.add(longestFirst.get(piece).color())) {
+                taken[piece] = true;
+                count++;
+            }
+        }
+        for (int piece = 0; piece < longestFirst.size() && count < most; piece++) {
+            if (!taken[piece]) {
+                taken[piece] = true;
+                count++;
+            }
+        }
+        List<Piece> chosen = new ArrayList<>(count);
+        for (int piece = 0; piece < longestFirst.size(); piece++) {
+            if (taken[piece]) {
+                chosen.add(longestFirst.get(piece));
+            }
+        }
+        return chosen;
     }
 
     // A light's end held INSIDE the sign's border on one axis, to its far side given: the sign is convex, so a light

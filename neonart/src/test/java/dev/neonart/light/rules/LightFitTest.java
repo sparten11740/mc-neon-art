@@ -181,6 +181,50 @@ class LightFitTest {
     }
 
     /**
+     * Nine pink bars longer than a blue one fill the sign's eight lights, yet the blue bar keeps one of them, the
+     * shortest pink bars giving way; the lights still run longest first. A green dot, shorter than a quarter block,
+     * keeps none.
+     */
+    @Test
+    void eachColorKeepsALightBesideLongerTubesOfAnother() {
+        List<Tube> tubes = new ArrayList<>();
+        int[] lengths = {20, 19, 18, 17, 16, 15, 14, 13, 12};
+        for (int bar = 0; bar < lengths.length; bar++) {
+            int left = bar < 5 ? 2 : 30;
+            int y = 2 + 6 * (bar % 5);
+            tubes.add(Tube.open(PINK, List.of(Point.sharp(left, y), Point.sharp(left + lengths[bar], y))));
+        }
+        tubes.add(Tube.open(BLUE, List.of(Point.sharp(58, 10), Point.sharp(58, 16))));
+        tubes.add(Tube.open(GREEN, List.of(Point.sharp(58, 24), Point.sharp(60, 24))));
+        List<Segment> lights = LightFit.fit(Design.blank(4, 2).withTubes(tubes));
+        assertEquals(LightFit.MOST, lights.size());
+        assertEquals(1, lights.stream().filter(light -> light.color() == BLUE).count(), "the blue bar lit");
+        assertEquals(0, lights.stream().filter(light -> light.color() == GREEN).count(), "the green dot unlit");
+        assertEquals(14, lights.stream().filter(light -> light.color() == PINK).mapToDouble(Segment::length).min()
+            .orElseThrow(), 1e-3, "the two shortest pink bars give way");
+        for (int i = 1; i < lights.size(); i++) {
+            assertTrue(lights.get(i - 1).length() >= lights.get(i).length(), "the longest first");
+        }
+    }
+
+    /**
+     * More colors than a sign has lights, pink holding two of the four longest tubes: the four colors with the longest
+     * tubes keep one each, pink's second giving way.
+     */
+    @Test
+    void moreColorsThanLightsKeepThoseWithTheLongestTubes() {
+        int[] colors = {PINK, BLUE, GREEN, WHITE, 0xFF8C1A};
+        List<Tube> tubes = new ArrayList<>();
+        tubes.add(Tube.open(PINK, List.of(Point.sharp(15, 1), Point.sharp(15, 15))));
+        for (int color = 0; color < colors.length; color++) {
+            int y = 2 + 3 * color;
+            tubes.add(Tube.open(colors[color], List.of(Point.sharp(1, y), Point.sharp(14 - color, y))));
+        }
+        List<Segment> lights = LightFit.fit(Design.blank(1, 1).withTubes(tubes));
+        assertEquals(List.of(PINK, BLUE, GREEN, WHITE), lights.stream().map(Segment::color).toList());
+    }
+
+    /**
      * An L of write-on tube is two lights, each knowing the stretch of the tube it lies along, so the first is lit as
      * the tube writes on and the second only once it reaches it; a steady light knows its stretch as steady. Two close
      * flickering tubes of one color are two lights, as each flickers its own way; two blinking ones are one.
