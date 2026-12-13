@@ -22,17 +22,18 @@ import net.minecraft.resources.ResourceLocation;
 *///?}
 
 /**
- * The textures the glow of tubes lit alike is drawn on ({@link TubeMesh.Picture}): one made as a picture is first
+ * The textures the glow's pictures are drawn on ({@link TubeMesh.Picture}): one made as a picture is first
  * drawn, shared by every picture alike, as signs of one design glow alike, and let go once no picture drawn in the last
- * 5 seconds shows on it, its name then free for the next made. Each holds its picture's alpha in white, its color left
- * to the quad it is drawn on, with a clear texel round it, and is drawn smoothed between its texels (linear, clamped to
- * its edge from 1.21.11, no mipmaps), so a quad from its first texel's middle to its last shows the picture as the
- * cells of its grid did. Render thread only.
+ * 10 seconds shows on it, past the slowest cycle of write-on, whose steps each show once a cycle ({@link
+ * dev.neonart.effects.rules.EffectSteps}), its name then free for the next made. Each holds its picture's alpha in
+ * white, its color left to the quad it is drawn on, with a clear texel round it, and is drawn smoothed between its
+ * texels (linear, clamped to its edge from 1.21.11, no mipmaps), so a quad from its first texel's middle to its last
+ * shows the picture as the cells of its grid did. Render thread only.
  */
 public final class GlowPictures {
     // Client ticks between two sweeps, and how long a picture no frame drew keeps its texture.
     private static final int SWEEP_EVERY = 20;
-    private static final int HELD_UNDRAWN = 100;
+    private static final int HELD_UNDRAWN = 200;
     private static final GlowPictures GAME = new GlowPictures(new GameTextures());
     private final Textures textures;
     // Each picture drawn lately, by itself, with its texture; each texture, by the alpha it holds; the names in use.
@@ -100,7 +101,7 @@ public final class GlowPictures {
         return GAME.of(picture);
     }
 
-    /** After each client tick: once a second, the textures let go that no picture drawn in 5 seconds shows on. */
+    /** After each client tick: once a second, the textures let go that no picture drawn in 10 seconds shows on. */
     public static void clientTick() {
         GAME.tick();
     }

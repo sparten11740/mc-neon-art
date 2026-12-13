@@ -43,8 +43,8 @@ class GlowPicturesTest {
     }
 
     /**
-     * A texture is let go at the first sweep after no picture showing on it has been drawn for 5 seconds; while any
-     * picture alike is still drawn it is kept.
+     * A texture is let go at the first sweep after no picture showing on it has been drawn for 10 seconds, past the
+     * slowest write-on's cycle; while any picture alike is still drawn it is kept.
      */
     @Test
     void aTextureIsLetGoOnceNoPictureDrawnLatelyShowsOnIt() {
@@ -54,13 +54,13 @@ class GlowPicturesTest {
         pictures.of(kept);
         pictures.of(gone);
         pictures.of(alone);
-        for (int tick = 1; tick < 120; tick++) {
+        for (int tick = 1; tick < 220; tick++) {
             pictures.tick();
             pictures.of(kept);
-            assertEquals(List.of(), released, "none undrawn past 5 seconds at the sweep of tick " + tick);
+            assertEquals(List.of(), released, "none undrawn past 10 seconds at the sweep of tick " + tick);
         }
         pictures.tick();
-        assertEquals(List.of("glow/1"), released, "the picture alone undrawn 6 seconds; the shared one still drawn");
+        assertEquals(List.of("glow/1"), released, "the picture alone undrawn 11 seconds; the shared one still drawn");
         assertEquals(1, pictures.held());
     }
 
@@ -69,7 +69,7 @@ class GlowPicturesTest {
     void aTextureLetGoFreesItsName() {
         pictures.of(bar(28));
         pictures.of(bar(20));
-        for (int tick = 0; tick < 120; tick++) {
+        for (int tick = 0; tick < 220; tick++) {
             pictures.tick();
         }
         assertEquals(List.of("glow/0", "glow/1"), released.stream().sorted().toList());
