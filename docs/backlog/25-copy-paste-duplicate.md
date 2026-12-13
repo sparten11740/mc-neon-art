@@ -48,7 +48,11 @@ ruled by Identity on 2026-12-11.
 - [x] The clip: written and read back alike, found anywhere in the clipboard's text, anything else or over 64 KB
   (inflated too) reading as no clip, a clip past the limits or off its grid refused.
 - [x] Copy, cut, paste, duplicate and the float in the editor, each drop or cut one undo step, the float none.
-- [ ] Keys, the right-click menu, hints and narration in the designer, English and German.
+- [ ] Keys, the right-click menu, hints and narration in the designer, English and German. Played on both nodes
+  (copy-paste, 13 Dec 2026): each outcome narrated once, the menu's words and keys, and in German the copy's hint and
+  narration and the menu, with the keys as a Mac names them (Cmd, ⌫): the plays run on a Mac. Left: the edit tool's
+  hints name Delete as Entf in German on a Mac too, where the menu says ⌫; the words are tools/resources/designer.mjs's,
+  another session's.
 - [x] Played on 1.21.1-fabric and 26.3-neoforge: tubes copied, pasted into another sign of another size, moved and
   dropped; duplicated; cut; refused where they clash; screenshots of the float lit and refused.
 

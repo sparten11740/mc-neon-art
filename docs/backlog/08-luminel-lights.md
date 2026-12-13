@@ -49,18 +49,19 @@ pack Luminel leaves alone, or past Luminel's cap, the sign keeps its own glow (F
 
 Open:
 - Chase, flicker and write-on keep no halo, so Open's chasing frame reads flat beside its letters kept at 0.9; the look
-  panelist (13 Dec 2026) ranks that split worst. To close it: flicker as pictures, as it is alike all along a tube, and
-  chase and write-on as pictures cut in 4 px bands along the tube, their brightness in the corners. For Identity, then
-  Jan, from shots of Open beside Shop Frame.
+  panelist (13 Dec 2026) ranks that split worst. Shot beside Shop Frame, up close and on a chasing 6×4 board from 4 and
+  24 blocks, with Luminel and without (look turn, 13 Dec 2026): the frame and the board lose their glow whole, as they
+  did before KEEP. To close it: flicker as pictures, as it is alike all along a tube, and chase and write-on as pictures
+  cut in 4 px bands along the tube, their brightness in the corners. For Identity, then Jan.
 - Worth asking Luminel for, never naming Neon Art there: a best-effort tier for drawings, room offered after every
   drawing's first call; a stated room per drawing once it shares the frame out; a near-field core on segment lights,
   drawn in the light pass, which would leave nothing for the kept halo to do.
 - Shares lean dim: a light across a cell it lights alone and one it shares leaves part of the first cell's warm game
   light (the arrow's shaft, 0.54). Splitting lights at cells would fix it at the cost of more lights.
 - Glow that no light of its kind comes within a block of at the finest detail keeps its halo, though Luminel recolors
-  the game light there too: a letter past a lettering sign's eight lights ("NEON ART" at 16 px, 726 of 3,924 quads).
-  Fading it with the nearest light of its kind changes how near lettering looks. Identity is to judge it from shots,
-  and the user if they show a trade-off (halo panel, 12 Dec 2026).
+  the game light there too: a letter past a lettering sign's eight lights ("NEON ART" at 16 px, 726 of 3,924 quads). At
+  KEEP 0.9 that letter's halo is whole where the others keep nine tenths, and NEON ART at its finest reads even (look
+  turn, 13 Dec 2026), so it may close. Identity is to judge it from those shots (halo panel, 12 Dec 2026).
 
 ## Design
 
