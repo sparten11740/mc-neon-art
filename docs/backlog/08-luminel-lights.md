@@ -57,6 +57,11 @@ Open:
 - Worth asking Luminel for, never naming Neon Art there: a best-effort tier for drawings, room offered after every
   drawing's first call; a stated room per drawing once it shares the frame out; a near-field core on segment lights,
   drawn in the light pass, which would leave nothing for the kept halo to do.
+- Kept quads go to the nearest signs first, measured to each sign's anchor, its lower left block, not its middle, so
+  on a wall past 1,024 kept quads the signs giving way whole lean left. On wall-cost's 24 signs the five are the
+  leftmost 8x3 board, both Open signs and both Storm Clouds (`neonart:halos` unkeptAt, 13 Dec 2026). The rightmost
+  8x3 board keeps its halo, though by their middles both boards stand 13.5 blocks off; by their anchors, 17 and 10.
+  Measuring to a sign's middle would even it out; some board at a busy wall's edge stays bare either way.
 - Keys are a sign's own, 0 up under its detail, one group per sign, sharing none: two signs' lights by the same key
   are different lights, so one fading out as the other's fades in is right, but Luminel warns once a session as a
   sign lets go of a key another sets (Jan's modpack, 13 Dec 2026). Keys unique per sign (its anchor and stretch) with
