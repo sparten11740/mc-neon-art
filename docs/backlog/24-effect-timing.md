@@ -36,7 +36,7 @@ letter, blink two arrows in turn, ripple a pulse along a row, or run one tube sl
   merge the nearest lights whatever their effect or timing, as they did across effects before F24.)
 - [x] A sign buzzes once for each stutter seen at every speed.
 - [x] Copying, moving, recoloring, lettering and every other edit of a tube keeps its timing.
-- [ ] Played on 1.21.1-fabric and 26.3-neoforge: four blink bars (plain, delayed 6/12, 2×, and plain again lowest, so
+- [x] Played on 1.21.1-fabric and 26.3-neoforge: four blink bars (plain, delayed 6/12, 2×, and plain again lowest, so
   a bar's place is not what tells them apart), each read lit or dull at phases that tell them apart, with screenshots;
   the effects play unchanged.
 

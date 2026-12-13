@@ -49,7 +49,7 @@ ruled by Identity on 2026-12-11.
   (inflated too) reading as no clip, a clip past the limits or off its grid refused.
 - [x] Copy, cut, paste, duplicate and the float in the editor, each drop or cut one undo step, the float none.
 - [ ] Keys, the right-click menu, hints and narration in the designer, English and German.
-- [ ] Played on 1.21.1-fabric and 26.3-neoforge: tubes copied, pasted into another sign of another size, moved and
+- [x] Played on 1.21.1-fabric and 26.3-neoforge: tubes copied, pasted into another sign of another size, moved and
   dropped; duplicated; cut; refused where they clash; screenshots of the float lit and refused.
 
 ## Tests

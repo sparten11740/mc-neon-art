@@ -65,4 +65,4 @@ rest of the outline is dashed too. Aimed at glass, the outline is the glass bloc
 - [x] Flat on a floor or under a ceiling, free-standing on a base, and inside a glass block.
 - [ ] Inside a glass pane.
 - [x] Two-sided signs: the design drawn on the back, the light cast both ways.
-- [ ] Solid: walked into from either side, a sign stops the player; refused over a mob; mobs path round free signs.
+- [x] Solid: walked into from either side, a sign stops the player; refused over a mob; mobs path round free signs.
