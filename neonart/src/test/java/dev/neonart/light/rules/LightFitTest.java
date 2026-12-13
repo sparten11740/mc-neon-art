@@ -18,6 +18,8 @@ import dev.neonart.templates.rules.Templates;
 import dev.neonart.tube.rules.TubePath;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 /** A design's tubes as a few segment lights: along them, by color, merged where they run together, longest first. */
@@ -209,20 +211,29 @@ class LightFitTest {
     }
 
     /**
-     * More colors than a sign has lights, pink holding two of the four longest tubes: the four colors with the longest
-     * tubes keep one each, pink's second giving way.
+     * A pink word of ten bars among small marks of six other colors, every mark shorter than every bar: colors keep a
+     * light of their own for half the sign's lights, pink and the three marks of the longest pieces, so the word keeps
+     * five of the eight, not two.
      */
     @Test
-    void moreColorsThanLightsKeepThoseWithTheLongestTubes() {
-        int[] colors = {PINK, BLUE, GREEN, WHITE, 0xFF8C1A};
+    void colorsKeepLightsOfTheirOwnForHalfTheLights() {
         List<Tube> tubes = new ArrayList<>();
-        tubes.add(Tube.open(PINK, List.of(Point.sharp(15, 1), Point.sharp(15, 15))));
-        for (int color = 0; color < colors.length; color++) {
-            int y = 2 + 3 * color;
-            tubes.add(Tube.open(colors[color], List.of(Point.sharp(1, y), Point.sharp(14 - color, y))));
+        for (int bar = 0; bar < 10; bar++) {
+            int left = bar < 5 ? 2 : 28;
+            int y = 3 + 6 * (bar % 5);
+            tubes.add(Tube.open(PINK, List.of(Point.sharp(left, y), Point.sharp(left + 20, y))));
         }
-        List<Segment> lights = LightFit.fit(Design.blank(1, 1).withTubes(tubes));
-        assertEquals(List.of(PINK, BLUE, GREEN, WHITE), lights.stream().map(Segment::color).toList());
+        int[] colors = {BLUE, GREEN, WHITE, 0xFF8C1A, 0xFFE14D, 0x9B4DFF};
+        for (int mark = 0; mark < colors.length; mark++) {
+            int x = 54 + 4 * (mark / 2);
+            int top = mark % 2 == 0 ? 2 : 17;
+            tubes.add(Tube.open(colors[mark], List.of(Point.sharp(x, top), Point.sharp(x, top + 9 - mark))));
+        }
+        List<Segment> lights = LightFit.fit(Design.blank(4, 2).withTubes(tubes));
+        assertEquals(LightFit.MOST, lights.size());
+        assertEquals(5, lights.stream().filter(light -> light.color() == PINK).count(), "the word's lights");
+        assertEquals(Set.of(BLUE, GREEN, WHITE), lights.stream().map(Segment::color).filter(color -> color != PINK)
+            .collect(Collectors.toSet()), "the marks of the longest pieces");
     }
 
     /**

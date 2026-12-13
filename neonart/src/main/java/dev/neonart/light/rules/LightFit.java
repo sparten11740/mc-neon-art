@@ -17,7 +17,7 @@ import java.util.Set;
  * pixels): each tube's path simplified to within half a block, its straight pieces of one color, effect and timing
  * merged where they run the same way close beside each other, and of one tube too where its effect differs tube by tube
  * or along a tube, at most 8 kept for a sign (4 for a single block), longest first: each color's longest, a quarter
- * block long at least, as many colors as there is room for, so a short tube of its own color lights the world in it
+ * block long at least, for as many colors as half the lights, so a short tube of its own color lights the world in it
  * beside longer ones of another, then the longest of the rest. Each light keeps the stretch of its tube it lies along,
  * with the tube's effect and timing, to be lit as brightly as that is ({@link Stretch}), and its color and its rank
  * among its color's lights of its effect and timing, longest first, so a light can be known by those whatever the
@@ -164,14 +164,14 @@ public final class LightFit {
     }
 
     // The pieces lit, at most so many, longest first, from all of them longest first: each color's longest, of OWN
-    // pixels at least, as many colors as there is room for, those with the longest pieces first, then the longest of
-    // the rest.
+    // pixels at least, for as many colors as half the lights, those with the longest pieces first, so a word among
+    // small marks of many colors keeps lights of its own, then the longest of the rest.
     private static List<Piece> chosen(List<Piece> longestFirst, int most) {
         boolean[] taken = new boolean[longestFirst.size()];
         Set<Integer> colors = new HashSet<>();
         int count = 0;
-        for (int piece = 0; piece < longestFirst.size() && count < most && longestFirst.get(piece).length() >= OWN;
-            piece++) {
+        for (int piece = 0; piece < longestFirst.size() && count < most / 2
+            && longestFirst.get(piece).length() >= OWN; piece++) {
             if (colors.add(longestFirst.get(piece).color())) {
                 taken[piece] = true;
                 count++;
