@@ -365,6 +365,45 @@ class TubeMeshTest {
     }
 
     /**
+     * Every template's glass faces away from its core, the nearest of its own tube's core quads behind each glass quad,
+     * so a depth drawn of its front faces alone, as the game's water mask draws on 1.21.11, covers it: all but slivers
+     * under a pixel square where a stroke bends sharply, which can face either way (two in the first template).
+     */
+    @Test
+    void everyTemplatesGlassFacesAwayFromItsCore() {
+        for (Design design : Templates.ALL) {
+            TubeMesh mesh = TubeMesh.of(design);
+            Quads glass = mesh.layer(Layer.GLASS);
+            Quads core = mesh.layer(Layer.SOLID);
+            List<Integer> inward = IntStream.range(0, glass.count())
+                .filter(quad -> dot(normal(glass, quad), normal(glass, quad)) > PX * PX * PX * PX)
+                .filter(quad -> facesIn(glass, quad, core)).boxed().toList();
+            assertEquals(List.of(), inward, "template " + Templates.ALL.indexOf(design) + "'s glass quads facing in");
+        }
+    }
+
+    // Whether a glass quad faces toward its tube's core quad nearest it.
+    private static boolean facesIn(Quads glass, int quad, Quads core) {
+        return dot(normal(glass, quad), minus(center(glass, quad), nearestCore(core, glass, quad))) <= 0;
+    }
+
+    // The middle of the core quad of a glass quad's own tube nearest the glass quad's middle.
+    private static float[] nearestCore(Quads core, Quads glass, int quad) {
+        float[] middle = center(glass, quad);
+        float[] nearest = null;
+        float least = Float.MAX_VALUE;
+        for (int c = 0; c < core.count(); c++) {
+            float[] at = center(core, c);
+            float[] apart = minus(at, middle);
+            if (core.tubes()[c] == glass.tubes()[quad] && dot(apart, apart) < least) {
+                least = dot(apart, apart);
+                nearest = at;
+            }
+        }
+        return nearest;
+    }
+
+    /**
      * A letter drawn in one stroke, a T retracing its bar: each line's glass keeps its left side on its left from one
      * end to the other, pinching to the axis where the stroke turns back, never twisting across it.
      */

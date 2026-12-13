@@ -108,7 +108,9 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("held", "the signs' meshes held now")
             .field("bytes", "the bytes those meshes take")
             .field("coarse", "how many of them are built coarser, for the cap on the meshes' bytes")
-            .field("landed", "how many of them have the mesh last asked for built, the rest still building one"));
+            .field("landed", "how many of them have the mesh last asked for built, the rest still building one")
+            .field("glass", "the bytes of their glass placed for its depth under halos drawn over a light renderer's"
+                + " light, left out of the cap"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("designer", (context, args) -> designer())
             .help("where the open designer's grid and palette lie, GUI-scaled, and what its editor holds")
             .field("open", "whether the designer is open")
@@ -602,7 +604,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     private static Result meshes() {
         SignMeshes.Holding holding = SignMeshes.holding();
         return Result.ok(new Fields().put("quads", SignDrawing.quadsDrawn()).put("held", holding.meshes())
-            .put("bytes", holding.bytes()).put("coarse", holding.coarse()).put("landed", holding.landed()));
+            .put("bytes", holding.bytes()).put("coarse", holding.coarse()).put("landed", holding.landed())
+            .put("glass", holding.glassBytes()));
     }
 
     private static Result halos() {

@@ -530,7 +530,7 @@ public final class SignDrawing {
     }
 
     // A quad's corner drawn at a turn of four: its corners in turn, or the first and then the rest the other way round.
-    private static int corner(int quad, int turn, boolean mirrored) {
+    static int corner(int quad, int turn, boolean mirrored) {
         return 4 * quad + (mirrored ? (4 - turn) % 4 : turn);
     }
 

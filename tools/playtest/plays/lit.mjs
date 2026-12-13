@@ -1,9 +1,12 @@
 // A sign's tubes drawn bright at midnight, at noon and in the Nether, and with Luminel, signs lighting a wall.
 
+import { join } from "node:path";
 import { must, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
-import { screenshot } from "../shots.mjs";
-import { hangSquare, onSign, standBefore, takeDown } from "../sign.mjs";
+import { readPng } from "../png.mjs";
+import { screenshot, SHOTS } from "../shots.mjs";
+import { hangSign, hangSquare, onSign, standBefore, takeDown } from "../sign.mjs";
+import { templateSign } from "../template-signs.mjs";
 import { hangFramedStar } from "../framed-star.mjs";
 import { BLUE, BLUE_ARROW, PINK, PINK_HEART } from "../designs.mjs";
 import { PINK_ROWS } from "../billboards.mjs";
@@ -17,6 +20,8 @@ export const plays = {
     about: "with Luminel, signs light a white wall in their own colors" },
   "halo-detail": { run: checkHaloDetail, needs: "luminel",
     about: "with Luminel, a board held at two lights and at its last fades its glow with them" },
+  "glass-lit": { run: checkGlassLit, needs: "luminel",
+    about: "with Luminel, Open's tube glass up close stays pale over its halo, never washed red" },
 };
 
 /**
@@ -216,4 +221,92 @@ function checkHaloDetail(node) {
     && chasing.stepped >= PINK_ROWS.tubes.length - STEADY_ROWS,
   "a board of chasing rows keeps its halo's share as its lights show, each row drawn on its step's picture",
   told(chasing));
+}
+
+// The least share of the O's stroke lit nearly as red as its core that is as pale as the core, on each row: the glass
+// round the core reads pale over the sign's own glow (0.64 without Luminel), where a halo blended over the glass
+// washes its rims red (0.37).
+const PALE_GLASS = 0.5;
+// The fewest pixels of a row lit nearly as red as the core for it to hold the O's stroke (45 up close).
+const STROKE_PIXELS = 20;
+// The least red inside the O, where no glass is, for its halo to show there (69 on black concrete, 3 outside the
+// sign), and how many times its green.
+const HALO_RED = 40;
+const HALO_REDDER = 2;
+
+/**
+ * With Luminel, Open hung on black concrete at midnight, 320 rows south, its first letter shot from 1.5 blocks with
+ * the player sent out behind the camera: its tube glass stays pale, the halo cut away behind the glass rather than
+ * blended over it. Across the O's left stroke, a shot's width 0.28 to 0.37 across, on three rows, each holding the
+ * stroke, its core pale pink and at least 20 pixels lit nearly as red: at least half of those, 0.88 of the core's red,
+ * are as pale as the core, 0.85 of its green. Inside the O, 0.40 to 0.43 across and 0.62 to 0.72 down, where no
+ * glass is, its halo still glows red, so the glass's depth cuts it away nowhere else. The halo is read as drawn over
+ * the light (neonart:halos) against the reading before Open was hung, from the same place.
+ */
+function checkGlassLit(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 320;
+  const wall = [[x - 7, y, row], [x, y + 4, row]];
+  standBefore(node, x, y, row);
+  must(node, `server fill ${x - 7} ${y} ${row} ${x} ${y + 4} ${row} minecraft:black_concrete; `
+    + "server time set midnight; server weather clear; fly on");
+  const close = `camera at ${x - 4},${y + 2.5},${row + 2.5} look ${x - 4},${y + 2.5},${row + 1} fov=70`;
+  try {
+    must(node, `${close}; wait 20t`);
+    const [before] = send(node, "?neonart:halos");
+    const open = templateSign(node, "Open");
+    hangSign(node, open.item, open.size, x - 5, y + 1, row);
+    must(node, `server tp @p ${x + 0.5} ${y + 1} ${row + 30.5} 180 0; wait 20t; ${close}; wait 80t`);
+    const [halos] = send(node, "?neonart:halos");
+    screenshot(node, "glass-lit");
+    const shot = readPng(join(SHOTS, node, "glass-lit.png"));
+    const shares = [0.62, 0.667, 0.72].map((down) => paleShare(shot, down));
+    const over = before.ok !== false && halos.ok !== false && halos.drawn - before.drawn >= 1
+      && halos.kept - before.kept > 0;
+    const held = shares.every((share) => share.stroke && share.pale >= share.lit * PALE_GLASS);
+    const inside = meanColor(shot, [0.40, 0.43], [0.62, 0.72]);
+    expect(over && held,
+      "with Luminel, Open's tube glass up close stays as pale over its halo as without, never washed red",
+      `${over ? "its halo drawn over the light, " : `its halo not drawn over the light (${halos.err ?? "none"}), `}`
+        + `pale across the O's stroke: ${shares.map(({ pale, lit, stroke }) => `${pale} of ${lit}`
+          + (stroke ? "" : " (no stroke)")).join(", ")} pixels, ${PALE_GLASS} at least`);
+    expect(over && inside.r >= HALO_RED && inside.r >= HALO_REDDER * inside.g,
+      "with Luminel, Open's halo still glows inside the O, where no glass is",
+      `inside the O ${inside.r},${inside.g},${inside.b}, red ${HALO_RED} at least and ${HALO_REDDER} times its green`);
+  } finally {
+    send(node, "?camera reset; server time set noon");
+    takeDown(node, [[[x - 5, y + 1, row + 1], [x - 2, y + 2, row + 1]], wall]);
+  }
+}
+
+// The mean color of a shot between two shares of its width and of its height down.
+function meanColor(shot, [left, right], [top, bottom]) {
+  const sum = { r: 0, g: 0, b: 0 };
+  let count = 0;
+  for (let x = Math.round(left * shot.width); x < Math.round(right * shot.width); x++) {
+    for (let y = Math.round(top * (shot.height - 1)); y < Math.round(bottom * (shot.height - 1)); y++) {
+      const rgb = shot.rgb(x, y);
+      sum.r += (rgb >> 16) & 255;
+      sum.g += (rgb >> 8) & 255;
+      sum.b += rgb & 255;
+      count++;
+    }
+  }
+  return { r: Math.round(sum.r / count), g: Math.round(sum.g / count), b: Math.round(sum.b / count) };
+}
+
+// Along a row a share of a shot's height down, between 0.28 and 0.37 of its width: the pixels lit nearly as red as the
+// brightest, 0.88 of its red, and of those the ones as pale, 0.85 of its green; and whether the row holds the stroke,
+// its brightest pale pink, half as green as it is red, and enough of it lit.
+function paleShare(shot, down) {
+  const y = Math.round(down * (shot.height - 1));
+  const colors = [];
+  for (let x = Math.round(0.28 * shot.width); x < Math.round(0.37 * shot.width); x++) {
+    const rgb = shot.rgb(x, y);
+    colors.push({ r: (rgb >> 16) & 255, g: (rgb >> 8) & 255, b: rgb & 255 });
+  }
+  const core = colors.reduce((most, color) => color.r + color.g + color.b > most.r + most.g + most.b ? color : most);
+  const lit = colors.filter((color) => color.r >= 0.88 * core.r);
+  const stroke = core.r >= 200 && core.g >= core.r / 2 && lit.length >= STROKE_PIXELS && lit.length < colors.length;
+  return { lit: lit.length, pale: lit.filter((color) => color.g >= 0.85 * core.g).length, stroke };
 }

@@ -68,6 +68,9 @@ Open:
   KEEP 0.9 that letter's halo is whole where the others keep nine tenths, and NEON ART at its finest reads even (look
   turn, 13 Dec 2026), so it may close. Identity is to judge it from those shots (halo panel, 12 Dec 2026). Up close
   its edge is a hard step about a tenth brighter (beside Open's E, on both nodes; visual review, 13 Dec 2026).
+- On 1.21.1 a sign inside glass loses its whole halo under Luminel: the glass box writes depth before the halo is
+  drawn (rendering review, 13 Dec 2026). Drawing the tube glass and the box after the halo, as from 26.1, would fix
+  it and replace `GlassDepth`; it needs a hook after Luminel's halo.
 
 ## Design
 

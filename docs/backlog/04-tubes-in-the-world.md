@@ -45,6 +45,14 @@ the dark board behind them where the design has one.
   the anchor's block entity, turned to the wall it hangs on by `SignDrawing`; `SignMeshes` keeps each sign's mesh.
 - The halo is drawn over Luminel's light once F08 casts it (`drawAfterLights`); until then, and wherever Luminel draws
   nothing, it is drawn in the frame's translucent pass.
+- Before 26.1 the halo over the light is drawn after the frame's entities, blended over the glass, which writes no
+  depth, so it washed the glass's pale rims red and letters read flat (Jan, 13 Dec 2026). There a sign whose halo is
+  drawn over the light has its glass drawn again writing its depth alone, just before its halo, once the light is
+  laid and every block entity drawn (`GlassDepth`: on 1.21.11 the water mask's render type), cutting the halo away
+  behind it; from 26.1 the halo goes before the glass. Known limits, accepted, there: translucent blocks, particles
+  and an enchanted item's shimmer just behind a tube's glass are hidden, as behind the game's translucent entities,
+  and on NeoForge the outline of the block looked at; a sign whose own halo is not drawn over the light writes no
+  depth, so another's halo behind it may wash its glass.
 - Known limit, accepted: from 1.21.11 the glow pictures of all signs are drawn before the glass and chase cells of all
   signs (render orders, a render type per picture's texture). So where a nearer sign's glow reaches past its board over
   open air in front of a farther sign, the farther sign's glass and chase cells are drawn over that fringe. A sign's

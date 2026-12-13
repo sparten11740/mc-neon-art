@@ -33,10 +33,10 @@ public final class SignMeshes {
     private static long ticks;
 
     /**
-     * What the client's meshes hold: how many, their bytes, how many are coarse, and how many have landed as last
-     * asked for, none still building.
+     * What the client's meshes hold: how many, their bytes, how many are coarse, how many have landed as last asked
+     * for, none still building, and the bytes of their glass placed for its depth under halos ({@link GlassShell}).
      */
-    public record Holding(int meshes, long bytes, int coarse, int landed) {
+    public record Holding(int meshes, long bytes, int coarse, int landed, long glassBytes) {
     }
 
     private SignMeshes() {
@@ -80,7 +80,7 @@ public final class SignMeshes {
             coarse += held.coarse() ? 1 : 0;
             landed += held.landed() ? 1 : 0;
         }
-        return new Holding(HELD.size(), bytes, coarse, landed);
+        return new Holding(HELD.size(), bytes, coarse, landed, GlassShell.bytes());
     }
 
     // Whether a sign is still hung in the client's level within the renderers' reach of the camera.

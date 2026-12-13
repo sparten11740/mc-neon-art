@@ -1,5 +1,6 @@
 package dev.neonart.light.client;
 
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.effects.rules.Brightness;
 import dev.neonart.light.SignLights;
@@ -8,6 +9,8 @@ import dev.neonart.light.rules.HaloRegions;
 import dev.neonart.light.rules.HaloShares;
 import dev.neonart.light.rules.LightFit.Segment;
 import dev.neonart.sign.SignBlockEntity;
+import dev.neonart.sign.client.GlassDepth;
+import dev.neonart.sign.client.GlassShell;
 import dev.neonart.sign.client.GlowPictures;
 import dev.neonart.sign.client.SignDrawing;
 import dev.neonart.sign.client.SignMeshes;
@@ -27,6 +30,7 @@ import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 /**
  * A casting sign's halo, its glow, blended over the light it casts rather than drawn in the frame's pass, as strongly
@@ -110,6 +114,11 @@ public final class SignHalos {
         Map<SignBlockEntity, Strengths> halos = new IdentityHashMap<>();
         ways.forEach((sign, both) -> halos.put(sign, both == null ? null
             : plan.keeping().contains(sign) ? both.keeping() : both.givingWay()));
+        List<SignBlockEntity> haloed = plan.over().stream().filter(sign -> halos.get(sign) != null).toList();
+        if (!haloed.isEmpty()) {
+            GlassShell.nextFrame();
+            GlassDepth.draw(to -> haloed.forEach(sign -> glassDepth(to, sign, ways.get(sign), camera)));
+        }
         Set<SignBlockEntity> written = Collections.newSetFromMap(new IdentityHashMap<>());
         plan.over().forEach(sign -> written.add(write(sign, halos.get(sign), batch, camera)));
         last = frame(leftOut, halos, written, plan.crowded(), plan.unkept());
@@ -212,16 +221,31 @@ public final class SignHalos {
         return strengths.glow().count() * strengths.sides();
     }
 
+    // Draws a sign's glass's depth, from the camera, before its halo is written, so the halo is cut away behind it
+    // (GlassDepth): the glass of the mesh its halo is of, placed once (GlassShell); none in a frame that has placed
+    // as much as it may, its halo over its glass for that frame.
+    private static void glassDepth(VertexConsumer to, SignBlockEntity sign, Ways ways, Vec3 camera) {
+        GlassShell shell = GlassShell.of(ways.mesh(), ways.held());
+        if (shell != null) {
+            Vector3f anchor = fromCamera(sign, camera).getTranslation(new Vector3f());
+            shell.draw(to, anchor.x, anchor.y, anchor.z);
+        }
+    }
+
+    // The pose of a sign's anchor block from the camera.
+    private static Matrix4f fromCamera(SignBlockEntity sign, Vec3 camera) {
+        BlockPos anchor = sign.getBlockPos();
+        return new Matrix4f().translation((float) (anchor.getX() - camera.x), (float) (anchor.getY() - camera.y),
+            (float) (anchor.getZ() - camera.z));
+    }
+
     // Writes a sign's halo at its strengths, which the batch has room for; the sign.
     private static SignBlockEntity write(SignBlockEntity sign, @Nullable Strengths strengths, OverLight.Batch batch,
         Vec3 camera) {
         if (strengths == null) {
             return sign;
         }
-        BlockPos anchor = sign.getBlockPos();
-        Matrix4f pose = new Matrix4f().translation((float) (anchor.getX() - camera.x),
-            (float) (anchor.getY() - camera.y), (float) (anchor.getZ() - camera.z));
-        for (Matrix4f frame : SignDrawing.frames(pose, SignDrawing.Held.of(sign))) {
+        for (Matrix4f frame : SignDrawing.frames(fromCamera(sign, camera), SignDrawing.Held.of(sign))) {
             SignDrawing.drawFaded(batch, frame, strengths.glow(), strengths, strengths.lit());
             for (int p = 0; p < strengths.pictures().size(); p++) {
                 writePicture(strengths, p, batch, frame);
@@ -337,8 +361,11 @@ public final class SignHalos {
         }
     }
 
-    /** A sign's halo this frame two ways: keeping part of it where its lights show whole, and giving it way whole. */
-    private record Ways(Strengths keeping, Strengths givingWay) {
+    /**
+     * A sign's halo this frame two ways, keeping part of it where its lights show whole and giving it way whole, of the
+     * mesh and the way of holding it its strengths were worked out for, so its glass's depth is drawn of the same.
+     */
+    private record Ways(TubeMesh mesh, SignDrawing.Held held, Strengths keeping, Strengths givingWay) {
     }
 
     // A sign's glow and its quads' strengths this frame, both ways; null where it has no mesh, casts no light or has
@@ -361,7 +388,7 @@ public final class SignHalos {
         Shares shares = sharesOf(mesh, SignLights.fittedBy(sign), SignLights.finestBy(sign));
         Strengths kept = new Strengths(mesh.layer(Layer.GLOW), shares.lightOf(), shares.cut().pictureOf(),
             mesh.halo(), shares.cut().regions(), keeping, lit, held.mount().twoSided() ? 2 : 1);
-        return new Ways(kept, kept.at(givingWay));
+        return new Ways(mesh, held, kept, kept.at(givingWay));
     }
 
     // A mesh's quads' lights and its pictures cut by them, worked out once for the lights a sign casts and its finest.
