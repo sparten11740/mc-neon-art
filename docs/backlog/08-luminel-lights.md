@@ -54,6 +54,10 @@ Open:
 - Worth asking Luminel for, never naming Neon Art there: a best-effort tier for drawings, room offered after every
   drawing's first call; a stated room per drawing once it shares the frame out; a near-field core on segment lights,
   drawn in the light pass, which would leave nothing for the kept halo to do.
+- Keys are a sign's own, 0 up under its detail, one group per sign, sharing none: two signs' lights by the same key
+  are different lights, so one fading out as the other's fades in is right, but Luminel warns once a session as a
+  sign lets go of a key another sets (Jan's modpack, 13 Dec 2026). Keys unique per sign (its anchor and stretch) with
+  `shareKeys(true)` would quiet it and hand a re-created block entity's lights over (a chunk reloaded).
 - Shares lean dim: a light across a cell it lights alone and one it shares leaves part of the first cell's warm game
   light (the arrow's shaft, 0.54). Splitting lights at cells would fix it at the cost of more lights.
 - Glow that no light of its kind comes within a block of at the finest detail keeps its halo, though Luminel recolors
