@@ -21,7 +21,7 @@ switches it as well, only when both say on. Where the day stands still (the Neth
 - [x] A hung sign switches at the hour within a second, its light following, its redstone setting still applying.
 - [x] The dial: presets, drag, a bare press, arrows and wheel, the time now; on every node.
 - [x] Its words in English and German.
-- [ ] Played: the hours play on Fabric and NeoForge.
+- [x] Played: the lit-hours play on 1.21.1 Fabric and 26.3 NeoForge.
 
 ## Tests
 
