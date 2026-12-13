@@ -34,10 +34,10 @@ final class HaloRoom<T> {
 
     /**
      * A frame's plan: the signs whose halos go over the light, the nearest first, those of them keeping part of it,
-     * how many signs were crowded into the frame's pass, and how many of those over the light gave their halo way
-     * whole for want of room to keep it.
+     * how many signs were crowded into the frame's pass, and those over the light that gave their halo way whole for
+     * want of room to keep it.
      */
-    record Planned<T>(List<T> over, Set<T> keeping, int crowded, int unkept) {
+    record Planned<T>(List<T> over, Set<T> keeping, int crowded, Set<T> unkept) {
     }
 
     private final Crowding<T> crowding = new Crowding<>();
@@ -67,8 +67,8 @@ final class HaloRoom<T> {
             kept[0] += bySign.get(sign).kept();
         };
         IntPredicate keptRoom = quads -> kept[0] + quads <= KEPT_QUADS && room.test(owed[0] + kept[0] + quads);
-        int unkept = keeping.next(over.stream().map(sign -> new Crowding.Drawn<>(sign, bySign.get(sign).kept()))
-            .toList(), keptRoom, keepsPart).size();
+        Set<T> unkept = keeping.next(over.stream().map(sign -> new Crowding.Drawn<>(sign, bySign.get(sign).kept()))
+            .toList(), keptRoom, keepsPart);
         return new Planned<>(over, keeps, crowded, unkept);
     }
 }

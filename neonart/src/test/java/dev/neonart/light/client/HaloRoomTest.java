@@ -29,7 +29,7 @@ class HaloRoomTest {
         assertEquals(List.of("near", "far"), plan.over(), "both owed halos fit, 60 quads");
         assertEquals(Set.of("far"), plan.keeping(), "the near one's 60 kept quads don't fit in the 40 left; 5 do");
         assertEquals(0, plan.crowded());
-        assertEquals(1, plan.unkept());
+        assertEquals(Set.of("near"), plan.unkept(), "the near one gives way whole");
     }
 
     @Test
@@ -37,7 +37,7 @@ class HaloRoomTest {
         int half = HaloRoom.KEPT_QUADS / 2 + 1;
         Planned<String> plan = frame(100_000, List.of(new Drawn<>("a", 0, half), new Drawn<>("b", 0, half)));
         assertEquals(Set.of("a"), plan.keeping(), "past " + HaloRoom.KEPT_QUADS + " kept quads, however much room");
-        assertEquals(1, plan.unkept());
+        assertEquals(Set.of("b"), plan.unkept());
     }
 
     @Test
@@ -54,7 +54,7 @@ class HaloRoomTest {
     void aSignWithNothingMoreToKeepKeepsInAFullBatch() {
         Planned<String> plan = frame(5, List.of(new Drawn<>("fading", 5, 0)));
         assertEquals(Set.of("fading"), plan.keeping());
-        assertEquals(0, plan.unkept());
+        assertEquals(Set.of(), plan.unkept());
     }
 
     @Test
@@ -64,7 +64,7 @@ class HaloRoomTest {
         for (int frame = 1; frame < Crowding.DWELL; frame++) {
             assertEquals(Set.of(), frame(100, sign).keeping(), "giving way still, frame " + frame);
         }
-        assertEquals(1, frame(49, sign).unkept(), "40 quads fit, but not 50");
+        assertEquals(Set.of("sign"), frame(49, sign).unkept(), "40 quads fit, but not 50");
         assertEquals(Set.of(), frame(50, sign).keeping(), "its room held this frame");
         assertEquals(Set.of("sign"), frame(50, sign).keeping());
     }

@@ -119,7 +119,7 @@ export function sceneCost(node, scene, eye, looks, seconds = 10) {
 function halosNow(node) {
   const halos = send(node, "neonart:halos")[0];
   return halos?.ok === false || !halos?.drawn ? {} : { haloCells: halos.written, crowded: halos.crowded,
-    ...(halos.kept == null ? {} : { keptCells: halos.kept, unkept: halos.unkept }) };
+    ...(halos.kept == null ? {} : { keptCells: halos.kept, unkept: halos.unkept, unkeptAt: halos.unkeptAt }) };
 }
 
 // How long each look of a scene is shown before its costs are measured, in ticks: 15 seconds.

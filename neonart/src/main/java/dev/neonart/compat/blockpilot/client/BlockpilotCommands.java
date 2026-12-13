@@ -100,6 +100,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("crowded", "signs whose halos found no room, drawing their glow in the pass")
             .field("unkept", "signs whose halos went over the light but gave way whole, finding no room to keep part "
                 + "of them")
+            .field("unkeptAt", "where those signs stand, x,y,z each, west to east, split by spaces")
             .field("stepped", "the quads written on a step's tile, of chasing or writing tubes")
             .field("writingNanos", "the nanoseconds spent writing halos since the client started"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("meshes", (context, args) -> meshes())
@@ -617,6 +618,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         return Result.ok(new Fields().put("drawn", frame.drawn()).put("whole", frame.whole())
             .put("written", frame.written()).put("kept", frame.kept()).put("crowded", frame.crowded())
             .put("unkept", frame.unkept()).put("stepped", frame.stepped())
+            .put("unkeptAt", frame.unkeptAt().stream().map(at -> at.getX() + "," + at.getY() + "," + at.getZ())
+                .collect(Collectors.joining(" ")))
             .put("writingNanos", SignHalos.writingNanos()));
     }
 }

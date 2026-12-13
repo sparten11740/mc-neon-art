@@ -57,11 +57,16 @@ public final class SignHalos {
      * halos hold whole, the cells written, as cells or in pictures, those of them written at {@link HaloShares#KEEP}
      * as their light shows whole, the signs whose halos found no room, those over the light whose halos gave way
      * whole, finding no room to keep part of them ({@link HaloRoom}), and the quads written on a step's picture, of
-     * chasing or writing tubes, on each side.
+     * chasing or writing tubes, on each side; and where the signs giving way whole stand, west to east, then down to
+     * up, then north to south.
      */
-    public record Frame(int drawn, int whole, int written, int kept, int crowded, int unkept, int stepped) {
+    public record Frame(int drawn, int whole, int written, int kept, int crowded, int unkept, int stepped,
+        List<BlockPos> unkeptAt) {
     }
 
+    // Places west to east, then down to up, then north to south.
+    private static final Comparator<BlockPos> WEST_TO_EAST = Comparator.comparingInt((BlockPos at) -> at.getX())
+        .thenComparingInt(at -> at.getY()).thenComparingInt(at -> at.getZ());
     // How near KEEP a halo's strength counts as kept, past a float's rounding of 1 - (1 - KEEP).
     private static final float KEPT_WITHIN = 1e-4F;
     // The places along a chasing tube its brightness on the whole is taken at.
@@ -71,7 +76,7 @@ public final class SignHalos {
     private static final Map<SignBlockEntity, Brightness> DRAWN = new WeakHashMap<>();
     // Which signs' halos find room, frame by frame, and which of those keep part of their halo too.
     private static final HaloRoom<SignBlockEntity> ROOM = new HaloRoom<>();
-    private static volatile Frame last = new Frame(0, 0, 0, 0, 0, 0, 0);
+    private static volatile Frame last = new Frame(0, 0, 0, 0, 0, 0, 0, List.of());
     // The time spent writing halos since the game started, in nanoseconds: written on the render thread only.
     private static volatile long writingNanos;
 
@@ -139,7 +144,7 @@ public final class SignHalos {
     }
 
     private static Frame frame(List<SignBlockEntity> leftOut, Map<SignBlockEntity, Strengths> halos,
-        Set<SignBlockEntity> written, int crowded, int unkept) {
+        Set<SignBlockEntity> written, int crowded, Set<SignBlockEntity> unkept) {
         int whole = 0;
         int cells = 0;
         int kept = 0;
@@ -151,7 +156,8 @@ public final class SignHalos {
             kept += written.contains(sign) ? kept(strengths) : 0;
             stepped += written.contains(sign) ? stepped(strengths) : 0;
         }
-        return new Frame(leftOut.size(), whole, cells, kept, crowded, unkept, stepped);
+        List<BlockPos> unkeptAt = unkept.stream().map(SignBlockEntity::getBlockPos).sorted(WEST_TO_EAST).toList();
+        return new Frame(leftOut.size(), whole, cells, kept, crowded, unkept.size(), stepped, unkeptAt);
     }
 
     // The quads of a sign's halo written on a step's tile this frame, on each side it is drawn: not those of a picture
