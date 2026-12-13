@@ -5,7 +5,7 @@ import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
 import { SIGN, signOf } from "../sign.mjs";
 import {
-  clickButtons, clickOption, clickPixels, designer, held, onGrid, openDesigner, SHORTCUT,
+  clickButtons, clickOption, clickPixels, designer, designerWords, held, onGrid, openDesigner, SHORTCUT,
 } from "../designer-ui.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
@@ -18,16 +18,19 @@ export const plays = {
 const LONG_LINE = "WELCOME TO THE NEON BAR HAVE FUN TONIGHT";
 
 // Copy, cut, paste and duplicate in the designer (F25), the player's clipboard put back after. On a blank sign opened
-// in the air, two bars drawn, the lower selected in Edit and copied with the shortcut and C: the clipboard holds a
-// clip of one tube. Pasted, it floats on its original, clashing, and a click there does nothing; the mouse moved two
-// snaps' worth right carries it clear, an arrow a snap up, and a click drops it, Edit in hand, it selected: one undo
-// step, redone. Duplicated, the lower bar floats, the clipboard left as it was, and Escape drops it, the designer
-// staying open and its discard not asking. The upper bar cut: gone, on the clipboard. A right click on the lower bar
-// opens the edit menu, each option naming its key, none greyed, and its Duplicate floats the bar; Shift+F10 opens the
-// menu too, and Down twice and Enter pick its Paste, the cut bar floating where it was. Done saves two tubes. On a
-// blank sign of 3 × 2, the cut bar pasted floats where it was copied, landing, and Enter drops it; Done saves it. Text
-// holding no clip pastes nothing, saying so, and a line of it longer than a typed line holds, pasted while typing,
-// types the part that fits, saying so. Screenshotted refused, floating clear, and with the menu open.
+// in the air, two bars drawn, the lower selected in Edit and copied with the shortcut and C: the clipboard holds a clip
+// of one tube. Pasted, it floats on its original, clashing, and a click there does nothing; the mouse moved two snaps'
+// worth right carries it clear, an arrow a snap up, and a click drops it, Edit in hand, it selected: one undo step,
+// redone. Duplicated, the lower bar floats, the clipboard left as it was, and Escape drops it, the designer staying
+// open and its discard not asking. The upper bar cut: gone, on the clipboard. A right click on the lower bar opens the
+// edit menu, each option naming its key, none greyed, and its Duplicate floats the bar; Shift+F10 opens the menu too,
+// and Down twice and Enter pick its Paste, the cut bar floating where it was. Done saves two tubes. On a blank sign of
+// 3 × 2, the cut bar pasted floats where it was copied, landing, and Enter drops it; Done saves it. Text holding no
+// clip pastes nothing, saying so, and a line of it longer than a typed line holds, pasted while typing, types the part
+// that fits, saying so. The narrator is given each outcome once, not each move: the copy, the float as it starts,
+// nothing as it is refused, moved and nudged, the drop, and the menu as it opens. Then in German (germanClip) the
+// copy's hint and narration and the menu's options read in German. Screenshotted refused, floating clear, and with the
+// menu open, in English and in German.
 function checkCopyPaste(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 108;
@@ -36,6 +39,7 @@ function checkCopyPaste(node) {
   const mac = process.platform === "darwin";
   const [shortcutName, deleteName] = mac ? ["Cmd", "\u232b"] : ["Ctrl", "Del"];
   const report = {};
+  let switched = false;
   try {
     send(node, "?server clear @p");
     must(node, `server give @p ${SIGN} 1; wait 5t; select 0`);
@@ -49,9 +53,12 @@ function checkCopyPaste(node) {
     }
     clickButtons(node, "Edit");
     clickPixels(node, [[8, 4]]);
+    const narrating = designer(node).narrations;
     must(node, `key press ${SHORTCUT}+c; wait 3t`);
     report.copied = { said: designer(node).said, tubes: must(node, "neonart:clipboard").tubes };
+    report.narrated = { copied: narratedSince(node, narrating) };
     must(node, `key press ${SHORTCUT}+v; wait 3t`);
+    report.narrated.floated = narratedSince(node, report.narrated.copied.count);
     clickPixels(node, [[8, 4]]);
     report.onOriginal = designer(node);
     screenshot(node, "paste-refused");
@@ -60,9 +67,11 @@ function checkCopyPaste(node) {
     must(node, "key press up; wait 3t");
     const clear = designer(node);
     report.clear = clear.floating;
+    report.narrated.moved = narratedSince(node, report.narrated.floated.count);
     screenshot(node, "paste-floating");
     must(node, `click ${onGrid(clear, [24, 4]).join(",")}; wait 3t`);
     report.dropped = designer(node);
+    report.narrated.dropped = narratedSince(node, report.narrated.moved.count);
     must(node, `key press ${SHORTCUT}+z; wait 3t`);
     report.undone = designer(node).tubes;
     must(node, `key press ${SHORTCUT}+y; wait 3t`);
@@ -112,7 +121,13 @@ function checkCopyPaste(node) {
     report.lined = designer(node);
     clickButtons(node, "Cancel");
     must(node, "wait 5t");
+    switched = true;
+    must(node, "neonart:language de_de; wait 5s");
+    report.german = germanClip(node, x, y, row);
   } finally {
+    if (switched) {
+      must(node, "neonart:language en_us; wait 5s");
+    }
     // Put back only what was read: a clipboard not read is left as the play left it, not emptied.
     if (typeof kept?.text === "string") {
       send(node, `?neonart:clipboard_set ${kept.text || "-"}`);
@@ -156,4 +171,58 @@ function checkCopyPaste(node) {
     + `tubes after Enter, saved ${report.otherSaved.size} with ${report.otherSaved.tubes}; plain text: floating `
     + `"${report.noClip.floating}", hint "${report.noClip.said}"; a line pasted while typing: "${report.lined.line}", `
     + `hint "${report.lined.said}"`);
+  const { copied, floated, moved, dropped } = report.narrated;
+  const english = designerWords("en_us");
+  const menuSaid = (label, menu) => label("menu.narration").replace("%s", menu.split("|").join(", "));
+  expect(copied.times === 1 && copied.last === english("clip.copied.one") && floated.times === 1
+    && floated.last === english("clip.floating.one") && moved.times === 0 && dropped.times === 1
+    && dropped.last === english("clip.pasted.one") && report.menu.narrated === menuSaid(english, words),
+  "the narrator is given each outcome once, not each move: the copy, the float, nothing as it is refused and moved, "
+    + "the drop, and the menu as it opens",
+  `copied ${copied.times}× "${copied.last}"; floated ${floated.times}× "${floated.last}"; refused, moved and nudged `
+    + `${moved.times}×; dropped ${dropped.times}× "${dropped.last}"; the menu "${report.menu.narrated}"`);
+  const german = report.german;
+  const deutsch = german.label;
+  const [shortcut, deleteKey] = mac ? ["shortcut.mac", "key.delete.mac"] : ["shortcut.other", "key.delete.other"];
+  const germanWords = ["cut", "copy", "paste", "duplicate"].map((name, i) => `${deutsch(`menu.${name}`)}  `
+    + `${deutsch(shortcut)}+${"XCVD"[i]}`).concat(`${deutsch("menu.delete")}  ${deutsch(deleteKey)}`).join("|");
+  expect(german.copied.said === deutsch("clip.copied.one") && german.copiedTimes === 1
+    && german.copied.narrated === deutsch("clip.copied.one") && german.menu.menu === germanWords
+    && german.menu.narrated === menuSaid(deutsch, germanWords),
+  "in German the copy's hint and narration, and the edit menu's options with their keys, read in German",
+  `copied: hint "${german.copied.said}", narrated ${german.copiedTimes}× "${german.copied.narrated}"; menu `
+    + `"${german.menu.menu}", narrated "${german.menu.narrated}"`);
+}
+
+// What the designer gave the narrator since it had given it so many words: how many times, the words last given, and
+// how many times in all.
+function narratedSince(node, since) {
+  const { narrations, narrated } = designer(node);
+  return { times: narrations - since, last: narrated, count: narrations };
+}
+
+/**
+ * In German, on a blank sign opened in the air: a bar drawn, selected with Edit and copied, the hint and the narrator
+ * saying so; the edit menu opened on it by a right click, screenshotted, and shut by Escape; Cancel. The German words,
+ * what the copy left and how many times it narrated, and the designer with the menu open.
+ */
+function germanClip(node, x, y, row) {
+  const label = designerWords("de_de");
+  send(node, "?server clear @p");
+  must(node, `server give @p ${SIGN} 1; wait 5t; select 0`);
+  openDesigner(node, x, y, row);
+  clickPixels(node, [[4, 4], [12, 4]]);
+  must(node, "key press enter; wait 3t");
+  clickButtons(node, label("edit"));
+  clickPixels(node, [[8, 4]]);
+  const since = designer(node).narrations;
+  must(node, `key press ${SHORTCUT}+c; wait 3t`);
+  const copied = designer(node);
+  must(node, `click ${onGrid(copied, [8, 4]).join(",")} right; wait 3t`);
+  const menu = designer(node);
+  screenshot(node, "paste-menu-de_de");
+  must(node, "key press escape; wait 3t");
+  clickButtons(node, label("cancel"));
+  must(node, "wait 5t");
+  return { label, copied, copiedTimes: copied.narrations - since, menu };
 }
