@@ -23,8 +23,8 @@ const DAY_BAR = {
 const NIGHT_BAR = { ...DAY_BAR, hours: [18, 6] };
 // The dial's menu while hours none of its presets holds are set: the four presets alone, none marked.
 const PRESETS = "Always|At night|In the evening|By day";
-// What the hint says with an end of the arc under the mouse or with the keyboard's focus.
-const STEP_HINT = "Scroll or Left/Right: an hour, Shift: three";
+// What the hint says with an end of the arc under the mouse or with the keyboard's focus: the end, then how to step it.
+const stepHint = (end) => `${end} \u2013 scroll or Left/Right: an hour, Shift: three`;
 // The radius of the dial's track's middle, where an end's ring stands, in the screen's units (DayDial).
 const TRACK_MIDDLE = 39;
 
@@ -76,16 +76,17 @@ function checkHours(node) {
     + "is let go, undone as one",
   `picked ${set.picked}; while held ${set.holding || "nothing"}, listed ${set.holdingMenu || "nothing"}; let go `
     + `${set.dragged}; undone ${set.undone}`);
-  expect(set.focusDial.startsWith("18-6:focus-to@") && set.focusHint === STEP_HINT && set.focusSaid === "Off at 6:00"
-    && set.stepped === "18-8" && set.steppedSaid === "Off at 8:00" && set.escaped === "" && set.reopened !== "",
-  "the keyboard's focus taken past the presets to the off end on the dial, the hint saying how to step it and the "
-    + "narrator its hour; Right stepping it two hours later, the narrator saying the new hour; Escape shutting the "
-    + "dial with the focus back on the hours button, which Enter presses to open it again",
+  expect(set.focusDial.startsWith("18-6:focus-to@") && set.focusHint === stepHint("Off at 6:00")
+    && set.focusSaid === "Off at 6:00" && set.stepped === "18-8" && set.steppedSaid === "Off at 8:00"
+    && set.escaped === "" && set.reopened !== "",
+  "the keyboard's focus taken past the presets to the off end on the dial, the hint naming it and saying how to step "
+    + "it, the narrator its hour; Right stepping it two hours later, the narrator saying the new hour; Escape "
+    + "shutting the dial with the focus back on the hours button, which Enter presses to open it again",
   `the dial showed ${set.focusDial || "nothing"}, the hint said "${set.focusHint}", the narrator "${set.focusSaid}"; `
     + `stepped ${set.stepped}, the narrator "${set.steppedSaid}"; after Escape the dial showed `
     + `"${set.escaped}", after Enter "${set.reopened}"`);
   expect(set.clicked === "18-3" && set.begun.startsWith("10-12:from@") && set.dragged2 === "10-12"
-    && set.overHint === STEP_HINT && set.wheeled === "10-14",
+    && set.overHint === stepHint("Off at 12:00") && set.wheeled === "10-14",
   "a bare press at 3:00 moves the nearer end there; a press at noon dragged back to 10:00 begins its own arc over "
     + "the hours it crossed, its on end held; the mouse over the off end's ring says how to step it, and the wheel "
     + "there steps it two notches later, on as the end moves from under the mouse",
