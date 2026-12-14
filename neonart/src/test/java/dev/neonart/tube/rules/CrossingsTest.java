@@ -9,6 +9,7 @@ import dev.neonart.design.rules.Tube;
 import dev.neonart.templates.rules.Templates;
 import dev.neonart.tube.rules.Crossings.Crossing;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -24,6 +25,22 @@ class CrossingsTest {
 
     private static Crossings of(Tube... tubes) {
         return Crossings.of(Design.blank(2, 1).withTubes(List.of(tubes)));
+    }
+
+    /**
+     * Tubes checked together, the design traced once, press into as many as each checked alone, added up: four bars a
+     * pixel apart, each pressing into the next.
+     */
+    @Test
+    void tubesCheckedTogetherClashAsEachAlone() {
+        Design design = Design.blank(2, 1).withTubes(IntStream.range(0, 4).mapToObj(bar -> Tube.open(0xFF2D95,
+            List.of(Point.sharp(2, 4 + bar), Point.sharp(28, 4 + bar)))).toList());
+        int alone = 0;
+        for (int tube = 1; tube < design.tubes().size(); tube++) {
+            alone += Crossings.clashing(design, tube, other -> other != 2);
+        }
+        assertEquals(alone, Crossings.clashing(design, tube -> tube >= 1, other -> other != 2));
+        assertTrue(alone >= 3, alone + " clashes: of the second with the first, the third and the fourth");
     }
 
     @Test

@@ -85,9 +85,18 @@ public record Crossings(List<Crossing> crossings, List<Clash> clashes) {
      * crossing would: found along that tube alone, so it costs as much as the tube is long, as an edit to one asks.
      */
     public static int clashing(Design design, int tube, IntPredicate against) {
+        return clashing(design, one -> one == tube, against);
+    }
+
+    /**
+     * How many clashes the tubes one test passes have with those another passes, each found along a tube of the first
+     * alone: the design traced once for all of them, as a change to many tubes asks, a frame laid among them.
+     */
+    public static int clashing(Design design, IntPredicate tubes, IntPredicate against) {
         List<Traced> traced = traced(design);
+        Grid grid = new Grid(design, traced);
         List<Clash> clashes = new ArrayList<>();
-        clashed(traced.get(tube), traced, new Grid(design, traced), clashes);
+        traced.stream().filter(each -> tubes.test(each.index())).forEach(each -> clashed(each, traced, grid, clashes));
         return (int) clashes.stream().filter(clash -> against.test(clash.other())).count();
     }
 

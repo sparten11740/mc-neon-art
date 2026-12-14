@@ -815,8 +815,7 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
 
     // Whether any of a design's tubes from one on presses into one of those before it.
     static boolean pressesInto(Design changed, int from) {
-        return IntStream.range(from, changed.tubes().size())
-            .anyMatch(tube -> Crossings.clashing(changed, tube, other -> other < from) > 0);
+        return Crossings.clashing(changed, tube -> tube >= from, other -> other < from) > 0;
     }
 
     private static boolean samePlace(Point a, Point b) {
