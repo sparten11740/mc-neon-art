@@ -114,7 +114,7 @@ final class HintLine {
                 Labels.of("hint.edit.selected"), Labels.of("hint.edit.several"), Labels.of("hint.edit.older"),
                 Labels.of("hint.draw.clashes"), Labels.said("size.at_most", Limits.MAX_AREA)),
                 Stream.concat(Stream.concat(raisings(), LibraryShelf.hints()),
-                    Stream.concat(ClipPart.hints(), DayDialPart.hints()))),
+                    Stream.concat(Stream.concat(ClipPart.hints(), DayDialPart.hints()), SizePickerPart.hints()))),
                 BillRow.hints())).toList();
     }
 

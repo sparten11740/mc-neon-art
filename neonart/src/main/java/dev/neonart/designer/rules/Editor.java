@@ -14,13 +14,17 @@ import dev.neonart.design.rules.Tube;
 import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.lettering.rules.Lettering.Fit;
 import dev.neonart.lettering.rules.Lettering.Line;
+import dev.neonart.shapes.rules.Frames;
 import dev.neonart.shapes.rules.Shape;
 import dev.neonart.shapes.rules.Shapes;
 import dev.neonart.shapes.rules.Shapes.Box;
 import dev.neonart.tube.rules.Crossings;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.IntSummaryStatistics;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Predicate;
@@ -718,12 +722,64 @@ public record Editor(History history, Tool tool, Shape shape, Line line, List<Po
         return changed(design().withLitHours(hours), selected);
     }
 
-    /** The design at another size, keeping the tubes that still fit; nothing at a size past the limits. */
+    /**
+     * The design at another size, keeping the tubes that still fit, its frame laid again round the new size where it
+     * has one and it fits there ({@link Framing#resized}), as one change; nothing at a size past the limits, or at
+     * the size it is, its frame left as it lies.
+     */
     public Editor resized(int width, int height) {
-        if (!Limits.sizeFits(width, height)) {
+        boolean same = width == design().width() && height == design().height();
+        if (same || !Limits.sizeFits(width, height)) {
             return this;
         }
-        return changed(design().resized(width, height), NONE);
+        return changed(new Framing(design()).resized(width, height).design(), NONE);
+    }
+
+    /** The frame round the whole sign the design has, where it has one whole ({@link Framing#found}). */
+    public Optional<Framing.Found> frame() {
+        return new Framing(design()).found();
+    }
+
+    /**
+     * Whether a style's frame may be laid round the sign in the look the next tube takes, in place of any frame it
+     * has, or why not, a tube being drawn finished first.
+     */
+    public Fit frameFit(Frames.Style style) {
+        return new Framing(finished().design()).fit(style, nextLook());
+    }
+
+    /**
+     * Whether each style's frame may be laid round the sign, as {@link #frameFit} tells, found from one look at the
+     * design, as a menu of them all asks.
+     */
+    public Map<Frames.Style, Fit> frameFits() {
+        Framing framing = new Framing(finished().design());
+        Map<Frames.Style, Fit> fits = new EnumMap<>(Frames.Style.class);
+        Arrays.stream(Frames.Style.values()).forEach(style -> fits.put(style, framing.fit(style, nextLook())));
+        return fits;
+    }
+
+    /**
+     * A style's frame laid round the sign in the look the next tube takes, in place of any frame it has, as one change,
+     * a tube being drawn finished first; nothing more where {@link #frameFit} says it may not be.
+     */
+    public Editor framed(Frames.Style style) {
+        Editor done = finished();
+        Framing framing = new Framing(done.design());
+        return framing.fit(style, nextLook()) == Fit.SET ? done.changed(framing.framed(style, nextLook()), NONE)
+            : done;
+    }
+
+    /** The design without its frame, every tube of one taken away, as one change; as it was where it has none. */
+    public Editor unframed() {
+        Editor done = finished();
+        Design without = new Framing(done.design()).unframed();
+        return without.equals(done.design()) ? done : done.changed(without, NONE);
+    }
+
+    // The look the next tube drawn takes, as a frame laid does.
+    private Framing.Look nextLook() {
+        return new Framing.Look(color, thickness, effect, timing);
     }
 
     /** Another design taken whole in place of this one, as opening a saved one does, undone as any change is. */

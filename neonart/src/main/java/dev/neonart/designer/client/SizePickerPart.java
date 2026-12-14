@@ -4,9 +4,14 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.designer.rules.Chrome;
 import dev.neonart.designer.rules.DesignerLayout;
+import dev.neonart.designer.rules.Editor;
+import dev.neonart.designer.rules.Framing;
 import dev.neonart.designer.rules.SizePicker;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import javax.annotation.Nullable;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -15,7 +20,7 @@ import net.minecraft.network.chat.Component;
 /**
  * The designer's size picker: a popup opened from the size button over the stage, unless the design's size is fixed,
  * as a placed sign's is, of a cell for every size up to the largest sign; a click on one makes the design that size,
- * and what that drops is said under the mouse before and in the hint after.
+ * and what that drops, its tubes and its frame, is said under the mouse before and in the hint after.
  */
 final class SizePickerPart {
     // The size picker's cells, and how near a point a click finds it, in the screen's units.
@@ -28,6 +33,11 @@ final class SizePickerPart {
     // The picker while it is open; null while it is shut.
     @Nullable
     private SizePicker picker;
+    // What each size the mouse has rested on would drop, worked out once a size for the design it was worked out
+    // for, as the frame's trial costs traces of the design: not again each frame, nor as the mouse comes back.
+    @Nullable
+    private Design hovered;
+    private final Map<SizePicker.Size, Optional<Component>> drops = new HashMap<>();
 
     /** The picker, shut, on a screen, for a design whose size is fixed or not. */
     SizePickerPart(DesignerHost host, boolean sizeFixed) {
@@ -54,7 +64,33 @@ final class SizePickerPart {
 
     /** What the size under the mouse would drop, said while the picker is open; none elsewhere, or where none drop. */
     Optional<Component> dropping(double x, double y) {
-        return picker == null ? Optional.empty() : picker.sizeAt(x, y).flatMap(size -> drops(size, "size.drops", true));
+        return picker == null ? Optional.empty() : picker.sizeAt(x, y).flatMap(this::dropping);
+    }
+
+    /** Everything a resize may say it drops, for the room the hint may take: the widest size, the most tubes. */
+    static Stream<Component> hints() {
+        SizePicker.Size widest = new SizePicker.Size(Limits.MAX_WIDTH, Limits.MAX_HEIGHT);
+        return Stream.of(true, false).flatMap(frame -> Stream.of(true, false).flatMap(naming -> Stream.of(0, 1,
+            Limits.MAX_TUBES).filter(dropped -> frame || dropped > 0)
+            .map(dropped -> said(widest, frame, dropped, naming ? "size.drops" : "size.dropped", naming))));
+    }
+
+    // What a size under the mouse would drop, worked out once a size while the design stays the same.
+    private Optional<Component> dropping(SizePicker.Size size) {
+        Design design = host.gestures().editor().design();
+        if (design != hovered) {
+            drops.clear();
+            hovered = design;
+        }
+        return drops.computeIfAbsent(size, each -> trial(design, each));
+    }
+
+    // What resizing a design to a size would drop, said with the size, its frame tried at the new size.
+    private Optional<Component> trial(Design design, SizePicker.Size size) {
+        Framing framing = new Framing(design);
+        boolean frame = framing.found().isPresent() && !sameSize(design, size)
+            && framing.resized(size.width(), size.height()).frameDropped();
+        return drops(size, frame, "size.drops", true);
     }
 
     /** The picker's top left and cell (x,y,cell) while it is open, for the play tests; empty while it is shut. */
@@ -73,21 +109,33 @@ final class SizePickerPart {
     // A size picked: the design made that size, and where tubes didn't fit it and were dropped, the hint says so a
     // while, and that Undo brings them back.
     private void sized(SizePicker.Size size) {
-        Optional<Component> dropped = drops(size, "size.dropped", false);
-        host.edit(host.gestures().editor().resized(size.width(), size.height()));
+        Editor before = host.gestures().editor();
+        Editor after = before.resized(size.width(), size.height());
+        boolean frame = before.frame().isPresent() && after.frame().isEmpty();
+        Optional<Component> dropped = drops(size, frame, "size.dropped", false);
+        host.edit(after);
         dropped.ifPresent(host::tell);
     }
 
+    // Whether a design is a size already.
+    private static boolean sameSize(Design design, SizePicker.Size size) {
+        return design.width() == size.width() && design.height() == size.height();
+    }
+
     // What making the design a size drops, said under a key: the tubes that don't lie wholly on its grid, one or how
-    // many, with the size where asked; none where every tube fits.
-    private Optional<Component> drops(SizePicker.Size size, String key, boolean naming) {
-        Design design = host.gestures().editor().design();
-        int dropped = design.tubes().size() - design.resized(size.width(), size.height()).tubes().size();
-        if (dropped == 0) {
-            return Optional.empty();
-        }
+    // many, a frame's aside, laid again round the new size; and the frame, where it has no room there; with the size
+    // where asked; none where everything fits.
+    private Optional<Component> drops(SizePicker.Size size, boolean frame, String key, boolean naming) {
+        int dropped = new Framing(host.gestures().editor().design()).droppedResizing(size.width(), size.height());
+        return dropped == 0 && !frame ? Optional.empty() : Optional.of(said(size, frame, dropped, key, naming));
+    }
+
+    // What a resize to a size says it drops under a key: so many tubes, one or more, and the frame or not; with the
+    // size where asked.
+    private static Component said(SizePicker.Size size, boolean frame, int dropped, String key, boolean naming) {
+        String which = key + (frame ? ".frame" : "") + (dropped == 0 ? "" : dropped == 1 ? ".one" : ".many");
         Object[] args = naming ? new Object[] {size.width(), size.height(), dropped} : new Object[] {dropped};
-        return Optional.of(Labels.said(key + (dropped == 1 ? ".one" : ".many"), args));
+        return Labels.said(which, args);
     }
 
     /** Over a cell of the size picker too large for a sign, the most blocks a sign may have; nothing elsewhere. */

@@ -50,6 +50,20 @@ export function designerResources(out) {
       "Eine Röhre passte nicht mehr; Rückgängig holt sie zurück"],
     [`${key}.size.dropped.many`]: ["%s tubes didn't fit the new size; Undo brings them back",
       "%s Röhren passten nicht mehr; Rückgängig holt sie zurück"],
+    // The same where the sign's frame has no room at the new size, and is left off.
+    [`${key}.size.drops.frame`]: ["%s × %s leaves off the frame; Undo brings it back",
+      "%s × %s lässt den Rahmen weg; Rückgängig holt ihn zurück"],
+    [`${key}.size.drops.frame.one`]: ["%s × %s leaves off the frame and a tube that doesn't fit; Undo brings them back",
+      "%s × %s lässt den Rahmen weg und eine Röhre, die nicht passt; Rückgängig holt sie zurück"],
+    [`${key}.size.drops.frame.many`]: [
+      "%s × %s leaves off the frame and %s tubes that don't fit; Undo brings them back",
+      "%s × %s lässt den Rahmen weg und %s Röhren, die nicht passen; Rückgängig holt sie zurück"],
+    [`${key}.size.dropped.frame`]: ["The frame was left off at the new size; Undo brings it back",
+      "Der Rahmen blieb bei der neuen Größe weg; Rückgängig holt ihn zurück"],
+    [`${key}.size.dropped.frame.one`]: ["The frame was left off, and a tube didn't fit the new size; Undo brings them "
+      + "back", "Der Rahmen blieb weg, und eine Röhre passte nicht mehr; Rückgängig holt sie zurück"],
+    [`${key}.size.dropped.frame.many`]: ["The frame was left off, and %s tubes didn't fit the new size; Undo brings "
+      + "them back", "Der Rahmen blieb weg, und %s Röhren passten nicht mehr; Rückgängig holt sie zurück"],
     [`${key}.undo`]: ["Undo", "Rückgängig"],
     // The shortcut modifier, as the keyboard labels it, which the hints name.
     [`${key}.shortcut.mac`]: ["Cmd", "Cmd"],

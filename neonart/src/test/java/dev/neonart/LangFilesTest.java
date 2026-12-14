@@ -89,9 +89,10 @@ class LangFilesTest {
             () -> Arrays.stream(Fit.values()).filter(fit -> fit != Fit.SET).map(Enum::name).toList()),
         Map.entry("DesignerScreen.java: shape.name()", () -> names(Shape.values())),
         Map.entry("DesignerScreen.java: swatch.name()", () -> Palette.SWATCHES.stream().map(Swatch::name).toList()),
-        // drops: under size.drops as a size is under the mouse, size.dropped once picked; one tube or more.
-        Map.entry("SizePickerPart.java: key + (dropped == 1 ? \".one\" : \".many\")",
-            () -> List.of("size.drops.one", "size.drops.many", "size.dropped.one", "size.dropped.many")),
+        // drops: under size.drops as a size is under the mouse, size.dropped once picked; one tube or more, the
+        // frame left off with them or alone.
+        Map.entry("SizePickerPart.java: which", LangFilesTest::sizeDrops),
+        Map.entry("SizePickerPart.java: key + frame + count", LangFilesTest::sizeDrops),
         // libraryHints: everything said of the library, for the room it takes.
         Map.entry("LibraryShelf.java: said", () -> List.of("saved", "replace", "replaced", "not_saved", "no_name",
             "no_library", "deleted", "not_deleted", "template_kept", "hint.template", "hint.saved", "hint.asking",
@@ -110,6 +111,12 @@ class LangFilesTest {
         Map.entry("DayDialPart.java: presetKey(preset) + \".about\"", () -> presets(".about")),
         Map.entry("DayDialPart.java: endKey(end)", () -> Arrays.stream(DayDial.End.values())
             .map(end -> "hours." + end.name().toLowerCase(Locale.ROOT)).toList()));
+
+    // What a resize may say it drops, under the mouse and once picked.
+    private static List<String> sizeDrops() {
+        return Stream.of("size.drops", "size.dropped").flatMap(key -> Stream.of(".one", ".many", ".frame",
+            ".frame.one", ".frame.many").map(end -> key + end)).toList();
+    }
 
     // The day's dial's presets' keys, each with an ending.
     private static List<String> presets(String ending) {
