@@ -2,10 +2,8 @@ package dev.neonart.compat.luminel.client;
 
 import dev.luminel.api.BlockBox;
 import dev.luminel.api.Light;
-import dev.luminel.api.KeyedLightGroup;
 import dev.luminel.api.LightOwner;
 import dev.luminel.api.LightState;
-import dev.luminel.api.LightStatus;
 import dev.luminel.api.LitDrawing;
 import dev.luminel.api.LitFrame;
 import dev.luminel.api.LitQuads;
@@ -94,15 +92,13 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
 
     @Override
     public float shown(Object sign, int key) {
-        KeyedLightGroup<Integer> group = owner.existingKeyedGroup(sign);
-        return group == null ? 0 : group.visibility(key);
+        return owner.<Integer>existingKeyedGroup(sign).map(group -> group.visibility(key)).orElse(0F);
     }
 
     /** Whether a light the sign cast, by its key, was in sight in Luminel's last frame, as its cap ranks lights. */
     @Override
     public boolean inSight(Object sign, int key) {
-        KeyedLightGroup<Integer> group = owner.existingKeyedGroup(sign);
-        return group != null && group.inSight(key);
+        return owner.<Integer>existingKeyedGroup(sign).filter(group -> group.inSight(key)).isPresent();
     }
 
     /**
@@ -111,8 +107,8 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
      */
     @Override
     public boolean pastCap(Object sign, int key) {
-        KeyedLightGroup<Integer> group = owner.existingKeyedGroup(sign);
-        return group != null && group.state(key) == LightState.PAST_CAP;
+        return owner.<Integer>existingKeyedGroup(sign).filter(group -> group.state(key) == LightState.PAST_CAP)
+            .isPresent();
     }
 
     /**
@@ -121,8 +117,7 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
      */
     @Override
     public int maxLights() {
-        LightStatus status = LuminelApi.status();
-        return status.drawing() ? status.maxLights().orElse(Integer.MAX_VALUE) : Integer.MAX_VALUE;
+        return LuminelApi.status().maxLights().orElse(Integer.MAX_VALUE);
     }
 
     /**
