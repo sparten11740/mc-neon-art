@@ -1,6 +1,6 @@
 # F10 Light budget and detail
 
-Milestone: M2 · Status: todo · Depends on: F08
+Milestone: M2 · Status: done · Depends on: F08
 
 ## Why
 
