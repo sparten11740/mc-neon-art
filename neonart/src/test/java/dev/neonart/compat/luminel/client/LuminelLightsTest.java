@@ -160,6 +160,22 @@ class LuminelLightsTest {
         assertEquals(List.of(), luminel.lights(owner), "its lights taken away");
     }
 
+    /**
+     * A sign's lights go with the level the player leaves, and one cast late for that level lights nothing; cast in
+     * the level entered, it lights there.
+     */
+    @Test
+    void aSignsLightsStayInTheirLevel() {
+        lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
+        Object nether = new Object();
+        luminel.enterLevel(nether);
+        assertEquals(List.of(), luminel.lights(owner), "gone with the level left");
+        lights.cast(sign, level, List.of(PINK_LIGHT, BLUE_LIGHT));
+        assertEquals(List.of(), luminel.lights(owner), "none for a level the player left");
+        lights.cast(sign, nether, List.of(PINK_LIGHT));
+        assertEquals(List.of(LuminelLights.light(PINK_LIGHT)), luminel.lights(owner), "lit in the level entered");
+    }
+
     @Test
     void noneAreCastWhileLuminelDrawsNothing() {
         lights.cast(sign, level, List.of(PINK_LIGHT));
