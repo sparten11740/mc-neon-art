@@ -1,11 +1,22 @@
 # F22 More templates
 
-Milestone: after v1 · Status: todo · Depends on: F12, F21
+Milestone: after v1 · Status: doing · Depends on: F12, F21
 
 ## Why
 
 The ten templates cover a shop's first sign. More of them, each showing off a feature (an effect, redstone, a
 lettering style), give a player a start for the signs a town or a build wants next.
+
+## Landed
+
+Six of them (14 Dec 2026), sixteen in all: **Open** and **Closed** for a lever, a matched pair of 6 × 2 (Open lit
+while powered, Closed dark while powered, the library hint naming the other), **Hello** in pink Script, **Barber pole**
+(its stripes pulse upward in turn), **Music** and **Rocket**. Welcome was dropped: it fits eight blocks only at
+Script's smallest height, 24 px, where its l's loop closes up.
+
+Left for later, from the designers' review: the rocket's lemon V taller and narrower, an inner flame rather than a
+letter; thin rails beside the barber pole's stripes; Music's dim note head nearly out at the bottom of its pulse; the
+rocket's porthole a circle, not a diamond.
 
 ## Ideas
 
@@ -13,16 +24,12 @@ Each is a picture or a word or two, in the palette's colors, within one to four 
 
 - **Palm at sunset**: a pink and orange sun behind a teal palm, the sun's bands pulsing slowly.
 - **Flamingo**: one pink tube on one leg.
-- **Hello** and **Welcome**: one joined-up word each in the Script style (F21).
 - **Vacancy**: VACANCY, with NO before it lit only while powered (redstone, F11).
 - **Ice cream**: a cone and two scoops.
 - **Donut**: a frosted ring, its sprinkles flickering.
 - **Burger**: bun, patty and lettuce, a tube each.
-- **Music**: two beamed notes, pulsing on the beat.
 - **Arcade**: a joystick and two buttons, the buttons blinking in turn.
 - **Lightning**: a bolt that flickers.
-- **Barber pole**: red and white stripes chasing up.
-- **Rocket**: a rocket, its exhaust chasing.
 - **Ramen**: a bowl, its steam written on.
 - **Planet**: a ringed planet and two stars.
 - **Pizza**, in place of today's Pizza template, which goes when this one lands: a whole pizza seen at a slant, its
