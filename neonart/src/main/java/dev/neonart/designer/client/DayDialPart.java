@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Stream;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -321,6 +322,19 @@ final class DayDialPart {
     static Component words(LitHours hours) {
         return DayDial.Preset.of(hours).map(preset -> Labels.of(presetKey(preset)))
             .orElseGet(() -> Component.literal(clock(hours)));
+    }
+
+    /**
+     * Everything the dial and the hours button may say in the hint, at their widest hours, for the status line's room:
+     * how to set hours, all day where to begin them, a still day's, an end's named, and whether the sign is lit now.
+     */
+    static Stream<Component> hints() {
+        String widest = hour(WIDEST_HOUR);
+        Stream<Component> ends = Arrays.stream(DayDial.End.values())
+            .map(end -> Labels.said("hours.end.about", Labels.said(endKey(end), widest).getString()));
+        return Stream.concat(Stream.of(Labels.of("hours.hint"), Labels.of("hours.hint.start"),
+            Labels.of("hours.no_day"), Labels.said("hours.now.lit", widest), Labels.said("hours.now.dark", widest)),
+            ends);
     }
 
     /** The widest the hours' words are, any preset's name or two hours apart, for the hours button's room. */
