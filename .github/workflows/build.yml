@@ -47,8 +47,8 @@ jobs:
           fi
       - name: Lint the sources
         run: node tools/lint.mjs
-      - name: The tools' and the hooks' own tests
-        run: node --test tools/*.test.mjs
+      - name: The tools', the hooks' and the generator's own tests, as the pre-commit hook runs them
+        run: node --test tools/*.test.mjs tools/resources/*.test.mjs
 
   # Every node built and its GameTests run on a headless GameTest server, then its jar audited. A run on main writes
   # the Gradle cache; a run on any other branch only reads it.
