@@ -16,6 +16,7 @@ import dev.neonart.design.rules.Tube;
 import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.light.rules.LightFit.Segment;
 import dev.neonart.light.rules.StandInShares.CellBox;
+import dev.neonart.shapes.rules.Frames;
 import dev.neonart.sign.rules.SignCells;
 import dev.neonart.sign.rules.SignCells.Cell;
 import dev.neonart.templates.rules.Templates;
@@ -31,6 +32,24 @@ class DetailLevelsTest {
     private static final int BLUE = 0x2D6BFF;
     private static final int GREEN = 0x2DFF6A;
     private static final int WHITE = 0xFFE6C4;
+
+    /** A word framed keeps a light of its own color at two lights, the frame the other, in every frame's style. */
+    @Test
+    void aFramedWordKeepsItsColorAtTwoLights() {
+        for (Frames.Style style : Frames.Style.values()) {
+            List<Integer> colors = lights(DetailLevels.of(framedWord(style)), 2).stream().map(Segment::color).sorted()
+                .toList();
+            assertEquals(List.of(BLUE, PINK), colors, style.name());
+        }
+    }
+
+    // OPEN in pink bold capitals, 16 pixels high, in the middle of eight blocks by three, framed in blue in a style.
+    private static Design framedWord(Frames.Style style) {
+        Design framed = Design.blank(8, 3).withTubes(Frames.laid(style, 8, 3, BLUE, Thickness.REGULAR));
+        List<Tube> tubes = new ArrayList<>(framed.tubes());
+        tubes.addAll(Lettering.set(framed, "OPEN", 16, 40, 16, PINK, Thickness.BOLD));
+        return framed.withTubes(tubes);
+    }
 
     /**
      * Each light of n is one of the two of 2n at its place, or the two merged: reaching along it to each of their ends,

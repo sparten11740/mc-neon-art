@@ -101,6 +101,11 @@ Open:
   ones, as a sign without boxes already can. Ask Luminel for a box that joins a group's blocks without its share
   counting there. A cell handed to the nearest light takes its color in the outer ring past that light's own reach,
   though another color's tube lights it; preferring the nearest light of the cell's own color would keep it.
+- Frames (F23, rendering review, 14 Dec 2026): at 4 lights a framed sign's frame loop can pair into two lights on
+  the same diagonal, corner to corner, as Open's and Shop Frame's do. Merging such a pair across the corners instead
+  broke the rule that each level merges the pairs of the one before, and cost a framed word its own color at 2 lights,
+  so it was taken back. A frame takes about half a sign's lights; a double frame with chase, flicker or write-on
+  takes 7 or 8 of 8, its loops' timings differing. A cap per color and effect in `LightFit.chosen` would bound that.
 - Seen in boxed-lit (outcome review, 13 Dec 2026): nine short bars on a 6x4 board stand in for 7 cells' light where
   eight stand in for 8, so a tube more lights the sign a little less, backwards though hard to see; and the nine's
   upper-right bars sit in a dim corner of its face (luma 24 to 37 against 45 to 54 on the eight's). Find which
