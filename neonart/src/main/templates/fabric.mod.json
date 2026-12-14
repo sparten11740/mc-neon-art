@@ -4,6 +4,7 @@
   "version": "${mod_version}",
   "name": "${mod_name}",
   "description": "Neon signs you draw yourself, in real colored light.",
+  "icon": "assets/${mod_id}/icon.png",
   "license": "${mod_license}",
   "environment": "*",
   "entrypoints": {

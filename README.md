@@ -1,5 +1,7 @@
 # Neon Art
 
+![Neon Art](docs/branding/banner.png)
+
 Neon signs you draw yourself, in real colored light. Bend tubes into curves, letters and shapes, and their glow
 lights the walls around them in its own color through [Luminel](https://github.com/sparten11740/mc-luminel).
 
@@ -22,6 +24,8 @@ The tools in `tools/` are run with Node 24. Most are short wrappers around
 - `audit.mjs`: each jar holds only its own loader's and version's classes and metadata.
 - `boot.mjs`: each jar on a real dedicated server.
 - `playtest.mjs`: plays a dev client through Blockpilot.
+- `branding.mjs`: renders the mod's icon, its animated logo and its banner (`docs/branding`). The animation needs
+  ffmpeg.
 
 ## License
 
