@@ -6,16 +6,27 @@ import { MOD_ID, SIGN } from "./sign.mjs";
 
 /** A template's sign as a give names it, and its size, across and up, from neonart:template, by its TEMPLATES name. */
 export function templateSign(node, name) {
-  const report = must(node, `neonart:template ${name.toLowerCase().replaceAll(" ", "_")}`);
+  const report = must(node, `neonart:template ${templateKey(name)}`);
   expect(report.found, `the template ${name} is found`);
   return { item: `${SIGN}[${MOD_ID}:design=${report.design}]`, size: report.size.split("x").map(Number) };
 }
 
+/** A template's id, as neonart:template and the lang files know it, from the name the library lists it by. */
+export function templateKey(name) {
+  return name.toLowerCase().replace(/[()]/g, "").replaceAll(" ", "_");
+}
+
 /**
  * The templates that come with the mod, by the names the library lists them by, with their size and the effects their
- * tubes light with, each once, in order: shop fronts in a row over food, drink and decor.
+ * tubes light with, each once, in the library's order.
  */
-export const TEMPLATES = [["Open", 4, 2, "chase steady"], ["Shop Frame", 4, 2, "steady"], ["Arrow", 3, 1, "chase"],
-  ["Cocktail", 2, 2, "blink steady"], ["Beer", 2, 2, "steady"], ["Coffee", 2, 2, "steady write_on"],
-  ["Pizza", 2, 2, "blink steady"], ["Heart", 2, 2, "pulse"], ["Moon and Stars", 2, 2, "flicker steady"],
-  ["Storm Cloud", 2, 2, "flicker steady"]];
+export const TEMPLATES = [["Open", 4, 2, "chase steady"], ["Open (Lever)", 6, 2, "chase steady"],
+  ["Closed (Lever)", 6, 2, "steady"], ["Shop Frame", 4, 2, "steady"], ["Hello", 8, 3, "steady"],
+  ["Arrow", 3, 1, "chase"], ["Barber Pole", 2, 4, "pulse steady"], ["Cocktail", 2, 2, "blink steady"],
+  ["Beer", 2, 2, "steady"], ["Coffee", 2, 2, "steady write_on"], ["Pizza", 2, 2, "blink steady"],
+  ["Heart", 2, 2, "pulse"], ["Music", 2, 2, "pulse steady"], ["Rocket", 2, 3, "chase flicker steady"],
+  ["Moon and Stars", 2, 2, "flicker steady"], ["Storm Cloud", 2, 2, "flicker steady"]];
+
+/** The ten templates the mod first came with, by name, as the wall of signs whose cost is set against older builds. */
+export const FIRST_TEN = ["Open", "Shop Frame", "Arrow", "Cocktail", "Beer", "Coffee", "Pizza", "Heart",
+  "Moon and Stars", "Storm Cloud"];

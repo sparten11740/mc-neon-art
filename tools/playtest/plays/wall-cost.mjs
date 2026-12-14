@@ -6,7 +6,7 @@ import { screenshot } from "../shots.mjs";
 import { hangSign, signOf, standBefore, takeDown } from "../sign.mjs";
 import { PINK } from "../designs.mjs";
 import { costWords, sceneCost } from "../costs.mjs";
-import { TEMPLATES, templateSign } from "../template-signs.mjs";
+import { FIRST_TEN, templateSign } from "../template-signs.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
 export const plays = {
@@ -84,14 +84,14 @@ function signWall(node, rows, [x, y, row]) {
   return { box, eye, toward: [x + 0.5, middle, row], away: [x + 0.5, middle, row + 36], count, hung };
 }
 
-// A wall of 24 signs (signWall): four of the most a design holds lit steady along the bottom, each 8×3, and the ten
-// templates twice above them, a row each. Once every mesh has landed, screenshotted, and what it costs the frames
-// read (sceneCost), the whole wall in view and then turned away from it; then taken down. Reported, not judged: kept as
-// wall-cost.json, to set against the same wall on another build with --costs.
+// A wall of 24 signs (signWall): four of the most a design holds lit steady along the bottom, each 8×3, and the
+// first ten templates twice above them, a row each. Once every mesh has landed, screenshotted, and what it costs the
+// frames read (sceneCost), the whole wall in view and then turned away from it; then taken down. Reported, not judged:
+// kept as wall-cost.json, to set against the same wall on another build with --costs.
 function checkWallCost(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const most = { item: signOf(MOST_STEADY), size: [MOST_STEADY.width, MOST_STEADY.height] };
-  const templates = TEMPLATES.map(([name]) => templateSign(node, name));
+  const templates = FIRST_TEN.map((name) => templateSign(node, name));
   let wall;
   try {
     wall = signWall(node, [[most, most, most, most], templates, templates], [x, y, z - 248]);
