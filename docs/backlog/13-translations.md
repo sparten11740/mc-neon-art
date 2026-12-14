@@ -17,9 +17,6 @@ Every word the player reads is in a language file, so the mod can be translated;
   `neonart:window`: in English and German both grids sit at a pixel's scale of one under three hint rows; a German
   Cancel 36 letters long pushes the hint to 34 rows over the buttons, and the play fails.
 
-Left for later: `neonart:window` is a harness control like Blockpilot's `option guiScale`, nothing of Neon Art's,
-so other mods' plays could use it from Blockpilot. Like every play command it is in no released jar.
-
 ## Tests
 
 - Unit: the two lang files hold the same keys, and every key the code names is in them.
