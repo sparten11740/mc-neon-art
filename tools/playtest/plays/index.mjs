@@ -16,6 +16,7 @@ import { plays as palette } from "./palette.mjs";
 import { plays as signCopy } from "./sign-copy.mjs";
 import { plays as signEdit } from "./sign-edit.mjs";
 import { plays as templates } from "./templates.mjs";
+import { plays as frames } from "./frames.mjs";
 import { plays as bill } from "./bill.mjs";
 import { plays as paying } from "./paying.mjs";
 import { plays as drawingKept } from "./drawing-kept.mjs";
@@ -53,6 +54,7 @@ export const CHECKS = {
   ...signCopy,
   ...signEdit,
   ...templates,
+  ...frames,
   ...bill,
   ...paying,
   ...drawingKept,

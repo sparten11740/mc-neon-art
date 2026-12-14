@@ -29,6 +29,7 @@ import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.light.SignLights;
 import dev.neonart.light.client.SignHalos;
 import dev.neonart.light.rules.SignDetail;
+import dev.neonart.shapes.rules.Frames;
 import dev.neonart.shapes.rules.Shape;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
@@ -79,8 +80,11 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     private static final String TEXT = "text";
     // The color the lettered query sets a line in: white, for a play test to color as it likes.
     private static final int WHITE = 0xFFFFFF;
-    // The shape query's argument: a shape's name.
+    // The shape, template and frame queries' argument: a name.
     private static final String NAME = "name";
+    // The frame query's arguments: a sign's size in blocks.
+    private static final String ACROSS = "across";
+    private static final String UP = "up";
     // The language action's argument, and the languages Neon Art speaks.
     private static final String CODE = "code";
     private static final List<String> LANGUAGES = List.of("en_us", "de_de");
@@ -132,6 +136,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("thickness", "thin, regular or bold, of the next tube")
             .field("backing", "none or board")
             .field("switching", "how the design answers redstone: always_on, on_while_powered or off_while_powered")
+            .field("frame", "the frame round the whole sign the design has, by its style, as wavy, or none")
             .field("hours", "the hours of the day the design is lit, from-to on a 24-hour clock, 0-0 all day")
             .field("dial", "while the day's dial is open, the hours it shows, from-to, after a colon the end a drag "
                 + "holds (from or to), slid for the arc slid whole, pressed for a press not yet dragged, preview "
@@ -228,6 +233,21 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             (context, args) -> template(args.word(NAME))).arg(NAME, ArgType.WORD)
             .help("a template's design, by its id, as open or shop_frame, written as a give takes a Neon Sign's")
             .field("found", "whether a template has that id")
+            .field("size", "its design's size in blocks, width x height; blank for none")
+            .field("tubes", "its design's tubes")
+            .field("points", "its design's points")
+            .field("colors", "its tubes' colors, as hex, in order")
+            .field("timings", "its tubes' delays in twelfths of their cycles and speeds, as 6:fast, in order")
+            .field("backing", "none or board")
+            .field("switching", "how it answers redstone: always_on, on_while_powered or off_while_powered")
+            .field("hours", "the hours of the day it is lit, from-to on a 24-hour clock, 0-0 all day")
+            .field("design", "the design as the sign's design component takes it, for a give; blank for none"));
+        BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("frame",
+            (context, args) -> frame(args.word(NAME), args.integer(ACROSS, 0), args.integer(UP, 0)))
+            .arg(NAME, ArgType.WORD).arg(ACROSS, ArgType.INT).arg(UP, ArgType.INT)
+            .help("a blank sign so many blocks across and up with a style's frame round it, as wavy, in pink regular "
+                + "steady tubes, as the designer lays one, written as a give takes a design")
+            .field("fits", "whether a frame has that style and a sign that size")
             .field("size", "its design's size in blocks, width x height; blank for none")
             .field("tubes", "its design's tubes")
             .field("points", "its design's points")
@@ -416,7 +436,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("tool", report.tool()).put("tubes", report.tubes()).put("points", report.points())
             .put("drawing", report.drawing()).put("selected", report.selected()).put("shape", report.selectedPoints())
             .put("color", report.color()).put("thickness", report.thickness())
-            .put("backing", report.backing()).put("switching", report.switching()).put("hours", report.hours())
+            .put("backing", report.backing()).put("switching", report.switching()).put("frame", report.frame())
+            .put("hours", report.hours())
             .put("dial", report.dial()).put("picker", report.picker())
             .put("hint", report.hint())
             .put("title", report.title()).put("room", report.room()).put("fixed", report.sizeFixed())
@@ -480,6 +501,16 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         Optional<Design> design = Templates.NAMED.stream().filter(template -> template.id().equals(id)).findFirst()
             .map(Templates.Template::design);
         return Result.ok(given(new Fields().put("found", design.isPresent()), design));
+    }
+
+    // A blank sign of a size with a style's frame round it, in pink regular steady tubes, written for a give.
+    private static Result frame(String name, int across, int up) {
+        Optional<Frames.Style> style = Arrays.stream(Frames.Style.values())
+            .filter(each -> each.name().equalsIgnoreCase(name)).findFirst();
+        Optional<Design> design = style.filter(each -> Limits.sizeFits(across, up) && Frames.shows(each, across, up))
+            .map(each -> Design.blank(across, up).withTubes(Frames.laid(each, across, up, Palette.FIRST,
+            Thickness.REGULAR)));
+        return Result.ok(given(new Fields().put("fits", design.isPresent()), design));
     }
 
     // A line set at a height in the middle of the smallest blank sign it fits, held in by a regular tube's reach, as
