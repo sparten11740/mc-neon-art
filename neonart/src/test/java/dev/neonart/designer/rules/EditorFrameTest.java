@@ -30,8 +30,9 @@ class EditorFrameTest {
     private static final Look CHASING_BLUE = new Look(BLUE, Thickness.BOLD, Effect.CHASE, new Timing(0, Speed.FAST));
 
     /**
-     * Every style's frame is found again at every size, in every glass, with a tube beside it, and a double frame as
-     * double though it holds a straight frame's loop; without its inner loop, as straight.
+     * Every style's frame is found again at every size it shows round, in every glass, with a tube beside it, and a
+     * double frame as double though it holds a straight frame's loop; without its inner loop, as straight. Round a
+     * single block a pattern's loop is no frame, as a wave's there is a scallop's.
      */
     @Test
     void everyFrameIsFoundAgain() {
@@ -45,6 +46,8 @@ class EditorFrameTest {
         assertEquals(Style.STRAIGHT, new Framing(doubled.withTubes(List.of(doubled.tubes().getFirst()))).found()
             .orElseThrow().style());
         assertEquals(Optional.empty(), new Framing(Design.blank(3, 2).withTubes(List.of(BAR))).found());
+        assertEquals(Optional.empty(), new Framing(Design.blank(1, 1).withTubes(Frames.laid(Style.WAVY, 1, 1, BLUE,
+            Thickness.REGULAR))).found(), "a single block");
     }
 
     /**
@@ -178,7 +181,7 @@ class EditorFrameTest {
     // That a style's frame in a glass is found again on every height of a sign so many blocks across, a bar beside it.
     private static void assertFoundAtEveryHeight(Style style, Thickness thickness, int across) {
         for (int up = 1; up <= Limits.MAX_HEIGHT; up++) {
-            if (Limits.sizeFits(across, up)) {
+            if (Limits.sizeFits(across, up) && Frames.shows(style, across, up)) {
                 Look look = new Look(BLUE, thickness, Effect.STEADY, Timing.NONE);
                 assertEquals(Optional.of(new Framing.Found(style, look)), new Framing(framed(style, across, up, look))
                     .found(), style + " " + thickness + " " + across + "x" + up);

@@ -78,7 +78,7 @@
   "neonart.designer.font.tube.about": "Runde Großbuchstaben, jede Größe",
   "neonart.designer.frame": "Rahmen",
   "neonart.designer.frame.about": "Legt einen Rahmen um das Schild (%s), in Farbe, Stärke und Effekt der nächsten Röhre",
-  "neonart.designer.frame.clashes": "Kein Platz für diesen Rahmen (%s): Er liefe an einer Röhre am Rand entlang",
+  "neonart.designer.frame.clashes": "Kein Platz für diesen Rahmen (%s): Er liefe an einer Röhre entlang",
   "neonart.designer.frame.dashed": "Gestrichelt",
   "neonart.designer.frame.deco": "Art déco",
   "neonart.designer.frame.double": "Doppelt",

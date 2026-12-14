@@ -31,8 +31,8 @@ class FramedTemplatesTest {
     /**
      * The templates with a frame of their own, Open, Shop Frame and the lever pair, framed in every style and glass,
      * steady pink and in their own first tube's look: their border taken away for the frame, each frame that fits is
-     * drawn at the finest sampling, its glow's cells a pixel apart. Only Double is refused, on Open, its inner loop
-     * running through the word.
+     * drawn at the finest sampling, its glow's cells a pixel apart. Only Double and Wavy are refused, on Open, the
+     * one's inner loop running through the word, the other's troughs along its letters.
      */
     @Test
     void theTemplatesFramedAlreadyHaveTheirFrameReplaced() {
@@ -51,8 +51,10 @@ class FramedTemplatesTest {
             assertFinest(framed, each.name());
             laid++;
         }
-        assertEquals(186, laid, "4 templates, 2 looks, 8 styles and 3 glasses, but Double on Open");
-        assertTrue(refused.stream().allMatch(name -> name.startsWith("open DOUBLE")), refused::toString);
+        assertEquals(180, laid, "4 templates, 2 looks, 8 styles and 3 glasses, but Double and Wavy on Open: "
+            + refused);
+        assertTrue(refused.stream().allMatch(name -> name.startsWith("open DOUBLE") || name.startsWith("open WAVY")),
+            refused::toString);
     }
 
     /**
@@ -65,7 +67,7 @@ class FramedTemplatesTest {
         List<Framed> fitting = framed(design -> true).stream()
             .filter(each -> each.framing().fit(each.style(), each.look()) == Fit.SET).toList();
         fitting.forEach(each -> assertFinest(each.framing().framed(each.style(), each.look()), each.name()));
-        assertEquals(392, fitting.size(),
+        assertEquals(386, fitting.size(),
             "of 768: none on the beer, cocktail and pizza signs, a few on the barber pole, coffee and heart");
     }
 

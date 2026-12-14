@@ -12,6 +12,7 @@ import dev.neonart.shapes.rules.Frames;
 import dev.neonart.shapes.rules.Frames.Style;
 import dev.neonart.tube.rules.Crossings;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -175,14 +176,11 @@ public final class Framing {
         return design.withTubes(tubes);
     }
 
-    // Every style's frame round a sign so many blocks across and up, in each glass its points differ in.
+    // Every style's frame that shows round a sign so many blocks across and up, its points the same in every glass;
+    // none of a pattern that doesn't, as round a single block a wave's loop is a scallop's.
     private static List<Laid> laidRound(int across, int up) {
-        List<Laid> laid = new ArrayList<>();
-        for (Style style : Style.values()) {
-            List<Thickness> glass = Frames.swings(style) ? List.of(Thickness.values()) : List.of(Thickness.REGULAR);
-            glass.forEach(thickness -> laid.add(new Laid(style, Frames.laid(style, across, up, 0, thickness))));
-        }
-        return List.copyOf(laid);
+        return Arrays.stream(Style.values()).filter(style -> Frames.shows(style, across, up))
+            .map(style -> new Laid(style, Frames.laid(style, across, up, 0, Thickness.REGULAR))).toList();
     }
 
     // The place of a design's first tube running a course.

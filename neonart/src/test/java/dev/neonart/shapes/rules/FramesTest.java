@@ -61,13 +61,12 @@ class FramesTest {
     }
 
     /**
-     * As drawn, a repeating frame's crests lie every repeat along its bottom and its left side, the same size on every
-     * side of every sign: a wave's from half a repeat in from each corner, two a block, a corner's two sides sharing
-     * the bend between their crests, but a block-long side's one, in its middle; a zigzag's and a scallop's from a
-     * repeat in, one fewer, as their corners turn square or sweep round, a zigzag's block-long side straight.
+     * As drawn, a repeating frame's crests lie along its bottom and its left side the same on every side of every
+     * sign: a wave's one a block, in each block's middle; a zigzag's and a scallop's every repeat from a repeat in, two
+     * a block but one, as their corners turn square or sweep round, a zigzag's block-long side straight.
      */
     @Test
-    void repeatingFramesCrestEveryRepeat() {
+    void repeatingFramesCrestEvenly() {
         for (Frame frame : FRAMES.stream().filter(frame -> frame.style() == Style.WAVY || frame.style() == Style.ZIGZAG
             || frame.style() == Style.SCALLOPED).toList()) {
             float[] path = TubePath.sample(frame.design().tubes().getFirst(), FINE);
@@ -112,8 +111,6 @@ class FramesTest {
                 assertTrue(tightest >= thickness.pixels() / 2, style + " " + thickness + ": " + tightest);
             }
         }
-        assertEquals(List.of(4, 3, 2), List.of(Frames.swing(Thickness.THIN), Frames.swing(Thickness.REGULAR),
-            Frames.swing(Thickness.BOLD)), "the widest swing that bends no tighter");
     }
 
     /**
@@ -128,8 +125,8 @@ class FramesTest {
     }
 
     /**
-     * No two styles lay the same frame; only those said to swing lay other points in other glass, as a frame is found
-     * again by its points in every glass.
+     * No two styles lay the same frame, and each lays the same points in every glass, as a frame is found again by its
+     * points in every glass.
      */
     @Test
     void everyStyleLaysItsOwnFrame() {
@@ -138,7 +135,7 @@ class FramesTest {
             assertTrue(laid.add(Frames.laid(style, 4, 2, PINK, Thickness.REGULAR)), style.name());
             long courses = Arrays.stream(Thickness.values()).map(thickness -> Frames.laid(style, 4, 2, PINK, thickness)
                 .stream().map(Tube::points).toList()).distinct().count();
-            assertEquals(Frames.swings(style) ? Thickness.values().length : 1, courses, style.name());
+            assertEquals(1, courses, style.name());
         }
     }
 
@@ -161,27 +158,22 @@ class FramesTest {
     }
 
     /**
-     * Every style's frame round a one-block sign, point by point, a side a block long one crest in a wave, straight in
-     * a zigzag, one top between two sweeps in a scallop; and round a sign two blocks across, the wave in every glass
-     * and the zigzag: a frame is found again by its points, so they hold as laid once, or a frame laid before would be
-     * found no longer.
+     * Every style's frame round a one-block sign, point by point, a side a block long straight in a zigzag, one crest
+     * between two sweeps in a wave and a scallop; and round a sign two blocks across, the wave and the zigzag: a frame
+     * is found again by its points, so they hold as laid once, or a frame laid before would be found no longer.
      */
     @Test
     void framesKeepTheirPoints() {
         assertEquals("2,2 14,2 14,14 2,14", points(Style.STRAIGHT));
         assertEquals("5,2 11,2 13~3 14,5 14,11 13~13 11,14 5,14 3~13 2,11 2,5 3~3", points(Style.ROUNDED));
         assertEquals("2,2 14,2 14,14 2,14 / 6,6 10,6 10,10 6,10", points(Style.DOUBLE));
-        assertEquals("8~2 14~8 8~14 2~8", points(Style.WAVY));
+        assertEquals("3~5 5~3 8~2 11~3 13~5 14~8 13~11 11~13 8~14 5~13 3~11 2~8", points(Style.WAVY));
         assertEquals("2,2 8,2 14,2 14,8 14,14 8,14 2,14 2,8", points(Style.ZIGZAG));
         assertEquals("3~5 5~3 8~2 11~3 13~5 14~8 13~11 11~13 8~14 5~13 3~11 2~8", points(Style.SCALLOPED));
         assertEquals("2,6 2,2 6,2 / 10,2 14,2 14,6 / 14,10 14,14 10,14 / 6,14 2,14 2,10", points(Style.DASHED));
         assertEquals("5,2 11,2 11,5 14,5 14,11 11,11 11,14 5,14 5,11 2,11 2,5 5,5", points(Style.DECO));
-        assertEquals("4~2 8~6 12~2 16~6 20~2 24~6 28~2 30~8 28~14 24~10 20~14 16~10 12~14 8~10 4~14 2~8",
-            points(Style.WAVY, 2, Thickness.THIN), "thin glass swings 4");
-        assertEquals("4~2 8~5 12~2 16~5 20~2 24~5 28~2 30~8 28~14 24~11 20~14 16~11 12~14 8~11 4~14 2~8",
-            points(Style.WAVY, 2, Thickness.REGULAR), "regular glass swings 3");
-        assertEquals("4~2 8~4 12~2 16~4 20~2 24~4 28~2 30~8 28~14 24~12 20~14 16~12 12~14 8~12 4~14 2~8",
-            points(Style.WAVY, 2, Thickness.BOLD), "bold glass swings 2");
+        assertEquals("3~5 5~3 8~2 16~6 24~2 27~3 29~5 30~8 29~11 27~13 24~14 16~10 8~14 5~13 3~11 2~8",
+            points(Style.WAVY, 2, Thickness.REGULAR), "two blocks across, a wave a block");
         assertEquals("2,2 8,2 12,6 16,2 20,6 24,2 30,2 30,8 30,14 24,14 20,10 16,14 12,10 8,14 2,14 2,8",
             points(Style.ZIGZAG, 2, Thickness.REGULAR), "two blocks across");
     }
@@ -217,16 +209,19 @@ class FramesTest {
         }
     }
 
-    // That a side's crests lie every repeat, a wave's from half a repeat in, two a block of a side so many blocks long,
-    // but one in the middle of a block-long side; a zigzag's and a scallop's from a repeat in, one fewer, but none on a
-    // zigzag's block-long side, which lies straight.
+    // That a side so many blocks long has its crests where they lie: a wave's one a block, in each block's middle, a
+    // crest beside a corner drawn up to half a pixel toward it, as its sweep draws the curve on; a zigzag's and a
+    // scallop's every repeat from a repeat in, two a block but one, but none on a zigzag's block-long side, which lies
+    // straight.
     private static void assertCrests(Frame frame, List<Double> crests, int blocks) {
-        boolean wave = frame.style() == Style.WAVY && blocks > 1;
+        boolean wave = frame.style() == Style.WAVY;
         boolean straight = frame.style() == Style.ZIGZAG && blocks == 1;
-        assertEquals(wave ? 2 * blocks : straight ? 0 : 2 * blocks - 1, crests.size(), frame + " " + crests);
-        int first = wave ? Frames.REPEAT / 2 : Frames.REPEAT;
+        assertEquals(wave ? blocks : straight ? 0 : 2 * blocks - 1, crests.size(), frame + " " + crests);
+        int first = wave ? Limits.PIXELS / 2 : Frames.REPEAT;
+        int apart = wave ? Limits.PIXELS : Frames.REPEAT;
+        double near = wave ? 0.5 : 0.25;
         for (int crest = 0; crest < crests.size(); crest++) {
-            assertEquals(first + crest * Frames.REPEAT, crests.get(crest), 0.25, frame + " " + crests);
+            assertEquals(first + crest * apart, crests.get(crest), near, frame + " " + crests);
         }
     }
 

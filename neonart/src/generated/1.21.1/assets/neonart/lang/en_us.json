@@ -78,7 +78,7 @@
   "neonart.designer.font.tube.about": "Rounded capitals, any size",
   "neonart.designer.frame": "Frame",
   "neonart.designer.frame.about": "Lays a frame round the sign (%s) in the next tube's color, thickness and effect",
-  "neonart.designer.frame.clashes": "No room for this frame (%s): it would run along a tube near the edge",
+  "neonart.designer.frame.clashes": "No room for this frame (%s): it would run along a tube",
   "neonart.designer.frame.dashed": "Dashed",
   "neonart.designer.frame.deco": "Art Deco",
   "neonart.designer.frame.double": "Double",

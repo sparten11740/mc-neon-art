@@ -12,9 +12,9 @@ import java.util.function.BiFunction;
 /**
  * Frames laid round a whole sign (docs/backlog/23-sign-frames.md): tubes following the sign's rectangle {@link #INSET}
  * in from its edges, their pattern the same size on every side of every size of sign, unlike a Frames shape dragged to
- * the sign's size, whose details stretch with it. A pattern repeats every {@link #REPEAT} pixels, crest to crest, two
- * repeats a block, so every side holds a whole number of them: a wave ends each side on an outward crest a corner's
- * two sides share, a zigzag turns each corner square and a scallop sweeps round it. Every style but dashed is one
+ * the sign's size, whose details stretch with it. A zigzag and a scallop repeat every {@link #REPEAT} pixels, crest to
+ * crest, two repeats a block, and a wave every block, so every side holds a whole number of them: a zigzag turns each
+ * corner square, and a scallop and a wave sweep round it. Every style but dashed is one
  * closed loop within a tube's points, laid counterclockwise from the bottom side, as {@link #ROUNDED}'s matches the
  * templates' rounded frames; the same style at the same size is always the same tubes, so a frame can be found again
  * by its points.
@@ -22,9 +22,9 @@ import java.util.function.BiFunction;
 public final class Frames {
     /** How far in from the sign's edges a frame's outer edge lies, in pixels, clear of the edge for its glow. */
     public static final int INSET = 2;
-    /** How long a pattern's repeat is, crest to crest, in pixels: two a block. */
+    /** How long a zigzag's or a scallop's repeat is, crest to crest, in pixels: two a block; a wave's is a block. */
     public static final int REPEAT = 8;
-    /** How far in from its outer edge a pattern swings, in pixels, where the glass is thin enough for it. */
+    /** How far in from its crests a pattern swings, in pixels, in every glass. */
     public static final int SWING = 4;
     // How far a rounded corner's straight sides stop short of the corner, in pixels, as the shapes panel's do.
     private static final int CORNER = 3;
@@ -64,7 +64,7 @@ public final class Frames {
             case ROUNDED -> List.of(rounded(color, INSET, INSET, right, top));
             case DOUBLE -> List.of(Tube.loop(color, box(INSET, INSET, right, top)),
                 Tube.loop(color, box(INSET + DOUBLED, INSET + DOUBLED, right - DOUBLED, top - DOUBLED)));
-            case WAVY -> List.of(Tube.loop(color, FramePatterns.waves(across, up, swing(thickness))));
+            case WAVY -> List.of(Tube.loop(color, FramePatterns.waves(across, up)));
             case ZIGZAG -> List.of(Tube.loop(color, FramePatterns.zigzags(across, up, SWING)));
             case SCALLOPED -> List.of(Tube.loop(color, FramePatterns.scallops(across, up)));
             case DASHED -> dashed(color, right, top);
@@ -83,11 +83,6 @@ public final class Frames {
         return !patterned || across > 1 || up > 1;
     }
 
-    /** Whether a style's points differ with the glass, as a wave swings less the bolder its glass. */
-    public static boolean swings(Style style) {
-        return style == Style.WAVY;
-    }
-
     /**
      * A rectangle's loop with its corners rounded as the shapes panel's rounded rectangle's are, between a left,
      * bottom, right and top, from the bottom side's left end counterclockwise.
@@ -98,18 +93,6 @@ public final class Frames {
             Point.smooth(right - 1, top - 1), Point.sharp(right - CORNER, top), Point.sharp(left + CORNER, top),
             Point.smooth(left + 1, top - 1), Point.sharp(left, top - CORNER), Point.sharp(left, bottom + CORNER),
             Point.smooth(left + 1, bottom + 1)));
-    }
-
-    /**
-     * How far a wave swings in glass of a thickness, in pixels: the most whose crests bend round no tighter than half
-     * the glass is wide, so the glass never folds on a crest's inner side.
-     */
-    public static int swing(Thickness thickness) {
-        return switch (thickness) {
-            case THIN -> SWING;
-            case REGULAR -> SWING - 1;
-            case BOLD -> SWING - 2;
-        };
     }
 
     // A rectangle's sharp corners, from its bottom left counterclockwise.

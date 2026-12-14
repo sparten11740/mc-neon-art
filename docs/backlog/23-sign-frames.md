@@ -23,12 +23,14 @@ the sign's rectangle instead, and keep its pattern the same size on every side.
 ## Landed
 
 Eight styles (14 Dec 2026), each one closed tube but dashed, whose dashes and corners are tubes of their own: 2 px in
-from the edge, a crest every 8 px on every side. A wave's two sides share the bend round a corner; a zigzag turns it
-square and a scallop sweeps round it, as crests meeting there hooked. Round a single block the patterned styles (wavy,
-zigzag, scalloped, deco) are refused as too small, the menu saying so. A frame is found again by its points, so nothing
-marks it in a saved design, and one edited by hand becomes ordinary tubes, which the hint says once. A resize lays it
-again, or leaves it off where it has no room, which the size picker says before and after. The menu stands in two
-columns on a low stage. The bill lists what the player lacks first, as the frame button takes one item's room from it.
+from the edge, a zigzag's and a scallop's crest every 8 px on every side, a wave's every block. A zigzag turns a corner
+square and a scallop and a wave sweep round it, as crests meeting there hooked. A wave runs a block long, 4 px deep in
+every glass, so it doesn't read as a zigzag from across a street; the 4 × 2 Open takes none, its troughs meeting the
+letters. Round a single block the patterned styles (wavy, zigzag, scalloped, deco) are refused as too small, the menu
+saying so. A frame is found again by its points, so nothing marks it in a saved design, and one edited by hand becomes
+ordinary tubes, which the hint says once. A resize lays it again, or leaves it off where it has no room, which the size
+picker says before and after. The menu stands in two columns on a low stage. The bill lists what the player lacks first,
+as the frame button takes one item's room from it.
 
 A sign's mesh budget grants a frame 7 tube quads and 21 glow cells per edge pixel, so every template that takes a
 frame keeps its finest drawing and a glow a pixel apart. Without it, a crowded 2 × 2 drew a wave along its points
