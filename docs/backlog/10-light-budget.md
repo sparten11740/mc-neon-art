@@ -128,6 +128,12 @@ Open:
   once measured, twice the work arriving at a sign-dense street at 32 chunks; only the budget's coarse mesh needs the
   fine one measured. 1.21.11 keeps its field of view to itself, so another mod's zoom leaves far signs plain there (a
   spyglass's own turns them fine); an access widener for `GameRenderer.getFov` would read it.
+- Far signs at a town's scale (game design review, 14 Dec 2026): flat, a sign draws 13 times fewer quads but costs
+  only about 8 times less (0.04 ms against 0.33 on 1.21.1), so each sign's own cost leads; 150 to 200 signs in
+  reach would add 6 to 8 ms a frame. Time a 200-sign town before a large server; past 2 to 3 ms for the far ones,
+  draw them in one batch or hold them to a frame budget, flat first, never hidden. Play a plain and a flat sign
+  switched and animated from afar (a lever, lit hours, blink, pulse), and flying into a town by elytra for a stutter
+  as many turn finer at once.
 
 ## Tests
 
