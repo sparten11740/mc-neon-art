@@ -39,3 +39,7 @@ stands still (the Nether, the End), the hours don't apply.
   under the sun. Sunrise and sunset read only by their small arrows.
 - A press just past an end's grip (6 units, about half an hour) begins a new arc.
 - A focused option's ring comes within 2–3 px of the popup's edge.
+- From the outcome review (2026-12-14): the wheel finds an end only over its small square, so most players will meet
+  it by chance (the game designer: let the wheel anywhere on the ring step the nearer end, as a press does); the
+  presets stop high, leaving the popup's lower right empty; a preset under the mouse barely lights while the one in
+  force keeps its pink border.
