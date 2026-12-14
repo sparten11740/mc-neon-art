@@ -118,8 +118,14 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("quads", "the board and tube quads drawn in the frames' passes since the client started")
             .field("held", "the signs' meshes held now")
             .field("bytes", "the bytes those meshes take")
-            .field("coarse", "how many of them are built coarser, for the cap on the meshes' bytes")
+            .field("coarse", "how many of them are built coarser, for the cap on the meshes' bytes or far off")
+            .field("plain", "how many of them are built plain, as their signs show small far off")
+            .field("flat", "how many of them are built flat, the plainest, as their signs show smaller still")
             .field("landed", "how many of them have the mesh last asked for built, the rest still building one")
+            .field("builds", "the meshes the client has started building since it started")
+            .field("plainFrom", "how many blocks off a sign turns plain coming from nearer, by the field of view and "
+                + "window a sign was last drawn with in perspective; 0 before")
+            .field("flatFrom", "how many blocks off a sign turns flat coming from nearer, as plainFrom")
             .field("glass", "the bytes of their glass placed for its depth under halos drawn over a light renderer's"
                 + " light, left out of the cap"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("designer", (context, args) -> designer())
@@ -696,7 +702,9 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     private static Result meshes() {
         SignMeshes.Holding holding = SignMeshes.holding();
         return Result.ok(new Fields().put("quads", SignDrawing.quadsDrawn()).put("held", holding.meshes())
-            .put("bytes", holding.bytes()).put("coarse", holding.coarse()).put("landed", holding.landed())
+            .put("bytes", holding.bytes()).put("coarse", holding.coarse()).put("plain", holding.plain())
+            .put("flat", holding.flat()).put("landed", holding.landed()).put("builds", holding.builds())
+            .put("plainFrom", holding.plainFrom()).put("flatFrom", holding.flatFrom())
             .put("glass", holding.glassBytes()));
     }
 

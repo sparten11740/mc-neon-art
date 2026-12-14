@@ -14,12 +14,17 @@ import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.tube.rules.MeshBudget;
 import dev.neonart.tube.rules.TubeMesh;
+import dev.neonart.tube.rules.TubeMesh.Detail;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** A sign's mesh under the budget: measured only from its own fine mesh, coarse at a quarter of it, fine anew. */
+/**
+ * A sign's mesh under the budget and for how large it shows: measured only from its own fine mesh, coarse at a quarter
+ * of it, plainer as it shows small, both at once, fine anew.
+ */
 class HeldMeshTest {
     private static final int PINK = 0xFF2D95;
     private static final Design BAR = Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),
@@ -105,6 +110,130 @@ class HeldMeshTest {
         held.hold(false);
         later.runAll();
         assertEquals(fine.quads(), held.drawn(curls(), 5).quads());
+    }
+
+    /**
+     * Seen small through a sweep, it is drawn as plainly as it shows, once measured, as it was until that lands: flat,
+     * in an eighth of its fine quads or fewer; fine again at once as it shows large.
+     */
+    @Test
+    void seenSmallItIsDrawnPlainer() {
+        Later later = new Later();
+        HeldMesh held = new HeldMesh(later);
+        held.drawn(curls(), 1);
+        held.seen(Detail.FLAT);
+        held.hold(false);
+        assertFalse(held.coarse(), "not yet measured");
+        later.runAll();
+        TubeMesh fine = held.drawn(curls(), 2);
+        held.seen(Detail.FLAT);
+        assertFalse(held.coarse(), "plainer only at the sweep");
+        held.hold(false);
+        assertTrue(held.coarse(), "measured as it is seen");
+        assertEquals(Detail.FLAT, held.viewDetail());
+        assertSame(fine, held.drawn(curls(), 3), "the fine one until the flat one lands");
+        later.runAll();
+        TubeMesh flat = held.drawn(curls(), 4);
+        assertEquals(TubeMesh.of(curls(), TubeMesh.budget(curls()), Detail.FLAT).quads(), flat.quads());
+        assertTrue(flat.quads() * 8 <= fine.quads(), flat.quads() + " of " + fine.quads() + " quads");
+        held.seen(Detail.FINE);
+        later.runAll();
+        assertEquals(fine.quads(), held.drawn(curls(), 5).quads());
+    }
+
+    /** Held coarse by the budget and seen small, it is built both at once: a quarter of its quads, drawn plainly. */
+    @Test
+    void itIsBuiltCoarseForTheBudgetAndPlainForTheViewAtOnce() {
+        Later later = new Later();
+        HeldMesh held = new HeldMesh(later);
+        held.drawn(curls(), 1);
+        later.runAll();
+        int fine = held.drawn(curls(), 2).quads();
+        held.budgeted();
+        held.seen(Detail.PLAIN);
+        held.hold(true);
+        later.runAll();
+        int quarter = MeshBudget.coarseBudget(TubeMesh.budget(curls()), fine);
+        assertEquals(TubeMesh.of(curls(), quarter, Detail.PLAIN).quads(), held.drawn(curls(), 3).quads());
+        held.seen(Detail.FINE);
+        later.runAll();
+        assertEquals(TubeMesh.of(curls(), quarter).quads(), held.drawn(curls(), 4).quads(), "the budget's quarter");
+        held.hold(false);
+        later.runAll();
+        assertEquals(fine, held.drawn(curls(), 5).quads());
+    }
+
+    /**
+     * Seen small by one draw and large by another within a sweep, as from a portal and the camera, it stays fine; a
+     * sweep none drew in leaves it as it was.
+     */
+    @Test
+    void itTurnsPlainerOnlyWhereEveryDrawOfASweepAsks() {
+        Later later = new Later();
+        HeldMesh held = new HeldMesh(later);
+        held.drawn(curls(), 1);
+        later.runAll();
+        held.drawn(curls(), 2);
+        held.seen(Detail.FLAT);
+        held.seen(Detail.FINE);
+        held.hold(false);
+        assertFalse(held.coarse(), "one draw asked for it fine");
+        held.seen(Detail.PLAIN);
+        held.seen(Detail.FLAT);
+        held.hold(false);
+        assertEquals(Detail.PLAIN, held.viewDetail(), "the finest asked");
+        held.hold(false);
+        assertEquals(Detail.PLAIN, held.viewDetail(), "none drew");
+        assertTrue(held.coarse());
+    }
+
+    /** A new design on a sign seen small is built fine, measured, then plain as its sign shows. */
+    @Test
+    void aNewDesignSeenSmallIsBuiltFineThenPlain() {
+        Later later = new Later();
+        HeldMesh held = new HeldMesh(later);
+        held.drawn(curls(), 1);
+        later.runAll();
+        held.seen(Detail.FLAT);
+        held.hold(false);
+        later.runAll();
+        held.drawn(BAR, 2);
+        assertFalse(held.coarse(), "built fine");
+        later.runAll();
+        assertEquals(TubeMesh.of(BAR).quads(), held.drawn(BAR, 3).quads());
+        held.budgeted();
+        held.hold(false);
+        later.runAll();
+        assertEquals(TubeMesh.of(BAR, TubeMesh.budget(BAR), Detail.FLAT).quads(), held.drawn(BAR, 4).quads());
+    }
+
+    /** It counts each mesh it starts building, a design's fine one and each other detail's, not each draw. */
+    @Test
+    void itCountsTheMeshesItStartsBuilding() {
+        Later later = new Later();
+        HeldMesh held = new HeldMesh(later);
+        long before = HeldMesh.builds();
+        held.drawn(curls(), 1);
+        held.drawn(curls(), 2);
+        later.runAll();
+        held.drawn(curls(), 3);
+        assertEquals(1, HeldMesh.builds() - before, "the fine one");
+        held.seen(Detail.FLAT);
+        held.hold(false);
+        held.seen(Detail.FINE);
+        assertEquals(3, HeldMesh.builds() - before, "flat, then fine again");
+    }
+
+    /** Drawn plainly as it shows small, the budget weighs its fine bytes as many times fewer as it draws it. */
+    @Test
+    void theBudgetWeighsAPlainerMeshAtItsShare() {
+        Later later = new Later();
+        HeldMesh held = new HeldMesh(later);
+        held.drawn(curls(), 1);
+        later.runAll();
+        held.seen(Detail.FLAT);
+        held.hold(false);
+        assertEquals(TubeMesh.of(curls()).bytes() / Detail.FLAT.share(), held.budgeted().fineBytes());
     }
 
     /** A new design is built fine and measured afresh, though the old one was held coarse. */

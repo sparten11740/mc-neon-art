@@ -85,14 +85,15 @@ function signWall(node, rows, [x, y, row]) {
 }
 
 // How far off the wall's cost is read again, in blocks: as far as glow-afar looks at a sign from, past the game's
-// default 64, within the nodes' view distance.
-const AFAR = 100;
+// default 64, and farther, each within the nodes' view distance, where each sign is drawn coarser (MeshDetail).
+const AFAR = [100, 180];
 
 // A wall of 24 signs (signWall): four of the most a design holds lit steady along the bottom, each 8×3, and the
 // first ten templates twice above them, a row each. Once every mesh has landed, screenshotted, and what it costs the
-// frames read (sceneCost), the whole wall in view and then turned away from it, and from AFAR blocks off; then taken
-// down. Reported, not judged: kept as wall-cost.json and wall-cost-afar.json, to set against the same wall on another
-// build with --costs.
+// frames read (sceneCost), the whole wall in view and then turned away from it, and from each of AFAR blocks off where
+// the view distance reaches past it, with how many signs are drawn plain and flat there; then taken down. Reported,
+// not judged: kept as wall-cost.json and wall-cost-afar.json, wall-cost-afar-180.json, to set against the same wall
+// on another build with --costs.
 function checkWallCost(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const most = { item: signOf(MOST_STEADY), size: [MOST_STEADY.width, MOST_STEADY.height] };
@@ -104,16 +105,22 @@ function checkWallCost(node) {
     screenshot(node, "wall-cost");
     const costs = sceneCost(node, "wall-cost", wall.eye, { "in-view": wall.toward, away: wall.away });
     const [across, up, along] = wall.toward;
-    const afar = sceneCost(node, "wall-cost-afar", [across, up, along + AFAR], { "in-view": wall.toward });
-    screenshot(node, "wall-cost-afar");
+    const reach = must(node, "option renderDistance").value * 16;
+    const afar = AFAR.filter((off) => off + 8 < reach).map((off) => {
+      const scene = off === AFAR[0] ? "wall-cost-afar" : `wall-cost-afar-${off}`;
+      const cost = sceneCost(node, scene, [across, up, along + off], { "in-view": wall.toward })["in-view"];
+      screenshot(node, scene);
+      const { plain, flat, plainFrom, flatFrom } = must(node, "neonart:meshes");
+      return `from ${off} blocks: ${costWords(cost)}, ${plain} plain, ${flat} flat (plain from ${plainFrom} blocks, `
+        + `flat from ${flatFrom})`;
+    });
     // The first of the fullest signs from a block off its middle, once its costs are read: the detail they cost.
     const [left, bottom, face] = wall.hung[0];
     const middle = `${left + MOST_STEADY.width / 2},${bottom + MOST_STEADY.height / 2}`;
     must(node, `camera at ${middle},${face + 1} look ${middle},${face}; wait 20t`);
     screenshot(node, "wall-cost-most-close");
     expect(true, `what a wall of ${wall.count} signs costs the frames`,
-      `in view: ${costWords(costs["in-view"])}; turned away: ${costWords(costs.away)}; `
-        + `from ${AFAR} blocks: ${costWords(afar["in-view"])}`);
+      [`in view: ${costWords(costs["in-view"])}`, `turned away: ${costWords(costs.away)}`, ...afar].join("; "));
   } finally {
     send(node, "?camera reset");
     if (wall) {

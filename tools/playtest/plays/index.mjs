@@ -34,6 +34,7 @@ import { plays as copies } from "./copies.mjs";
 import { plays as signShared } from "./sign-shared.mjs";
 import { plays as creative } from "./creative.mjs";
 import { plays as glow } from "./glow.mjs";
+import { plays as farSigns } from "./far-signs.mjs";
 import { plays as smallLettering } from "./small-lettering.mjs";
 import { plays as wallCost } from "./wall-cost.mjs";
 import { plays as standIn } from "./stand-in.mjs";
@@ -72,6 +73,7 @@ export const CHECKS = {
   ...signShared,
   ...creative,
   ...glow,
+  ...farSigns,
   ...smallLettering,
   ...wallCost,
   ...standIn,

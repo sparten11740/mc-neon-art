@@ -2,6 +2,7 @@ package dev.neonart.sign.client;
 
 import dev.neonart.design.rules.Design;
 import dev.neonart.sign.SignBlockEntity;
+import dev.neonart.sign.rules.MeshDetail;
 import dev.neonart.sign.rules.SignReach;
 import dev.neonart.tube.rules.MeshBudget;
 import dev.neonart.tube.rules.TubeMesh;
@@ -25,7 +26,8 @@ import net.minecraft.world.phys.Vec3;
  * round finds every sign that near with its mesh on every loader, though NeoForge draws only the signs in view, and
  * one farther, drawn out to the render distance ({@link #inReach}), a moment after; and past
  * {@link MeshBudget#MOST_BYTES} of fine meshes, the signs drawn least lately are built coarser ({@link MeshBudget}), on
- * NeoForge those behind the camera first. Render thread only, which is the client's main thread.
+ * NeoForge those behind the camera first; and a sign showing small far off, coarser as it shows smaller
+ * ({@link #toDraw}). Render thread only, which is the client's main thread.
  */
 public final class SignMeshes {
     // Client ticks between two sweeps, how long a mesh no frame drew is held at least, and within how many blocks it
@@ -36,18 +38,27 @@ public final class SignMeshes {
     private static final SignView VIEW = new SignView();
     private static final Map<SignBlockEntity, HeldMesh> HELD = new WeakHashMap<>();
     private static long ticks;
+    // How many blocks a pixel of the window spanned a block off the camera as a sign was last drawn in perspective.
+    private static double span;
 
     /**
-     * What the client's meshes hold: how many, their bytes, how many are coarse, how many have landed as last asked
-     * for, none still building, and the bytes of their glass placed for its depth under halos ({@link GlassShell}).
+     * What the client's meshes hold: how many, their bytes, how many are coarse, how many of those are built plain and
+     * how many flat as their signs show small ({@link TubeMesh.Detail}), how many have landed as last asked for, none
+     * still building, the bytes of their glass placed for its depth under halos ({@link GlassShell}), how many
+     * meshes the client has started building, and how many blocks off the camera a sign turns plain and flat coming
+     * from nearer ({@link MeshDetail#from}), by the view a sign was last drawn in perspective with, 0 before.
      */
-    public record Holding(int meshes, long bytes, int coarse, int landed, long glassBytes) {
+    public record Holding(int meshes, long bytes, int coarse, int plain, int flat, int landed, long glassBytes,
+        long builds, double plainFrom, double flatFrom) {
     }
 
     private SignMeshes() {
     }
 
-    /** The mesh a sign is drawn with, or null where it carries no design or none is built yet; marked drawn. */
+    /**
+     * The mesh a sign is drawn with, or null where it carries no design or none is built yet; marked drawn. Renderers
+     * draw with {@link #toDraw}, which also builds it as plainly as it shows.
+     */
     @Nullable
     public static TubeMesh of(SignBlockEntity sign) {
         Design design = sign.design();
@@ -55,6 +66,27 @@ public final class SignMeshes {
             return null;
         }
         return HELD.computeIfAbsent(sign, any -> new HeldMesh(Util.backgroundExecutor())).drawn(design, ticks);
+    }
+
+    /**
+     * The mesh a renderer draws a sign with, as {@link #of} gives it, built as plainly as the sign shows small from the
+     * camera ({@link MeshDetail}), by the nearest point of all it draws. Asked for as the level is drawn; built as it
+     * was where the level is drawn other than in perspective then, as a shader pack's shadows are
+     * ({@link SignView#pixelSpan}), or the sign stands in another mod's world than the client's level, a contraption's
+     * or a schematic's, far from the camera or not.
+     */
+    @Nullable
+    public static TubeMesh toDraw(SignBlockEntity sign) {
+        TubeMesh mesh = of(sign);
+        HeldMesh held = HELD.get(sign);
+        double drawnSpan = VIEW.pixelSpan();
+        if (mesh != null && held != null && !Double.isNaN(drawnSpan)
+            && sign.getLevel() == Minecraft.getInstance().level) {
+            span = drawnSpan;
+            double blocks = Math.sqrt(SignDrawing.bounds(sign).distanceToSqr(VIEW.eye()));
+            held.seen(MeshDetail.of(MeshDetail.pixels(blocks, span), held.viewDetail()));
+        }
+        return mesh;
     }
 
     /**
@@ -79,14 +111,24 @@ public final class SignMeshes {
     /** What the client's meshes hold now. */
     public static Holding holding() {
         long bytes = 0;
+        int[] counts = new int[TubeMesh.Detail.values().length];
         int coarse = 0;
         int landed = 0;
         for (HeldMesh held : HELD.values()) {
             bytes += held.bytes();
+            counts[held.detail().ordinal()]++;
             coarse += held.coarse() ? 1 : 0;
             landed += held.landed() ? 1 : 0;
         }
-        return new Holding(HELD.size(), bytes, coarse, landed, GlassShell.bytes());
+        return new Holding(HELD.size(), bytes, coarse, counts[TubeMesh.Detail.PLAIN.ordinal()],
+            counts[TubeMesh.Detail.FLAT.ordinal()], landed, GlassShell.bytes(), HeldMesh.builds(),
+            from(TubeMesh.Detail.PLAIN), from(TubeMesh.Detail.FLAT));
+    }
+
+    // How many blocks off a sign turns to a plainer detail by the view a sign was last drawn in perspective with; 0
+    // before.
+    private static double from(TubeMesh.Detail detail) {
+        return span == 0 ? 0 : MeshDetail.from(detail, span);
     }
 
     /**

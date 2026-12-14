@@ -68,7 +68,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
     public void extractRenderState(NeonSignBlockEntity sign, State state, float partialTick, Vec3 camera,
         @Nullable ModelFeatureRenderer.CrumblingOverlay crumbling) {
         BlockEntityRenderer.super.extractRenderState(sign, state, partialTick, camera, crumbling);
-        state.mesh = SignMeshes.of(sign);
+        state.mesh = SignMeshes.toDraw(sign);
         state.held = SignDrawing.Held.of(sign);
         state.cellLights = SignDrawing.cellLights(sign);
         state.brightness = SignDrawing.brightness(sign, state.mesh, partialTick);

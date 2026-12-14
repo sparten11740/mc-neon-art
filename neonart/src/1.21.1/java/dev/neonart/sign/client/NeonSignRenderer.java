@@ -31,7 +31,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
     public void render(NeonSignBlockEntity sign, float partialTick, PoseStack pose, MultiBufferSource buffers,
         int light, int overlay) {
         Matrix4f anchor = pose.last().pose();
-        TubeMesh mesh = SignMeshes.of(sign);
+        TubeMesh mesh = SignMeshes.toDraw(sign);
         if (mesh != null) {
             drawTubes(sign, partialTick, buffers, anchor, mesh);
         }

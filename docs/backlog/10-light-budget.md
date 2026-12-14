@@ -31,7 +31,8 @@ the player walks.
   the commit; and the tubes' own meshes measured on the same street (quads drawn each frame), with far signs drawn
   from a coarser mesh (fewer samples along each curve, fewer faces round each tube) if they cost frames. The play
   check sign-detail measures it. On 1.21.1 the signs cost 0.79 ms of a 25 ms frame, about 4,000 quads, so far signs
-  keep their mesh. 26.x defers the draw, so its 0.07 ms leaves the draw out.
+  kept their mesh while the game drew them to 64 blocks; drawn to the render distance since (04), they turn plainer
+  as they show smaller (below). 26.x defers the draw, so its 0.07 ms leaves the draw out.
 - [x] The client's meshes held to a budget: a mesh not drawn for a few seconds is dropped once its sign is past 64
   blocks (stamped each frame it is drawn, swept once a second), and their bytes held under a cap (about 64
   MiB, least recently drawn first, past which a sign is drawn from a mesh of a quarter of its quads), with a design's
@@ -41,6 +42,13 @@ the player walks.
   live as long as its block entity: a 1×1 of 512 points built 9,816 quads (0.60 MiB), and a chunk's budget held about
   95 of them. `SignMeshes` holds them so now. NeoForge draws only the signs in view, so
   a sign out of view keeps its mesh while in reach, and turning round pops none in.
+- [x] Signs past the game's 64 blocks drawn plainer as they show smaller on the screen (`MeshDetail`,
+  `TubeMesh.Detail`), so a street seen to the render distance costs about what it did to 64: each line of a tube one
+  flat band in the mean of what fine shows across it, so the tone holds (`PlainQuads`), its ends cut flat, bends kept
+  where tubes lit unalike cross; plain once a pixel of a design spans three quarters of a screen pixel (about 64
+  blocks on a 1080-pixel window at 70 degrees), its glow two pixels apart, its curves sampled to 0.4 of a pixel;
+  flat from three eighths (about 128), its glow four pixels apart, its curves at their coarsest; finer again only a
+  quarter nearer, and at once. Fine through a spyglass. Played by far-detail and wall-cost.
 - [x] A billboard play test: a 6×4 sign of many parallel tubes and a lettering sign on a wall, screenshotted near and
   far for each layout Luminel asks about (one light on the middle segment, one lower, two at a quarter and three
   quarters at 0.6, four at 0.25; pops at 8, 16 and 32 blocks), judged for stripes on the wall and floor. What it
@@ -111,6 +119,15 @@ Open:
   eight stand in for 8, so a tube more lights the sign a little less, backwards though hard to see; and the nine's
   upper-right bars sit in a dim corner of its face (luma 24 to 37 against 45 to 54 on the eight's). Find which
   cells' light the nine's lights leave out before changing the handing.
+- Far signs (rendering and code review, 14 Dec 2026): a free board sign draws its back frame too, its glow two pixels
+  behind the front board; from 300 blocks far-free shows none of it through the board on 1.21.1 or 26.3, but skipping
+  the frame turned away would halve its cost. A plainer tube's band shows the board's dark behind its rims, unlit,
+  where fine's glass shows the wall: off by day on a sign without a board, its tubes go a little darker as it turns
+  plain (luma 32 against 46 to 56, pink); a frame's line, about a pixel wide. Shoot one forced fine against plain at
+  noon before changing it (the band drawn see-through, as the glass is). A far sign is built fine first, then plain
+  once measured, twice the work arriving at a sign-dense street at 32 chunks; only the budget's coarse mesh needs the
+  fine one measured. 1.21.11 keeps its field of view to itself, so another mod's zoom leaves far signs plain there (a
+  spyglass's own turns them fine); an access widener for `GameRenderer.getFov` would read it.
 
 ## Tests
 
