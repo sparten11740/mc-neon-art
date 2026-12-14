@@ -279,6 +279,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("counts", "how many lights each light as last cast counts as, in order; none without a renderer")
             .field("standsFor", "the shares of the lights as last cast, each times its count, added up")
             .field("levels", "each detail's lights, stretches:counts:shares times counts, from 8 stretches to 1")
+            .field("colors", "each detail's lights' colors as they cast them, as hex, stretches:colors, from 8 "
+                + "stretches to 1")
             .field("capped", "how many of the lights as last cast the light renderer left out for its cap")
             .field("buzzes", "how many buzzes this client has played, of any sign")
             .field("outs", "how many signs this client has heard go out, of any")
@@ -588,13 +590,25 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         return Result.ok(fields.put("on", on).put("effects", effects).put("timings", timings)
             .put("brightness", brightness.toString()).put("lights", lights)
             .put("litFor", SignLights.litFor(sign)).put("detail", SignLights.detailOf(sign)).put("counts", counts)
-            .put("standsFor", twoPlaces((float) standsFor)).put("levels", levels(sign))
+            .put("standsFor", twoPlaces((float) standsFor)).put("levels", levels(sign)).put("colors", colors(sign))
             .put("capped", SignLights.cappedOf(sign)).put("buzzNext", next));
     }
 
     // An effect's name as a design saves it.
     private static String named(Effect effect) {
         return effect.name().toLowerCase(Locale.ROOT);
+    }
+
+    // A sign's lights' colors as cast at each detail, from the most stretches to one: how many stretches, then each
+    // light's color, as 8:#FF2D95,#2D6BFF.
+    private static String colors(SignBlockEntity sign) {
+        StringBuilder colors = new StringBuilder();
+        for (int stretches = SignDetail.MOST; stretches >= 1; stretches /= 2) {
+            colors.append(colors.isEmpty() ? "" : " ").append(stretches).append(':').append(SignLights
+                .lightsAt(sign, stretches).stream().map(light -> Palette.hex(light.color()))
+                .collect(Collectors.joining(",")));
+        }
+        return colors.toString();
     }
 
     // A sign's lights at each detail, from the most stretches to one: how many stretches, each light's count, and their

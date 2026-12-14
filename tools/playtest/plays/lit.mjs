@@ -18,6 +18,8 @@ export const plays = {
     about: "a sign's tubes are drawn, bright at midnight and at noon" },
   "sign-lit": { run: checkSignLit, needs: "luminel",
     about: "with Luminel, signs light a white wall in their own colors" },
+  "sign-lit-accent": { run: checkSignLitAccent, needs: "luminel",
+    about: "with Luminel, a pink sign lights the wall blue by its one short blue bar, both mixed at its last light" },
   "halo-detail": { run: checkHaloDetail, needs: "luminel",
     about: "with Luminel, a board held at two lights and at its last fades its glow with them" },
   "glass-lit": { run: checkGlassLit, needs: "luminel",
@@ -138,6 +140,75 @@ function checkSignLit(node) {
     && Math.abs(later.luma - seen.pinkFloor.luma) <= seen.pinkFloor.luma / 10;
   expect(holds(frozen) && holds(stepped), "the signs' light holds while the game's ticks are frozen, and stepped",
     `floor by the heart ${rgb(seen.pinkFloor)}, ${rgb(frozen)} frozen 60 ticks, ${rgb(stepped)} once 20 stepped`);
+}
+
+// A pink sign four blocks across of nine bars, two columns of rows, and one short blue bar upright near its right edge,
+// every pink bar longer than it: past the eight lights a sign casts, were they the longest alone.
+const PINK_AND_ACCENT = {
+  width: 4, height: 2, backing: "none", tubes: [
+    ...[20, 19, 18, 17, 16, 15, 14, 13, 12].map((length, bar) => {
+      const [left, y] = [bar < 5 ? 2 : 28, 3 + 6 * (bar % 5)];
+      return { points: [[left, y], [left + length, y]], closed: false, color: PINK };
+    }),
+    { points: [[60, 11], [60, 21]], closed: false, color: BLUE },
+  ],
+};
+
+/** A color as the glow report writes it: #RRGGBB. */
+const hex = (rgb) => `#${rgb.toString(16).toUpperCase().padStart(6, "0")}`;
+
+/** Each detail's lights' colors as cast, from the glow report's 8:#FF2D95,#2D6BFF 4:…, by how many stretches. */
+const castColors = (report) => Object.fromEntries((report?.colors ?? "").split(" ").filter(Boolean)
+  .map((level) => level.split(":")).map(([stretches, colors]) => [stretches, colors.split(",").filter(Boolean)]));
+
+// With Luminel, a pink sign whose one short blue bar is shorter than all nine of its pink bars, hung on a white wall
+// at midnight and held at its finest detail, lights the wall a block right of it, by the blue bar, blue: the blue bar
+// keeps one of the sign's eight lights. The glow report says each detail's lights' colors as cast: blue among the
+// eight, and at its last light the two mixed, each channel between pink's and blue's, neither one. Built past every
+// other play's row, and released and taken down however the check ends. Screenshotted at eight lights and at one.
+function checkSignLitAccent(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 368;
+  const at = `${x},${y + 1},${row + 1}`;
+  standBefore(node, x, y, row);
+  must(node, `server fill ${x - 3} ${y} ${row} ${x + 7} ${y + 4} ${row} minecraft:white_concrete; `
+    + `server fill ${x - 3} ${y - 1} ${row + 1} ${x + 7} ${y - 1} ${row + 8} minecraft:white_concrete; `
+    + "server time set midnight; server weather clear");
+  const view = `server tp @p ${x + 2} ${y} ${row + 9.5} 180 0; `
+    + `camera at ${x + 2},${y + 2},${row + 8} look ${x + 2},${y + 2},${row + 1}; wait 20t`;
+  let seen, report, last;
+  try {
+    hangSquare(node, PINK_AND_ACCENT, x, y + 1, row);
+    must(node, `neonart:detail ${at} 8; ${view}; wait 40t`);
+    seen = must(node, `pixels accent=@${x + 4.5},${y + 2},${row + 1.02} r=0.15`).accent;
+    report = glow(node, x, y + 1, row + 1);
+    screenshot(node, "sign-lit-accent-8");
+    must(node, `neonart:detail ${at} 1; ${view}; wait 40t`);
+    last = glow(node, x, y + 1, row + 1);
+    screenshot(node, "sign-lit-accent-1");
+  } finally {
+    send(node, `?neonart:detail ${at} 0; camera reset; server time set noon`);
+    takeDown(node, [[[x, y + 1, row + 1], [x + 3, y + 2, row + 1]]]);
+  }
+  const eight = castColors(report)[8] ?? [];
+  const rgb = ({ r, g, b }) => `${Math.round(r)},${Math.round(g)},${Math.round(b)}`;
+  expect(report?.sign === true && report.detail === 8 && eight.includes(hex(BLUE)) && leans(seen, "b") >= LIT_LEANS,
+    "with Luminel, a pink sign's one short blue bar keeps a light of the eight, lighting the wall by it blue",
+    `held at ${report?.detail}, the eight lights cast ${eight.join(",") || "nothing"}; the wall by the blue bar `
+      + rgb(seen));
+  const one = castColors(last)[1] ?? [];
+  expect(last?.detail === 1 && one.length === 1 && between(one[0], PINK, BLUE),
+    "at its last light the sign casts its pink and blue mixed",
+    `held at ${last?.detail}, the last light casts ${one.join(",") || "nothing"}`);
+}
+
+/** Whether a color, as the glow report writes it, lies between two others in every channel, and is neither. */
+function between(written, one, other) {
+  const color = Number.parseInt(written.slice(1), 16);
+  const channel = (rgb, shift) => rgb >> shift & 0xFF;
+  return color !== one && color !== other && [16, 8, 0].every((shift) =>
+    channel(color, shift) >= Math.min(channel(one, shift), channel(other, shift))
+      && channel(color, shift) <= Math.max(channel(one, shift), channel(other, shift)));
 }
 
 // The finest detail a sign casts at, its most lights (SignDetail.MOST).
