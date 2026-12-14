@@ -12,7 +12,8 @@ the build, the checks and a mod that loads.
 The Luminel integration compiles only where `dev.luminel:luminel-api` is in the local Maven repository
 (`./gradlew :luminel-api:publishToMavenLocal` in Luminel's repository).
 
-The tools in `tools/` are run with Node 24:
+The tools in `tools/` are run with Node 24. Most are short wrappers around
+[mod-tooling](https://github.com/sparten11740/mod-tooling), which the mods share; run `pnpm install` once to fetch it.
 
 - `generate_resources.mjs` writes `neonart/src/generated` and `neonart/src/gametest/generated`.
 - `lint.mjs`, `commit-msg.mjs`: the pre-commit and commit-msg hooks run them.

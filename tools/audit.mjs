@@ -1,97 +1,20 @@
 #!/usr/bin/env node
-// Audits the jars a build made, before anyone plays them: every node has its jar, and each jar holds only what its own
-// loader and game version should load. It carries its loader's metadata and no other's, that metadata pins the node's
-// Minecraft versions, and it holds none of the other loader's classes, no GameTests, nothing of Blockpilot's and none
-// of Luminel's API, which Neon Art compiles against and never bundles.
-//
-//   node tools/audit.mjs
-//
-// Reads build/libs as ./gradlew assemble leaves it. The exit code is 0 when every jar holds up and 1 when one does not.
-import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
-import { basename, join } from "node:path";
-import { jarOf, loaderOf, nodeProperties, nodes, ROOT, treeProperties } from "./nodes.mjs";
+// node tools/audit.mjs
+// Checks each node's jar in build/libs: its loader's metadata pins the node's Minecraft range, it holds neither the
+// other loader's metadata nor its half of dev/neonart/platform, nor anything in NEVER, and no jar of this version is
+// left over from a node that is gone.
 
-const LIBS = join(ROOT, "build", "libs");
-
-// Each loader's metadata file, how it names the Minecraft versions the jar accepts, and the half of
-// dev/neonart/platform its jar must not hold: the other loader's.
-const METADATA = {
-  fabric: {
-    file: "fabric.mod.json", pins: (text, range) => JSON.parse(text).depends?.minecraft === range, foreign: "neoforge",
-  },
-  neoforge: {
-    file: "META-INF/neoforge.mods.toml", pins: (text, range) => minecraftRange(text) === range, foreign: "fabric",
-  },
-};
-// The most output an unzip may give, in bytes: far more than a jar's listing or any one entry of it.
-const UNZIP_OUTPUT = 1 << 26;
+import { LOADER_METADATA, runAudit } from "mod-tooling/audit";
+import { PACKAGE, project } from "./nodes.mjs";
 
 // What no jar may hold: the GameTests, which stay in development, Blockpilot, which only plays them, and Luminel's
 // classes, which Luminel's own jar brings.
 const NEVER = [/^dev\/neonart\/gametest\//, /NeonArtGameTests/, /\/structures?\/empty\.nbt$/, /gametest_site\.json$/,
   /blockpilot/i, /^dev\/luminel\//];
 
-const failures = [];
-
-/** Records a jar's fault. */
-function fault(jar, what) {
-  failures.push(`${jar}: ${what}`);
-}
-
-/** The versionRange of the minecraft dependency in a neoforge.mods.toml. */
-function minecraftRange(toml) {
-  const block = toml.split("[[dependencies.").find((part) => /modId\s*=\s*"minecraft"/.test(part)) ?? "";
-  return block.match(/versionRange\s*=\s*"([^"]*)"/)?.[1];
-}
-
-/** The paths of the entries in a jar. */
-function entries(jar) {
-  const listing = spawnSync("unzip", ["-Z1", jar], { encoding: "utf8", maxBuffer: UNZIP_OUTPUT });
-  return listing.stdout.split("\n").filter(Boolean);
-}
-
-/** One entry of a jar, as text. */
-function entryText(jar, path) {
-  return spawnSync("unzip", ["-p", jar, path], { encoding: "utf8", maxBuffer: UNZIP_OUTPUT }).stdout;
-}
-
-/** Audits one node's jar against its node's loader and Minecraft versions. */
-function audit(node) {
-  const jar = jarOf(node);
-  const name = basename(jar);
-  if (!existsSync(jar)) {
-    fault(name, "missing");
-    return;
-  }
-  const loader = loaderOf(node);
-  const range = nodeProperties(node).minecraft_version_range;
-  const paths = entries(jar);
-  const own = METADATA[loader];
-  if (!paths.includes(own.file)) {
-    fault(name, `no ${own.file}`);
-  } else if (!own.pins(entryText(jar, own.file), range)) {
-    fault(name, `${own.file} does not pin Minecraft ${range}`);
-  }
-  const othersMetadata = Object.entries(METADATA).filter(([other]) => other !== loader).map(([, meta]) => meta.file);
-  const strays = paths.filter((path) => othersMetadata.includes(path)
-    || path.startsWith(`dev/neonart/platform/${own.foreign}/`)
-    || NEVER.some((pattern) => pattern.test(path)));
-  strays.forEach((path) => fault(name, `holds ${path}`));
-}
-
-function main() {
-  const every = nodes();
-  every.forEach(audit);
-  const expected = new Set(every.map((node) => basename(jarOf(node))));
-  const { mod_id: modId, mod_version: version } = treeProperties();
-  const built = existsSync(LIBS) ? readdirSync(LIBS) : [];
-  const ofThisVersion = built.filter((name) => name.startsWith(`${modId}-${version}+`));
-  ofThisVersion.filter((name) => !expected.has(name)).forEach((name) => fault(name, "belongs to no node"));
-  console.log(failures.length === 0
-    ? `Every jar holds up: ${every.length} nodes.`
-    : `${failures.length} faults:\n  ${failures.join("\n  ")}`);
-  return failures.length === 0 ? 0 : 1;
-}
-
-process.exit(main());
+process.exitCode = runAudit({
+  project,
+  packagePath: PACKAGE,
+  never: NEVER,
+  metadata: { fabric: LOADER_METADATA.fabric, neoforge: LOADER_METADATA.neoforge },
+});

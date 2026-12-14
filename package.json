@@ -1,0 +1,12 @@
+{
+  "name": "neon-art",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.2"
+  },
+  "devDependencies": {
+    "mod-tooling": "git+ssh://git@github.com/sparten11740/mod-tooling.git#1e904c115b40d0018d956d79541b936eb79282ca"
+  },
+  "packageManager": "pnpm@12.15.0"
+}

@@ -1,23 +1,22 @@
 // node --test tools/*.test.mjs
 // The git hooks refusing commits with a planted mistake, in a repository of their own made for each test: holding
-// copies of the hooks, the lint, the commit message checker and their tests, as the commit stages them, not as the
-// working tree has them.
+// copies of the hooks, the lint and the commit message checker, as the commit stages them, not as the working tree
+// has them.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { vcsVersion } from "./lint.mjs";
+import { vcsVersion } from "mod-tooling/lint";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CHECKED_IN = vcsVersion(readFileSync(join(ROOT, "settings.gradle.kts"), "utf8"));
-/** What the hooks need to run, from this repository. */
-const COPIED = [".githooks", "tools/lint.mjs", "tools/lint.test.mjs", "tools/commit-msg.mjs",
-  "tools/commit-msg.test.mjs", "tools/lint/fixtures", "settings.gradle.kts", "neonart/stonecutter.gradle.kts",
-  `neonart/versions/${CHECKED_IN}/gradle.properties`];
+/** What the hooks need to run, from this repository; mod-tooling comes from its node_modules, linked in. */
+const COPIED = [".githooks", "tools/lint.mjs", "tools/commit-msg.mjs", "settings.gradle.kts",
+  "neonart/stonecutter.gradle.kts", `neonart/versions/${CHECKED_IN}/gradle.properties`];
 /**
  * The environment with none of the variables git sets for a hook, so a test run by one never reaches its index, nor
  * the one node's test runner sets for what it runs, which would have the hooks' own run of the tests report to it.
@@ -49,6 +48,8 @@ function write(path, text) {
 beforeEach(() => {
   repo = mkdtempSync(join(tmpdir(), "neonart-hooks-"));
   COPIED.forEach((path) => cpSync(join(ROOT, path), join(repo, path), { recursive: true }));
+  symlinkSync(join(ROOT, "node_modules"), join(repo, "node_modules"));
+  writeFileSync(join(repo, ".gitignore"), "node_modules\n");
   git("init", "--quiet");
   git("config", "core.hooksPath", ".githooks");
   git("add", ".");
@@ -91,12 +92,13 @@ test("the staged file is linted, not the working tree's", () => {
   assert.equal(git("commit", "-m", "feat(sign): a sign counts").status, 0);
 });
 
-test("a fixture that no longer plants its mistake fails the lint's own tests, which a change to the tools runs", () => {
-  write("tools/lint/fixtures/Wide.java", "/** Narrow. */\nfinal class Wide {\n}\n");
+test("a change to the tools runs the tools' own tests, and a failing one refuses the commit", () => {
+  write("tools/planted.test.mjs", `import { test } from "node:test";\ntest("a planted failure", () => {\n`
+    + `    throw new Error("planted to fail");\n});\n`);
   git("add", ".");
-  const commit = git("commit", "-m", "test(tools): a narrower fixture");
+  const commit = git("commit", "-m", "test(tools): a planted failure");
   assert.notEqual(commit.status, 0);
-  assert.match(commit.output, /a line one column past 120/);
+  assert.match(commit.output, /planted to fail/);
 });
 
 test("a message without its type is refused", () => {
