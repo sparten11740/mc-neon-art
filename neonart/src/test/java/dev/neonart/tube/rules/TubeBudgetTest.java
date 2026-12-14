@@ -122,16 +122,17 @@ class TubeBudgetTest {
     }
 
     /**
-     * A design's budget is 558 quads a block for its tubes, 8,529 at most; a cell of glow for each pixel of it and the
-     * 10 round it its glow reaches; and its board's quads, where it has one.
+     * A design's budget is 558 quads a block for its tubes and 7 a pixel of its edge, for a frame, 8,529 at most;
+     * a cell of glow for each pixel of it and the 10 round it its glow reaches, and 21 a pixel of its edge, for a
+     * frame's; and its board's quads, where it has one.
      */
     @Test
     void theBudgetGrowsWithTheBlocksUpToTheMost() {
-        assertEquals(558 + 36 * 36, TubeMesh.budget(Design.blank(1, 1)));
-        assertEquals(2_232 + 52 * 52, TubeMesh.budget(Design.blank(2, 2)));
-        assertEquals(8_529 + 116 * 84, TubeMesh.budget(Design.blank(6, 4)));
-        assertEquals(8_529 + 148 * 68, TubeMesh.budget(Design.blank(8, 3)));
-        assertEquals(4_464, TubeMesh.tubeAllowance(Design.blank(4, 2)));
+        assertEquals(558 + 7 * 64 + 36 * 36 + 21 * 64, TubeMesh.budget(Design.blank(1, 1)));
+        assertEquals(2_232 + 7 * 128 + 52 * 52 + 21 * 128, TubeMesh.budget(Design.blank(2, 2)));
+        assertEquals(8_529 + 116 * 84 + 21 * 320, TubeMesh.budget(Design.blank(6, 4)));
+        assertEquals(8_529 + 148 * 68 + 21 * 352, TubeMesh.budget(Design.blank(8, 3)));
+        assertEquals(4_464 + 7 * 192, TubeMesh.tubeAllowance(Design.blank(4, 2)));
         assertEquals(8_529, TubeMesh.tubeAllowance(Design.blank(4, 4)));
     }
 

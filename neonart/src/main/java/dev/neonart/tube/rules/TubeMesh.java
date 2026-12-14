@@ -37,6 +37,16 @@ public final class TubeMesh {
      * at the coarsest, bent at its first 64 crossings.
      */
     public static final int MOST_TUBE_QUADS = 8_529;
+    /**
+     * The quads a design's tubes may take for each pixel of its edge, besides its blocks': what a thin wave framing it
+     * takes at the finest sampling, so a frame round a crowded sign is drawn as its style, never as a coarser one's.
+     */
+    public static final int FRAME_QUADS_PER_EDGE_PIXEL = 7;
+    /**
+     * The cells of glow a design may take for each pixel of its edge, besides a cell for each pixel of it: a frame's
+     * glow, the ring along it where it is lit in a color or an effect of its own, kept a pixel apart.
+     */
+    public static final int FRAME_GLOW_PER_EDGE_PIXEL = 21;
     /** How far the board's face stands off the wall, in pixels. */
     public static final float BOARD = 0.5F;
     /** How far a tube's axis stands off the wall, in pixels: a bold tube's back at the board's face. */
@@ -203,20 +213,27 @@ public final class TubeMesh {
     /**
      * The most quads a design is drawn with: its tubes' allowance ({@link #tubeAllowance}); for its glow a cell for
      * each pixel of it and round it as far as its glow reaches, so its glow is summed a pixel apart over the whole sign
-     * once; and its board's.
+     * once, and {@value #FRAME_GLOW_PER_EDGE_PIXEL} for each pixel of its edge, for a frame's; and its board's.
      */
     public static int budget(Design design) {
         int glow = (design.pixelsAcross() + 2 * GLOW_MARGIN) * (design.pixelsUp() + 2 * GLOW_MARGIN);
-        return tubeAllowance(design) + glow + boardQuads(design);
+        return tubeAllowance(design) + glow + FRAME_GLOW_PER_EDGE_PIXEL * edge(design) + boardQuads(design);
     }
 
     /**
      * The most quads a design's tubes are drawn with, cores and glass, whatever budget it is drawn within:
-     * {@value #QUADS_PER_BLOCK} for each of its blocks and no more than {@value #MOST_TUBE_QUADS}, never more where
-     * its glow takes less than its share.
+     * {@value #QUADS_PER_BLOCK} for each of its blocks and {@value #FRAME_QUADS_PER_EDGE_PIXEL} for each pixel of its
+     * edge, for a frame, the two together no more than {@value #MOST_TUBE_QUADS}, which a sign of 16 blocks reaches
+     * without a frame's share, as its tubes have room for one; never more where its glow takes less than its share.
      */
     public static int tubeAllowance(Design design) {
-        return Math.min(MOST_TUBE_QUADS, QUADS_PER_BLOCK * design.width() * design.height());
+        int blocks = QUADS_PER_BLOCK * design.width() * design.height();
+        return Math.min(MOST_TUBE_QUADS, blocks + FRAME_QUADS_PER_EDGE_PIXEL * edge(design));
+    }
+
+    // How many pixels a design's edge runs round it.
+    private static int edge(Design design) {
+        return 2 * (design.pixelsAcross() + design.pixelsUp());
     }
 
     // The quads of a design's board, where it has one.

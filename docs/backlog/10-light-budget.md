@@ -36,7 +36,8 @@ the player walks.
   renderers' 64 blocks (stamped each frame it is drawn, swept once a second), and their bytes held under a cap (about 64
   MiB, least recently drawn first, past which a sign is drawn from a mesh of a quarter of its quads), with a design's
   tubes held to 558 quads a block and 8,529 a sign (`TubeMesh.tubeAllowance`, what the most crowded block and the
-  fullest sign drew while their glow shared the budget), so a single block cannot cost what a 6×4 does. A mesh used to
+  fullest sign drew while their glow shared the budget), so a single block cannot cost what a 6×4 does; besides, 7 a
+  pixel of its edge and 21 glow cells, so a frame round a crowded sign keeps its style (F23). A mesh used to
   live as long as its block entity: a 1×1 of 512 points built 9,816 quads (0.60 MiB), and a chunk's budget held about
   95 of them. `SignMeshes` holds them so now. NeoForge draws only the signs in view, so
   a sign out of view keeps its mesh while in reach, and turning round pops none in.
