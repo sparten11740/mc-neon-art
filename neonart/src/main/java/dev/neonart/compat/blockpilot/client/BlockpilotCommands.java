@@ -1,5 +1,6 @@
 package dev.neonart.compat.blockpilot.client;
 
+import com.mojang.blaze3d.platform.Window;
 import com.mojang.serialization.JsonOps;
 import dev.blockpilot.api.Action;
 import dev.blockpilot.api.ArgType;
@@ -65,7 +66,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * smallest sign it fits, so a play test can hang either without the designer,
  * and {@code neonart:preview} where the sign in hand would go; {@code neonart:lights} lays a hung
  * sign's light another way, for the light renderer's billboard question ({@link LightTrials}), and {@code
- * neonart:language} switches the game's language, for a play of the words in German. Run on the client
+ * neonart:language} switches the game's language, for a play of the words in German, and {@code neonart:window} sizes
+ * the game's window, for a play of the smallest screen a GUI scale gives. Run on the client
  * thread, as the halos are written and the screen drawn. Entered by {@link dev.neonart.compat.Compat}'s client table
  * where Blockpilot is loaded.
  */
@@ -74,8 +76,9 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     private static final String AT = "at";
     // The lights action's argument: a layout's name, or the sign's own.
     private static final String LAYOUT = "layout";
-    // The lettered query's arguments: a height in pixels and a line of text.
+    // The lettered query's arguments: a height in pixels and a line of text; and the window action's, its size.
     private static final String HEIGHT = "height";
+    private static final String WIDTH = "width";
     private static final String STRETCHES = "stretches";
     private static final String TEXT = "text";
     // The color the lettered query sets a line in: white, for a play test to color as it likes.
@@ -88,6 +91,9 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     // The language action's argument, and the languages Neon Art speaks.
     private static final String CODE = "code";
     private static final List<String> LANGUAGES = List.of("en_us", "de_de");
+    // The smallest window the window action sets, in the screen's points: the smallest screen the game lays out.
+    private static final int LEAST_WIDTH = 320;
+    private static final int LEAST_HEIGHT = 240;
     // How far ahead the glow query looks for a sign's next buzz, in ticks: four minutes.
     private static final int BUZZ_AHEAD = 4 * 60 * 20;
 
@@ -334,6 +340,15 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
                 + "en_us or de_de, the languages Neon Art speaks; the resources reload, so a screen opened once they "
                 + "have speaks it")
             .field("language", "the language switched to"));
+        BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.action("window",
+            (context, args) -> done(window(args.integer(WIDTH, 0), args.integer(HEIGHT, 0))))
+            .arg(WIDTH, ArgType.INT).arg(HEIGHT, ArgType.INT)
+            .help("sets the game's window to a size in the screen's points, as leaving full screen does, for a play "
+                + "test of the smallest screen a GUI scale gives: 640 by 480 makes it 320 by 240 at the largest scale "
+                + "the game allows, on a display of one pixel a point or of two; the game lays its screen out again "
+                + "a tick or so later. Refused in full screen")
+            .field("window", "the size set, as width,height")
+            .field("was", "the size it replaced, as width,height, to set again after"));
     }
 
     // The system's clipboard: its text in base64, and how many tubes a clip in it holds, or -1.
@@ -371,6 +386,22 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         minecraft.options.languageCode = code;
         minecraft.reloadResourcePacks();
         return Result.ok(new Fields().put("language", code));
+    }
+
+    // The game's window set to a size in the screen's points, as leaving full screen sets it, with the size it had;
+    // refused below the smallest screen the game lays out, and in full screen, whose option would go out of step.
+    private static Result window(int width, int height) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (width < LEAST_WIDTH || height < LEAST_HEIGHT) {
+            return Result.error("too_small");
+        }
+        if (minecraft.options.fullscreen().get()) {
+            return Result.error("full_screen");
+        }
+        Window gameWindow = minecraft.getWindow();
+        String was = gameWindow.getScreenWidth() + "," + gameWindow.getScreenHeight();
+        gameWindow.setWindowed(width, height);
+        return Result.ok(new Fields().put("window", width + "," + height).put("was", was));
     }
 
     // A hung sign's light laid out another way, or its own again; refused without a light renderer, as nothing casts.

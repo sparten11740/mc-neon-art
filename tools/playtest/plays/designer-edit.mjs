@@ -5,7 +5,8 @@ import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
 import { SIGN } from "../sign.mjs";
 import {
-  clickButtons, clickPixels, clickSwatch, designer, GREEN_SWATCH, held, onGrid, openDesigner, overlaps, SHORTCUT, tabTo,
+  clickButtons, clickPixels, clickSwatch, designer, designerWords, GREEN_SWATCH, held, onGrid, openDesigner, overlaps,
+  SHORTCUT, sizeTo, tabTo,
 } from "../designer-ui.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
@@ -14,7 +15,90 @@ export const plays = {
     about: "the designer's size picker, editing tools, look, keyboard and GUI scales" },
   "designer-select": { run: checkDesignerSelect,
     about: "several tubes selected: all at once, carried together, one alone, two boxed in" },
+  "designer-languages": { run: checkDesignerLanguages,
+    about: "in English and German, at GUI scales 1 to 4 and on the smallest screen, the largest grids fit" },
 };
+
+// The widest grid a sign may have and the tallest, in blocks.
+const LARGEST = [[8, 3], [4, 6]];
+// A window, in the screen's points, whose largest GUI scale gives the smallest screen, 320 × 240: 1280 × 960 pixels at
+// scale 4 on a display of two pixels a point, 640 × 480 at 2 on one of one.
+const SMALLEST_WINDOW = "640 480";
+
+/**
+ * In English and in German, at GUI scales 1 to 4 and on the smallest screen a scale gives, 320 × 240: a blank sign
+ * opened in the air and made the widest grid a sign may have, 8 × 3, then the tallest, 4 × 6, each fitting as the GUI
+ * scales check has it (the grid within its room, the hint's lines within the screen, the title clear, every hint clear
+ * of the buttons and fields, every widget clear of the screen's edges and of each other); Cancel. Screenshotted on the
+ * smallest screen with each in German (F13).
+ */
+function checkDesignerLanguages(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const place = [x, y, z - 64];
+  const lines = [];
+  // The window's own size, in points, as width,height, once the play has set another.
+  let own = null;
+  try {
+    send(node, "?server clear @p");
+    must(node, `server gamemode creative @p; server give @p ${SIGN} 1; wait 5t; select 0`);
+    for (const language of ["en_us", "de_de"]) {
+      if (language !== "en_us") {
+        must(node, `neonart:language ${language}; wait 5s`);
+      }
+      for (const scale of [1, 2, 3, 4]) {
+        must(node, `option guiScale ${scale}; wait 5t`);
+        lines.push(...largestFit(node, place, language, `${scale}`));
+      }
+      own = must(node, `neonart:window ${SMALLEST_WINDOW}`).was;
+      must(node, "wait 20t");
+      lines.push(...largestFit(node, place, language, "smallest"));
+      must(node, `neonart:window ${own.replace(",", " ")}; wait 20t`);
+    }
+  } finally {
+    if (designer(node).open) {
+      send(node, "?key press escape; wait 3t; key press escape; wait 3t");
+    }
+    if (own) {
+      send(node, `?neonart:window ${own.replace(",", " ")}; wait 20t`);
+    }
+    send(node, "?option guiScale 0; wait 5t; neonart:language en_us; wait 5s");
+  }
+  const smallest = lines.filter((line) => line.includes(" smallest, "));
+  expect(lines.length === 20 && lines.every((line) => !line.includes("does not fit"))
+    && smallest.length === 4 && smallest.every((line) => line.includes(" in 320,240,")),
+  "in English and German at GUI scales 1 to 4 and on the smallest screen, 320 × 240, the widest grid, 8 × 3, and the "
+      + "tallest, 4 × 6, fit the designer: grid in its room, hint and title within the screen, every hint clear of "
+      + "the buttons and fields, every widget clear of the edges and of each other",
+  lines.join("; "));
+}
+
+// A blank sign's designer, at the GUI scale and window set, in a language, made the widest grid and then the tallest:
+// a line for each, saying how it fits, or "not open"; Cancel.
+function largestFit(node, [x, y, row], language, screen) {
+  const words = designerWords(language);
+  const sized = (across, up) => words("size").replace("%s", across).replace("%s", up);
+  const opened = openDesigner(node, x, y, row);
+  if (opened.open !== true) {
+    return [`${language} ${screen}: not open (does not fit)`];
+  }
+  const [across0, up0] = opened.pixels.split(",").map((pixels) => Number(pixels) / 16);
+  let now = sized(across0, up0);
+  const lines = LARGEST.map(([across, up]) => {
+    const shown = sizeTo(node, now, [across, up]);
+    now = sized(across, up);
+    const off = offScreen(node, shown);
+    const fits = shown.pixels === `${across * 16},${up * 16}` && gridFits(shown) && !shown.crowded && !off.length;
+    if (screen === "smallest" && language === "de_de") {
+      screenshot(node, `designer-de-${across}x${up}`);
+    }
+    return `${language} ${screen}, ${across} × ${up}: ${shown.pixels} pixels at ${shown.scale} in ${shown.screen}, `
+      + `hint ${shown.hint}${shown.crowded ? `, a hint over ${shown.crowded}` : ""}`
+      + `${off.length ? `, off the screen or overlapping: ${off.join(", ")}` : ""}${fits ? "" : " (does not fit)"}`;
+  });
+  clickButtons(node, words("cancel"));
+  must(node, "wait 5t");
+  return lines;
+}
 
 /**
  * The labels of the open designer's widgets that reach past an edge of its screen or into its padding, and of each two
