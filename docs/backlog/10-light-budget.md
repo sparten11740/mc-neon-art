@@ -73,13 +73,29 @@ the player walks.
   - Luminel's panel advised a limit on how far merged lights lie (measured: about 1 block from the farthest tube a
     light stands for). Jan declined it on 2026-12-09: the pop is too small to keep lights for. The hold against
     flapping is `SignDetail`'s doubling hold.
+  - Colors, as Jan asked on 2026-12-13: each level pairs its lights nearest altogether, two colors counting a block
+    farther apart (the panel's), so a color keeps its lights while that costs little: pink and blue rows in turn keep
+    two lights of each at 4 (DetailLevelsTest). A pair of two colors casts both mixed by the tube each stands for, and
+    is known by the part standing for more, whose effect it follows; a part not lit in step with that one (a blinking
+    tube merged into a steady one) adds no color.
 
 Open:
-- A merged light keeps the kind of its longer part, so the other part's kind can lose its last light while others
-  remain, and its glow comes back whole. A second color: on a board of alternating pink and blue rows, the four lights
-  at 4 are all pink (6,904 blue glow quads); pairing a color's lights first would keep it. A tube whose effect differs
+- A merged light keeps the kind of its heavier part, so the other part's kind can lose its last light while others
+  remain, and its glow comes back whole. Colors now pair apart first; effects don't. A tube whose effect differs
   tube by tube (chase, flicker, write-on) is a kind of its own: the board of rows chasing keeps 50%, 75% and 88% of its
   glow whole at 4, 2 and 1 lights (all of it at 1 before). That needs a light to stand for several tubes' timings.
+- Colors merged (panel, 2026-12-13): a pair of two colors merged across a sign casts one mix along it, where
+  Luminel's colors along a light could run from one to the other; and a shader pack, mixing in linear light, reads a
+  mix dimmer (pink and blue about 27%, red and cyan 57%). From the game designer: a short accent's light reaches as
+  far and shines as brightly as a long tube's, a light's strength not growing with its length, so a sign mostly pink
+  lights half its wall blue; and two near-identical colors count as two, each keeping a light.
+- Measured in sign-lit-accent (outcome review, 2026-12-14): the blue bar, alone in its cell, stands in for that
+  cell's light (share 1, a third of the sign's), so at one light the mix by length gives back that third as pink. Luma
+  holds within 10% from 8 lights to 1 (the left wall +8.5%), but the strip just under the bars rises about 15%, and
+  the wall's right half turns from blue to pink. Weighing the mix by share (#B942B8, mauve) keeps the 8-light tint;
+  both designers kept the sign's main color, as Jan chose. The fix they point at: a light scaled by the tube it stands
+  for. Also from the panel: a merged light placed by its parts' length, not their ends, and lights of one color far
+  apart left unmerged.
 - Luminel takes a joined box whole or none, but blocks no box holds one by one, so at its cap of lit blocks or a
   window's edge a sign whose lights have boxes of their own can be stood in for in part, a cell left warm beside pink
   ones, as a sign without boxes already can. Ask Luminel for a box that joins a group's blocks without its share

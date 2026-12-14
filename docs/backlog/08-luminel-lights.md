@@ -17,7 +17,8 @@ pack Luminel leaves alone, or past Luminel's cap, the sign keeps its own glow (F
 
 - [x] Each sign casts at most 8 segment lights (4 for a 1×1), fitted to its tubes (`LightFit`, on the game's
   background workers): each tube's sampled path simplified to within half a block, close pieces of one color running
-  the same way merged, the longest kept first, each ranked among its color's.
+  the same way merged, each color's longest kept first (a quarter block long at least, for half the lights at most),
+  then the longest of the rest, each ranked among its color's.
 - [x] Lights lie along the tubes' axis, face out of the wall, stand in for the sign's game light (10) and reach as far.
   Each stands in for its share (`standInShare`, `StandInShares`): the lights crossing a lit cell share its light by
   length, a light in several cells taking its smallest share, so no cell is lit more than once over. Cells counted as
