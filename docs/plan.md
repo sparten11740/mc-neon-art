@@ -32,6 +32,10 @@ Rules the code keeps. The work is in the backlog. A change's commit body says wh
   - Where `LuminelApi.drawing()` is false, the signs keep their own glow.
 - Design limits only ever loosen: both codecs refuse a design past them, so a tighter limit would lose saved signs.
   The largest design takes at most 12 KiB, and a chunk holds at most 256 KiB of designs.
+- Saves: a release's saved signs load as they were in every later build of their Minecraft version or a newer
+  one, on either loader. Each GameTest run saves signs of every mount and setting to files and loads them, then each
+  frozen release's (SaveFixtures); `node tools/fixtures.mjs` freezes a release's straight after its build. A field
+  added to a design is optional and left out at its default.
 - Tubes may cross, as a bender's do: the earlier tube bends back under the later, and in the designer it breaks
   beside it. Glass pressing into glass (tubes running along each other, crossing under 30°, a tube folded back) is
   refused by the editor alone, for new edits. The codecs and the server don't refuse it, so saved signs keep loading.
