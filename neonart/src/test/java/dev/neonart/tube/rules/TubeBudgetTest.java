@@ -65,13 +65,8 @@ class TubeBudgetTest {
         return Design.blank(8, 3).withBacking(Backing.BOARD).withTubes(tubes);
     }
 
-    /**
-     * The fullest sign, 64 bold tubes zigzagging over 8 by 3 blocks, draws its tubes within their own allowance, as
-     * it was drawn while its glow shared their budget: sampled at the coarsest, each crossing bent, its glow's cells a
-     * pixel apart, as no coarser glow makes room for tubes.
-     */
-    @Test
-    void theFullestSignsTubesKeepToTheirAllowanceAndItsGlowStaysFine() {
+    // The fullest sign: 64 bold tubes lit steady, of 16 smooth points each, zigzagging over 8 by 3 blocks.
+    static Design fullest() {
         List<Tube> tubes = new ArrayList<>();
         for (int tube = 0; tube < 64; tube++) {
             int first = tube;
@@ -79,8 +74,17 @@ class TubeBudgetTest {
                 2 + ((i / 2) * 7 + first) % 44, false)).toList(), false, PINK, Thickness.BOLD, Effect.STEADY,
                 Timing.NONE));
         }
-        Design full = Design.blank(8, 3).withBacking(Backing.BOARD).withTubes(tubes);
-        TubeMesh mesh = TubeMesh.of(full);
+        return Design.blank(8, 3).withBacking(Backing.BOARD).withTubes(tubes);
+    }
+
+    /**
+     * The fullest sign, 64 bold tubes zigzagging over 8 by 3 blocks, draws its tubes within their own allowance, as
+     * it was drawn while its glow shared their budget: sampled at the coarsest, each crossing bent, its glow's cells a
+     * pixel apart, as no coarser glow makes room for tubes.
+     */
+    @Test
+    void theFullestSignsTubesKeepToTheirAllowanceAndItsGlowStaysFine() {
+        TubeMesh mesh = TubeMesh.of(fullest());
         int drawn = mesh.layer(Layer.SOLID).count() + mesh.layer(Layer.GLASS).count();
         assertTrue(drawn <= 8_529, drawn + " tube quads, no more than while its glow shared their budget");
         assertEquals(1_629 * 5, drawn, "each piece one line, bent at its first 64 crossings, as it was");

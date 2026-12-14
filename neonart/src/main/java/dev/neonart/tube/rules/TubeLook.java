@@ -171,6 +171,30 @@ public final class TubeLook {
         return Math.round((argb >>> 24) * Math.max(0, Math.min(1, strength))) << 24 | argb & 0xFFFFFF;
     }
 
+    /** A see-through color over an opaque one, as opaque ARGB: what the one shows through the other. */
+    public static int over(int argb, int under) {
+        float alpha = (argb >>> 24) / 255F;
+        int color = 0xFF000000;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            float channel = (argb >> shift & 0xFF) * alpha + (under >> shift & 0xFF) * (1 - alpha);
+            color |= Math.round(channel) << shift;
+        }
+        return color;
+    }
+
+    /** The mean of the first so many colors, as ARGB, each channel its own, alpha too. */
+    public static int mean(int[] colors, int count) {
+        int argb = 0;
+        for (int shift = 0; shift < Integer.SIZE; shift += Byte.SIZE) {
+            long sum = 0;
+            for (int i = 0; i < count; i++) {
+                sum += colors[i] >>> shift & 0xFF;
+            }
+            argb |= (int) Math.round((double) sum / Math.max(1, count)) << shift;
+        }
+        return argb;
+    }
+
     private static float square(float value) {
         return value * value;
     }

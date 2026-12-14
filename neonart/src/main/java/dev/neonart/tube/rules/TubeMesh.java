@@ -70,8 +70,9 @@ public final class TubeMesh {
     // How finely a path is sampled, in pixels, finest first; the last leaves each piece one line.
     static final double[] TOLERANCES = {0.1, 0.2, 0.4, 0.8, 1.6, Double.MAX_VALUE};
     // The longest line of a tube whose light varies along it, chase's or write-on's, in pixels, short of the coarsest
-    // sampling: a quarter of chase's band spacing. A frame lights a quad's corners alone, so a longer straight line
-    // would light whole between its ends rather than let a band or write-on's front run along it.
+    // sampling and at every plainer detail: a quarter of chase's band spacing. A frame lights a quad's corners alone,
+    // so a longer straight line would light whole between its ends rather than let a band or write-on's front run
+    // along it; and lines half a band long already light bands spaced as closely as chase's stand still or run back.
     private static final float ALONG_STEP = Effects.CHASE_SPACING / 4;
     // The glass's faces round the front half of the tube, and the core's.
     static final int GLASS_FACES = 3;
@@ -81,9 +82,8 @@ public final class TubeMesh {
     // coarser, short of the coarsest, before its glow is spaced wider.
     private static final float[] SPACINGS = {1, 2, 4};
     // How many steps an open tube's rounded end takes from the last ring of its faces over to its tip, a quarter turn;
-    // and the quads its glass and its core take there, a ring of faces at each step.
+    // a ring of faces at each.
     static final int END_STEPS = 2;
-    private static final int CAP_QUADS = (GLASS_FACES + CORE_FACES) * END_STEPS;
 
     /** What a quad is drawn as: the board, lit as any surface; a core, solid; or see-through over what is behind it. */
     public enum Layer {
@@ -99,6 +99,47 @@ public final class TubeMesh {
          * a light renderer's light, which takes no textures, gets them all.
          */
         GLOW
+    }
+
+    /**
+     * How plainly a mesh draws its tubes, and how far apart its glow's points lie at least, for how small its sign
+     * shows on the screen (the sign's MeshDetail): fine, as up close, round glass over a core; plainer, each line of a
+     * tube one flat band as wide as its glass, in the mean of what fine shows across it ({@link PlainQuads}), its ends
+     * cut flat: plain, its glow two pixels apart and its paths sampled to 0.4 of a pixel at finest; flat, its glow
+     * four pixels apart and its paths sampled at their coarsest. Each about as many times fewer quads as its share, its
+     * tubes' allowance as many times fewer.
+     */
+    public enum Detail {
+        FINE(1, 0, 0),
+        PLAIN(4, 1, 2),
+        // The coarsest sampling, each piece one line: the last of TOLERANCES.
+        FLAT(16, 2, 5);
+
+        private final int share;
+        private final int spacing;
+        private final int tolerance;
+
+        Detail(int share, int spacing, int tolerance) {
+            this.share = share;
+            this.spacing = spacing;
+            this.tolerance = tolerance;
+        }
+
+        /** About how many times fewer quads than fine it draws with. */
+        public int share() {
+            return share;
+        }
+
+        // The quads each line of a tube takes: fine, its glass's faces and its core's; plainer, its band.
+        private int lineQuads() {
+            return this == FINE ? GLASS_FACES + CORE_FACES : 1;
+        }
+
+        // The quads an open tube's free end takes: fine, rounded off, its glass and its core a ring of faces at each
+        // step; plainer, none, cut flat.
+        private int capQuads() {
+            return this == FINE ? (GLASS_FACES + CORE_FACES) * END_STEPS : 0;
+        }
     }
 
     /**
@@ -161,16 +202,27 @@ public final class TubeMesh {
 
     /** The quads a design is drawn as within a budget of so many quads, sampled as {@link #of(Design)} samples. */
     public static TubeMesh of(Design design, int budget) {
+        return of(design, budget, Detail.FINE);
+    }
+
+    /**
+     * The quads a design is drawn as within a budget of so many quads, as plainly as a detail draws it, its glow's
+     * points as far apart and its paths as coarsely sampled at least, and further as its budget asks.
+     */
+    public static TubeMesh of(Design design, int budget, Detail detail) {
         float glowAt = (design.backing() == Backing.BOARD ? BOARD : 0) + LIFT;
-        List<Crossing> crossings = Crossings.withoutClashes(design).crossings();
+        List<Crossing> crossings = Crossings.withoutClashes(design).crossings().stream()
+            .filter(each -> detail == Detail.FINE || !alike(design.tubes().get(each.under()),
+                design.tubes().get(each.over())))
+            .toList();
         int kept = Math.min(crossings.size(), MOST_CROSSOVERS);
         List<List<Crossovers.Bend>> bends = Crossovers.of(design, crossings.subList(0, kept), glowAt);
         MeshGlow[] glows = new MeshGlow[SPACINGS.length];
-        Fit fit = fitted(design, budget, bends, glows);
-        while (kept > 0 && !fit.within(design, budget)) {
+        Fit fit = fitted(design, budget, bends, glows, detail);
+        while (kept > 0 && fewerBends(fit, design, budget, detail)) {
             kept /= 2;
             bends = Crossovers.of(design, crossings.subList(0, kept), glowAt);
-            fit = fitted(design, budget, bends, glows);
+            fit = fitted(design, budget, bends, glows, detail);
         }
         float[][] paths = fit.paths();
         Builder board = new Builder();
@@ -195,7 +247,12 @@ public final class TubeMesh {
             for (int sample = 0; sample < axes.length; sample++) {
                 axes[sample] += AXIS;
             }
-            TubeQuads.tube(design.tubes().get(i), new Line(paths[i], along, axes), buried[i], solid, glass);
+            Line line = new Line(paths[i], along, axes);
+            if (detail == Detail.FINE) {
+                TubeQuads.tube(design.tubes().get(i), line, buried[i], solid, glass);
+            } else {
+                PlainQuads.tube(design.tubes().get(i), line, buried[i], solid);
+            }
         }
         fit.glow().draw(glow, glowAt, true);
         HaloPictures halo = HaloPictures.of(fit.glow(), glowAt, design.tubes(), lengths);
@@ -298,51 +355,73 @@ public final class TubeMesh {
         return board.count() + solid.count() + glass.count() + glow.count();
     }
 
-    /** Each tube's path as sampled, the design's glow, and the quads its tubes are drawn with along those paths. */
-    private record Fit(float[][] paths, MeshGlow glow, int tubeQuads) {
-        // Tubes along paths with a glow: their cores and glass, and a rounded end where an end is free, as drawn.
-        static Fit of(Design design, float[][] paths, MeshGlow glow) {
+    /**
+     * Each tube's path as sampled, the design's glow, the quads its tubes are drawn with along those paths, and the
+     * most they may be drawn with: their allowance ({@link #tubeAllowance}), as many times fewer as a detail's share.
+     */
+    private record Fit(float[][] paths, MeshGlow glow, int tubeQuads, int allowance) {
+        // Tubes along paths with a glow: their cores and glass, and a rounded end where an end is free, as drawn at a
+        // detail.
+        static Fit of(Design design, float[][] paths, MeshGlow glow, Detail detail) {
             boolean[][] buried = BuriedEnds.of(design.tubes(), paths);
             int quads = 0;
             for (int i = 0; i < paths.length; i++) {
                 boolean closed = design.tubes().get(i).closed();
                 int samples = paths[i].length / 2;
                 int free = closed ? 0 : (buried[i][0] ? 0 : 1) + (buried[i][1] ? 0 : 1);
-                quads += (closed ? samples : samples - 1) * (GLASS_FACES + CORE_FACES) + free * CAP_QUADS;
+                quads += (closed ? samples : samples - 1) * detail.lineQuads() + free * detail.capQuads();
             }
-            return new Fit(paths, glow, quads);
+            return new Fit(paths, glow, quads, tubeAllowance(design) / detail.share());
         }
 
         // Whether it is drawn within a budget, its board and glow with its tubes, its tubes within their allowance.
         boolean within(Design design, int budget) {
-            return tubeQuads <= tubeAllowance(design) && boardQuads(design) + tubeQuads + glow.cells() <= budget;
+            return tubeQuads <= allowance && boardQuads(design) + tubeQuads + glow.cells() <= budget;
         }
+    }
+
+    // Whether two tubes look alike wherever they cross, at every moment: lit alike in one color, as the glow groups
+    // them (MeshGlow), so a plainer mesh's flat cores may meet in one plane there, neither showing over the other.
+    private static boolean alike(Tube one, Tube other) {
+        return Effects.uniform(one.effect()) && (one.color() & 0xFFFFFF) == (other.color() & 0xFFFFFF)
+            && Animation.of(one).equals(Animation.of(other));
+    }
+
+    // Whether a fit's crossings are bent fewer to fit: fine, where it passes its budget; plainer, only where its tubes
+    // pass the allowance fine has, so it keeps the bends fine keeps and no two tubes' flat cores cross in one plane
+    // where fine's bend apart.
+    private static boolean fewerBends(Fit fit, Design design, int budget, Detail detail) {
+        return !fit.within(design, budget) && (detail == Detail.FINE || fit.tubeQuads() > tubeAllowance(design));
     }
 
     /**
      * Each tube's path, sampled as finely as keeps the design within a budget with its glow's points as close as they
      * may be: at each spacing ({@link #SPACINGS}) tried finest sampling first, short of the coarsest, which only the
-     * widest tries; at the widest and coarsest, where none fits. Each spacing's glow is summed once, when first tried.
+     * widest tries; at the widest and coarsest, where none fits. No finer, either, than a detail draws it. Each
+     * spacing's glow is summed once, when first tried.
      */
-    private static Fit fitted(Design design, int budget, List<List<Crossovers.Bend>> bends, MeshGlow[] glows) {
+    private static Fit fitted(Design design, int budget, List<List<Crossovers.Bend>> bends, MeshGlow[] glows,
+        Detail detail) {
         Fit fit = null;
-        for (int spacing = 0; spacing < SPACINGS.length && (fit == null || !fit.within(design, budget)); spacing++) {
+        for (int spacing = detail.spacing; spacing < SPACINGS.length && (fit == null || !fit.within(design, budget));
+            spacing++) {
             if (glows[spacing] == null) {
                 glows[spacing] = MeshGlow.of(design, SPACINGS[spacing]);
             }
-            fit = sampled(design, budget, bends, glows[spacing], spacing == SPACINGS.length - 1);
+            fit = sampled(design, budget, bends, glows[spacing], spacing == SPACINGS.length - 1, detail);
         }
         return fit;
     }
 
     // Each tube's path sampled as finely as keeps the design within a budget with a glow, short of the coarsest unless
     // asked or the tubes pass their own allowance finer, which no coarser glow helps; the last tried, where none does.
+    // No finer than a detail samples it.
     private static Fit sampled(Design design, int budget, List<List<Crossovers.Bend>> bends, MeshGlow glow,
-        boolean coarsest) {
+        boolean coarsest, Detail detail) {
         Fit fit = null;
-        for (int i = 0; i < TOLERANCES.length && (fit == null || !fit.within(design, budget)); i++) {
-            if (TOLERANCES[i] < Double.MAX_VALUE || coarsest || fit.tubeQuads() > tubeAllowance(design)) {
-                fit = Fit.of(design, paths(design, TOLERANCES[i], bends), glow);
+        for (int i = detail.tolerance; i < TOLERANCES.length && (fit == null || !fit.within(design, budget)); i++) {
+            if (TOLERANCES[i] < Double.MAX_VALUE || coarsest || fit == null || fit.tubeQuads() > fit.allowance()) {
+                fit = Fit.of(design, paths(design, TOLERANCES[i], bends, detail), glow, detail);
             }
         }
         return fit;
@@ -354,6 +433,13 @@ public final class TubeMesh {
      * it bends at a crossing.
      */
     static float[][] paths(Design design, double tolerance, List<List<Crossovers.Bend>> bends) {
+        return paths(design, tolerance, bends, Detail.FINE);
+    }
+
+    // Each tube's path as paths(design, tolerance, bends) samples it, drawn at a detail: plainer, at the coarsest too,
+    // its long lines cut where its light varies along it, so a sign far off chases as one near does.
+    private static float[][] paths(Design design, double tolerance, List<List<Crossovers.Bend>> bends,
+        Detail detail) {
         float[][] paths = new float[design.tubes().size()][];
         for (int tube = 0; tube < paths.length; tube++) {
             Tube each = design.tubes().get(tube);
@@ -362,7 +448,7 @@ public final class TubeMesh {
             if (tolerance < Double.MAX_VALUE) {
                 held = TubePath.rounded(held, each.closed(), each.thickness().pixels() / 2);
             }
-            if (Effects.alongTube(each.effect()) && tolerance < Double.MAX_VALUE) {
+            if (Effects.alongTube(each.effect()) && (tolerance < Double.MAX_VALUE || detail != Detail.FINE)) {
                 held = TubePath.cut(held, each.closed(), ALONG_STEP);
             }
             paths[tube] = Crossovers.withBends(held, each.closed(), bends.get(tube));

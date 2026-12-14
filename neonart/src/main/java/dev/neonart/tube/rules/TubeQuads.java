@@ -70,7 +70,7 @@ final class TubeQuads {
      * turns straight back on itself, as a letter drawn in one stroke retraces its bar, the section stands as it does at
      * a turn a hair short of that: across the way in, its corners pinched to the axis, so neither line twists.
      */
-    private static float[] join(float[] path, int i, boolean closed) {
+    static float[] join(float[] path, int i, boolean closed) {
         int samples = path.length / 2;
         float[] in = i > 0 || closed ? direction(path, Math.floorMod(i - 1, samples), i) : null;
         float[] out = i < samples - 1 || closed ? direction(path, i, (i + 1) % samples) : null;
@@ -83,7 +83,7 @@ final class TubeQuads {
         return new float[] {normal[0], normal[1], reach, along[0], along[1]};
     }
 
-    private static float[] direction(float[] path, int from, int to) {
+    static float[] direction(float[] path, int from, int to) {
         return unit(path[2 * to] - path[2 * from], path[2 * to + 1] - path[2 * from + 1], new float[] {1, 0});
     }
 
@@ -101,10 +101,9 @@ final class TubeQuads {
      */
     private static void ring(Builder to, float[] path, float[] axes, int i, int j, float[][] joins, float radius,
         int faces, Looks looks, float[] span) {
-        float[] along = direction(path, i, j);
-        float[] own = {-along[1], along[0]};
-        float[] start = joins[i][2] > CREASE ? own : joins[i];
-        float[] end = joins[j][2] > CREASE ? own : joins[j];
+        float[][] shading = shading(path, joins, i, j);
+        float[] start = shading[0];
+        float[] end = shading[1];
         for (int face = 0; face < faces; face++) {
             double from = Math.PI * face / faces;
             double next = Math.PI * (face + 1) / faces;
@@ -118,6 +117,29 @@ final class TubeQuads {
         }
     }
 
+    /**
+     * The ways a line's faces are shaded as facing at its two ends: each join's, short of a crease, where the line
+     * keeps the way it faces itself, as a straight tube welded there does.
+     */
+    static float[][] shading(float[] path, float[][] joins, int i, int j) {
+        float[] along = direction(path, i, j);
+        float[] own = {-along[1], along[0]};
+        return new float[][] {joins[i][2] > CREASE ? own : joins[i], joins[j][2] > CREASE ? own : joins[j]};
+    }
+
+    /**
+     * What fine's glass shows, seen from the front, at a cross section facing a way, so far across the tube as a share
+     * of its radius, from its left side at 1 to its right at -1: the face there, its color between its corners' as a
+     * quad mixes them.
+     */
+    static int fineGlass(Shade shade, float[] join, double across) {
+        double step = Math.PI / TubeMesh.GLASS_FACES;
+        double angle = Math.acos(Math.max(-1, Math.min(1, across)));
+        double from = step * Math.min(TubeMesh.GLASS_FACES - 1, (int) (angle / step));
+        double share = (across - Math.cos(from)) / (Math.cos(from + step) - Math.cos(from));
+        return TubeLook.mixed(shaded(shade, join, from), shaded(shade, join, from + step), (float) share);
+    }
+
     // A face's corners' colors round a tube, from one join's cross section at an angle to the next angle, then along
     // to the next join's at those angles back.
     private static int[] shades(Shade shade, float[] join, float[] next, double from, double to) {
@@ -127,7 +149,7 @@ final class TubeQuads {
 
     // A layer's color on a tube's cross section facing a way in the wall's plane, x and y, as a join's normal is, at an
     // angle round its axis, as the way it faces has it.
-    private static int shaded(Shade shade, float[] join, double angle) {
+    static int shaded(Shade shade, float[] join, double angle) {
         float across = (float) Math.cos(angle);
         return shade.at(join[0] * across, join[1] * across, (float) Math.sin(angle));
     }
@@ -137,7 +159,7 @@ final class TubeQuads {
      * far off the wall: 0 at its left in the plane of its axis, half a turn at its right, a quarter between at its
      * front; in blocks.
      */
-    private static float[] around(float[] path, int i, float[] join, float radius, double angle, float axis) {
+    static float[] around(float[] path, int i, float[] join, float radius, double angle, float axis) {
         float across = (float) Math.cos(angle) * radius * join[2];
         float out = (float) Math.sin(angle) * radius;
         return TubeMesh.block(path[2 * i] + join[0] * across, path[2 * i + 1] + join[1] * across, axis + out);
@@ -197,7 +219,7 @@ final class TubeQuads {
 
     /** A layer's color where its surface faces a way: x right, y up and z out of the sign, as a unit. */
     @FunctionalInterface
-    private interface Shade {
+    interface Shade {
         int at(float x, float y, float z);
     }
 
