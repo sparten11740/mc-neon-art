@@ -25,8 +25,9 @@ the dark board behind them where the design has one.
   fades evenly round ends and corners and adds up inside bends and loops with no seam, as real neon's light does.
 - [x] The backing drawn where the design has one.
 - [x] The whole sign drawn while any part of it is on screen, though its anchor is off screen
-  (`shouldRenderOffScreen`, NeoForge's `getRenderBoundingBox` over every cell); seen to the game's default 64 blocks
-  from its anchor.
+  (`shouldRenderOffScreen`, NeoForge's `getRenderBoundingBox` over every cell); seen while that box lies within the
+  game's render distance across the ground, as a beacon's beam is, and as far as a light renderer's light, not just
+  within the game's default 64 blocks of its anchor (`shouldRender`, `SignReach`).
 - [x] The mesh built once per design as a cached list of quads (not a GPU buffer, which differs between 1.21.1, 1.21.5
   and 26.x), off the render thread, and reused every frame; at most 16,384 quads for the largest design's tubes, and
   a glow cell for each pixel of it and the 10 round it, checked in `TubeMeshTest`.

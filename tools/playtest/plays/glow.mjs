@@ -1,10 +1,11 @@
-// A sign's glow at midnight: Shop Frame's up close, from afar and in fog, and one's glow before another sign.
+// A sign's glow at midnight: Shop Frame's up close, from afar and in fog, from past the game's default 64 blocks and
+// on a light wall from near the farthest view distance's edge, and one's glow before another sign.
 
 import { join } from "node:path";
 import { must, REPLY_SECONDS, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { keepShot, screenshot, SHOTS } from "../shots.mjs";
-import { readPng } from "../png.mjs";
+import { lumaChange, readPng } from "../png.mjs";
 import { hangSign, SIGN, signOf, standBefore, takeDown } from "../sign.mjs";
 import { PINK_ARROW_BOARD } from "../designs.mjs";
 import { templateSign } from "../template-signs.mjs";
@@ -13,6 +14,10 @@ import { templateSign } from "../template-signs.mjs";
 export const plays = {
   "glow-close": { run: checkGlowClose,
     about: "Shop Frame's glow up close, its corner from a block, the sign from eight and in fog, at midnight" },
+  "glow-afar": { run: checkGlowAfar,
+    about: "Shop Frame at midnight drawn from 100 blocks off, past the 64 blocks the game draws a block entity to" },
+  "glow-afar-wall": { run: checkGlowAfarWall,
+    about: "Shop Frame and Open on a light wall from 300 and 480 blocks at 32 chunks, noon and midnight, for depth" },
   "glow-staggered": { run: checkGlowStaggered,
     about: "a sign's glow past its board in front of another sign, hung at midnight, for the order signs draw in" },
 };
@@ -61,6 +66,139 @@ function checkGlowClose(node) {
     send(node, "?server effect clear @a minecraft:blindness");
     send(node, "?camera reset");
     takeDown(node, [[[x - 4, y, row], [x + 4, y + 4, row + 1]]]);
+  }
+}
+
+// How far off Shop Frame is looked at from in glow-afar, in blocks: past the 64 blocks the game draws a block entity to
+// unless its renderer says farther, and within the view distance of 12 chunks the nodes play at; and farther, near
+// that distance's edge.
+const AFAR = 100;
+const FARTHEST = 180;
+
+/**
+ * Shop Frame hung at midnight on black concrete, a row of blocks 264 south, and looked at from AFAR blocks off: it must
+ * be drawn, its quads counted over a second, as a sign is drawn as far off as the world is (SignMeshes.inReach), and
+ * as a light renderer draws its light. Shot for review, not judged, for how the depth and the pixels hold up that far
+ * off: from AFAR blocks at the game's field of view, and from FARTHEST where the view distance reaches past it; from
+ * AFAR narrowly, as large as from 14 blocks, against a shot from 14 blocks, and twice more, each a third of a pixel to
+ * the side, where glow fighting the wall for depth, or a tube thinner than a pixel, crawls from one to the next, with
+ * how much the lit pixels' luma changes between them. Where the view distance falls short of AFAR, said and not played.
+ */
+function checkGlowAfar(node) {
+  const chunks = must(node, "option renderDistance").value;
+  if (chunks * 16 <= AFAR) {
+    console.log(`       Shop Frame not looked at from ${AFAR} blocks: the view distance is ${chunks} chunks`);
+    return;
+  }
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 264;
+  standBefore(node, x, y, row);
+  must(node, `server fill ${x - 4} ${y} ${row} ${x + 4} ${y + 4} ${row} minecraft:black_concrete; `
+    + "server time set midnight; server weather clear; fly on");
+  try {
+    const shop = templateSign(node, "Shop Frame");
+    const left = x - Math.floor(shop.size[0] / 2);
+    hangSign(node, shop.item, shop.size, left, y + 1, row);
+    const [across, up] = [left + shop.size[0] / 2, y + 1 + shop.size[1] / 2];
+    const from = (off, side = 0, fov = 70) => `camera at ${across + side},${up},${row + 1 + off} `
+      + `look ${across + side},${up},${row + 1} fov=${fov}; wait 40t`;
+    must(node, from(AFAR));
+    const quads = () => must(node, "neonart:meshes").quads;
+    const before = quads();
+    must(node, "wait 20t");
+    const drawn = quads() - before;
+    screenshot(node, "glow-afar");
+    expect(drawn > 0, `Shop Frame is drawn from ${AFAR} blocks off, past the game's default 64`,
+      `${drawn} quads drawn over 20 ticks, the view distance ${chunks} chunks`);
+    if (chunks * 16 > FARTHEST + 8) {
+      must(node, from(FARTHEST));
+      screenshot(node, "glow-afar-farthest");
+    }
+    must(node, from(14));
+    screenshot(node, "glow-afar-near");
+    // 10 degrees from AFAR shows what 70 do from 14; a pixel then spans 0.024 blocks of 720, so a third is 0.008.
+    const narrow = [0, 0.008, 0.016].map((side, i) => {
+      must(node, from(AFAR, side, 10));
+      screenshot(node, `glow-afar-narrow-${i}`);
+      return readPng(join(SHOTS, node, `glow-afar-narrow-${i}.png`));
+    });
+    console.log(`       Shop Frame from ${AFAR} blocks narrowly, stepped a third of a pixel to the side twice: the `
+      + `lit pixels' luma changes ${lumaChange(narrow[0], narrow[1])}, then ${lumaChange(narrow[1], narrow[2])}`);
+  } finally {
+    send(node, "?camera reset");
+    takeDown(node, [[[x - 4, y, row], [x + 4, y + 4, row + 1]]]);
+  }
+}
+
+// The view distance glow-afar-wall plays at, the game's farthest, in chunks; how far off it looks from, in blocks,
+// where a step of the depth outgrows the half pixel a board stands off its wall, about 160, and near that distance's
+// edge; and how wide a view it looks at, in blocks, both signs and the wall around them.
+const WIDEST = 32;
+const WALL_AFAR = [300, 480];
+const WALL_VIEW = 12;
+
+/**
+ * Shop Frame, its tubes on a board, and Open, its tubes on the wall itself, hung side by side on light gray concrete
+ * and looked at from each of WALL_AFAR blocks at a view distance of WIDEST chunks: drawn there, its quads counted over
+ * a second, as a sign is drawn as far off as the world is (SignMeshes.inReach). Shot for review, not judged, narrowly,
+ * WALL_VIEW blocks across or as narrowly as the camera goes, and twice more each a third of a pixel to the side, with
+ * how much the lit pixels' luma changes between them: at noon, where a board losing the depth to the wall shows the
+ * wall through it, and tubes losing it to the board or the wall break up; and at midnight, where a light renderer's
+ * halo lies over the wall. The view distance put back after.
+ */
+function checkGlowAfarWall(node) {
+  const was = must(node, "option renderDistance").value;
+  must(node, `option renderDistance ${WIDEST}; wait 100t`);
+  const chunks = must(node, "option renderDistance").value;
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const row = z - 264;
+  try {
+    standBefore(node, x, y, row);
+    must(node, `server fill ${x - 8} ${y} ${row} ${x + 8} ${y + 4} ${row} minecraft:light_gray_concrete; `
+      + "server weather clear; fly on");
+    // From 26.3 setting the time it is already fails.
+    send(node, "?server time set noon");
+    const shop = templateSign(node, "Shop Frame");
+    const open = templateSign(node, "Open");
+    hangSign(node, shop.item, shop.size, x - 5, y + 1, row);
+    hangSign(node, open.item, open.size, x + 1, y + 1, row);
+    // Vertical, in degrees, for WALL_VIEW blocks across 1280 pixels by 719 off, or the 1 Blockpilot's camera takes at
+    // least; and what a pixel then spans, in blocks.
+    const fov = (off) => Math.max(1, 2 * Math.atan(WALL_VIEW / 2 / off / (1280 / 719)) * 180 / Math.PI);
+    const pixel = (off) => 2 * off * Math.tan(fov(off) * Math.PI / 360) / 719;
+    const from = (off, side = 0) => `camera at ${x + side},${y + 2},${row + 1 + off} `
+      + `look ${x + side},${y + 2},${row + 1} fov=${fov(off).toFixed(3)}; wait 40t`;
+    for (const off of WALL_AFAR) {
+      if (chunks * 16 <= off + 8) {
+        console.log(`       Shop Frame and Open not looked at from ${off} blocks: the view distance is ${chunks} `
+          + "chunks");
+        continue;
+      }
+      must(node, from(off));
+      const quads = () => must(node, "neonart:meshes").quads;
+      const before = quads();
+      must(node, "wait 20t");
+      const drawn = quads() - before;
+      expect(drawn > 0, `Shop Frame and Open are drawn from ${off} blocks off at ${chunks} chunks`,
+        `${drawn} quads drawn over 20 ticks`);
+      for (const time of ["noon", "midnight"]) {
+        send(node, `?server time set ${time}`);
+        must(node, "wait 20t");
+        const shots = [0, pixel(off) / 3, 2 * pixel(off) / 3].map((side, i) => {
+          must(node, from(off, side));
+          screenshot(node, `glow-wall-${off}-${time}-${i}`);
+          return readPng(join(SHOTS, node, `glow-wall-${off}-${time}-${i}.png`));
+        });
+        console.log(`       Shop Frame and Open from ${off} blocks at ${time}, stepped a third of a pixel to the `
+          + `side twice: the lit pixels' luma changes ${lumaChange(shots[0], shots[1])}, then `
+          + lumaChange(shots[1], shots[2]));
+      }
+      send(node, "?server time set noon");
+    }
+  } finally {
+    send(node, "?camera reset");
+    takeDown(node, [[[x - 8, y, row], [x + 8, y + 4, row + 1]]]);
+    send(node, `?option renderDistance ${was}; wait 20t`);
   }
 }
 

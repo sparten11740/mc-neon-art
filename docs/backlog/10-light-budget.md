@@ -32,8 +32,8 @@ the player walks.
   from a coarser mesh (fewer samples along each curve, fewer faces round each tube) if they cost frames. The play
   check sign-detail measures it. On 1.21.1 the signs cost 0.79 ms of a 25 ms frame, about 4,000 quads, so far signs
   keep their mesh. 26.x defers the draw, so its 0.07 ms leaves the draw out.
-- [x] The client's meshes held to a budget: a mesh not drawn for a few seconds is dropped once its sign is out of the
-  renderers' 64 blocks (stamped each frame it is drawn, swept once a second), and their bytes held under a cap (about 64
+- [x] The client's meshes held to a budget: a mesh not drawn for a few seconds is dropped once its sign is past 64
+  blocks (stamped each frame it is drawn, swept once a second), and their bytes held under a cap (about 64
   MiB, least recently drawn first, past which a sign is drawn from a mesh of a quarter of its quads), with a design's
   tubes held to 558 quads a block and 8,529 a sign (`TubeMesh.tubeAllowance`, what the most crowded block and the
   fullest sign drew while their glow shared the budget), so a single block cannot cost what a 6×4 does; besides, 7 a

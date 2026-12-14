@@ -70,6 +70,18 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         return true;
     }
 
+    /** Drawn as far off as the world is ({@link SignMeshes#inReach}), past the game's 64 blocks. */
+    @Override
+    public boolean shouldRender(NeonSignBlockEntity sign, Vec3 camera) {
+        return SignMeshes.inReach(sign, camera);
+    }
+
+    /** The reach, for whatever reads it rather than asking {@link #shouldRender}: the game's render distance. */
+    @Override
+    public int getViewDistance() {
+        return SignMeshes.reach();
+    }
+
     /**
      * The box NeoForge culls it by (its default is the anchor's block), and Neon Art's Fabric half: round every block
      * the sign covers.

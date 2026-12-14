@@ -50,3 +50,23 @@ function predicted(filter, left, up, corner) {
     : best));
   return [0, left, up, (left + up) >> 1, nearest][filter];
 }
+
+/**
+ * How much the luma of two shots of one size changes between them on average, 0-255, over the pixels lit in either
+ * past a luma of 16, a sign and its glow over a dark wall; and over how many, in words.
+ */
+export function lumaChange(one, other) {
+  const luma = (rgb) => 0.2126 * ((rgb >> 16) & 255) + 0.7152 * ((rgb >> 8) & 255) + 0.0722 * (rgb & 255);
+  let sum = 0;
+  let count = 0;
+  for (let y = 0; y < one.height; y++) {
+    for (let x = 0; x < one.width; x++) {
+      const [a, b] = [luma(one.rgb(x, y)), luma(other.rgb(x, y))];
+      if (Math.max(a, b) > 16) {
+        sum += Math.abs(a - b);
+        count++;
+      }
+    }
+  }
+  return `${count ? (sum / count).toFixed(2) : "none"} over ${count} pixels`;
+}
