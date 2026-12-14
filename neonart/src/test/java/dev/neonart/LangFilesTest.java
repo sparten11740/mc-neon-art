@@ -15,6 +15,7 @@ import dev.neonart.designer.rules.Palette;
 import dev.neonart.designer.rules.Palette.Swatch;
 import dev.neonart.lettering.rules.Lettering.Fit;
 import dev.neonart.lettering.rules.Lettering.Style;
+import dev.neonart.shapes.rules.Frames;
 import dev.neonart.shapes.rules.Shape;
 import dev.neonart.templates.rules.Templates;
 import dev.neonart.templates.rules.Templates.Template;
@@ -93,6 +94,7 @@ class LangFilesTest {
         // frame left off with them or alone.
         Map.entry("SizePickerPart.java: which", LangFilesTest::sizeDrops),
         Map.entry("SizePickerPart.java: key + frame + count", LangFilesTest::sizeDrops),
+        Map.entry("FramePart.java: frame.name()", () -> names(Frames.Style.values())),
         // libraryHints: everything said of the library, for the room it takes.
         Map.entry("LibraryShelf.java: said", () -> List.of("saved", "replace", "replaced", "not_saved", "no_name",
             "no_library", "deleted", "not_deleted", "template_kept", "hint.template", "hint.saved", "hint.asking",

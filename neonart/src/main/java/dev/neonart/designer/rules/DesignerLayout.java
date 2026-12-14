@@ -6,17 +6,18 @@ import java.util.function.IntUnaryOperator;
 
 /**
  * Where the designer's controls lie on a screen, grouped by what they act on, in the screen's units: along the top the
- * sign's own (its size, board, how it answers redstone and the hours it is lit), the title or bill, then undo and redo
- * and the library; down the left a rail of the tools, Clear at its foot, away from Undo; down the right the tube's look
- * (the palette, the thicknesses, the effect, its delay and speed) and the text tool's letters (their font, then their
- * size); along the bottom the status line, then Done and Cancel; the stage for the canvas between. Each group stands in
- * a tray, with a gap of the panel between trays. The palette's fifteen swatches, {@link #SWATCHES_ACROSS} to a row, are
- * as large as the screen's height leaves room for, down to {@link #SMALLEST_SWATCH}, centered in the inspector. The
- * library panel opens on the stage: its Templates and Saved tabs along its top, the templates' shelf under them; and on
- * Saved, the name and Save under the tabs, the saved designs' shelf under those. Where the inspector's column has room,
- * its tube's controls and its text's stand as two groups, each under a label, apart.
+ * sign's own (its size, board, frame, how it answers redstone and the hours it is lit), the title or bill, then undo
+ * and redo and the library; down the left a rail of the tools, Clear at its foot, away from Undo; down the right the
+ * tube's look (the palette, the thicknesses, the effect, its delay and speed) and the text tool's letters (their font,
+ * then their size); along the bottom the status line, then Done and Cancel; the stage for the canvas between. Each
+ * group stands in a tray, with a gap of the panel between trays. The palette's fifteen swatches,
+ * {@link #SWATCHES_ACROSS} to a row, are as large as the screen's height leaves room for, down to
+ * {@link #SMALLEST_SWATCH}, centered in the inspector. The library panel opens on the stage: its Templates and Saved
+ * tabs along its top, the templates' shelf under them; and on Saved, the name and Save under the tabs, the saved
+ * designs' shelf under those. Where the inspector's column has room, its tube's controls and its text's stand as two
+ * groups, each under a label, apart.
  */
-public record DesignerLayout(Box size, Box board, Box redstone, Box hours, Box undo, Box redo, Box library,
+public record DesignerLayout(Box size, Box board, Box frame, Box redstone, Box hours, Box undo, Box redo, Box library,
     List<Box> tools, Box clear, int swatch, Box palette, List<Box> strokes, Box effect, List<Box> timing,
     List<Box> groups, Box font, Box smaller,
     Box larger, Box room, Box templates, Box saved, Box templateShelf, Box name, Box save, Box shelf, Box status,
@@ -110,11 +111,12 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box hours, Box u
      * Save's, the widest tool's name, which the rail shows beside its icon on a screen at least {@link #NAMED_RAIL}
      * wide, and elsewhere a button's side, the icon alone; the library's wider tab's; the widest effect's name,
      * shown beside its icon on the effect button; the widest font's name, beside its sample letter on the font
-     * button; and the board's word, the widest redstone mode's name and the widest the hours lit read, shown beside
-     * their icons on the top bar where the rail names its tools, so the bar keeps still as the mode changes.
+     * button; and the board's word, the frame's, the widest redstone mode's name and the widest the hours lit read,
+     * shown beside their icons on the top bar where the rail names its tools, so the bar keeps still as the mode
+     * changes.
      */
     public record Widths(int size, int done, int cancel, int save, int rail, int tab, int effect, int font,
-        int board, int mode, int hours) {
+        int board, int frame, int mode, int hours) {
     }
 
     /**
@@ -127,7 +129,8 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box hours, Box u
         int rail = named ? ButtonFace.width(true, widths.rail()) : BUTTON;
         Box size = new Box(PAD, top, Math.max(SIZE_BUTTON, ButtonFace.width(false, widths.size())), BUTTON);
         Box board = new Box(size.right() + GAP, top, named ? ButtonFace.width(true, widths.board()) : BUTTON, BUTTON);
-        Box redstone = new Box(board.right() + GAP, top, named ? ButtonFace.width(true, widths.mode()) : BUTTON,
+        Box frame = new Box(board.right() + GAP, top, named ? ButtonFace.width(true, widths.frame()) : BUTTON, BUTTON);
+        Box redstone = new Box(frame.right() + GAP, top, named ? ButtonFace.width(true, widths.mode()) : BUTTON,
             BUTTON);
         Box hours = new Box(redstone.right() + GAP, top, named ? ButtonFace.width(true, widths.hours()) : BUTTON,
             BUTTON);
@@ -197,10 +200,10 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box hours, Box u
         Box inspector = new Box(inspectorLeft, middleTop, across, inspectorBottom - middleTop);
         List<Box> trays = List.of(signs.grown(TRAY), history.grown(TRAY), library.grown(TRAY),
             span(tools.get(0), clear).grown(TRAY), inspector.grown(TRAY), span(done, cancel).grown(TRAY));
-        return new DesignerLayout(size, board, redstone, hours, undo, redo, library, List.copyOf(tools), clear, swatch,
-            palette, strokes, effect, timing, groups, font, smaller, larger, room, templates, saved, templateShelf,
-            name, save, shelf, status, rows, done, cancel, signs.right() + TRAY + PAD, history.x() - TRAY - PAD,
-            trays);
+        return new DesignerLayout(size, board, frame, redstone, hours, undo, redo, library, List.copyOf(tools), clear,
+            swatch, palette, strokes, effect, timing, groups, font, smaller, larger, room, templates, saved,
+            templateShelf, name, save, shelf, status, rows, done, cancel, signs.right() + TRAY + PAD,
+            history.x() - TRAY - PAD, trays);
     }
 
     /**
@@ -228,8 +231,8 @@ public record DesignerLayout(Box size, Box board, Box redstone, Box hours, Box u
 
     /** Every box a control takes, for checking that none overlaps another or leaves the screen's edge. */
     public List<Box> controls() {
-        List<Box> controls = new ArrayList<>(List.of(size, board, redstone, hours, undo, redo, library, clear, effect,
-            font, smaller, larger, done, cancel));
+        List<Box> controls = new ArrayList<>(List.of(size, board, frame, redstone, hours, undo, redo, library, clear,
+            effect, font, smaller, larger, done, cancel));
         controls.addAll(tools);
         controls.addAll(strokes);
         controls.addAll(timing);

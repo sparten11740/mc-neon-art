@@ -37,6 +37,30 @@ public record Menu(Box frame, List<Box> options) {
             options.options());
     }
 
+    /**
+     * A menu of so many options so wide under its button, from its left, in as few columns as keep it within a box's
+     * foot, each column filled before the next and the last no longer than the others, held within the box: the
+     * options' order runs down each column, so the keyboard's Up and Down still step through them in turn.
+     */
+    public static Menu belowInColumns(Box button, int width, int count, Box within) {
+        int room = within.bottom() - REACH - (button.bottom() + OFF + REACH);
+        int most = Math.max(1, Math.min(count, (room + DesignerLayout.GAP) / (DesignerLayout.BUTTON
+            + DesignerLayout.GAP)));
+        int columns = (count + most - 1) / most;
+        int rows = (count + columns - 1) / columns;
+        int across = columns * width + (columns - 1) * DesignerLayout.GAP;
+        int left = Math.max(within.x() + REACH, Math.min(button.x(), within.right() - REACH - across));
+        int top = Math.max(within.y() + REACH, Math.min(button.bottom() + OFF + REACH,
+            within.bottom() - REACH - height(rows)));
+        List<Box> options = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            options.add(new Box(left + i / rows * (width + DesignerLayout.GAP),
+                top + i % rows * (DesignerLayout.BUTTON + DesignerLayout.GAP), width, DesignerLayout.BUTTON));
+        }
+        return new Menu(new Box(left - REACH, top - REACH, across + 2 * REACH, height(rows) + 2 * REACH),
+            List.copyOf(options));
+    }
+
     /** A menu of so many options so wide to its button's left, from its top, held within a box. */
     public static Menu beside(Box button, int width, int count, Box within) {
         return held(button.x() - OFF - REACH - width, button.y(), width, count, within);

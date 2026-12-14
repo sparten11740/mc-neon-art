@@ -28,6 +28,26 @@ class MenuTest {
             "held off the screen's right edge");
     }
 
+    /**
+     * Nine options under their button in a stage too low for one column of them stand in two, the first of five and the
+     * second of four, down each in turn, every one within the stage; in a stage high enough, in one.
+     */
+    @Test
+    void underItsButtonInAsFewColumnsAsTheStageHolds() {
+        Box button = new Box(66, 6, 20, 20);
+        Box low = new Box(29, 26, 212, 175);
+        Menu two = Menu.belowInColumns(button, 80, 9, low);
+        assertEquals(List.of(new Box(66, 32, 80, 20), new Box(66, 120, 80, 20), new Box(148, 32, 80, 20),
+            new Box(148, 98, 80, 20)), List.of(two.options().get(0), two.options().get(4), two.options().get(5),
+            two.options().get(8)));
+        assertEquals(new Box(63, 29, 168, 114), two.frame());
+        assertTrue(two.options().stream().allMatch(option -> option.x() >= low.x() && option.right() <= low.right()
+            && option.y() >= low.y() && option.bottom() <= low.bottom()), "within the stage");
+        Menu one = Menu.belowInColumns(button, 80, 9, new Box(29, 26, 212, 300));
+        assertTrue(one.options().stream().allMatch(option -> option.x() == 66), "one column");
+        assertEquals(Menu.below(button, 80, 9, new Box(29, 26, 212, 300)), one);
+    }
+
     @Test
     void toItsButtonsLeftHeldOffTheFootOfTheScreenOrTheStage() {
         Box button = new Box(351, 160, 70, 20);

@@ -134,6 +134,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     private final MenuPart menus = new MenuPart(this);
     private final SettingMenus settings = new SettingMenus(this, menus);
     private final DayDialPart dial = new DayDialPart(this, menus);
+    private final FramePart frames = new FramePart(this, menus);
     // The inspector's controls: the next tube's look and timing, and the text tool's font and letters.
     private final InspectorPart inspector = new InspectorPart(this, settings);
     // The size, board, switching, history and library buttons along the top, and the rail's tools.
@@ -171,7 +172,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         this.closing = closing;
         this.server = server;
         sizes = new SizePickerPart(this, sizeFixed);
-        toolbar = new ToolbarPart(this, sizes, settings, dial, shapes, library, menus, sizeFixed);
+        toolbar = new ToolbarPart(this, sizes, settings, frames, dial, shapes, library, menus, sizeFixed);
         Editor editor = Editor.of(opened);
         gestures = new Gestures(opened.tubes().isEmpty() ? editor : editor.using(Tool.EDIT), clipboard);
         canvas = new CanvasPart(this, opened, typing, clip);
@@ -222,7 +223,8 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             editor.drawing().size(), editor.selected(), points, Palette.hex(editor.color()),
             editor.thickness().name().toLowerCase(Locale.ROOT),
             editor.design().backing().name().toLowerCase(Locale.ROOT),
-            editor.design().switching().name().toLowerCase(Locale.ROOT), showing.sizes.report(),
+            editor.design().switching().name().toLowerCase(Locale.ROOT), showing.frames.report(),
+            showing.sizes.report(),
             showing.hintLine.report(),
             showing.titleReport(), showing.roomReport(), showing.sizeFixed,
             editor.shape().name().toLowerCase(Locale.ROOT),
@@ -330,7 +332,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             .mapToInt(switching -> font.width(Labels.of("switching." + switching.name()))).max().orElse(0);
         DesignerLayout.Widths widths = new DesignerLayout.Widths(sizeWidth, font.width(Labels.of("done")),
             font.width(Labels.of("cancel")), font.width(Labels.of("save")), named, tab, effect, fonts,
-            font.width(Labels.of("board")), mode, DayDialPart.widest(font));
+            font.width(Labels.of("board")), font.width(Labels.of("frame")), mode, DayDialPart.widest(font));
         List<Component> hints = HintLine.hints();
         return DesignerLayout.fit(width, height, widths,
             across -> hints.stream().mapToInt(hint -> font.split(hint, across).size()).max().orElse(1));

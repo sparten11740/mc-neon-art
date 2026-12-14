@@ -4,6 +4,7 @@ import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Speed;
 import dev.neonart.design.rules.Switching;
 import dev.neonart.lettering.rules.Lettering;
+import dev.neonart.shapes.rules.Frames;
 import java.util.List;
 
 /**
@@ -137,7 +138,28 @@ public final class ChromeIcons implements Picture {
         SUNRISE("....X....", "...XXX...", "..X.X.X..", "....X....", ".........", "...XXX...", "..XXXXX..", "..XXXXX..",
             "XXXXXXXXX"),
         SUNSET("....X....", "..X.X.X..", "...XXX...", "....X....", ".........", "...XXX...", "..XXXXX..", "..XXXXX..",
-            "XXXXXXXXX");
+            "XXXXXXXXX"),
+        // The frames round a sign, each its outline in small: none a ring struck through; a straight frame the board's
+        // edge without its screws; the waves and zigzags along the top and foot alone, so they read at this size;
+        // deco's corners stepped in two pixels, as a step of one reads as rounded at this size.
+        NO_FRAME("...XXX...", ".XX...XX.", ".X....XX.", "X....X..X", "X...X...X", "X..X....X", ".XX....X.",
+            ".XX...XX.", "...XXX..."),
+        FRAME_STRAIGHT("XXXXXXXXX", "X.......X", "X.......X", "X.......X", "X.......X", "X.......X", "X.......X",
+            "X.......X", "XXXXXXXXX"),
+        FRAME_ROUNDED("..XXXXX..", ".X.....X.", "X.......X", "X.......X", "X.......X", "X.......X", "X.......X",
+            ".X.....X.", "..XXXXX.."),
+        FRAME_DOUBLE("XXXXXXXXX", "X.......X", "X.XXXXX.X", "X.X...X.X", "X.X...X.X", "X.X...X.X", "X.XXXXX.X",
+            "X.......X", "XXXXXXXXX"),
+        FRAME_WAVY(".XX...XX.", "X..XXX..X", "X.......X", "X.......X", "X.......X", "X.......X", "X.......X",
+            "X..XXX..X", ".XX...XX."),
+        FRAME_ZIGZAG("X...X...X", "XX.X.X.XX", "X.X...X.X", "X.......X", "X.......X", "X.......X", "X.X...X.X",
+            "XX.X.X.XX", "X...X...X"),
+        FRAME_SCALLOPED(".XX...XX.", "X..X.X..X", "X...X...X", "X.......X", "X.......X", "X.......X", "X...X...X",
+            "X..X.X..X", ".XX...XX."),
+        FRAME_DASHED("XX.XXX.XX", "X.......X", ".........", "X.......X", "X.......X", "X.......X", ".........",
+            "X.......X", "XX.XXX.XX"),
+        FRAME_DECO("..XXXXX..", "..X...X..", "XXX...XXX", "X.......X", "X.......X", "X.......X", "XXX...XXX",
+            "..X...X..", "..XXXXX..");
 
         private final List<String> rows;
 
@@ -214,6 +236,20 @@ public final class ChromeIcons implements Picture {
             case MOON -> Icon.MOON;
             case SUNRISE -> Icon.SUNRISE;
             case SUNSET -> Icon.SUNSET;
+        };
+    }
+
+    /** The outline showing a frame's style. */
+    public static Icon of(Frames.Style style) {
+        return switch (style) {
+            case STRAIGHT -> Icon.FRAME_STRAIGHT;
+            case ROUNDED -> Icon.FRAME_ROUNDED;
+            case DOUBLE -> Icon.FRAME_DOUBLE;
+            case WAVY -> Icon.FRAME_WAVY;
+            case ZIGZAG -> Icon.FRAME_ZIGZAG;
+            case SCALLOPED -> Icon.FRAME_SCALLOPED;
+            case DASHED -> Icon.FRAME_DASHED;
+            case DECO -> Icon.FRAME_DECO;
         };
     }
 

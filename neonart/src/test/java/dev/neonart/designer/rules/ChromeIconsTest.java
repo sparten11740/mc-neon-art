@@ -11,9 +11,11 @@ import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Timing;
 import dev.neonart.designer.rules.ChromeIcons.Icon;
 import dev.neonart.lettering.rules.Lettering;
+import dev.neonart.shapes.rules.Frames;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.IntSummaryStatistics;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -107,6 +109,16 @@ class ChromeIconsTest {
     void eachRedstoneModeHasItsOwnTorch() {
         assertEquals(Switching.values().length,
             Arrays.stream(Switching.values()).map(ChromeIcons::of).distinct().count());
+    }
+
+    /** Each frame's style shows an outline of its own, none the board's, nor the ring struck through for no frame. */
+    @Test
+    void eachFrameHasItsOwnOutline() {
+        Set<List<String>> shown = Arrays.stream(Frames.Style.values()).map(ChromeIcons::of).map(Icon::rows)
+            .collect(Collectors.toSet());
+        assertEquals(Frames.Style.values().length, shown.size());
+        assertFalse(shown.contains(Icon.BOARD.rows()), "the board's");
+        assertFalse(shown.contains(Icon.NO_FRAME.rows()), "no frame's");
     }
 
     // The first and last columns and rows of a cell, from its left, that the idle row's picture draws in: x0, y0, x1,

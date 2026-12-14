@@ -162,6 +162,15 @@ final class MenuPart {
             host.controls().room()));
     }
 
+    /**
+     * A menu opened under its button, as {@link #toggle(Button, List, boolean)} opens one, in as few columns as keep it
+     * within the stage ({@link Menu#belowInColumns}).
+     */
+    void toggleInColumns(Button button, List<Option> offers) {
+        toggle(button, offers, 0, (at, across) -> Menu.belowInColumns(at, across, offers.size(),
+            host.controls().room()));
+    }
+
     // A menu opened from its button where a layout puts it, given the button's box and the options' width, its
     // options at least so wide, or shut.
     private void toggle(Button button, List<Option> offers, int least, BiFunction<Box, Integer, Menu> laid) {

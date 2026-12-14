@@ -16,14 +16,15 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 
 /**
- * The designer's toolbar: along the top, the sign's size, its board, how it answers redstone, the hours it is lit,
- * undo, redo and the library; down the rail, the tools, the shapes panel and Clear. Each frame the top row's faces
- * follow the design.
+ * The designer's toolbar: along the top, the sign's size, its board, its frame, how it answers redstone, the hours it
+ * is lit, undo, redo and the library; down the rail, the tools, the shapes panel and Clear. Each frame the top row's
+ * faces follow the design.
  */
 final class ToolbarPart {
     private final DesignerHost host;
     private final SizePickerPart sizes;
     private final SettingMenus settings;
+    private final FramePart frames;
     private final DayDialPart dial;
     private final ShapesPart shapes;
     private final LibraryPanel library;
@@ -34,17 +35,20 @@ final class ToolbarPart {
     private Button undoButton;
     private Button redoButton;
     private Button boardButton;
+    private Button frameButton;
     private Button switchingButton;
     private Button hoursButton;
 
     /**
-     * The toolbar of a screen, opening its size picker, switching menu, day's dial, shapes panel and library panel.
+     * The toolbar of a screen, opening its size picker, frame menu, switching menu, day's dial, shapes panel and
+     * library panel.
      */
-    ToolbarPart(DesignerHost host, SizePickerPart sizes, SettingMenus settings, DayDialPart dial, ShapesPart shapes,
-        LibraryPanel library, MenuPart menus, boolean sizeFixed) {
+    ToolbarPart(DesignerHost host, SizePickerPart sizes, SettingMenus settings, FramePart frames, DayDialPart dial,
+        ShapesPart shapes, LibraryPanel library, MenuPart menus, boolean sizeFixed) {
         this.host = host;
         this.sizes = sizes;
         this.settings = settings;
+        this.frames = frames;
         this.dial = dial;
         this.shapes = shapes;
         this.library = library;
@@ -59,6 +63,9 @@ final class ToolbarPart {
         boardButton = host.added(worded(NeonButton.of(boardLabel(), this::toggleBoard, at.board())
             .icon(Icon.BOARD, host.icons()).onWhile(() -> host.gestures().editor().design().backing() == Backing.BOARD),
             at.board(), () -> Labels.of("board").getString()));
+        frameButton = host.added(worded(NeonButton.of(frames.label(), () -> frames.toggle(frameButton), at.frame())
+            .icon(frames::icon, host.icons()).onWhile(frames::framed), at.frame(),
+            () -> Labels.of("frame").getString()));
         switchingButton = host.added(worded(NeonButton.of(switchingLabel(),
             () -> settings.switching(switchingButton), at.redstone())
             .icon(() -> ChromeIcons.of(host.gestures().editor().design().switching()), host.icons())
@@ -101,6 +108,8 @@ final class ToolbarPart {
         redoButton.active = editor.history().canRedo();
         sizeButton.setMessage(sizeLabel());
         boardButton.setMessage(boardLabel());
+        frames.refresh(editor);
+        frameButton.setMessage(frames.label());
         switchingButton.setMessage(switchingLabel());
         hoursButton.setMessage(hoursLabel());
     }

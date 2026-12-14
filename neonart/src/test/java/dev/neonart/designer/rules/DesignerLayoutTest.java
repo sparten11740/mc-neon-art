@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Test;
  */
 class DesignerLayoutTest {
     // The widths of the labels, and the longest hint, in each language, as the game's font measures them.
-    private static final Widths ENGLISH = new Widths(30, 24, 34, 22, 32, 49, 42, 39, 29, 88, 66);
-    private static final Widths GERMAN = new Widths(30, 32, 51, 50, 44, 60, 51, 73, 29, 68, 66);
+    private static final Widths ENGLISH = new Widths(30, 24, 34, 22, 32, 49, 42, 39, 29, 27, 88, 66);
+    private static final Widths GERMAN = new Widths(30, 32, 51, 50, 44, 60, 51, 73, 29, 36, 68, 66);
     private static final int ENGLISH_HINT = 430;
     private static final int GERMAN_HINT = 560;
     private static final List<int[]> SCREENS = List.of(new int[] {320, 240}, new int[] {427, 240},
@@ -120,20 +120,23 @@ class DesignerLayoutTest {
     }
 
     /**
-     * The board's and the redstone mode's buttons show their words beside their icons where the rail names its tools,
-     * both or neither, the redstone button as wide as its widest mode's name; elsewhere a button's side each.
+     * The board's, the frame's and the redstone mode's buttons show their words beside their icons where the rail
+     * names its tools, all or none, side by side in that order, the redstone button as wide as its widest mode's name;
+     * elsewhere a button's side each.
      */
     @Test
-    void theTopBarNamesTheBoardAndTheModeWhereTheRailNamesItsTools() {
+    void theTopBarNamesTheBoardTheFrameAndTheModeWhereTheRailNamesItsTools() {
         for (Widths words : List.of(ENGLISH, GERMAN)) {
             DesignerLayout wide = DesignerLayout.fit(640, 360, words, wrapping(ENGLISH_HINT));
-            assertEquals(List.of(ButtonFace.width(true, words.board()), ButtonFace.width(true, words.mode()),
-                wide.board().right() + DesignerLayout.GAP), List.of(wide.board().width(), wide.redstone().width(),
-                wide.redstone().x()), "both named, side by side");
+            assertEquals(List.of(ButtonFace.width(true, words.board()), ButtonFace.width(true, words.frame()),
+                ButtonFace.width(true, words.mode())), List.of(wide.board().width(), wide.frame().width(),
+                wide.redstone().width()), "all named");
+            assertEquals(List.of(wide.board().right() + DesignerLayout.GAP, wide.frame().right() + DesignerLayout.GAP),
+                List.of(wide.frame().x(), wide.redstone().x()), "side by side");
             assertTrue(wide.tools().get(0).width() > DesignerLayout.BUTTON, "as the rail is");
             DesignerLayout narrow = DesignerLayout.fit(480, 270, words, wrapping(ENGLISH_HINT));
-            assertEquals(List.of(DesignerLayout.BUTTON, DesignerLayout.BUTTON),
-                List.of(narrow.board().width(), narrow.redstone().width()), "neither named");
+            assertEquals(List.of(DesignerLayout.BUTTON, DesignerLayout.BUTTON, DesignerLayout.BUTTON),
+                List.of(narrow.board().width(), narrow.frame().width(), narrow.redstone().width()), "none named");
         }
     }
 
