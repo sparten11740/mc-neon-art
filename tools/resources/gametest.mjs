@@ -2,8 +2,9 @@
 // clear it by (NeonArtTests), which never reach the jar.
 import { nbtCompound, nbtFile, nbtInt, nbtList } from "./encoding.mjs";
 
-// The empty site, in blocks across, up and along: room for a wall and a sign hung on it, with space in front.
-const SITE_SIZE = [8, 5, 8];
+// The empty site, in blocks across, up and along: room for a wall and a sign hung on it, with space in front, and
+// for the save fixture's signs (SaveFixtures).
+const SITE_SIZE = [16, 8, 16];
 
 /** Writes the site for a data format, at the data version that format's structures are saved at. */
 export function gameTestResources(out) {

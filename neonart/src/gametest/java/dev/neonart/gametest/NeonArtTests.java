@@ -62,6 +62,11 @@ public final class NeonArtTests {
     private NeonArtTests() {
     }
 
+    /** The site's size, in blocks across, up and along. */
+    static BlockPos siteSize() {
+        return SITE_FAR_CORNER.offset(1, 1, 1);
+    }
+
     private static BlockPos siteFarCorner() {
         String file = "/" + NeonArt.MOD_ID + "/gametest_site.json";
         try (InputStream site = NeonArtTests.class.getResourceAsStream(file)) {
@@ -88,6 +93,7 @@ public final class NeonArtTests {
         tests.putAll(CopyGameTests.TESTS);
         tests.putAll(PaymentGameTests.TESTS);
         tests.putAll(optional("dev.neonart.gametest.ClaimGameTests"));
+        tests.putAll(SaveFixtures.TESTS);
         return tests;
     }
 

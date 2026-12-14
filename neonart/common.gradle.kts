@@ -28,15 +28,34 @@ dependencies {
     "testRuntimeOnly"("org.junit.platform:junit-platform-launcher")
 }
 
-// What every loader's build tells its GameTest run: where they leave word that every test played.
+// What every loader's build tells its GameTest run: where they leave word that every test played, the save fixtures
+// frozen at releases, where this node's GameTests record its own and the commit built (SaveFixtures;
+// tools/fixtures.mjs freezes them).
 val played = layout.buildDirectory.file("gametest/played").get().asFile
+val fixtureRecord = layout.buildDirectory.dir("fixture").get().asFile
+val fixturePending = layout.buildDirectory.dir("fixture-pending").get().asFile
+// The commit built, marked dirty where the tree has changes not committed, so a recording is frozen only as its own.
+fun git(vararg args: String) = providers.exec {
+    workingDir = rootDir
+    commandLine("git", *args)
+    isIgnoreExitValue = true
+}.standardOutput.asText.get().trim()
+val commit = git("rev-parse", "HEAD") + if (git("status", "--porcelain").isEmpty()) "" else "-dirty"
 extra["gameTestProperties"] = mapOf(
     "neonart.played" to played.path,
+    "neonart.fixtures" to parent!!.projectDir.resolve("src/test/resources/fixtures").path,
+    "neonart.fixtureRecord" to fixtureRecord.path,
+    "neonart.commit" to commit,
 )
 // A GameTest run fails unless its tests left word that they played: a game that never started, or stopped as its mods
-// loaded, ends its run without playing a test, and some loaders call that a success.
+// loaded, ends its run without playing a test, and some loaders call that a success. A recording left by an earlier
+// run is taken away first, so one stopped halfway leaves none to freeze.
 tasks.matching { it.name == "runGameTestServer" || it.name == "runGameTest" }.configureEach {
-    doFirst { played.delete() }
+    doFirst {
+        played.delete()
+        fixtureRecord.deleteRecursively()
+        fixturePending.deleteRecursively()
+    }
     doLast {
         if (!played.exists()) {
             throw GradleException("The GameTests never played: the game did not start, or stopped as mods loaded")

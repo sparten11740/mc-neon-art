@@ -32,7 +32,8 @@ import net.minecraft.network.codec.StreamCodec;
  * name, lower case; a name this version does not know (a newer version's effect, say) reads as the default, so the rest
  * of the design still loads; so do lit hours that are not hours of a day, read as all day. A field this version does
  * not know is passed over, so an older version reads a tube's timing as none and saves it so. A field at its default
- * is left out.
+ * is left out. A field added later must be optional and left out at its default too, so every design saved before it
+ * still loads and saves as it was, as the save fixtures check (SaveFixtures).
  */
 public final class DesignCodecs {
     /** The bits of a packed point that hold its x, its y, and whether it is sharp; no other bit may be set. */

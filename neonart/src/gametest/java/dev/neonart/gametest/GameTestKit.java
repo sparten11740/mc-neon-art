@@ -3,16 +3,30 @@ package dev.neonart.gametest;
 import dev.neonart.mc.Mc;
 import dev.neonart.net.DesignPackets;
 import dev.neonart.survival.rules.Bill;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.function.Function;
+import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.Vec3;
 
@@ -26,6 +40,8 @@ final class GameTestKit {
      * takes for real ones on the server, though none logs in.
      */
     static Function<ServerLevel, ServerPlayer> serverPlayers;
+    /** The data version the game takes a structure saved with none to be at, as its own loader does. */
+    private static final int UNVERSIONED = 500;
 
     private GameTestKit() {
     }
@@ -132,6 +148,50 @@ final class GameTestKit {
         *///?} else
         template.fillFromWorld(helper.getLevel(), helper.absolutePos(corner), size, false, (Block) null);
         return template;
+    }
+
+    /** A box of the site saved as a structure, its blocks and their block entities, as this version saves one. */
+    static CompoundTag saveStructure(GameTestHelper helper, BlockPos corner, BlockPos size) {
+        return template(helper, corner, size).save(new CompoundTag());
+    }
+
+    /**
+     * Places a saved structure on the site from a corner, first upgraded from the version that saved it to this one,
+     * as the game upgrades a structure it loads; neither turned nor mirrored, as the site never is.
+     */
+    static void placeStructure(GameTestHelper helper, CompoundTag saved, BlockPos corner) {
+        ServerLevel level = helper.getLevel();
+        CompoundTag upgraded = DataFixTypes.STRUCTURE.updateToCurrentVersion(level.getServer().getFixerUpper(), saved,
+            NbtUtils.getDataVersion(saved, UNVERSIONED));
+        StructureTemplate template = new StructureTemplate();
+        template.load(level.holderLookup(Registries.BLOCK), upgraded);
+        BlockPos origin = helper.absolutePos(corner);
+        template.placeInWorld(level, origin, origin, new StructurePlaceSettings(), level.getRandom(),
+            Block.UPDATE_CLIENTS);
+    }
+
+    /** The data version this Minecraft version saves at. */
+    static int dataVersion() {
+        //? if >=1.21.6 {
+        /*return SharedConstants.getCurrentVersion().dataVersion().version();
+        *///?} else
+        return SharedConstants.getCurrentVersion().getDataVersion().getVersion();
+    }
+
+    /** Writes a tag to a file, compressed as the game writes its saves. */
+    static void writeNbt(CompoundTag tag, Path file) throws IOException {
+        try (OutputStream out = Files.newOutputStream(file)) {
+            NbtIo.writeCompressed(tag, out);
+        }
+    }
+
+    /** Reads a tag from a file written as the game writes its saves. */
+    static CompoundTag readNbt(Path file) {
+        try (InputStream in = Files.newInputStream(file)) {
+            return NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap());
+        } catch (IOException e) {
+            throw new UncheckedIOException("could not read " + file, e);
+        }
     }
 
     /** Sets a level's time of day, in the game's ticks: from 26.1, its own clock's. */
