@@ -233,11 +233,12 @@ export function designerResources(out) {
     [`${key}.library.hint.template`]: ["%s, a template: click to open a copy of it",
       "%s, eine Vorlage: Klick öffnet eine Kopie"],
     [`${key}.library.hint.template.on_while_powered`]: [`%s, a template lit while powered: hang ${CLOSED_LEVER[0]} `
-      + "a block beside it, a lever between. Click to open a copy", `%s, eine Vorlage, die bei Strom leuchtet: Häng `
-      + `${CLOSED_LEVER[1]} einen Block daneben, dazwischen einen Hebel. Klick öffnet eine Kopie`],
-    [`${key}.library.hint.template.off_while_powered`]: [`%s, a template dark while powered: hang ${OPEN_LEVER[0]} `
-      + "a block beside it, a lever between. Click to open a copy", `%s, eine Vorlage, die bei Strom dunkel ist: Häng `
-      + `${OPEN_LEVER[1]} einen Block daneben, dazwischen einen Hebel. Klick öffnet eine Kopie`],
+      + "a block beside it, a lever between. Click to open a copy", "%s, eine Vorlage, die mit Redstone-Signal "
+      + `leuchtet: Häng ${CLOSED_LEVER[1]} einen Block daneben, dazwischen einen Hebel. Klick öffnet eine Kopie`],
+    [`${key}.library.hint.template.off_while_powered`]: ["%s, a template that goes dark while powered: hang "
+      + `${OPEN_LEVER[0]} a block beside it, a lever between. Click to open a copy`, "%s, eine Vorlage, die mit "
+      + `Redstone-Signal dunkel ist: Häng ${OPEN_LEVER[1]} einen Block daneben, dazwischen einen Hebel. Klick öffnet `
+      + "eine Kopie"],
     [`${key}.library.hint.saved`]: ["%s: click to open it, right click to delete it",
       "%s: Klick öffnet es, Rechtsklick löscht es"],
     [`${key}.library.hint.asking`]: ["Right click %s again to delete it", "Noch ein Rechtsklick auf %s löscht es"],

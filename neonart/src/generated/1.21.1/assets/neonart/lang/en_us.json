@@ -137,7 +137,7 @@
   "neonart.designer.library.hint.tab.saved": "Type a name and press Save. Click the folder again to go back to your sign.",
   "neonart.designer.library.hint.tab.templates": "Click a template to open a copy. Click the folder again to go back to your sign.",
   "neonart.designer.library.hint.template": "%s, a template: click to open a copy of it",
-  "neonart.designer.library.hint.template.off_while_powered": "%s, a template dark while powered: hang Open (Lever) a block beside it, a lever between. Click to open a copy",
+  "neonart.designer.library.hint.template.off_while_powered": "%s, a template that goes dark while powered: hang Open (Lever) a block beside it, a lever between. Click to open a copy",
   "neonart.designer.library.hint.template.on_while_powered": "%s, a template lit while powered: hang Closed (Lever) a block beside it, a lever between. Click to open a copy",
   "neonart.designer.library.no_library": "There's nowhere to save designs",
   "neonart.designer.library.no_name": "Type a name to save the design under",

@@ -146,8 +146,8 @@ function checkTemplateTabs(node, x, y, row) {
   expect(english.templates.libraryTab === "templates" && english.templates.library === english.names
     && english.saved.libraryTab === "saved" && top(english.templates) < top(english.saved)
     && english.naming.templates.length === 0 && english.naming.saved.length === 2 && english.reopened === "saved"
-    && english.hovered === "Closed (Lever), a template dark while powered: hang Open (Lever) a block beside it, a "
-      + "lever between. Click to open a copy",
+    && english.hovered === "Closed (Lever), a template that goes dark while powered: hang Open (Lever) a block "
+      + "beside it, a lever between. Click to open a copy",
     "Templates lists every template from under the tabs, the name field and Save hidden, Saved its designs under "
       + "those, the panel opens on the tab last picked, and the hint says how the lever pair hangs and that a "
       + "template opens as a copy",
@@ -164,8 +164,8 @@ function checkTemplateTabs(node, x, y, row) {
   expect(german.templates.libraryTab === "templates" && german.saved.libraryTab === "saved"
     && german.templates.library === german.names && german.naming.templates.length === 0
     && german.naming.saved.length === 2
-    && german.hovered === "Closed (Hebel), eine Vorlage, die bei Strom dunkel ist: Häng Open (Hebel) einen Block "
-      + "daneben, dazwischen einen Hebel. Klick öffnet eine Kopie",
+    && german.hovered === "Closed (Hebel), eine Vorlage, die mit Redstone-Signal dunkel ist: Häng Open (Hebel) "
+      + "einen Block daneben, dazwischen einen Hebel. Klick öffnet eine Kopie",
     "in German the tabs read Vorlagen and Gespeichert, the templates go by their German names, and the hint says how "
       + "the lever pair hangs and that a template opens as a copy",
     `tabs ${german.templates.libraryTab}, ${german.saved.libraryTab}; listed ${german.templates.library}; `
