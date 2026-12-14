@@ -1,6 +1,6 @@
 # F22 More templates
 
-Milestone: after v1 · Status: doing · Depends on: F12, F21
+Milestone: after v1 · Status: done · Depends on: F12, F21
 
 ## Why
 
@@ -14,9 +14,11 @@ while powered, Closed dark while powered, the library hint naming the other), **
 (its stripes pulse upward in turn), **Music** and **Rocket**. Welcome was dropped: it fits eight blocks only at
 Script's smallest height, 24 px, where its l's loop closes up.
 
-Left for later, from the designers' review: the rocket's lemon V taller and narrower, an inner flame rather than a
-letter; thin rails beside the barber pole's stripes; Music's dim note head nearly out at the bottom of its pulse; the
-rocket's porthole a circle, not a diamond.
+Left for later, from the designers' review: thin rails beside the barber pole's stripes, first, as it is the one
+template without a closed outline; the rocket's lemon V taller and narrower, an inner flame rather than a letter;
+Music's dim note head nearly out at the bottom of its pulse; the rocket's porthole a circle, not a diamond. Identity
+found all six in the set's look (14 Dec 2026), none of these keeping one out; the set now leans pink, Music beside Heart
+in nearly its hue, so a reworked Music might take a hue the icons lack, teal or lime.
 
 ## Ideas
 
@@ -40,6 +42,6 @@ Each is a picture or a word or two, in the palette's colors, within one to four 
 
 ## Acceptance criteria
 
-- [ ] The new templates each sit within the design limits and open, place and hang as the ten do.
-- [ ] Each one picked with Identity, so the set stays in one look.
-- [ ] Both tabs and every template played in English and German.
+- [x] The new templates each sit within the design limits and open, place and hang as the ten do.
+- [x] Each one picked with Identity, so the set stays in one look.
+- [x] Both tabs and every template played in English and German.
