@@ -134,8 +134,9 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("switching", "how the design answers redstone: always_on, on_while_powered or off_while_powered")
             .field("hours", "the hours of the day the design is lit, from-to on a 24-hour clock, 0-0 all day")
             .field("dial", "while the day's dial is open, the hours it shows, from-to, after a colon the end a drag "
-                + "holds (from or to), slid for the arc slid whole, pressed for a press not yet dragged, or preview "
-                + "for a preset's hours shown without their ends; then @ and where it stands: left,top,middleX,middleY")
+                + "holds (from or to), slid for the arc slid whole, pressed for a press not yet dragged, preview "
+                + "for a preset's hours shown without their ends, or focus-from or focus-to for the end with the "
+                + "keyboard's focus; then @ and where it stands: left,top,middleX,middleY")
             .field("picker", "the size picker's top left and cell, x,y,cell, while it is open")
             .field("hint", "the tool's hint: rows,widest,top")
             .field("title", "the title's span and the room between the buttons: left,right,from,to, the span 0,0 "

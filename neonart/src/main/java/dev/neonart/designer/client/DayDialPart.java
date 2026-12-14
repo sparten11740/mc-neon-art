@@ -1,7 +1,6 @@
 package dev.neonart.designer.client;
 
 import dev.neonart.design.rules.LitHours;
-import dev.neonart.designer.rules.ButtonFace;
 import dev.neonart.designer.rules.Chrome;
 import dev.neonart.designer.rules.ChromeIcons;
 import dev.neonart.designer.rules.DayDial;
@@ -23,12 +22,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 
 /**
- * The hours a sign is lit, set on the day's dial ({@link DayDial}): a menu under the hours button of the presets, then
- * the arc's two ends, each stepped an hour by Left and Right, three with Shift; the dial at its left, where a press on
- * an end's ring drags it, one inside the arc dragged slides it whole, and one elsewhere on the track draws a new arc
- * from the hour pressed. The dial shows the hours of the preset under the mouse or with the keyboard's focus, without
- * the ends to drag, else the design's; while dragged, it and the options show the hours as letting go sets them: a
- * drag is one change, undone as one.
+ * The hours a sign is lit, set on the day's dial ({@link DayDial}): a menu under the hours button of the presets, the
+ * dial at its left, where a press on an end's ring drags it, the wheel over it steps it an hour, three with Shift, one
+ * inside the arc dragged slides it whole, and one elsewhere on the track draws a new arc from the hour pressed. The
+ * keyboard's focus goes round the presets and then the arc's two ends on the dial, each stepped an hour by Left and
+ * Right, three with Shift. The dial shows the hours of the preset under the mouse or with the keyboard's focus,
+ * without the ends to drag, else the design's; while dragged, it and the presets show the hours as letting go sets
+ * them: a drag is one change, undone as one.
  */
 final class DayDialPart {
     // The room the dial takes beside the menu's options: its square and a section's gap.
@@ -36,6 +36,11 @@ final class DayDialPart {
     // The widest hour the words show, for their room, and what stands between two hours, or for none all day.
     private static final int WIDEST_HOUR = 23;
     private static final String DASH = "\u2013";
+    // How many hours Left and Right, or a notch of the wheel, step an end with Shift held.
+    private static final int SHIFT_STEPS = 3;
+    // How long after its last notch, in milliseconds, the wheel keeps stepping the end it stepped, which a notch moves
+    // from under the mouse: an hour round the track lies farther than an end's grip reaches.
+    private static final long WHEELING = 1000;
     // How far round the track, in hours, a press must be dragged before it begins an arc, the way it went.
     private static final double BEGIN = 0.5;
     // The lines of the words in the dial's middle, from its middle: what they say, and the hours, under it.
@@ -59,6 +64,15 @@ final class DayDialPart {
     // does.
     @Nullable
     private Double grabbedAt;
+    // The end of the arc with the keyboard's focus, stepped by Left and Right; null while a preset has it, or nothing.
+    @Nullable
+    private DayDial.End focusedEnd;
+    // The end the wheel last stepped, and when, which it keeps stepping while it turns on over the dial; the part of a
+    // notch it turned, kept for its next turn the same way.
+    @Nullable
+    private DayDial.End wheeled;
+    private long wheeledAt;
+    private double turning;
     // The dial's fills last drawn, and what they were drawn for: where it stood, the hours and the end marked.
     private List<Chrome.Fill> drawn = List.of();
     @Nullable
@@ -74,9 +88,84 @@ final class DayDialPart {
     void toggle(Button button) {
         opener = button;
         dropDrag();
-        int least = ButtonFace.width(false, List.of(DayDial.End.values()).stream()
-            .mapToInt(end -> host.font().width(Labels.said(endKey(end), hour(WIDEST_HOUR)))).max().orElse(0));
-        menus.toggle(button, options(), least, ROOM, DayDial.SIZE);
+        focusedEnd = null;
+        wheeled = null;
+        turning = 0;
+        menus.toggle(button, options(), 0, ROOM, DayDial.SIZE);
+    }
+
+    /**
+     * A key while the dial is open: Up and Down, and Tab and Shift+Tab, step the keyboard's focus round the presets and
+     * then the arc's two ends, none all day, which has none; Left and Right step the end with the focus an hour on or
+     * back, three with Shift. None taken but these, or Left and Right while a preset has the focus, which the menu
+     * takes.
+     */
+    boolean keyed(String name, boolean shift) {
+        if (!isOpen()) {
+            return false;
+        }
+        if (name.equals("left") || name.equals("right")) {
+            if (focusedEnd == null) {
+                return false;
+            }
+            step(focusedEnd, (name.equals("right") ? 1 : -1) * (shift ? SHIFT_STEPS : 1));
+            return true;
+        }
+        boolean back = name.equals("up") || name.equals("tab") && shift;
+        if (!back && !name.equals("down") && !name.equals("tab")) {
+            return false;
+        }
+        int presets = DayDial.Preset.values().length;
+        boolean ends = !hours().allDay();
+        List<Boolean> live = new ArrayList<>();
+        for (int at = 0; at < presets + DayDial.End.values().length; at++) {
+            live.add(at < presets || ends);
+        }
+        int next = Menu.stepped(live, focusedEnd != null ? presets + focusedEnd.ordinal() : menus.focusedAt(), back);
+        focusedEnd = next >= presets ? DayDial.End.values()[next - presets] : null;
+        if (focusedEnd != null) {
+            menus.focusAside(); // so Enter presses no preset behind the end
+            host.say(endWords(focusedEnd));
+        } else if (next >= 0) {
+            menus.focusAt(next);
+        }
+        return true;
+    }
+
+    /**
+     * The wheel turned while the dial is open: over an end's ring, or over the dial while it turns on from stepping
+     * one, the end stepped an hour on for each notch up, back for each down, three with Shift held, a part of a notch
+     * kept for the next turn the same way over the same end; none taken elsewhere, or while a drag holds hours.
+     */
+    boolean scrolled(double x, double y, double turned, boolean shift) {
+        Optional<DayDial.End> end = wheeling(x, y);
+        if (end.isEmpty() || isDragging()) {
+            return false;
+        }
+        if (turning * turned < 0 || end.get() != wheeled) {
+            turning = 0;
+        }
+        turning += turned;
+        int notches = (int) turning;
+        turning -= notches;
+        if (notches != 0) {
+            step(end.get(), notches * (shift ? SHIFT_STEPS : 1));
+        }
+        wheeled = end.get();
+        wheeledAt = DesignerKeys.now();
+        return true;
+    }
+
+    // The end the wheel steps at a place: the one whose ring lies there, else the one it last stepped while it turns
+    // on over the dial; none off it.
+    private Optional<DayDial.End> wheeling(double x, double y) {
+        Optional<DayDial> dial = dial();
+        if (dial.isEmpty() || !dial.get().contains(x, y)) {
+            return Optional.empty();
+        }
+        Optional<DayDial.End> under = dial.get().endAt(hours(), x, y);
+        boolean turningOn = wheeled != null && DesignerKeys.now() - wheeledAt < WHEELING && !hours().allDay();
+        return under.isPresent() ? under : turningOn ? Optional.of(wheeled) : Optional.empty();
     }
 
     /** Whether the dial is open. */
@@ -91,6 +180,8 @@ final class DayDialPart {
      * release went astray, as the window lost the mouse, ends here, the options saying the design's hours again.
      */
     boolean pressed(double x, double y, boolean left) {
+        wheeled = null;
+        turning = 0;
         if (left) {
             boolean shown = dragged != null;
             dropDrag();
@@ -240,18 +331,24 @@ final class DayDialPart {
     }
 
     /**
-     * What the hint says while the dial is open: how to set other hours on it, all day where to press to begin some,
-     * or, in a level whose day stands still, as the Nether's and the End's, that the hours do not apply there.
+     * What the hint says while the dial is open: how to step an end under the mouse or with the keyboard's focus, how
+     * to set other hours on it, all day where to press to begin some, or, in a level whose day stands still, as the
+     * Nether's and the End's, that the hours do not apply there.
      */
-    Optional<Component> hint() {
-        if (!isOpen()) {
+    Optional<Component> hint(double x, double y) {
+        Optional<DayDial> dial = dial();
+        if (dial.isEmpty()) {
             return Optional.empty();
         }
         Level level = Minecraft.getInstance().level;
         if (level != null && !SignBlock.dayGoesRound(level)) {
             return Optional.of(Labels.of("hours.no_day"));
         }
-        return Optional.of(Labels.of(hours().allDay() ? "hours.hint.start" : "hours.hint"));
+        LitHours now = hours();
+        if (!isDragging() && (endFocused() != null || wheeling(x, y).isPresent())) {
+            return Optional.of(Labels.of("hours.end.about"));
+        }
+        return Optional.of(Labels.of(now.allDay() ? "hours.hint.start" : "hours.hint"));
     }
 
     /**
@@ -270,13 +367,15 @@ final class DayDialPart {
     }
 
     /**
-     * The dial's hours shown, for the play tests: from-to, after a colon the end held, the arc slid, a press kept or a
-     * preset's hours previewed.
+     * The dial's hours shown, for the play tests: from-to, after a colon the end held, the arc slid, a press kept, a
+     * preset's hours previewed or the end with the keyboard's focus.
      */
     String report() {
         LitHours shown = shown();
+        DayDial.End focused = endFocused();
         String holding = held != null ? ":" + held.name().toLowerCase(Locale.ROOT)
-            : grabbedAt != null ? ":slid" : pressedAt != null ? ":pressed" : previewed(shown) ? ":preview" : "";
+            : grabbedAt != null ? ":slid" : pressedAt != null ? ":pressed" : previewed(shown) ? ":preview"
+            : focused != null ? ":focus-" + focused.name().toLowerCase(Locale.ROOT) : "";
         return isOpen() ? shown.from() + "-" + shown.to() + holding : "";
     }
 
@@ -286,9 +385,8 @@ final class DayDialPart {
             .orElse("");
     }
 
-    // The menu's options: the presets, the one in force marked, a pick setting it; then the arc's ends, stepped by Left
-    // and Right or the wheel, greyed all day, which has none, a dash for their hours. While a drag holds hours, they
-    // are the ones in force.
+    // The menu's options: the presets, the one in force marked, a pick setting it. While a drag holds hours, they are
+    // the ones in force.
     private List<MenuPart.Option> options() {
         List<MenuPart.Option> options = new ArrayList<>();
         for (DayDial.Preset preset : DayDial.Preset.values()) {
@@ -297,18 +395,11 @@ final class DayDialPart {
                 () -> menus.picked(editor().lit(preset.hours())),
                 () -> DayDial.Preset.of(current()).filter(preset::equals).isPresent()));
         }
-        LitHours now = current();
-        for (DayDial.End end : DayDial.End.values()) {
-            String at = now.allDay() ? DASH : hour(end == DayDial.End.FROM ? now.from() : now.to());
-            Component said = Labels.said(endKey(end), at);
-            options.add(new MenuPart.Option(said, said.getString(), null, Labels.of("hours.end.about"), () -> { },
-                () -> false, !now.allDay(), steps -> step(end, steps)));
-        }
         return options;
     }
 
-    // An end stepped some hours on or back from the arrows: the design's hours changed where it moves, as one change,
-    // and the menu's ends say so; none while a drag holds hours, which its letting go sets.
+    // An end stepped some hours on or back from the arrows or the wheel: the design's hours changed where it moves, as
+    // one change, and the presets marked afresh; none while a drag holds hours, which its letting go sets.
     private void step(DayDial.End end, int steps) {
         LitHours now = hours();
         if (now.allDay() || isDragging()) {
@@ -318,6 +409,7 @@ final class DayDialPart {
         if (!stepped.equals(now)) {
             host.edit(editor().lit(stepped));
             menus.refresh(options());
+            host.say(endWords(end));
         }
     }
 
@@ -352,11 +444,10 @@ final class DayDialPart {
         grabbedAt = null;
     }
 
-    // The end whose option has the keyboard's focus, or none.
+    // The end with the keyboard's focus while the keyboard was used last, or none.
     @Nullable
     private DayDial.End endFocused() {
-        int end = menus.pointed() - DayDial.Preset.values().length;
-        return host.keyboardLast() && end >= 0 && end < DayDial.End.values().length ? DayDial.End.values()[end] : null;
+        return host.keyboardLast() && !hours().allDay() ? focusedEnd : null;
     }
 
     // The dial in the open menu's room, inside the frame's reach at its left and centered up and down beside the
@@ -387,11 +478,18 @@ final class DayDialPart {
         return Labels.said("hours.hour", hour).getString();
     }
 
-    private static String presetKey(DayDial.Preset preset) {
-        return "hours." + preset.name().toLowerCase(Locale.ROOT);
+    // An end's hour in words, as the narrator reads it: on at, or off at, its hour.
+    private Component endWords(DayDial.End end) {
+        LitHours now = hours();
+        return Labels.said(endKey(end), hour(end == DayDial.End.FROM ? now.from() : now.to()));
     }
 
     private static String endKey(DayDial.End end) {
         return "hours." + end.name().toLowerCase(Locale.ROOT);
     }
+
+    private static String presetKey(DayDial.Preset preset) {
+        return "hours." + preset.name().toLowerCase(Locale.ROOT);
+    }
+
 }

@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
-import java.util.function.IntConsumer;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import javax.annotation.Nullable;
@@ -27,8 +26,6 @@ import net.minecraft.network.chat.Component;
  * off it, a key doing something else, and another control opening.
  */
 final class MenuPart {
-    // How many steps Left and Right take an option with Shift held.
-    private static final int SHIFT_STEPS = 3;
     private final DesignerHost host;
     // The menu open, the button it opened from, its options among the widgets while it is, what they offer, and
     // whether one was picked, to shut it before the next frame, the click that picked it still being handled.
@@ -38,9 +35,10 @@ final class MenuPart {
     private Button menuButton;
     private List<NeonButton> menuOptions = List.of();
     private List<Option> menuOffers = List.of();
-    // The part of a notch the wheel turned over a stepped option, kept for its next turn the same way.
-    private double turning;
     private boolean menuPicked;
+    // Whether the keyboard's focus was taken off the options to something else the menu offers, as an end of the
+    // day's dial, so shutting gives it back to the menu's button as from an option.
+    private boolean focusAside;
 
     /** The menus of a screen, none open. */
     MenuPart(DesignerHost host) {
@@ -49,22 +47,15 @@ final class MenuPart {
 
     /**
      * A setting a menu offers, or something it does: its label, the words its button shows, beside its icon where it
-     * has one, what it does, said under the mouse, what picking it does, whether it holds, whether it would do
-     * anything, greyed where it wouldn't, and what Left and Right do while it has the keyboard's focus, stepping it
-     * so many steps on or back (three with Shift), where they do anything.
+     * has one, what it does, said under the mouse, what picking it does, whether it holds, and whether it would do
+     * anything, greyed where it wouldn't.
      */
     record Option(Component label, String words, @Nullable Icon icon, Component about, Runnable pick,
-        BooleanSupplier holds, boolean live, @Nullable IntConsumer step) {
+        BooleanSupplier holds, boolean live) {
         /** A setting, which always takes a pick. */
         Option(Component label, String words, @Nullable Icon icon, Component about, Runnable pick,
             BooleanSupplier holds) {
-            this(label, words, icon, about, pick, holds, true, null);
-        }
-
-        /** Something done, greyed where it would do nothing. */
-        Option(Component label, String words, @Nullable Icon icon, Component about, Runnable pick,
-            BooleanSupplier holds, boolean live) {
-            this(label, words, icon, about, pick, holds, live, null);
+            this(label, words, icon, about, pick, holds, true);
         }
     }
 
@@ -75,6 +66,7 @@ final class MenuPart {
         menuOptions = List.of();
         menuOffers = List.of();
         menuPicked = false;
+        focusAside = false;
     }
 
     /** Whether a menu is open. */
@@ -106,6 +98,26 @@ final class MenuPart {
                 return;
             }
         }
+    }
+
+    /** The place among the open menu's options of the one with the keyboard's focus; -1 where none has it. */
+    int focusedAt() {
+        return host.focused() == null ? -1 : menuOptions.indexOf(host.focused());
+    }
+
+    /** The keyboard's focus on the open menu's option at a place among them. */
+    void focusAt(int at) {
+        focusAside = false;
+        host.focus(menuOptions.get(at));
+    }
+
+    /**
+     * The keyboard's focus taken off the options to something else the open menu offers, which keeps it itself, so
+     * Enter presses no option; shutting the menu gives it back to the menu's button.
+     */
+    void focusAside() {
+        focusAside = true;
+        host.focus(null);
     }
 
     /** Something picked that the menu does, done: the menu shut before the next frame is drawn. */
@@ -176,9 +188,11 @@ final class MenuPart {
         if (menu == null) {
             return;
         }
-        int focusedAt = host.focused() == null ? -1 : menuOptions.indexOf(host.focused());
+        int focusedAt = focusedAt();
+        boolean aside = focusAside;
         menuOptions.forEach(host::dropped);
         open(menu, menuButton, offers);
+        focusAside = aside;
         if (focusedAt >= 0) {
             host.focus(menuOptions.get(focusedAt));
         }
@@ -212,6 +226,7 @@ final class MenuPart {
         menu = opened;
         menuButton = from;
         menuOffers = offers;
+        focusAside = false;
         List<NeonButton> options = new ArrayList<>();
         for (int i = 0; i < offers.size(); i++) {
             Option offer = offers.get(i);
@@ -224,43 +239,9 @@ final class MenuPart {
     }
 
     /**
-     * The wheel at a place over a live option stepped by the arrows, as Right turns it for each notch up, Left for each
-     * down, three with Shift held, a part of a notch kept for the next turn the same way and dropped for one the other
-     * way, as the game's own wheel does; none taken over the rest.
-     */
-    boolean scrolled(double x, double y, double turned, boolean shift) {
-        Optional<IntConsumer> step = stepAt(x, y);
-        if (step.isEmpty()) {
-            return false;
-        }
-        if (turning * turned < 0) {
-            turning = 0;
-        }
-        turning += turned;
-        int notches = (int) turning;
-        turning -= notches;
-        if (notches != 0) {
-            step.get().accept(notches * (shift ? SHIFT_STEPS : 1));
-        }
-        return true;
-    }
-
-    // How the live option stepped by the arrows at a place steps; none off them.
-    private Optional<IntConsumer> stepAt(double x, double y) {
-        for (int i = 0; i < menuOptions.size(); i++) {
-            Option offer = menuOffers.get(i);
-            if (menuOptions.get(i).isMouseOver(x, y) && offer.step() != null && offer.live()) {
-                return Optional.of(offer.step());
-            }
-        }
-        return Optional.empty();
-    }
-
-    /**
      * A key while a menu is open: Up and Down, and Tab and Shift+Tab, step the keyboard's focus among its live options,
-     * round the ends; Enter presses the one with the focus, the screen taking it, and nothing else; Left and Right step
-     * the option with the focus where it steps, one step or with Shift three, and do nothing elsewhere. The focus never
-     * leaves the menu for a button behind it, which Enter would press.
+     * round the ends; Enter presses the one with the focus, the screen taking it, and nothing else; Left and Right do
+     * nothing. The focus never leaves the menu for a button behind it, which Enter would press.
      */
     boolean keyed(String name, boolean shift) {
         GuiEventListener focused = host.focused();
@@ -269,15 +250,11 @@ final class MenuPart {
             return at < 0;
         }
         boolean sideways = name.equals("left") || name.equals("right");
-        if (sideways && at >= 0 && menuOffers.get(at).step() != null) {
-            menuOffers.get(at).step().accept((name.equals("right") ? 1 : -1) * (shift ? SHIFT_STEPS : 1));
-            return true;
-        }
         boolean back = name.equals("up") || name.equals("tab") && shift;
         int next = sideways ? -1
             : Menu.stepped(menuOptions.stream().map(option -> option.active).toList(), at, back);
         if (next >= 0) {
-            host.focus(menuOptions.get(next));
+            focusAt(next);
         }
         return true;
     }
@@ -294,7 +271,7 @@ final class MenuPart {
     /** The menu shut, its options taken off the screen, the keyboard's focus back on its button where it was on one. */
     void shut() {
         // List.of's lists refuse to look for null, which the focus is while nothing has it.
-        boolean focused = host.focused() != null && menuOptions.contains(host.focused());
+        boolean focused = focusAside || host.focused() != null && menuOptions.contains(host.focused());
         menuOptions.forEach(host::dropped);
         if (focused) {
             host.focus(host.keyboardLast() ? menuButton : null);
@@ -304,6 +281,7 @@ final class MenuPart {
         menuOptions = List.of();
         menuOffers = List.of();
         menuPicked = false;
+        focusAside = false;
     }
 
     /** The open menu's options by their words, the one holding marked *, split by |, for the play tests. */

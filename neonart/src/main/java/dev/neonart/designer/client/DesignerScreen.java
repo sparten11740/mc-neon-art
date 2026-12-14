@@ -603,7 +603,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         Optional<Component> said = hintLine.noticeNow().or(() -> dropping).or(() -> sizes.tooLarge(mouseX, mouseY))
             .or(() -> shelf.flatMap(panel -> library.hint(panel, mouseX, mouseY)))
             .or(() -> bill.hint(billed, billSpan[0], billSpan[1], BILL_TOP, mouseX, mouseY)).or(menus::aboutUnderMouse)
-            .or(dial::hint).or(toolbar::hoursHint)
+            .or(() -> dial.hint(mouseX, mouseY)).or(toolbar::hoursHint)
             .or(() -> hintLine.namedUnder(children()));
         Component hint = asking ? Labels.of("hint.discard") : doneAsking ? Labels.of(gestures.typedAt().isEmpty()
             && gestures.floating().isPresent() ? "hint.done.floating" : "hint.done.unplaced")
@@ -796,7 +796,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         }
         Optional<Key> gesture = Gestures.keyOf(DesignerKeys.named(key), typed, shortcut, shift);
         if (menus.isOpen() && DesignerKeys.MENU_KEYS.contains(DesignerKeys.named(key))) {
-            return menus.keyed(DesignerKeys.named(key), shift);
+            return dial.keyed(DesignerKeys.named(key), shift) || menus.keyed(DesignerKeys.named(key), shift);
         }
         if (menus.isOpen() && gesture.isPresent()) {
             menus.shut(); // a key's gesture leaves no menu open greyed as it was before
@@ -984,10 +984,10 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     }
     //?}
 
-    /** The wheel over the library panel scrolls it a row; over a menu's option stepped by the arrows, steps it. */
+    /** The wheel over the library panel scrolls it a row; over an end of the day's dial, steps it. */
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (menus.isOpen() && menus.scrolled(mouseX, mouseY, scrollY, hasShift())) {
+        if (menus.isOpen() && dial.scrolled(mouseX, mouseY, scrollY, hasShift())) {
             return true;
         }
         Optional<LibraryPicker> shelf = libraryShelf.shown();
