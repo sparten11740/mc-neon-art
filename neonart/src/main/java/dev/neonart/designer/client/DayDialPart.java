@@ -279,11 +279,11 @@ final class DayDialPart {
         }
         DayDial dial = open.get();
         LitHours shown = shown();
-        DayDial.End marked = held != null ? held : grabbedAt != null ? null : endFocused();
+        DayDial.End focused = held != null || grabbedAt != null ? null : endFocused();
         boolean previewed = previewed(shown);
-        List<Object> key = Arrays.asList(dial, shown, marked, previewed);
+        List<Object> key = Arrays.asList(dial, shown, held, focused, previewed);
         if (!key.equals(drawnFor)) {
-            drawn = previewed ? dial.preview(shown) : dial.fills(shown, marked);
+            drawn = previewed ? dial.preview(shown) : dial.fills(shown, held, focused);
             drawnFor = key;
         }
         Paint.fillAll(graphics, drawn);
@@ -331,9 +331,9 @@ final class DayDialPart {
     }
 
     /**
-     * What the hint says while the dial is open: how to step an end under the mouse or with the keyboard's focus, how
-     * to set other hours on it, all day where to press to begin some, or, in a level whose day stands still, as the
-     * Nether's and the End's, that the hours do not apply there.
+     * What the hint says while the dial is open: an end with the keyboard's focus, or under the mouse, named with its
+     * hour and how to step it; how to set other hours on it, all day where to press to begin some, or, in a level whose
+     * day stands still, as the Nether's and the End's, that the hours do not apply there.
      */
     Optional<Component> hint(double x, double y) {
         Optional<DayDial> dial = dial();
@@ -345,8 +345,10 @@ final class DayDialPart {
             return Optional.of(Labels.of("hours.no_day"));
         }
         LitHours now = hours();
-        if (!isDragging() && (endFocused() != null || wheeling(x, y).isPresent())) {
-            return Optional.of(Labels.of("hours.end.about"));
+        Optional<DayDial.End> end = isDragging() ? Optional.empty()
+            : endFocused() != null ? Optional.of(endFocused()) : wheeling(x, y);
+        if (end.isPresent()) {
+            return Optional.of(Labels.said("hours.end.about", endWords(end.get()).getString()));
         }
         return Optional.of(Labels.of(now.allDay() ? "hours.hint.start" : "hours.hint"));
     }

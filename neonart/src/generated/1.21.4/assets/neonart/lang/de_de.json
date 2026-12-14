@@ -111,7 +111,7 @@
   "neonart.designer.hours.always.about": "Leuchtet Tag und Nacht",
   "neonart.designer.hours.at_night": "Nachts",
   "neonart.designer.hours.at_night.about": "Leuchtet von abends bis morgens",
-  "neonart.designer.hours.end.about": "Mausrad oder Links/Rechts: eine Stunde, Umschalt: drei",
+  "neonart.designer.hours.end.about": "%s – Mausrad oder Links/Rechts: eine Stunde, Umschalt: drei",
   "neonart.designer.hours.from": "Ein: %s",
   "neonart.designer.hours.hint": "Zieh ein Ende zum Ändern, den Bogen zum Verschieben",
   "neonart.designer.hours.hint.start": "Drück auf den Ring bei der Stunde, ab der es leuchten soll",

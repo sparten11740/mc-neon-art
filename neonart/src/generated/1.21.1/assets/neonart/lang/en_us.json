@@ -111,7 +111,7 @@
   "neonart.designer.hours.always.about": "Lit day and night",
   "neonart.designer.hours.at_night": "At night",
   "neonart.designer.hours.at_night.about": "Lit from dusk till dawn",
-  "neonart.designer.hours.end.about": "Scroll or Left/Right: an hour, Shift: three",
+  "neonart.designer.hours.end.about": "%s – scroll or Left/Right: an hour, Shift: three",
   "neonart.designer.hours.from": "On at %s",
   "neonart.designer.hours.hint": "Drag an end to change the hours, the arc to move them",
   "neonart.designer.hours.hint.start": "Press the ring at the hour it should come on",

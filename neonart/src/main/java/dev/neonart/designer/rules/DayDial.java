@@ -266,14 +266,14 @@ public record DayDial(int left, int top) {
      * The dial drawn for lit hours, as fills: each unit of the square within reach of the track the color it takes,
      * runs of one color along a row as one fill. The glow under a lit arc in the pool, then the track, dim warm by day
      * and dim blue by night, lit along the arc with a hot core, ticks over the unlit track every three hours where it
-     * is unlit both sides of them; then each end in the spark, a ring round an ink window, or where it is held or has
-     * the keyboard's focus a solid square.
+     * is unlit both sides of them; then each end in the spark, a ring round an ink window, or where it is held a solid
+     * square, and where it has the keyboard's focus ringed outside its ink edge in the spark, as a focused button is.
      */
-    public List<Chrome.Fill> fills(LitHours hours, @Nullable End lit) {
+    public List<Chrome.Fill> fills(LitHours hours, @Nullable End held, @Nullable End focused) {
         List<Chrome.Fill> fills = preview(hours);
         if (!hours.allDay()) {
-            fills.addAll(ring(hours.from(), lit == End.FROM));
-            fills.addAll(ring(hours.to(), lit == End.TO));
+            fills.addAll(ring(hours.from(), held == End.FROM, focused == End.FROM));
+            fills.addAll(ring(hours.to(), held == End.TO, focused == End.TO));
         }
         return fills;
     }
@@ -359,14 +359,18 @@ public record DayDial(int left, int top) {
     }
 
     // An end at an hour in the spark, as a point's handle: a ring round an ink window in an ink edge with its corners
-    // cut, hollow; held or with the keyboard's focus, a solid square in a square ink edge.
-    private List<Chrome.Fill> ring(int hour, boolean held) {
+    // cut, hollow; held, a solid square in a square ink edge; with the keyboard's focus, a ring of the spark outside
+    // its edge, corners cut.
+    private List<Chrome.Fill> ring(int hour, boolean held, boolean focused) {
         double[] at = at(hour);
         int x = (int) Math.round(at[0]);
         int y = (int) Math.round(at[1]);
         List<Chrome.Fill> fills = new ArrayList<>(Chrome.handle(x, y, Chrome.SPARK, held));
         if (!held) {
             fills.add(new Chrome.Fill(x - 1, y - 1, x + 1, y + 1, Chrome.INK));
+        }
+        if (focused) {
+            fills.addAll(Chrome.ring(x - 4, y - 4, x + 4, y + 4, Chrome.SPARK, true));
         }
         return fills;
     }

@@ -95,7 +95,7 @@ class DayDialTest {
      */
     @Test
     void theArcIsLitThroughTheHoursLitOnly() {
-        List<Chrome.Fill> fills = DIAL.fills(NIGHT, null);
+        List<Chrome.Fill> fills = DIAL.fills(NIGHT, null, null);
         Set<Integer> known = Set.of(Chrome.POOL, Chrome.POOL_DIM, Chrome.LIGHT, Chrome.SPARK, DayDial.TICK,
             DayDial.DAY, DayDial.NIGHT, Chrome.INK);
         for (Chrome.Fill fill : fills) {
@@ -106,13 +106,13 @@ class DayDialTest {
         assertEquals(Chrome.LIGHT, colorAt(fills, place(21.5, DayDial.OUTER - 1)), "lit at 21:30");
         assertEquals(Chrome.LIGHT, colorAt(fills, place(3.5, DayDial.OUTER - 1)), "lit at 3:30");
         assertEquals(DayDial.DAY, colorAt(fills, place(10.5, DayDial.OUTER - 1)), "unlit by day at 10:30");
-        List<Chrome.Fill> evening = DIAL.fills(new LitHours(18, 0), null);
+        List<Chrome.Fill> evening = DIAL.fills(new LitHours(18, 0), null, null);
         assertEquals(DayDial.NIGHT, colorAt(evening, place(1.5, DayDial.OUTER - 1)), "unlit by night at 1:30");
         assertEquals(Chrome.POOL, colorAt(fills, place(21.5, DayDial.OUTER + 0.5)), "the glow round the lit arc");
         assertEquals(Chrome.POOL_DIM, colorAt(fills, place(21.5, DayDial.OUTER + 1.5)), "fading at its edge");
         assertEquals(DayDial.TICK, colorAt(fills, place(9, DayDial.OUTER - 1)), "a tick at 9:00 on the unlit day");
         assertEquals(0, colorAt(fills, place(10.5, DayDial.OUTER + 1)), "none round the unlit");
-        List<Chrome.Fill> held = DIAL.fills(NIGHT, DayDial.End.FROM);
+        List<Chrome.Fill> held = DIAL.fills(NIGHT, DayDial.End.FROM, null);
         double[] ring = DIAL.at(18);
         ring[0] = Math.round(ring[0]) + 1;
         assertEquals(Chrome.SPARK, colorAt(fills, ring), "the end's ring in the spark");
@@ -124,7 +124,13 @@ class DayDialTest {
         window[1] = Math.round(window[1]) - 1;
         assertTrue(colorAt(fills, window) != Chrome.SPARK, "a window onto the track in the ring");
         assertEquals(Chrome.SPARK, colorAt(held, window), "held, a solid square");
-        assertEquals(0, DIAL.fills(LitHours.ALL_DAY, null).stream().filter(fill -> fill.argb() == Chrome.INK).count(),
+        List<Chrome.Fill> focused = DIAL.fills(NIGHT, null, DayDial.End.FROM);
+        ring[0] += 1;
+        assertTrue(colorAt(fills, ring) != Chrome.SPARK, "nothing in the spark outside an end's ink edge");
+        assertEquals(Chrome.SPARK, colorAt(focused, ring), "focused, ringed outside it as a focused button is");
+        assertTrue(colorAt(focused, window) != Chrome.SPARK, "and still hollow, as only one held is solid");
+        assertEquals(0, DIAL.fills(LitHours.ALL_DAY, null, null).stream()
+            .filter(fill -> fill.argb() == Chrome.INK).count(),
             "no rings all day");
     }
 
@@ -147,15 +153,18 @@ class DayDialTest {
     void noTickIsCutShortByAnArcsEnd() {
         double[] outside = place(18, DayDial.OUTER + 1);
         outside[1] -= 0.5;
-        assertEquals(DayDial.TICK, colorAt(DIAL.fills(new LitHours(20, 2), null), outside), "dusk's tick, unlit round");
-        assertTrue(colorAt(DIAL.fills(NIGHT, null), outside) != DayDial.TICK, "none where the arc begins at dusk");
-        assertTrue(colorAt(DIAL.fills(new LitHours(6, 18), null), outside) != DayDial.TICK, "nor where it ends");
+        assertEquals(DayDial.TICK, colorAt(DIAL.fills(new LitHours(20, 2), null, null), outside),
+            "dusk's tick, unlit round");
+        assertTrue(colorAt(DIAL.fills(NIGHT, null, null), outside) != DayDial.TICK,
+            "none where the arc begins at dusk");
+        assertTrue(colorAt(DIAL.fills(new LitHours(6, 18), null, null), outside) != DayDial.TICK,
+            "nor where it ends");
     }
 
     /** Midnight's tick, at the dial's foot, is two units wide about the middle, as the other quarters' are. */
     @Test
     void midnightsTickIsAsWideAsTheOtherQuarters() {
-        List<Chrome.Fill> fills = DIAL.fills(new LitHours(9, 15), null);
+        List<Chrome.Fill> fills = DIAL.fills(new LitHours(9, 15), null, null);
         double[] foot = place(0, DayDial.OUTER + 1);
         for (double off : new double[] {-0.5, 0.5}) {
             assertEquals(DayDial.TICK, colorAt(fills, new double[] {foot[0] + off, foot[1]}), "a unit at " + off);
@@ -212,11 +221,11 @@ class DayDialTest {
     @Test
     void aPreviewHasNoEndsToDrag() {
         List<Chrome.Fill> preview = DIAL.preview(NIGHT);
-        assertTrue(DIAL.fills(NIGHT, null).containsAll(preview), "drawn as the arc");
+        assertTrue(DIAL.fills(NIGHT, null, null).containsAll(preview), "drawn as the arc");
         assertEquals(0, preview.stream().filter(fill -> fill.argb() == Chrome.INK).count(), "no rings");
         double[] ring = DIAL.at(18);
         ring[0] = Math.round(ring[0]) + 1;
-        assertEquals(Chrome.SPARK, colorAt(DIAL.fills(NIGHT, null), ring), "the arc's on end has its ring");
+        assertEquals(Chrome.SPARK, colorAt(DIAL.fills(NIGHT, null, null), ring), "the arc's on end has its ring");
         assertTrue(colorAt(preview, ring) != Chrome.SPARK, "the preview's none");
     }
 
