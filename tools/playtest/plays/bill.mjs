@@ -30,8 +30,9 @@ const BOARD_SIGN = { width: 2, height: 1, backing: "board", tubes: [{ points: [[
   color: PINK }] };
 
 // The bill (docs/backlog/19-survival-bill.md), played in survival on a white wall: a blank sign opens the designer at
-// 2 × 1, billed nothing until drawn on; a 24-pixel tube drawn bills the copper ingot the player carries, two glass
-// panes, one carried, and a pink dye, none carried, the hint naming the panes and how many more are needed; in
+// 2 × 1, billed nothing until drawn on; a 24-pixel tube drawn bills two glass panes, one carried, and a pink dye,
+// none carried, before the copper ingot the player carries, what they lack first, the hint naming the panes and how
+// many more are needed; in
 // creative there is no bill, the title back in its place. A hung sign on a board, edited in survival with the board
 // turned off, gives back its two black concrete. A held sign in all 16 dye colors, cleared, gives back 17 kinds of
 // item, more than fit at the smallest screen: at GUI scales 1 to 4 the icons drawn, and the count of the rest, stay on
@@ -65,8 +66,8 @@ function billDrawn(node, x, y, row) {
   clickPixels(node, [[4, 8], [28, 8]]);
   must(node, "key press enter; wait 3t");
   const drawn = designer(node);
-  const [left, top, step] = drawn.billAt.split(",").map(Number);
-  must(node, `cursor ${left + step + 8},${top + 8}; wait 3t`);
+  const [left, top] = drawn.billAt.split(",").map(Number);
+  must(node, `cursor ${left + 8},${top + 8}; wait 3t`);
   const hovered = designer(node);
   screenshot(node, "bill-survival");
   clickButtons(node, "Cancel");
@@ -74,10 +75,10 @@ function billDrawn(node, x, y, row) {
   const creative = openDesigner(node, x, y, row);
   const [titleLeft, titleRight] = (creative.title ?? "0,0").split(",").map(Number);
   must(node, "key press escape; wait 5t");
-  expect(blank.bill === "" && drawn.bill === "copper_ingot=1 glass_pane=2/1 pink_dye=1/1"
+  expect(blank.bill === "" && drawn.bill === "glass_pane=2/1 pink_dye=1/1 copper_ingot=1"
     && hovered.said === "2 × Glass Pane: one for each block of tube; 1 more needed",
-    "in survival the designer bills a blank 2 × 1 sign nothing until drawn on, then a 24-pixel tube a copper ingot, "
-      + "two glass panes and a dye, naming what is missing",
+    "in survival the designer bills a blank 2 × 1 sign nothing until drawn on, then a 24-pixel tube two glass panes "
+      + "and a dye, which the player lacks, first, then a copper ingot, naming what is missing",
     `blank: "${blank.bill}"; drawn: "${drawn.bill}"; the panes say "${hovered.said}"`);
   expect(creative.open === true && creative.bill === "" && titleRight > titleLeft,
     "in creative the designer shows no bill, the title in its place",

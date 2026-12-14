@@ -7,6 +7,7 @@ import dev.neonart.mc.Mc;
 import dev.neonart.survival.PlayerPurse;
 import dev.neonart.survival.rules.Bill;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -66,9 +67,9 @@ final class BillRow {
     }
 
     /**
-     * What the bill shows for a design, the player carrying what they do: what it takes first, then what it gives back;
-     * nothing in creative, where signs are free, with no player, or for the design opened on, which Done leaves as it
-     * was.
+     * What the bill shows for a design, the player carrying what they do: what it takes first, what the player lacks
+     * of it before the rest, so a span too short for every item still shows those, then what it gives back; nothing in
+     * creative, where signs are free, with no player, or for the design opened on, which Done leaves as it was.
      */
     List<Shown> shown(Design design, @Nullable Player player) {
         if (player == null || player.isCreative() || signsFree || design.equals(opened)) {
@@ -82,6 +83,7 @@ final class BillRow {
         Bill lacking = paid.lacking(new PlayerPurse(player)::count);
         List<Shown> shown = new ArrayList<>();
         paid.items().forEach((item, count) -> shown.add(new Shown(item, count, lacking.count(item), false)));
+        shown.sort(Comparator.comparing(item -> item.lacking() == 0));
         bill.returned().items().forEach((item, count) -> shown.add(new Shown(item, count, 0, true)));
         return shown;
     }
