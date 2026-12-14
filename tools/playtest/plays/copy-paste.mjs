@@ -29,8 +29,8 @@ const LONG_LINE = "WELCOME TO THE NEON BAR HAVE FUN TONIGHT";
 // clip pastes nothing, saying so, and a line of it longer than a typed line holds, pasted while typing, types the part
 // that fits, saying so. The narrator is given each outcome once, not each move: the copy, the float as it starts,
 // nothing as it is refused, moved and nudged, the drop, and the menu as it opens. Then in German (germanClip) the
-// copy's hint and narration and the menu's options read in German. Screenshotted refused, floating clear, and with the
-// menu open, in English and in German.
+// selected tube's hint names the Delete key as the menu does, and the copy's hint and narration and the menu's options
+// read in German. Screenshotted refused, floating clear, and with the menu open, in English and in German.
 function checkCopyPaste(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
   const row = z - 108;
@@ -186,12 +186,15 @@ function checkCopyPaste(node) {
   const [shortcut, deleteKey] = mac ? ["shortcut.mac", "key.delete.mac"] : ["shortcut.other", "key.delete.other"];
   const germanWords = ["cut", "copy", "paste", "duplicate"].map((name, i) => `${deutsch(`menu.${name}`)}  `
     + `${deutsch(shortcut)}+${"XCVD"[i]}`).concat(`${deutsch("menu.delete")}  ${deutsch(deleteKey)}`).join("|");
-  expect(german.copied.said === deutsch("clip.copied.one") && german.copiedTimes === 1
-    && german.copied.narrated === deutsch("clip.copied.one") && german.menu.menu === germanWords
-    && german.menu.narrated === menuSaid(deutsch, germanWords),
-  "in German the copy's hint and narration, and the edit menu's options with their keys, read in German",
-  `copied: hint "${german.copied.said}", narrated ${german.copiedTimes}× "${german.copied.narrated}"; menu `
-    + `"${german.menu.menu}", narrated "${german.menu.narrated}"`);
+  const selectedHint = deutsch("hint.edit.selected").replace("%s", deutsch(deleteKey));
+  expect(german.selected.said === selectedHint && german.copied.said === deutsch("clip.copied.one")
+    && german.copiedTimes === 1 && german.copied.narrated === deutsch("clip.copied.one")
+    && german.menu.menu === germanWords && german.menu.narrated === menuSaid(deutsch, germanWords),
+  "in German the selected tube's hint names the Delete key as the menu does, and the copy's hint and narration, and "
+    + "the edit menu's options with their keys, read in German",
+  `selected: hint "${german.selected.said}"; copied: hint "${german.copied.said}", narrated `
+    + `${german.copiedTimes}× "${german.copied.narrated}"; menu "${german.menu.menu}", narrated `
+    + `"${german.menu.narrated}"`);
 }
 
 // What the designer gave the narrator since it had given it so many words: how many times, the words last given, and
@@ -202,9 +205,10 @@ function narratedSince(node, since) {
 }
 
 /**
- * In German, on a blank sign opened in the air: a bar drawn, selected with Edit and copied, the hint and the narrator
- * saying so; the edit menu opened on it by a right click, screenshotted, and shut by Escape; Cancel. The German words,
- * what the copy left and how many times it narrated, and the designer with the menu open.
+ * In German, on a blank sign opened in the air: a bar drawn, selected with Edit, the hint saying how to delete it, and
+ * copied, the hint and the narrator saying so; the edit menu opened on it by a right click, screenshotted, and shut by
+ * Escape; Cancel. The German words, the designer with the bar selected, what the copy left and how many times it
+ * narrated, and the designer with the menu open.
  */
 function germanClip(node, x, y, row) {
   const label = designerWords("de_de");
@@ -215,7 +219,8 @@ function germanClip(node, x, y, row) {
   must(node, "key press enter; wait 3t");
   clickButtons(node, label("edit"));
   clickPixels(node, [[8, 4]]);
-  const since = designer(node).narrations;
+  const selected = designer(node);
+  const since = selected.narrations;
   must(node, `key press ${SHORTCUT}+c; wait 3t`);
   const copied = designer(node);
   must(node, `click ${onGrid(copied, [8, 4]).join(",")} right; wait 3t`);
@@ -224,5 +229,5 @@ function germanClip(node, x, y, row) {
   must(node, "key press escape; wait 3t");
   clickButtons(node, label("cancel"));
   must(node, "wait 5t");
-  return { label, copied, copiedTimes: copied.narrations - since, menu };
+  return { label, selected, copied, copiedTimes: copied.narrations - since, menu };
 }

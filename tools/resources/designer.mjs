@@ -169,13 +169,13 @@ export function designerResources(out) {
       "Klick wählt eine Röhre, %s+Klick oder Aufziehen wählt mehr; Ziehen verschiebt, Doppelklick biegt Punkte; "
         + "Rechtsklick zum Kopieren oder Einfügen"],
     [`${key}.hint.edit.selected`]: [
-      "Drag it or its points, double-click one to bend it; pick a color to recolor it; Delete removes it",
-      "Ziehen verschiebt sie oder Punkte, Doppelklick biegt einen; Farbwahl färbt sie um; Entf löscht sie"],
+      "Drag it or its points, double-click one to bend it; pick a color to recolor it; %s removes it",
+      "Ziehen verschiebt sie oder Punkte, Doppelklick biegt einen; Farbwahl färbt sie um; %s löscht sie"],
     [`${key}.hint.edit.older`]: ["This tube keeps an older color. Pick a swatch to change it",
       "Diese Röhre behält eine ältere Farbe. Wähle ein Feld, um sie zu ändern"],
     [`${key}.hint.edit.several`]: [
-      "Drag one to move them all, arrows nudge; a color, thickness, effect or timing restyles all; Delete removes them",
-      "Ziehen verschiebt alle, Pfeile rücken sie; Farbe, Stärke, Effekt oder Timing gilt für alle; Entf löscht sie"],
+      "Drag one to move them all, arrows nudge; a color, thickness, effect or timing restyles all; %s removes them",
+      "Ziehen verschiebt alle, Pfeile rücken sie; Farbe, Stärke, Effekt oder Timing gilt für alle; %s löscht sie"],
     [`${key}.hint.shape`]: ["Click to place the shape a block wide, or drag a box; Shift keeps proportions",
       "Klick setzt die Form einen Block breit, Ziehen spannt sie auf; Umschalt behält die Proportionen"],
     [`${key}.hint.text`]: ["Click the grid and type. Enter starts a new line; Escape places the text",

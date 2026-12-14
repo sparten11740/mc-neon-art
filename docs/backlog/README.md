@@ -56,7 +56,7 @@ the work.
 | F19 | [Survival costs: the bill](19-survival-bill.md) | done | F18, F09 |
 | F20 | [Paying for a sign](20-paying-for-signs.md) | done | F19, F17 |
 | F21 | [Typing on the board and a Script style](21-board-typing-and-script.md) | done | F07 |
-| F25 | [Copy, paste and duplicate](25-copy-paste-duplicate.md) | doing | F05 |
+| F25 | [Copy, paste and duplicate](25-copy-paste-duplicate.md) | done | F05 |
 | F27 | [Lit hours](27-lit-hours.md) | done | F11 |
 
 ### After v1

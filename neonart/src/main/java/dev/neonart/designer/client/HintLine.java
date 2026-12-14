@@ -98,7 +98,7 @@ final class HintLine {
             return Labels.of("hint.edit.older");
         }
         return !selected ? toolHint(editor.tool())
-            : Labels.of(editor.chosen().size() > 1 ? "hint.edit.several" : "hint.edit.selected");
+            : Labels.said(editor.chosen().size() > 1 ? "hint.edit.several" : "hint.edit.selected", Labels.DELETE_KEY);
     }
 
     /**
@@ -111,7 +111,8 @@ final class HintLine {
             TypingPart.hints()),
             Stream.concat(Stream.concat(Stream.of(Labels.of("hint.discard"), Labels.of("hint.done.unplaced"),
                 Labels.of("hint.done.floating"), Labels.of("brought_back"),
-                Labels.of("hint.edit.selected"), Labels.of("hint.edit.several"), Labels.of("hint.edit.older"),
+                Labels.said("hint.edit.selected", Labels.DELETE_KEY),
+                Labels.said("hint.edit.several", Labels.DELETE_KEY), Labels.of("hint.edit.older"),
                 Labels.of("hint.draw.clashes"), Labels.said("size.at_most", Limits.MAX_AREA)),
                 Stream.concat(Stream.concat(raisings(), LibraryShelf.hints()),
                     Stream.concat(Stream.concat(ClipPart.hints(), DayDialPart.hints()),
