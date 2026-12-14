@@ -103,8 +103,8 @@ final class LibraryShelf {
     static Stream<Component> hints() {
         String name = "W".repeat(DesignLibrary.LONGEST_NAME);
         return Stream.of("saved", "replace", "replaced", "not_saved", "no_name", "no_library", "deleted", "not_deleted",
-            "template_kept", "hint.template", "hint.saved", "hint.asking", "hint.tab.templates", "hint.tab.saved",
-            "opened", "wrong_size")
+            "template_kept", "hint.template", "hint.template.on_while_powered", "hint.template.off_while_powered",
+            "hint.saved", "hint.asking", "hint.tab.templates", "hint.tab.saved", "opened", "wrong_size")
             .map(said -> LibraryPanel.said(said, name, 8, 6, 8, 6));
     }
 

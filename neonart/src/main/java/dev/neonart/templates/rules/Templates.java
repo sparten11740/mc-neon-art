@@ -4,7 +4,10 @@ import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Speed;
+import dev.neonart.design.rules.Switching;
 import dev.neonart.design.rules.Thickness;
+import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.shapes.rules.Shape;
@@ -15,10 +18,10 @@ import java.util.List;
 
 /**
  * The templates that come with the mod (docs/backlog/12-saved-designs.md), listed in the designer's library under
- * Templates, so a sign can be hung, or begun, without drawing one: ten common neon signs in the palette's colors, each
- * lit with its effects, shop fronts first, then food and drink, then decor. Each is named by an id, which the library's
- * words name it by. OPEN's letters are set by {@link Lettering}, and the pictures are the shapes panel's
- * ({@link Shapes}), as the designer would set and place them.
+ * Templates, so a sign can be hung, or begun, without drawing one: sixteen common neon signs in the palette's colors,
+ * each lit with its effects, shop fronts first, then food and drink, then decor (docs/backlog/22-more-templates.md).
+ * Each is named by an id, which the library's words name it by. Their words are set by {@link Lettering}, and the
+ * pictures are the shapes panel's ({@link Shapes}) where one fits, as the designer would set and place them.
  */
 public final class Templates {
     // The palette's colors the templates are drawn in.
@@ -39,6 +42,8 @@ public final class Templates {
     // The pixels across and up of a two-block square grid, and the room inside its inset.
     private static final int SQUARE = 32;
     private static final int ROOM = SQUARE - 2 * INSET;
+    // A barber pole's whole stripes, between the two cut short.
+    private static final int BARBER_STRIPES = 7;
 
     /** A template and the id its name goes by. */
     public record Template(String id, Design design) {
@@ -48,6 +53,19 @@ public final class Templates {
     public static final Design OPEN = lettered(Design.blank(4, 2).withTube(rounded(ARGON_BLUE, INSET, INSET,
         64 - INSET, 32 - INSET).withEffect(Effect.CHASE)), "OPEN", 16, NEON_RED);
     /**
+     * OPEN as {@link #OPEN} letters and frames it, six blocks across and two up as {@link #CLOSED_LEVER} is, lit only
+     * while powered: to hang beside or over it, a block apart, a lever between, the two a matched pair.
+     */
+    public static final Design OPEN_LEVER = lettered(Design.blank(6, 2).withTube(rounded(ARGON_BLUE, INSET, INSET,
+        96 - INSET, 32 - INSET).withEffect(Effect.CHASE)), "OPEN", 16, NEON_RED)
+        .withSwitching(Switching.ON_WHILE_POWERED);
+    /**
+     * CLOSED in argon blue bold letters in a neon red rounded frame, steady, six blocks across and two up, dark while
+     * powered: OPEN's colors the other way round, so the two tell open from closed by color before they are read.
+     */
+    public static final Design CLOSED_LEVER = lettered(Design.blank(6, 2).withTube(rounded(NEON_RED, INSET, INSET,
+        96 - INSET, 32 - INSET)), "CLOSED", 16, ARGON_BLUE).withSwitching(Switching.OFF_WHILE_POWERED);
+    /**
      * A shop frame on a dark board, four blocks across and two up: a warm white rounded frame round a thin pink one,
      * the room inside for a name.
      */
@@ -55,11 +73,22 @@ public final class Templates {
         rounded(WARM_WHITE, INSET, INSET, 64 - INSET, 32 - INSET),
         Tube.loop(PINK, List.of(Point.sharp(6, 6), Point.sharp(58, 6), Point.sharp(58, 26), Point.sharp(6, 26)))
             .withThickness(Thickness.THIN)));
+    /**
+     * Hello in pink bold Script, steady, 40 pixels high on eight blocks across and three up, large enough that its
+     * l's loops stay open: one word in one color, its runs welded where its letters join.
+     */
+    public static final Design HELLO = lettered(Design.blank(8, 3), Lettering.Style.SCRIPT, "Hello", 40, PINK,
+        Thickness.BOLD);
     /** A magenta arrow pointing right that chases toward its tip, three blocks across. */
     public static final Design ARROW = Design.blank(3, 1).withTubes(List.of(
         Tube.open(MAGENTA, List.of(Point.sharp(3, 8), Point.sharp(44, 8))).withEffect(Effect.CHASE),
         Tube.open(MAGENTA, List.of(Point.sharp(37, 14), Point.sharp(44, 8), Point.sharp(37, 2)))
             .withEffect(Effect.CHASE)));
+    /**
+     * A barber pole two blocks across and four up: neon red and warm white stripes between argon blue caps, pulsing
+     * fast one after another from the bottom up, so a wave of light climbs it as a turning pole's stripes do.
+     */
+    public static final Design BARBER_POLE = Design.blank(2, 4).withTubes(barberPole());
     /** A pink cocktail glass with a lemon straw in it that blinks, two blocks across and two up. */
     public static final Design COCKTAIL = Design.blank(2, 2).withTubes(cocktail());
     /** An amber beer mug under warm white foam, two blocks across and two up. */
@@ -74,6 +103,13 @@ public final class Templates {
     /** A pink heart that pulses, two blocks across and two up. */
     public static final Design HEART = Design.blank(2, 2).withTubes(lit(shape(Shape.HEART, INSET, INSET, ROOM, ROOM,
         PINK), Effect.PULSE));
+    /** Two magenta notes beamed together, their heads beating in turn, fast, two blocks across and two up. */
+    public static final Design MUSIC = Design.blank(2, 2).withTubes(music());
+    /**
+     * A warm white rocket, its orange flame chasing out from under it round a flickering lemon V, fast, two blocks
+     * across and three up.
+     */
+    public static final Design ROCKET = Design.blank(2, 3).withTubes(rocket());
     /** A blacklight crescent moon with two lemon stars by it that flicker, two blocks across and two up. */
     public static final Design MOON_AND_STARS = Design.blank(2, 2).withTubes(moonAndStars());
     /** A cyan cloud with a lemon lightning bolt under it that flickers, two blocks across and two up. */
@@ -81,9 +117,11 @@ public final class Templates {
 
     /** Every template with its id, in the order the library lists them. */
     public static final List<Template> NAMED = List.of(new Template("open", OPEN),
-        new Template("shop_frame", SHOP_FRAME), new Template("arrow", ARROW), new Template("cocktail", COCKTAIL),
-        new Template("beer", BEER), new Template("coffee", COFFEE), new Template("pizza", PIZZA),
-        new Template("heart", HEART), new Template("moon_and_stars", MOON_AND_STARS),
+        new Template("open_lever", OPEN_LEVER), new Template("closed_lever", CLOSED_LEVER),
+        new Template("shop_frame", SHOP_FRAME), new Template("hello", HELLO), new Template("arrow", ARROW),
+        new Template("barber_pole", BARBER_POLE), new Template("cocktail", COCKTAIL), new Template("beer", BEER),
+        new Template("coffee", COFFEE), new Template("pizza", PIZZA), new Template("heart", HEART),
+        new Template("music", MUSIC), new Template("rocket", ROCKET), new Template("moon_and_stars", MOON_AND_STARS),
         new Template("storm_cloud", STORM_CLOUD));
     /** Every template, in the order the library lists them. */
     public static final List<Design> ALL = NAMED.stream().map(Template::design).toList();
@@ -125,13 +163,21 @@ public final class Templates {
             Point.smooth(left + 1, bottom + 1)));
     }
 
-    /** A design with a line set in bold in its middle, so many pixels high, as the text tool sets it. */
+    /** A design with a line set in bold capitals in its middle, so many pixels high, as the text tool sets it. */
     private static Design lettered(Design design, String line, int height, int color) {
-        Lettering.Bounds box = Lettering.bounds(line, height, 0, 0).orElseThrow();
+        return lettered(design, Lettering.Style.TUBE, line, height, color, Thickness.BOLD);
+    }
+
+    /**
+     * A design with a line set in a style and thickness in its middle, so many pixels high, as the text tool sets it.
+     */
+    private static Design lettered(Design design, Lettering.Style style, String line, int height, int color,
+        Thickness thickness) {
+        Lettering.Bounds box = Lettering.bounds(style, line, height, 0, 0).orElseThrow();
         int x = (design.pixelsAcross() - box.left() - box.right()) / 2;
         int y = (design.pixelsUp() - box.bottom() - box.top()) / 2;
         List<Tube> tubes = new ArrayList<>(design.tubes());
-        tubes.addAll(Lettering.set(design, line, height, x, y, color, Thickness.BOLD));
+        tubes.addAll(Lettering.set(style, design, line, height, x, y, color, thickness));
         return design.withTubes(tubes);
     }
 
@@ -156,5 +202,72 @@ public final class Templates {
         List<Tube> tubes = new ArrayList<>(shape(Shape.CLOUD, 3, 13, 26, 17, CYAN));
         tubes.addAll(lit(shape(Shape.LIGHTNING_BOLT, 11, 1, 10, 11, LEMON), Effect.FLICKER));
         return tubes;
+    }
+
+    /**
+     * A barber pole's caps, a plain one at the foot and a domed one on top, and its stripes rising to the right
+     * between them, red and white in turn, the ends of the two beyond them cut short at the pole's middle, so the
+     * stripes fill a column: each pulsing fast two twelfths of a cycle after the one under it.
+     */
+    private static List<Tube> barberPole() {
+        List<Tube> tubes = new ArrayList<>();
+        tubes.add(Tube.loop(ARGON_BLUE, List.of(Point.sharp(7, 2), Point.sharp(25, 2), Point.sharp(25, 7),
+            Point.sharp(7, 7))));
+        tubes.add(Tube.loop(ARGON_BLUE, List.of(Point.sharp(7, 55), Point.sharp(25, 55), Point.smooth(24, 58),
+            Point.smooth(16, 61), Point.smooth(8, 58))));
+        tubes.add(stripe(-1, List.of(Point.sharp(16, 11), Point.sharp(23, 15))));
+        for (int k = 0; k < BARBER_STRIPES; k++) {
+            tubes.add(stripe(k, List.of(Point.sharp(9, 12 + 5 * k), Point.sharp(23, 20 + 5 * k))));
+        }
+        tubes.add(stripe(BARBER_STRIPES, List.of(Point.sharp(9, 47), Point.sharp(16, 51))));
+        return tubes;
+    }
+
+    // A barber pole's stripe, by its place from the foot: red at even places, white at odd, pulsing in its turn.
+    private static Tube stripe(int k, List<Point> points) {
+        int color = Math.floorMod(k, 2) == 0 ? NEON_RED : WARM_WHITE;
+        return Tube.open(color, points).withThickness(Thickness.BOLD).withEffect(Effect.PULSE)
+            .withTiming(new Timing(Math.floorMod(2 * k, Timing.STEPS), Speed.FAST));
+    }
+
+    /**
+     * Two notes' heads, drawn after the shapes panel's music note's, beating in turn half a cycle apart, on their
+     * stems, joined at the top by a bold beam.
+     */
+    private static List<Tube> music() {
+        Timing beat = new Timing(0, Speed.FAST);
+        return List.of(
+            Tube.loop(MAGENTA, List.of(Point.smooth(5, 6), Point.smooth(8, 4), Point.smooth(13, 5),
+                Point.smooth(14, 8), Point.smooth(11, 10), Point.smooth(6, 9))).withEffect(Effect.PULSE)
+                .withTiming(beat),
+            Tube.loop(MAGENTA, List.of(Point.smooth(18, 10), Point.smooth(21, 8), Point.smooth(26, 9),
+                Point.smooth(27, 12), Point.smooth(24, 14), Point.smooth(19, 13))).withEffect(Effect.PULSE)
+                .withTiming(beat.withDelay(Timing.STEPS / 2)),
+            Tube.open(MAGENTA, List.of(Point.sharp(14, 8), Point.sharp(14, 25))),
+            Tube.open(MAGENTA, List.of(Point.sharp(27, 12), Point.sharp(27, 28))),
+            Tube.open(MAGENTA, List.of(Point.sharp(14, 25), Point.sharp(27, 28))).withThickness(Thickness.BOLD));
+    }
+
+    /**
+     * A rocket's body with a porthole and two fins, steady, and its flame under it: two orange sides chasing fast
+     * out of its nozzle round a lemon V that flickers.
+     */
+    private static List<Tube> rocket() {
+        Timing flame = new Timing(0, Speed.FAST);
+        return List.of(
+            Tube.loop(WARM_WHITE, List.of(Point.sharp(16, 45), Point.smooth(20, 41), Point.sharp(22, 35),
+                Point.sharp(22, 20), Point.sharp(10, 20), Point.sharp(10, 35), Point.smooth(12, 41))),
+            Tube.loop(WARM_WHITE, List.of(Point.smooth(18, 32), Point.smooth(16, 34), Point.smooth(14, 32),
+                Point.smooth(16, 30))),
+            Tube.open(WARM_WHITE, List.of(Point.sharp(10, 27), Point.sharp(5, 20), Point.sharp(5, 15),
+                Point.sharp(10, 20))),
+            Tube.open(WARM_WHITE, List.of(Point.sharp(22, 27), Point.sharp(27, 20), Point.sharp(27, 15),
+                Point.sharp(22, 20))),
+            Tube.open(ORANGE, List.of(Point.sharp(12, 18), Point.smooth(12, 11), Point.sharp(16, 3)))
+                .withEffect(Effect.CHASE).withTiming(flame),
+            Tube.open(ORANGE, List.of(Point.sharp(20, 18), Point.smooth(20, 11), Point.sharp(16, 3)))
+                .withEffect(Effect.CHASE).withTiming(flame),
+            Tube.open(LEMON, List.of(Point.sharp(14, 16), Point.sharp(16, 9), Point.sharp(18, 16)))
+                .withEffect(Effect.FLICKER).withTiming(flame));
     }
 }

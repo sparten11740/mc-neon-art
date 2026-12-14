@@ -229,8 +229,18 @@ final class LibraryPanel {
             return Optional.empty();
         }
         Entry entry = hovered.get();
-        String about = entry.template() ? "template" : entry.name().equals(asking) ? "asking" : "saved";
+        String about = entry.template() ? templateHint(entry.design()) : entry.name().equals(asking) ? "asking"
+            : "saved";
         return Optional.of(said("hint." + about, entry.name()));
+    }
+
+    // What the hint says of a template: one switched by redstone also says how its pair hangs.
+    private static String templateHint(Design design) {
+        return switch (design.switching()) {
+            case ALWAYS_ON -> "template";
+            case ON_WHILE_POWERED -> "template.on_while_powered";
+            case OFF_WHILE_POWERED -> "template.off_while_powered";
+        };
     }
 
     /**

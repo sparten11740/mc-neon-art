@@ -11,6 +11,10 @@ const COLORS = {
 };
 
 // The ready shapes' names, each named after its Shape in DesignerScreen's keys.
+// The lever pair's names, English and German, which their library hints name each other by.
+const OPEN_LEVER = ["Open (Lever)", "Open (Hebel)"];
+const CLOSED_LEVER = ["Closed (Lever)", "Closed (Hebel)"];
+
 const SHAPES = {
   rectangle: ["Rectangle", "Rechteck"], rounded_rectangle: ["Rounded rectangle", "Abgerundetes Rechteck"],
   double_rectangle: ["Double rectangle", "Doppelrechteck"], circle: ["Circle", "Kreis"], oval: ["Oval", "Oval"],
@@ -228,6 +232,12 @@ export function designerResources(out) {
     [`${key}.library.empty`]: ["No designs saved yet", "Noch keine Designs gespeichert"],
     [`${key}.library.hint.template`]: ["%s, a template: click to open a copy of it",
       "%s, eine Vorlage: Klick öffnet eine Kopie"],
+    [`${key}.library.hint.template.on_while_powered`]: [`%s, a template lit while powered: hang ${CLOSED_LEVER[0]} `
+      + "a block beside it, a lever between. Click to open a copy", `%s, eine Vorlage, die bei Strom leuchtet: Häng `
+      + `${CLOSED_LEVER[1]} einen Block daneben, dazwischen einen Hebel. Klick öffnet eine Kopie`],
+    [`${key}.library.hint.template.off_while_powered`]: [`%s, a template dark while powered: hang ${OPEN_LEVER[0]} `
+      + "a block beside it, a lever between. Click to open a copy", `%s, eine Vorlage, die bei Strom dunkel ist: Häng `
+      + `${OPEN_LEVER[1]} einen Block daneben, dazwischen einen Hebel. Klick öffnet eine Kopie`],
     [`${key}.library.hint.saved`]: ["%s: click to open it, right click to delete it",
       "%s: Klick öffnet es, Rechtsklick löscht es"],
     [`${key}.library.hint.asking`]: ["Right click %s again to delete it", "Noch ein Rechtsklick auf %s löscht es"],
@@ -254,13 +264,19 @@ export function designerResources(out) {
     [`${key}.bill.waiting`]: ["Gather what the bill shows in red, then press Done; closing keeps your drawing",
       "Sammle, was rot angezeigt wird, dann drücke Fertig; Schließen behält deine Zeichnung"],
     [`${key}.template.open`]: ["Open", "Open"],
+    [`${key}.template.open_lever`]: OPEN_LEVER,
+    [`${key}.template.closed_lever`]: CLOSED_LEVER,
     [`${key}.template.shop_frame`]: ["Shop Frame", "Schildrahmen"],
+    [`${key}.template.hello`]: ["Hello", "Hello"],
     [`${key}.template.arrow`]: ["Arrow", "Pfeil"],
+    [`${key}.template.barber_pole`]: ["Barber Pole", "Barbierstange"],
     [`${key}.template.cocktail`]: ["Cocktail", "Cocktail"],
     [`${key}.template.beer`]: ["Beer", "Bier"],
     [`${key}.template.coffee`]: ["Coffee", "Kaffee"],
     [`${key}.template.pizza`]: ["Pizza", "Pizza"],
     [`${key}.template.heart`]: ["Heart", "Herz"],
+    [`${key}.template.music`]: ["Music", "Musik"],
+    [`${key}.template.rocket`]: ["Rocket", "Rakete"],
     [`${key}.template.moon_and_stars`]: ["Moon and Stars", "Mond und Sterne"],
     [`${key}.template.storm_cloud`]: ["Storm Cloud", "Gewitterwolke"],
     [`${key}.text`]: ["Text", "Text"],

@@ -9,12 +9,16 @@ import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Point;
+import dev.neonart.design.rules.Speed;
+import dev.neonart.design.rules.Switching;
+import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.designer.rules.Palette;
 import dev.neonart.templates.rules.Templates;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import java.util.EnumMap;
+import java.util.IntSummaryStatistics;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -53,22 +57,124 @@ class TemplatesTest {
     void eachIsNamedOnItsGrid() {
         List<String> grids = Templates.NAMED.stream().map(template -> template.id() + " " + template.design().width()
             + "x" + template.design().height()).toList();
-        assertEquals(List.of("open 4x2", "shop_frame 4x2", "arrow 3x1", "cocktail 2x2", "beer 2x2", "coffee 2x2",
-            "pizza 2x2", "heart 2x2", "moon_and_stars 2x2", "storm_cloud 2x2"), grids);
+        assertEquals(List.of("open 4x2", "open_lever 6x2", "closed_lever 6x2", "shop_frame 4x2", "hello 8x3",
+            "arrow 3x1", "barber_pole 2x4", "cocktail 2x2", "beer 2x2", "coffee 2x2", "pizza 2x2", "heart 2x2",
+            "music 2x2", "rocket 2x3", "moon_and_stars 2x2", "storm_cloud 2x2"), grids);
         assertEquals(Templates.ALL, Templates.NAMED.stream().map(Templates.Template::design).toList());
     }
 
-    /** Between them the templates light every effect, each but pulse on two of them, and none of them is all steady. */
+    /** Between them the templates light every effect, write-on on one of them and each other on two or more. */
     @Test
     void theTemplatesShowEveryEffect() {
         Map<Effect, Long> shownOn = Templates.ALL.stream().flatMap(design -> design.tubes().stream().map(Tube::effect)
             .distinct()).collect(Collectors.groupingBy(effect -> effect, () -> new EnumMap<>(Effect.class),
             Collectors.counting()));
-        assertEquals(Map.of(Effect.STEADY, 8L, Effect.CHASE, 2L, Effect.BLINK, 2L, Effect.FLICKER, 2L,
-            Effect.WRITE_ON, 1L, Effect.PULSE, 1L), shownOn);
+        assertEquals(Map.of(Effect.STEADY, 14L, Effect.CHASE, 4L, Effect.BLINK, 2L, Effect.FLICKER, 3L,
+            Effect.WRITE_ON, 1L, Effect.PULSE, 3L), shownOn);
         List<String> steady = Templates.NAMED.stream().filter(template -> template.design().tubes().stream()
             .allMatch(tube -> tube.effect() == Effect.STEADY)).map(Templates.Template::id).toList();
-        assertEquals(List.of("shop_frame", "beer"), steady, "the frame to letter in, and beer, which burns steady");
+        assertEquals(List.of("closed_lever", "shop_frame", "hello", "beer"), steady,
+            "the closed sign, the frame to letter in, the greeting, and beer, which burns steady");
+    }
+
+    /**
+     * OPEN and CLOSED for a lever hung between them: OPEN lit only while powered, CLOSED dark while powered, OPEN's
+     * colors the other way round, its letters set in its frame and in its middle as OPEN's are.
+     */
+    @Test
+    void openAndClosedSwapOnALever() {
+        assertEquals(Switching.ON_WHILE_POWERED, Templates.OPEN_LEVER.switching());
+        assertEquals(List.of(6, 2, 6, 2), List.of(Templates.OPEN_LEVER.width(), Templates.OPEN_LEVER.height(),
+            Templates.CLOSED_LEVER.width(), Templates.CLOSED_LEVER.height()), "a matched pair, each six blocks by two");
+        assertEquals(Templates.CLOSED_LEVER.tubes().getFirst().points(),
+            Templates.OPEN_LEVER.tubes().getFirst().points(), "their frames alike");
+        assertEquals("2E6BFF CHASE", looks(Templates.OPEN_LEVER).getFirst(), "OPEN's argon blue chasing frame");
+        assertEquals(Templates.OPEN.tubes().size(), Templates.OPEN_LEVER.tubes().size(), "a frame and OPEN's letters");
+        assertEquals(Switching.OFF_WHILE_POWERED, Templates.CLOSED_LEVER.switching());
+        assertEquals(Switching.ALWAYS_ON, Templates.OPEN.switching());
+        List<Tube> tubes = Templates.CLOSED_LEVER.tubes();
+        assertEquals("FF3A1A STEADY", looks(Templates.CLOSED_LEVER).getFirst(), "a neon red frame");
+        assertEquals(94, tubes.getFirst().points().stream().mapToInt(Point::x).max().orElseThrow(),
+            "the frame across all six blocks, two pixels in");
+        assertTrue(tubes.size() >= 7, () -> tubes.size() + " tubes: a frame and CLOSED's six letters");
+        for (String letter : looks(Templates.CLOSED_LEVER).subList(1, tubes.size())) {
+            assertEquals("2E6BFF STEADY", letter, "argon blue letters");
+        }
+        assertMiddle(tubes.subList(1, tubes.size()), 96, 32);
+    }
+
+    /** Hello is one word set in pink bold Script, steady, in the middle of its eight blocks by three. */
+    @Test
+    void helloIsOneWordInPinkScript() {
+        List<Tube> tubes = Templates.HELLO.tubes();
+        assertEquals(4, tubes.size(), "the H's two strokes, and runs welded where its letters join");
+        for (Tube run : tubes) {
+            assertEquals("FF5CB4 STEADY BOLD", Palette.hex(run.color()).substring(1) + " " + run.effect() + " "
+                + run.thickness());
+        }
+        assertMiddle(tubes, 128, 48);
+    }
+
+    /**
+     * The barber pole's stripes, red and white in turn, pulse fast two twelfths of a cycle after the one under them,
+     * so a wave climbs it; its caps steady argon blue.
+     */
+    @Test
+    void theBarberPolesStripesPulseUpward() {
+        List<Tube> tubes = Templates.BARBER_POLE.tubes();
+        assertEquals(List.of("2E6BFF STEADY", "2E6BFF STEADY"), looks(Templates.BARBER_POLE).subList(0, 2));
+        List<Tube> stripes = tubes.subList(2, tubes.size());
+        assertEquals(9, stripes.size());
+        double below = Double.NEGATIVE_INFINITY;
+        for (int k = 0; k < stripes.size(); k++) {
+            Tube stripe = stripes.get(k);
+            double height = stripe.points().stream().mapToInt(Point::y).average().orElseThrow();
+            assertTrue(height > below, "each stripe above the one before, its pulse later");
+            below = height;
+            assertEquals(k % 2 == 0 ? 0xFFD8A8 : 0xFF3A1A, stripe.color(), "white at the foot's stub, then red");
+            assertEquals(Effect.PULSE, stripe.effect());
+            assertEquals(new Timing(Math.floorMod(2 * (k - 1), Timing.STEPS), Speed.FAST), stripe.timing());
+            assertTrue(stripe.points().getLast().y() > stripe.points().getFirst().y(), "rising to the right");
+        }
+    }
+
+    /**
+     * The beamed notes' heads beat fast in turn on steady stems; the rocket's flames chase fast from its nozzle down to
+     * their tip, its core half a cycle after them.
+     */
+    @Test
+    void theMusicBeatsAndTheRocketsFlameChases() {
+        assertEquals(List.of("FF2BD6 PULSE", "FF2BD6 PULSE", "FF2BD6 STEADY", "FF2BD6 STEADY", "FF2BD6 STEADY"),
+            looks(Templates.MUSIC));
+        assertEquals(List.of(0, Timing.STEPS / 2), Templates.MUSIC.tubes().subList(0, 2).stream()
+            .map(head -> head.timing().delay()).toList(), "in turn");
+        assertEquals(List.of("FFD8A8 STEADY", "FFD8A8 STEADY", "FFD8A8 STEADY", "FFD8A8 STEADY", "FF7A10 CHASE",
+            "FF7A10 CHASE", "FFE81A FLICKER"), looks(Templates.ROCKET));
+        int nozzle = Templates.ROCKET.tubes().getFirst().points().stream().mapToInt(Point::y).min().orElseThrow();
+        for (Tube flame : Templates.ROCKET.tubes().subList(4, 6)) {
+            assertTrue(flame.points().getFirst().y() > flame.points().getLast().y(), "chasing down from the nozzle");
+            assertEquals(2, nozzle - flame.points().getFirst().y(), "two pixels under the body, not floating");
+        }
+        List<Point> core = Templates.ROCKET.tubes().get(6).points();
+        assertTrue(core.get(1).y() < core.getFirst().y() && core.get(1).y() < core.getLast().y(), "a V, its tip down");
+        assertEquals(List.of(0, 0), Templates.ROCKET.tubes().subList(4, 6).stream()
+            .map(flame -> flame.timing().delay()).toList());
+        for (Design design : List.of(Templates.MUSIC, Templates.ROCKET)) {
+            design.tubes().stream().filter(tube -> tube.effect() != Effect.STEADY)
+                .forEach(tube -> assertEquals(Speed.FAST, tube.timing().speed()));
+        }
+    }
+
+    // Lettering's points in the middle of a grid so many pixels across and up, to a pixel.
+    private static void assertMiddle(List<Tube> letters, int across, int up) {
+        IntSummaryStatistics x = letters.stream().flatMap(tube -> tube.points().stream()).mapToInt(Point::x)
+            .summaryStatistics();
+        IntSummaryStatistics y = letters.stream().flatMap(tube -> tube.points().stream()).mapToInt(Point::y)
+            .summaryStatistics();
+        assertTrue(Math.abs(x.getMin() + x.getMax() - across) <= 1, () -> "across from " + x);
+        assertTrue(Math.abs(y.getMin() + y.getMax() - up) <= 1, () -> "up from " + y);
+        assertTrue(x.getMin() > 2 && x.getMax() < across - 2 && y.getMin() > 2 && y.getMax() < up - 2,
+            "more than two pixels in from the grid's edges");
     }
 
     /** OPEN's letters are set in its frame, the text tool's way: the frame, then a tube for each letter's stroke. */

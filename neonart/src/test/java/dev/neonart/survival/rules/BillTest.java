@@ -68,11 +68,17 @@ class BillTest {
             panes.put(template.id(), glass(template.design()));
             hundredths.put(template.id(), Math.round(Bill.pixels(template.design().tubes()) * 100));
         }
-        assertEquals(Map.of("open", 22, "shop_frame", 20, "arrow", 4, "cocktail", 7, "beer", 9, "coffee", 7,
-            "pizza", 10, "heart", 6, "moon_and_stars", 8, "storm_cloud", 7), panes);
-        assertEquals(Map.of("open", 35191L, "shop_frame", 31389L, "arrow", 5944L, "cocktail", 9717L, "beer", 13566L,
-            "coffee", 10808L, "pizza", 15903L, "heart", 9039L, "moon_and_stars", 12549L, "storm_cloud", 10252L),
-            hundredths);
+        assertEquals(Map.ofEntries(Map.entry("open", 22), Map.entry("open_lever", 26), Map.entry("closed_lever", 30),
+            Map.entry("shop_frame", 20), Map.entry("hello", 33), Map.entry("arrow", 4), Map.entry("barber_pole", 14),
+            Map.entry("cocktail", 7), Map.entry("beer", 9), Map.entry("coffee", 7), Map.entry("pizza", 10),
+            Map.entry("heart", 6), Map.entry("music", 6), Map.entry("rocket", 11), Map.entry("moon_and_stars", 8),
+            Map.entry("storm_cloud", 7)), panes);
+        assertEquals(Map.ofEntries(Map.entry("open", 35191L), Map.entry("open_lever", 41591L),
+            Map.entry("closed_lever", 47566L), Map.entry("shop_frame", 31389L), Map.entry("hello", 51355L),
+            Map.entry("arrow", 5944L), Map.entry("barber_pole", 21662L), Map.entry("cocktail", 9717L),
+            Map.entry("beer", 13566L), Map.entry("coffee", 10808L), Map.entry("pizza", 15903L),
+            Map.entry("heart", 9039L), Map.entry("music", 9483L), Map.entry("rocket", 16544L),
+            Map.entry("moon_and_stars", 12549L), Map.entry("storm_cloud", 10252L)), hundredths);
     }
 
     /** One of each dye the colors cost, two colors of one dye costing one: orange and amber both orange. */

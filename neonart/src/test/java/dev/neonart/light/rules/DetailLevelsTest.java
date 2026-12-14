@@ -33,8 +33,8 @@ class DetailLevelsTest {
     private static final int WHITE = 0xFFE6C4;
 
     /**
-     * Each light of n is one of the two of 2n at its place, or the two merged: reaching along it to each of their ends
-     * and no farther than their farthest ends lie apart.
+     * Each light of n is one of the two of 2n at its place, or the two merged: reaching along it to each of their ends,
+     * but where its line leaves the border before it reaches one, and no farther than their farthest ends lie apart.
      */
     @Test
     void eachLevelMergesThePairsOfTheOneBefore() {
@@ -43,10 +43,21 @@ class DetailLevelsTest {
         for (Design design : designs) {
             DetailLevels levels = DetailLevels.of(design);
             for (int stretches = 4; stretches >= 1; stretches /= 2) {
-                assertMergedPairs(levels, stretches);
+                assertMergedPairs(design, levels, stretches);
             }
             assertNotNull(levels.fitted(1, 0), "a sign with tubes keeps a light at its least");
         }
+    }
+
+    /**
+     * Every template's finest lights cross each of its lit cells, but Hello's: its Script leaves the o's tail to no
+     * light of the eight, so the light nearest it holds it in its box ({@link StandInShares#boxes}).
+     */
+    @Test
+    void theTemplatesFinestLightsCrossTheirLitCellsButHellos() {
+        List<String> boxed = Templates.NAMED.stream().filter(template -> DetailLevels.of(template.design()).boxed(8))
+            .map(Templates.Template::id).toList();
+        assertEquals(List.of("hello"), boxed);
     }
 
     /** Four lights, two by two at either end: each kept whole at 8 and 4, the near ones paired at 2, one at 1. */
@@ -415,13 +426,13 @@ class DetailLevelsTest {
     }
 
     // Each light of so many is merged from the two of twice as many at its place, or is the one of them there is.
-    private static void assertMergedPairs(DetailLevels levels, int stretches) {
+    private static void assertMergedPairs(Design design, DetailLevels levels, int stretches) {
         for (int stretch = 0; stretch < stretches; stretch++) {
             Segment merged = levels.fitted(stretches, stretch);
             Segment first = levels.fitted(2 * stretches, 2 * stretch);
             Segment second = levels.fitted(2 * stretches, 2 * stretch + 1);
             assertEquals(first == null && second == null, merged == null, stretches + " stretches");
-            assertTrue(merged == null || covers(merged, first, second), merged + " from " + first + " and "
+            assertTrue(merged == null || covers(design, merged, first, second), merged + " from " + first + " and "
                 + second);
         }
     }
@@ -489,9 +500,9 @@ class DetailLevelsTest {
     }
 
     // Whether a light merged from two, or the one there is, reaches along its line to each end of them (within a
-    // hundredth of a pixel) and is no longer than their farthest ends lie apart: so for merges the border never cuts,
-    // as on the templates and the stripes, whose lights run along the sign or lie inside it.
-    private static boolean covers(Segment merged, Segment first, Segment second) {
+    // hundredth of a pixel), but an end its line reaches only beyond the border lights are held INSIDE, and is no
+    // longer than their farthest ends lie apart.
+    private static boolean covers(Design design, Segment merged, Segment first, Segment second) {
         List<float[]> ends = new ArrayList<>();
         for (Segment part : Stream.of(first, second).filter(Objects::nonNull).toList()) {
             ends.add(new float[] {part.x1(), part.y1()});
@@ -500,8 +511,17 @@ class DetailLevelsTest {
         double length = merged.length();
         double widest = ends.stream().flatMapToDouble(end -> ends.stream().mapToDouble(other -> Math.hypot(
             other[0] - end[0], other[1] - end[1]))).max().orElse(0);
-        return length <= widest + 0.01 && ends.stream().allMatch(end -> along(merged, end) >= -0.01
-            && along(merged, end) <= length + 0.01);
+        return length <= widest + 0.01 && ends.stream().mapToDouble(end -> along(merged, end))
+            .allMatch(at -> at >= -0.01 && at <= length + 0.01 || beyondBorder(design, merged, at));
+    }
+
+    // Whether the place so far along a light's line, in pixels, lies beyond the border lights are held INSIDE.
+    private static boolean beyondBorder(Design design, Segment light, double at) {
+        double length = light.length();
+        double x = light.x1() + at * (light.x2() - light.x1()) / length;
+        double y = light.y1() + at * (light.y2() - light.y1()) / length;
+        double low = LightFit.INSIDE - 1e-3;
+        return length > 0 && (x < low || y < low || x > design.pixelsAcross() - low || y > design.pixelsUp() - low);
     }
 
     // How far along a light's line, from its start, a point lies, in pixels; a point light's own place is at 0.
