@@ -68,21 +68,21 @@ final class RedstoneGameTests {
         ServerLevel level = helper.getLevel();
         long was = SignBlock.dayTime(level);
         try {
-            setDayTime(level, NOON);
+            GameTestKit.setDayTime(level, NOON);
             wallAndLever(helper);
             hangAt(helper, TWO_BY_TWO.withLitHours(NIGHT));
             checkOn(helper, false, "hung at noon");
             BlockPos anchor = helper.absolutePos(ANCHOR);
             check(level.getBlockState(anchor).getTicker(level, Signs.blockEntityType()) != null,
                 "the anchor has no server tick to look at its hours");
-            setDayTime(level, SEVEN_PM);
+            GameTestKit.setDayTime(level, SEVEN_PM);
             SignBlock.repower(level, helper.absolutePos(ANCHOR));
             checkOn(helper, true, "at 19:00");
-            setDayTime(level, NOON + LitHours.DAY_TICKS);
+            GameTestKit.setDayTime(level, NOON + LitHours.DAY_TICKS);
             SignBlock.repower(level, helper.absolutePos(ANCHOR));
             checkOn(helper, false, "at noon the next day");
         } finally {
-            setDayTime(level, was);
+            GameTestKit.setDayTime(level, was);
         }
     }
 
@@ -91,17 +91,17 @@ final class RedstoneGameTests {
         ServerLevel level = helper.getLevel();
         long was = SignBlock.dayTime(level);
         try {
-            setDayTime(level, SEVEN_PM);
+            GameTestKit.setDayTime(level, SEVEN_PM);
             wallAndLever(helper);
             hangAt(helper, TWO_BY_TWO.withSwitching(Switching.ON_WHILE_POWERED).withLitHours(NIGHT));
             checkOn(helper, false, "at night, unpowered");
             helper.pullLever(LEVER);
             checkOn(helper, true, "at night, the lever on");
-            setDayTime(level, NOON);
+            GameTestKit.setDayTime(level, NOON);
             SignBlock.repower(level, helper.absolutePos(ANCHOR));
             checkOn(helper, false, "at noon, the lever on");
         } finally {
-            setDayTime(level, was);
+            GameTestKit.setDayTime(level, was);
         }
     }
 
@@ -109,14 +109,6 @@ final class RedstoneGameTests {
     private static void hangAt(GameTestHelper helper, Design design) {
         SignPlacing.at(helper.absolutePos(new BlockPos(4, 1, WALL_Z)), Direction.NORTH, design)
             .place(helper.getLevel());
-    }
-
-    // A level's time of day set, in the game's ticks: from 26.1, its own clock's.
-    private static void setDayTime(ServerLevel level, long ticks) {
-        //? if >=26.1 {
-        /*level.clockManager().setTotalTicks(level.dimensionType().defaultClock().orElseThrow(), ticks);
-        *///?} else
-        level.setDayTime(ticks);
     }
 
     /** The wall built, the lever on it off, and the 2×2 sign hung set to switch so. */

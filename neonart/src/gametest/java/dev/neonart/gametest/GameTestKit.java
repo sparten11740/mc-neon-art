@@ -133,4 +133,12 @@ final class GameTestKit {
         template.fillFromWorld(helper.getLevel(), helper.absolutePos(corner), size, false, (Block) null);
         return template;
     }
+
+    /** Sets a level's time of day, in the game's ticks: from 26.1, its own clock's. */
+    static void setDayTime(ServerLevel level, long ticks) {
+        //? if >=26.1 {
+        /*level.clockManager().setTotalTicks(level.dimensionType().defaultClock().orElseThrow(), ticks);
+        *///?} else
+        level.setDayTime(ticks);
+    }
 }
