@@ -22,7 +22,7 @@ A word split into tubes writes on as one, part after part, at one pace along the
 The design has no notion of a tube carrying on another: tubes are independent, each with its own effect, timing and
 length. A tube would keep that it continues the one before it, saved with the design and set by Script's split; an
 effect along tubes would take a run of them as one length. Moving, deleting or recoloring one part may need to break
-the run. Whether such a run counts as one tube for redstone, the bill and the tube limits is asked of Jan (F21).
+the run. Each part stays a tube of its own for the bill and the 64-tube limit (Jan, 2026-12-14).
 
 ## Tests
 

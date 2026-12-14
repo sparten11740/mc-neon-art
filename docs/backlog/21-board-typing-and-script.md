@@ -45,10 +45,10 @@ slanted, joined-up letters, one tube for a word.
 
 - Script is an open-source font, never hand-drawn glyphs (Jan, 2026-12-10); its smallest height is 24 pixels.
 - The Tube style is named Capitals in the menu (Blockschrift / Schreibschrift in German), as Identity ruled.
+- The parts of a split word are tubes of their own for the bill and the 64-tube limit (Jan, 2026-12-14).
 
 ## Open
 
-- Whether the parts of a split word count as one tube for redstone (asked of Jan).
 - **Deco**, tall narrow 1930s cinema capitals, is left for after Script.
 - A refused letter running off the grid's bottom or left shows only its dashed box: Lettering drops a glyph (a whole
   joined run in Script) with any point below 0, so nothing is left to outline. Build it shifted onto the grid and
