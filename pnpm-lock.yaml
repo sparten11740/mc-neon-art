@@ -167,16 +167,16 @@ importers:
   .:
     devDependencies:
       mod-tooling:
-        specifier: git+ssh://git@github.com/sparten11740/mod-tooling.git#1e904c115b40d0018d956d79541b936eb79282ca
-        version: git+https://github.com/sparten11740/mod-tooling.git#1e904c115b40d0018d956d79541b936eb79282ca
+        specifier: git+ssh://git@github.com/sparten11740/mod-tooling.git#6b54a122753b7165cb8e1b2080d1fd0bfe0f6f61
+        version: git+https://github.com/sparten11740/mod-tooling.git#6b54a122753b7165cb8e1b2080d1fd0bfe0f6f61
 
 packages:
 
-  mod-tooling@git+https://github.com/sparten11740/mod-tooling.git#1e904c115b40d0018d956d79541b936eb79282ca:
-    resolution: {commit: 1e904c115b40d0018d956d79541b936eb79282ca, repo: https://github.com/sparten11740/mod-tooling.git, type: git}
+  mod-tooling@git+https://github.com/sparten11740/mod-tooling.git#6b54a122753b7165cb8e1b2080d1fd0bfe0f6f61:
+    resolution: {commit: 6b54a122753b7165cb8e1b2080d1fd0bfe0f6f61, repo: https://github.com/sparten11740/mod-tooling.git, type: git}
     version: 0.1.0
     engines: {node: '>=24.2'}
 
 snapshots:
 
-  mod-tooling@git+https://github.com/sparten11740/mod-tooling.git#1e904c115b40d0018d956d79541b936eb79282ca: {}
+  mod-tooling@git+https://github.com/sparten11740/mod-tooling.git#6b54a122753b7165cb8e1b2080d1fd0bfe0f6f61: {}

@@ -6,7 +6,7 @@
     "node": ">=24.2"
   },
   "devDependencies": {
-    "mod-tooling": "git+ssh://git@github.com/sparten11740/mod-tooling.git#1e904c115b40d0018d956d79541b936eb79282ca"
+    "mod-tooling": "git+ssh://git@github.com/sparten11740/mod-tooling.git#6b54a122753b7165cb8e1b2080d1fd0bfe0f6f61"
   },
   "packageManager": "pnpm@12.15.0"
 }
