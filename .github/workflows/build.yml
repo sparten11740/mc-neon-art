@@ -2,8 +2,7 @@ name: build
 
 # Run by hand only, when Jan asks (Actions minutes cost money; local checks gate every push): the generated resources
 # are what the generator writes, every node builds and passes its GameTests, every jar holds only its own loader's and
-# game version's, and every jar boots a real dedicated server of its loader. CI has no luminel-api to compile against
-# until it is published, so its jars leave the Luminel integration out.
+# game version's, and every jar boots a real dedicated server of its loader.
 on:
   workflow_dispatch:
   workflow_call:

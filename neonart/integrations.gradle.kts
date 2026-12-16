@@ -2,45 +2,19 @@
 // loader's build after it sets extra["integrationRuntime"], the configuration that remaps a mod's jar to the
 // development names where its loader needs it.
 
-// Luminel, whose colored light the signs cast, has one API jar for every node it serves, dev.luminel:luminel-api, in
-// no public repository yet: a node whose gradle.properties says `luminel=true` compiles compat/luminel against it from
-// the local Maven repository, where `./gradlew :luminel-api:publishToMavenLocal` in Luminel's repository puts it.
-// Without it there, as on CI, the integration is left out, and that node's signs keep their own glow beside Luminel
-// too. Its unit tests run against Luminel's test kit, dev.luminel:luminel-api-testkit, where `./gradlew
-// :luminel-api-testkit:publishToMavenLocal` has put it beside the API, and are left out without it.
-// -Pneonart.requireLuminel refuses a build missing either instead, for one meant to have the integration and its tests.
-// Both are pinned to that version alone, as an alpha's API changes from one to the next.
-val luminelVersion = parent!!.property("luminel_api_version").toString()
-val luminelApi = "dev.luminel:luminel-api:[$luminelVersion]"
-val luminelTestKit = "dev.luminel:luminel-api-testkit:[$luminelVersion]"
-val mavenLocalRepository = System.getProperty("maven.repo.local") ?: "${System.getProperty("user.home")}/.m2/repository"
-val luminelApiHere = file("$mavenLocalRepository/dev/luminel/luminel-api/$luminelVersion").isDirectory
-val luminelTestKitHere = file("$mavenLocalRepository/dev/luminel/luminel-api-testkit/$luminelVersion").isDirectory
-val luminelNode = findProperty("luminel")?.toString() == "true"
-val luminelRequired = luminelNode && providers.gradleProperty("neonart.requireLuminel").isPresent
-if (luminelRequired && !luminelApiHere) {
-    throw GradleException("$luminelApi is not in the local Maven repository, $mavenLocalRepository: run ./gradlew " +
-        ":luminel-api:publishToMavenLocal in Luminel's repository, or build without -Pneonart.requireLuminel")
-}
-if (luminelRequired && !luminelTestKitHere) {
-    throw GradleException("$luminelTestKit is not in the local Maven repository, $mavenLocalRepository: run " +
-        "./gradlew :luminel-api-testkit:publishToMavenLocal in Luminel's repository, or build without " +
-        "-Pneonart.requireLuminel")
-}
-if (luminelNode && luminelApiHere) {
-    repositories {
-        mavenLocal {
-            content { includeGroup("dev.luminel") }
-        }
+// Luminel, whose colored light the signs cast, has one API jar for every node it serves, dev.luminel:luminel-api, on
+// Maven Central: a node whose gradle.properties says `luminel=true` compiles compat/luminel against it, and its unit
+// tests run against Luminel's test kit, dev.luminel:luminel-api-testkit. Never bundled: Luminel's own jar brings it.
+if (findProperty("luminel")?.toString() == "true") {
+    val luminelVersion = parent!!.property("luminel_api_version").toString()
+    dependencies {
+        add("compileOnly", "dev.luminel:luminel-api:$luminelVersion")
+        add("testImplementation", "dev.luminel:luminel-api-testkit:$luminelVersion")
     }
-    dependencies { add("compileOnly", luminelApi) }
 } else {
-    the<SourceSetContainer>().named("main") { java.exclude("dev/neonart/compat/luminel/**") }
-}
-if (luminelNode && luminelApiHere && luminelTestKitHere) {
-    dependencies { add("testImplementation", luminelTestKit) }
-} else {
-    the<SourceSetContainer>().named("test") { java.exclude("dev/neonart/compat/luminel/**") }
+    the<SourceSetContainer>().matching { it.name == "main" || it.name == "test" }.all {
+        java.exclude("dev/neonart/compat/luminel/**")
+    }
 }
 
 // The Common Protection API, eu.pb4:common-protection-api, which most Fabric claim mods implement, asked whether a
@@ -78,6 +52,7 @@ if (commonProtectionApi != null) {
 // public repository: compat/blockpilot adds Neon Art's (neonart:halos, what the eye cannot tell from a frame), compiled
 // against it from the local Maven repository, where `./gradlew :blockpilot-api:publishToMavenLocal` in Blockpilot's
 // repository puts it, and left out without it there, as on CI. Entered only where Blockpilot is loaded.
+val mavenLocalRepository = System.getProperty("maven.repo.local") ?: "${System.getProperty("user.home")}/.m2/repository"
 val blockpilotApiVersion = parent!!.property("blockpilot_api_version").toString()
 if (file("$mavenLocalRepository/dev/blockpilot/blockpilot-api/$blockpilotApiVersion").isDirectory) {
     repositories {
