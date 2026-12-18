@@ -11,6 +11,7 @@ import dev.neonart.net.DesignPackets;
 import dev.neonart.net.DesignPackets.EditHeldSign;
 import dev.neonart.net.DesignPackets.EditPlacedSign;
 import dev.neonart.net.rules.Edits.Outcome;
+import dev.neonart.sign.SignDesigns;
 import dev.neonart.sign.Signs;
 import dev.neonart.survival.PlayerPurse;
 import dev.neonart.survival.rules.Bill;
@@ -108,7 +109,7 @@ final class PaymentGameTests {
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             ItemStack stack = inventory.getItem(slot);
             boolean sign = stack != inHand && stack.is(Signs.item());
-            count += sign && Objects.equals(stack.get(Signs.designComponent()), design) ? stack.getCount() : 0;
+            count += sign && Objects.equals(SignDesigns.of(stack), design) ? stack.getCount() : 0;
         }
         return count;
     }
@@ -142,7 +143,7 @@ final class PaymentGameTests {
             Map.of(Bill.COPPER, 1, Bill.GLASS, 3, MAGENTA, 1));
         Outcome was = send(player, InteractionHand.MAIN_HAND, DRAWN);
         check(was == Outcome.SAVED, "the edit should be saved, not " + was);
-        check(DRAWN.equals(player.getMainHandItem().get(Signs.designComponent())), "the sign took no design");
+        check(DRAWN.equals(SignDesigns.of(player.getMainHandItem())), "the sign took no design");
         check(carried(player, Bill.COPPER) == 0 && carried(player, Bill.GLASS) == 1 && carried(player, MAGENTA) == 0,
             "the player should carry 0 copper, 1 glass and 0 dye, not " + carried(player, Bill.COPPER) + ", "
                 + carried(player, Bill.GLASS) + " and " + carried(player, MAGENTA));
@@ -155,8 +156,8 @@ final class PaymentGameTests {
         Outcome was = send(player, InteractionHand.MAIN_HAND, DRAWN);
         check(was == Outcome.UNPAID, "the edit should be unpaid, not " + was);
         ItemStack hand = player.getMainHandItem();
-        check(hand.get(Signs.designComponent()) == null && hand.getCount() == STACK,
-            "the hand holds " + hand.getCount() + " signs carrying " + hand.get(Signs.designComponent()));
+        check(SignDesigns.of(hand) == null && hand.getCount() == STACK,
+            "the hand holds " + hand.getCount() + " signs carrying " + SignDesigns.of(hand));
         check(carried(player, Bill.COPPER) == 1 && carried(player, Bill.GLASS) == 1,
             "the player should still carry 1 copper and 1 glass, not " + carried(player, Bill.COPPER) + " and "
                 + carried(player, Bill.GLASS));
@@ -169,8 +170,8 @@ final class PaymentGameTests {
         Outcome was = send(player, hand, DRAWN);
         check(was == Outcome.SAVED, "the edit should be saved, not " + was);
         ItemStack held = player.getItemInHand(hand);
-        check(DRAWN.equals(held.get(Signs.designComponent())) && held.getCount() == 1,
-            "the hand holds " + held.getCount() + " signs carrying " + held.get(Signs.designComponent()));
+        check(DRAWN.equals(SignDesigns.of(held)) && held.getCount() == 1,
+            "the hand holds " + held.getCount() + " signs carrying " + SignDesigns.of(held));
         check(signsBesides(player, hand, null) == STACK - 1 && signsBesides(player, hand, DRAWN) == 0,
             "besides the hand, the player carries " + signsBesides(player, hand, null) + " blank signs and "
                 + signsBesides(player, hand, DRAWN) + " designed");
@@ -185,7 +186,7 @@ final class PaymentGameTests {
         Outcome was = send(player, InteractionHand.MAIN_HAND, DRAWN);
         check(was == Outcome.SAVED, "the edit should be saved, not " + was);
         int blanksDropped = dropped(player, stack -> stack.is(Signs.item())
-            && stack.get(Signs.designComponent()) == null);
+            && SignDesigns.of(stack) == null);
         check(player.getMainHandItem().getCount() == 1 && signsBesides(player, InteractionHand.MAIN_HAND, null) == 0
             && blanksDropped == STACK - 1, "the hand holds " + player.getMainHandItem().getCount() + ", the inventory "
                 + signsBesides(player, InteractionHand.MAIN_HAND, null) + " blanks, " + blanksDropped + " dropped");
@@ -220,7 +221,7 @@ final class PaymentGameTests {
         ServerPlayer player = holding(helper, GameType.CREATIVE, InteractionHand.MAIN_HAND, blanks(1), Map.of());
         Outcome was = send(player, InteractionHand.MAIN_HAND, DRAWN);
         check(was == Outcome.SAVED, "the edit should be saved, not " + was);
-        check(DRAWN.equals(player.getMainHandItem().get(Signs.designComponent())), "the sign took no design");
+        check(DRAWN.equals(SignDesigns.of(player.getMainHandItem())), "the sign took no design");
         helper.succeed();
     }
 

@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.mojang.serialization.JsonOps;
 import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
@@ -17,6 +16,7 @@ import dev.neonart.designer.rules.Palette;
 import dev.neonart.templates.rules.Templates;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import java.io.IOException;
 import java.util.EnumMap;
 import java.util.IntSummaryStatistics;
 import java.util.List;
@@ -37,11 +37,11 @@ class TemplatesTest {
     }
 
     @Test
-    void eachIsDrawnOnAndTravelsAsAnyDesign() {
+    void eachIsDrawnOnAndTravelsAsAnyDesign() throws IOException {
         for (Design template : Templates.ALL) {
             assertFalse(template.isBlank(), template::toString);
-            var saved = DesignCodecs.CODEC.encodeStart(JsonOps.INSTANCE, template).getOrThrow();
-            assertEquals(template, DesignCodecs.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow());
+            var saved = DesignCodecs.json(template);
+            assertEquals(template, DesignCodecs.fromJson(saved));
             ByteBuf buffer = Unpooled.buffer();
             try {
                 DesignCodecs.STREAM_CODEC.encode(buffer, template);

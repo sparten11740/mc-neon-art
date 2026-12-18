@@ -4,13 +4,16 @@ import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
 import dev.neonart.light.SignLights;
 import dev.neonart.sign.rules.Mount;
+import dev.neonart.sign.rules.SignCells.Cell;
+import dev.neonart.tube.rules.TubeMesh;
 import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 //? if >=26.4 {
 /*import net.minecraft.core.HolderGetter;
-*///?} else
+*///?} else if >=1.21.1
 import net.minecraft.core.HolderLookup;
+//? if >=1.21.1
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
@@ -19,6 +22,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 
 /**
  * A sign's anchor: the block entity of its lower left cell, holding its design, the same on every Minecraft version.
@@ -143,6 +147,20 @@ public abstract class SignBlockEntity extends BlockEntity {
         bytes = loaded == null ? 0 : DesignCodecs.bytes(loaded);
     }
 
+    /**
+     * The box round every block a sign covers, for a loader that culls its renderer by one, grown by as far as its
+     * glow reaches past them ({@link TubeMesh#REACH}), so its glow does not go as its blocks leave the screen: its
+     * anchor's block alone where it carries no design.
+     */
+    public AABB bounds() {
+        if (design == null) {
+            return new AABB(worldPosition);
+        }
+        BlockPos far = SignBlock.cellPos(worldPosition, SignBlock.lieOf(getBlockState()),
+            new Cell(design.width() - 1, design.height() - 1));
+        return new AABB(worldPosition).minmax(new AABB(far)).inflate(TubeMesh.REACH);
+    }
+
     /** Gone from its level, on a client: its light goes with it ({@link SignLights}). */
     @Override
     public void setRemoved() {
@@ -158,20 +176,31 @@ public abstract class SignBlockEntity extends BlockEntity {
     }
 
     /** What a client is sent of it: its design, mount and glass, as saved. */
-    @Override
     //? if >=26.4 {
-    /*public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
-    *///?} else
+    /*@Override
+    public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+        return saveCustomOnly(registries);
+    }
+    *///?} else if >=1.21.1 {
+    @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         return saveCustomOnly(registries);
     }
+    //?} else {
+    /*@Override
+    public CompoundTag getUpdateTag() {
+        return saveWithoutMetadata();
+    }
+    *///?}
 
+    //? if >=1.21.1 {
     /** The design, as the component the item carries, which the loot table and picking a cell copy. */
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
         if (design != null) {
-            components.set(Signs.designComponent(), design);
+            components.set(SignDesigns.component(), design);
         }
     }
+    //?}
 }

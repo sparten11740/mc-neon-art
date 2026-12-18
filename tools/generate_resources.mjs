@@ -20,22 +20,28 @@ const MOD_ID = treeProperties().mod_id;
 
 // Each data format, the versions it serves, and what its packs call differently, after Glowline's generator: the data
 // version a structure file is written at (newer versions upgrade it as they load it), the folders structures, loot
-// tables, recipes and advancements sit in, whether items need a definition beside their model, how a recipe names an
-// ingredient (an item's id or a tag's after its #) and its result, and how a loot table says when a pool applies and
-// what is done to what it drops (see listedWhen and bothWhens). Glowline's holds the rest as a feature first needs it:
-// tags and glowing model elements.
+// tables, recipes, advancements and block tags sit in, the loaders' common tag of glass blocks, whether items need a
+// definition beside their model, how a recipe names an ingredient (an item's id or a tag's after its #) and its result,
+// and how a loot table says when a pool applies and what is done to what it drops (see listedWhen and bothWhens).
+// Glowline's holds the rest as a feature first needs it: glowing model elements.
 const FORMATS = {
+  // 1.20.1: the folders' names plural, and an item's data a tag rather than components.
+  "1.20.1": {
+    dataVersion: 3465, structures: "structures", lootTables: "loot_tables", recipes: "recipes",
+    advancements: "advancements", blockTags: "tags/blocks", glassBlocks: "#forge:glass", itemDefinitions: false,
+    ingredient: ingredientObject, result: (id, count) => ({ item: id, count }), when: listedWhen, doing: taggedDoing,
+  },
   // 1.21.1.
   "1.21.1": {
     dataVersion: 3955, structures: "structure", lootTables: "loot_table", recipes: "recipe",
-    advancements: "advancement", itemDefinitions: false,
+    advancements: "advancement", blockTags: "tags/block", glassBlocks: "#c:glass_blocks", itemDefinitions: false,
     ingredient: ingredientObject, result: (id, count) => ({ id, count }), when: listedWhen, doing: listedDoing,
   },
   // 1.21.4 and later (1.21.11 and 26.x): item model definitions in assets/<id>/items; loot conditions and functions
   // in both the old spelling and 26.3's.
   "1.21.4": {
     dataVersion: 4189, structures: "structure", lootTables: "loot_table", recipes: "recipe",
-    advancements: "advancement", itemDefinitions: true,
+    advancements: "advancement", blockTags: "tags/block", glassBlocks: "#c:glass_blocks", itemDefinitions: true,
     ingredient: (ref) => ref, result: (id, count) => ({ id, count }), when: bothWhens, doing: bothDoings,
   },
 };
@@ -64,6 +70,15 @@ function listedWhen(conditions) {
 /** What is done to what a loot entry drops, as versions up to 26.2 read it: each function in a list. */
 function listedDoing(functions) {
   return { functions: functions.map(([kind, ...values]) => LISTED[kind](...values)) };
+}
+
+/**
+ * What is done to what a loot entry drops on 1.20.1, whose items have no components: what a later version copies as the
+ * component neonart:design copied from under "design" in the block entity's tag into the item's, by the whole name.
+ */
+function taggedDoing(functions) {
+  return { functions: functions.map(([, components]) => ({ function: "minecraft:copy_nbt", source: "block_entity",
+    ops: components.map((id) => ({ source: id.split(":")[1], target: id, op: "replace" })) })) };
 }
 
 /** Only one of 26.3's, which takes one condition or one function where a list was. */
@@ -174,7 +189,7 @@ function shaped(format, pattern, key, result, count) {
  */
 function recipeUnlock(recipe, items) {
   const criteria = Object.fromEntries(items.map((item) => [`has_${item.split(":")[1]}`,
-    { trigger: "minecraft:inventory_changed", conditions: { items: [{ items: item }] } }]));
+    { trigger: "minecraft:inventory_changed", conditions: { items: [{ items: [item] }] } }]));
   return {
     parent: "minecraft:recipes/root", criteria, requirements: [Object.keys(criteria)], rewards: { recipes: [recipe] },
   };

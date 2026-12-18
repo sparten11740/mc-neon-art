@@ -3,13 +3,15 @@ package dev.neonart.sign.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.neonart.client.BlockOutline;
+//? if <1.21.11
+import dev.neonart.client.Vertices;
 import dev.neonart.design.rules.Design;
 import dev.neonart.sign.Lie;
 import dev.neonart.sign.Mounting;
 import dev.neonart.sign.SignBlock;
+import dev.neonart.sign.SignDesigns;
 import dev.neonart.sign.SignItem;
 import dev.neonart.sign.SignPlacing;
-import dev.neonart.sign.Signs;
 import dev.neonart.sign.rules.Mount;
 import dev.neonart.sign.rules.SignCells.Cell;
 import dev.neonart.sign.rules.SignOutline;
@@ -105,8 +107,8 @@ public final class SignPreview {
         };
         *///?} else {
         return (from, to, way, argb) -> {
-            lines.addVertex(from.x, from.y, from.z).setColor(argb).setNormal(pose, way.x, way.y, way.z);
-            lines.addVertex(to.x, to.y, to.z).setColor(argb).setNormal(pose, way.x, way.y, way.z);
+            Vertices.line(lines, pose, from, way, argb);
+            Vertices.line(lines, pose, to, way, argb);
         };
         //?}
     }
@@ -119,7 +121,7 @@ public final class SignPreview {
     // The design a stack carries where it is a Neon Sign; none for any other, or a blank sign.
     @Nullable
     private static Design designIn(ItemStack stack) {
-        return stack.getItem() instanceof SignItem ? stack.get(Signs.designComponent()) : null;
+        return stack.getItem() instanceof SignItem ? SignDesigns.of(stack) : null;
     }
 
     /**

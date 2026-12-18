@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
-import com.mojang.serialization.JsonOps;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Point;
@@ -54,7 +53,7 @@ class DesignClipsTest {
 
     @Test
     void aClipTheCodecRefusesReadsAsNone() {
-        JsonObject json = DesignCodecs.CODEC.encodeStart(JsonOps.INSTANCE, TWO_TUBES).getOrThrow().getAsJsonObject();
+        JsonObject json = DesignCodecs.json(TWO_TUBES).getAsJsonObject();
         json.addProperty("width", 1);
         assertEquals(Optional.empty(), DesignClips.unclip(DesignClips.wrapped(json.toString())), "tubes off its grid");
         json.addProperty("width", 99);
@@ -66,7 +65,7 @@ class DesignClipsTest {
         String clip = DesignClips.clip(TWO_TUBES);
         String padded = "x".repeat(DesignClips.MOST_CHARACTERS) + clip;
         assertEquals(Optional.empty(), DesignClips.unclip(padded), "past the text read");
-        String json = DesignCodecs.CODEC.encodeStart(JsonOps.INSTANCE, TWO_TUBES).getOrThrow().toString();
+        String json = DesignCodecs.json(TWO_TUBES).toString();
         String inflating = DesignClips.wrapped(" ".repeat(DesignClips.MOST_INFLATED) + json);
         assertEquals(Optional.of(TWO_TUBES), DesignClips.unclip(DesignClips.wrapped(" ".repeat(1000) + json)));
         assertTrue(inflating.length() < DesignClips.MOST_CHARACTERS, "a small clip " + inflating.length());

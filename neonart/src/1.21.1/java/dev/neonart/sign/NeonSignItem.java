@@ -4,6 +4,7 @@ import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -29,5 +30,11 @@ public final class NeonSignItem extends SignItem {
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip,
         TooltipFlag flag) {
         tooltip.addAll(described(stack));
+    }
+
+    /** A sign from a world last saved by 1.20.1 ({@link SignDesigns}). */
+    @Override
+    public void inventoryTick(ItemStack stack, Level level, Entity holder, int slot, boolean selected) {
+        SignDesigns.kept(stack);
     }
 }

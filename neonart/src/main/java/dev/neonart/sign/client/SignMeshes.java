@@ -83,7 +83,7 @@ public final class SignMeshes {
         if (mesh != null && held != null && !Double.isNaN(drawnSpan)
             && sign.getLevel() == Minecraft.getInstance().level) {
             span = drawnSpan;
-            double blocks = Math.sqrt(SignDrawing.bounds(sign).distanceToSqr(VIEW.eye()));
+            double blocks = Math.sqrt(sign.bounds().distanceToSqr(VIEW.eye()));
             held.seen(MeshDetail.of(MeshDetail.pixels(blocks, span), held.viewDetail()));
         }
         return mesh;
@@ -132,10 +132,10 @@ public final class SignMeshes {
     }
 
     /**
-     * Whether the renderers draw a sign from a camera: while the box round all it draws ({@link SignDrawing#bounds})
-     * lies within the game's render distance of it across the ground ({@link SignReach}), as the game draws a beacon's
-     * beam, so a sign shows as far off as the world, and as its light under a light renderer; not within the 64
-     * blocks of its anchor the game draws a block entity to unless its renderer says otherwise.
+     * Whether the renderers draw a sign from a camera: while the box round all it draws ({@link
+     * SignBlockEntity#bounds}) lies within the game's render distance of it across the ground ({@link SignReach}), as
+     * the game draws a beacon's beam, so a sign shows as far off as the world, and as its light under a light renderer;
+     * not within the 64 blocks of its anchor the game draws a block entity to unless its renderer says otherwise.
      */
     public static boolean inReach(SignBlockEntity sign, Vec3 camera) {
         return within(sign, camera, reach());
@@ -154,7 +154,7 @@ public final class SignMeshes {
 
     // Whether the box round all a sign draws lies within so many blocks of a camera across the ground.
     private static boolean within(SignBlockEntity sign, Vec3 camera, double blocks) {
-        AABB box = SignDrawing.bounds(sign);
+        AABB box = sign.bounds();
         return SignReach.within(box.minX, box.minZ, box.maxX, box.maxZ, camera.x, camera.z, blocks);
     }
 }

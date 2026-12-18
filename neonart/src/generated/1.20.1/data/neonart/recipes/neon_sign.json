@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["PPP", "CRG"],
+  "key": {
+    "P": {"item": "minecraft:glass_pane"},
+    "C": {"item": "minecraft:copper_ingot"},
+    "R": {"item": "minecraft:redstone"},
+    "G": {"item": "minecraft:glowstone_dust"}
+  },
+  "result": {"item": "neonart:neon_sign", "count": 1}
+}

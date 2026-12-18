@@ -120,7 +120,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
 
     /** The box NeoForge culls it by (its default is the anchor's block): round every block the sign covers. */
     public AABB getRenderBoundingBox(NeonSignBlockEntity sign) {
-        return SignDrawing.bounds(sign);
+        return sign.bounds();
     }
 
     @Override

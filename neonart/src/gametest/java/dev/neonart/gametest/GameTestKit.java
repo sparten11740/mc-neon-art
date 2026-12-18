@@ -21,6 +21,7 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.datafix.DataFixTypes;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -28,6 +29,8 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.pathfinder.PathType;
+import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -120,6 +123,7 @@ final class GameTestKit {
      * What picking a block of the site with its data gives, as a creative player's ctrl-pick does: the picked item,
      * with the block entity's data saved onto it as the game copies it, then its components. On 1.21.1 the client
      * copies it with its id and place (Minecraft.addCustomNbtData), later the server without (addBlockDataToItem).
+     * 1.20.1, whose items have no components, takes it off the item again in the player's inventory.
      */
     static ItemStack pickedWithData(GameTestHelper helper, BlockPos at) {
         ItemStack stack = picked(helper, at);
@@ -131,12 +135,16 @@ final class GameTestKit {
         entity.removeComponentsFromTag(output);
         net.minecraft.world.item.BlockItem.setBlockEntityData(stack, entity.getType(), output);
         stack.applyComponents(entity.collectComponents());
-        *///?} else {
-        net.minecraft.nbt.CompoundTag tag = entity.saveCustomAndMetadata(helper.getLevel().registryAccess());
+        *///?} else if 1.21.1 {
+        CompoundTag tag = entity.saveCustomAndMetadata(helper.getLevel().registryAccess());
         entity.removeComponentsFromTag(tag);
         net.minecraft.world.item.BlockItem.setBlockEntityData(stack, entity.getType(), tag);
         stack.applyComponents(entity.collectComponents());
-        //?}
+        //?} else {
+        /*net.minecraft.world.item.BlockItem.setBlockEntityData(stack, entity.getType(), entity.saveWithFullMetadata());
+        stack.getOrCreateTagElement("display").put("Lore", new net.minecraft.nbt.ListTag());
+        StackKit.inInventory(helper, stack);
+        *///?}
         return stack;
     }
 
@@ -188,6 +196,14 @@ final class GameTestKit {
         return SharedConstants.getCurrentVersion().getDataVersion().getVersion();
     }
 
+    /** How mobs find their way through a block of the level, as a pig on it does. */
+    static PathType pathType(Mob pig, BlockPos pos) {
+        //? if >=1.21.1 {
+        return WalkNodeEvaluator.getPathTypeStatic(pig, pos);
+        //?} else
+        /*return WalkNodeEvaluator.getBlockPathTypeStatic(pig.level(), pos.mutable());*/
+    }
+
     /** Writes a tag to a file, compressed as the game writes its saves. */
     static void writeNbt(CompoundTag tag, Path file) throws IOException {
         try (OutputStream out = Files.newOutputStream(file)) {
@@ -198,7 +214,10 @@ final class GameTestKit {
     /** Reads a tag from a file written as the game writes its saves. */
     static CompoundTag readNbt(Path file) {
         try (InputStream in = Files.newInputStream(file)) {
+            //? if >=1.21.1 {
             return NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap());
+            //?} else
+            /*return NbtIo.readCompressed(in);*/
         } catch (IOException e) {
             throw new UncheckedIOException("could not read " + file, e);
         }

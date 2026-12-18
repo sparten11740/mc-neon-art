@@ -2,7 +2,6 @@ package dev.neonart.design;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
-import com.mojang.serialization.JsonOps;
 import dev.neonart.NeonArt;
 import dev.neonart.design.rules.Design;
 import java.io.IOException;
@@ -89,7 +88,7 @@ public final class DesignLibrary {
      */
     public String save(String typed, Design design) throws IOException {
         String name = cleaned(typed).orElseThrow(() -> new IllegalArgumentException("A design needs a name"));
-        JsonElement json = DesignCodecs.CODEC.encodeStart(JsonOps.INSTANCE, design).getOrThrow(IOException::new);
+        JsonElement json = DesignCodecs.json(design);
         Files.createDirectories(folder);
         Path target = fileOf(name).orElse(folder.resolve(name + SUFFIX));
         Path written = Files.createTempFile(folder, "saving-", ".tmp");
@@ -150,7 +149,7 @@ public final class DesignLibrary {
                 return Optional.empty();
             }
             JsonElement json = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
-            Design design = DesignCodecs.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow(IOException::new);
+            Design design = DesignCodecs.fromJson(json);
             return Optional.of(new Saved(nameOf(file), design));
         } catch (IOException | RuntimeException e) {
             NeonArt.LOG.warn("Skipped the saved design {}: {}", file.getFileName(), e.getMessage());

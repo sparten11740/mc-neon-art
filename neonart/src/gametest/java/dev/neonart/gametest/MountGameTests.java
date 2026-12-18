@@ -35,7 +35,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.pathfinder.PathType;
-import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -152,9 +151,9 @@ final class MountGameTests {
         SignGameTests.hang(helper, player, SignGameTests.TWO_BY_TWO, SignGameTests.CLICK, Direction.NORTH);
         SignGameTests.checkHangs(helper, cellsFrom(SignGameTests.CLICK.north()), Direction.NORTH);
         Mob pig = pig(helper, new BlockPos(1, 1, 1));
-        PathType free = WalkNodeEvaluator.getPathTypeStatic(pig, helper.absolutePos(under.above()));
+        PathType free = GameTestKit.pathType(pig, helper.absolutePos(under.above()));
         BlockPos wallCell = helper.absolutePos(SignGameTests.CLICK.north());
-        PathType onTheWall = WalkNodeEvaluator.getPathTypeStatic(pig, wallCell);
+        PathType onTheWall = GameTestKit.pathType(pig, wallCell);
         pig.discard();
         PathType unread = SignBlock.pathType(helper.getLevel().getBlockState(wallCell), EmptyBlockGetter.INSTANCE,
             wallCell);

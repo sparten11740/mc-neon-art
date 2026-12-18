@@ -88,6 +88,6 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
      */
     @Override
     public AABB getRenderBoundingBox(NeonSignBlockEntity sign) {
-        return SignDrawing.bounds(sign);
+        return sign.bounds();
     }
 }

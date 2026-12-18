@@ -1,6 +1,7 @@
 package dev.neonart.sign.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.neonart.client.Vertices;
 import dev.neonart.design.rules.Design;
 import dev.neonart.sign.Lie;
 import dev.neonart.sign.SignBlock;
@@ -13,7 +14,6 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 /**
  * The glass round a sign inside glass (docs/backlog/15-mounts.md), drawn each frame as the glass blocks it took the
@@ -103,6 +104,8 @@ public final class SignGlassDrawing {
         Vector3f corner = new Vector3f();
         for (Face face : faces) {
             int[] axes = axes(face.toward());
+            Vector3fc normal = Vertices.normal(new Vector3f(face.toward().getStepX(), face.toward().getStepY(),
+                face.toward().getStepZ()));
             float cx = face.x() + 0.5F + face.toward().getStepX() * 0.5F;
             float cy = face.y() + 0.5F + face.toward().getStepY() * 0.5F;
             float cz = face.z() + 0.5F + face.toward().getStepZ() * 0.5F;
@@ -111,10 +114,8 @@ public final class SignGlassDrawing {
                 float sv = i >= 2 ? 0.5F : -0.5F;
                 pose.transformPosition(cx + su * axes[0] + sv * axes[3], cy + su * axes[1] + sv * axes[4],
                     cz + su * axes[2] + sv * axes[5], corner);
-                to.addVertex(corner.x(), corner.y(), corner.z()).setColor(-1)
-                    .setUv(su < 0 ? face.u0() : face.u1(), sv < 0 ? face.v1() : face.v0())
-                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(face.light())
-                    .setNormal(face.toward().getStepX(), face.toward().getStepY(), face.toward().getStepZ());
+                Vertices.entity(to, corner.x(), corner.y(), corner.z(), -1, su < 0 ? face.u0() : face.u1(),
+                    sv < 0 ? face.v1() : face.v0(), face.light(), normal);
             }
         }
     }

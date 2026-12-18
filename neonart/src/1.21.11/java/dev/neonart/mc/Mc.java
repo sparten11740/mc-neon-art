@@ -5,6 +5,7 @@ import dev.neonart.NeonArt;
 import dev.neonart.Platform;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import javax.annotation.Nullable;
 //? if <26.4
 import com.mojang.brigadier.arguments.BoolArgumentType;
 //? if >=26.4
@@ -108,6 +109,16 @@ public final class Mc {
         /*player.getInventory().placeItemBackInInventory(stack, Prediction.SERVER_ONLY);
         *///?} else
         player.getInventory().placeItemBackInInventory(stack);
+    }
+
+    /** Takes one of a stack a player used, but from one whose materials never run out, as in creative mode. */
+    public static void takeOne(ItemStack stack, @Nullable Player player) {
+        stack.consume(1, player);
+    }
+
+    /** Whether a player's materials never run out, as in creative mode. */
+    public static boolean hasInfiniteMaterials(Player player) {
+        return player.hasInfiniteMaterials();
     }
 
     /** Whether a block is within a player's reach, as the server takes it for a use: a block's breadth to spare. */

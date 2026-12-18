@@ -1,13 +1,10 @@
 package dev.neonart.sign;
 
 import dev.neonart.Platform;
-import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponentType;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -19,8 +16,8 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 
 /**
- * The sign feature's parts: the {@code neonart:design} data component an item carries its design in, the sign's block
- * and its block entity, and the Neon Sign item, registered through the loader's platform, the item listed blank in
+ * The sign feature's parts: how an item carries its design ({@link SignDesigns}), the sign's block and its block
+ * entity, and the Neon Sign item, registered through the loader's platform, the item listed blank in
  * the creative menu's Redstone tab, where it opens the designer.
  */
 public final class Signs {
@@ -36,7 +33,6 @@ public final class Signs {
     /** The name the block, its block entity and its item are registered under. */
     private static final String NAME = "neon_sign";
 
-    private static Supplier<DataComponentType<Design>> designComponent;
     private static Supplier<NeonSignBlock> block;
     private static Supplier<BlockEntityType<NeonSignBlockEntity>> blockEntityType;
     private static Supplier<SignItem> item;
@@ -46,9 +42,7 @@ public final class Signs {
 
     /** Registers the design component, the block, its block entity and the item, and lists the item. */
     public static void register(Platform platform) {
-        designComponent = platform.register(BuiltInRegistries.DATA_COMPONENT_TYPE, "design",
-            () -> DataComponentType.<Design>builder().persistent(DesignCodecs.CODEC)
-                .networkSynchronized(DesignCodecs.STREAM_CODEC).build());
+        SignDesigns.register(platform);
         block = platform.block(NAME, NeonSignBlock::new, Signs::properties);
         blockEntityType = platform.blockEntity(NAME, NeonSignBlockEntity::new, List.of(block));
         item = platform.item(NAME, NeonSignItem::new);
@@ -76,11 +70,6 @@ public final class Signs {
         return level.mayInteract(player, anchor) && platform.mayBreak(level, player, anchor, there);
     }
 
-    /** The component an item carries its design in. */
-    public static DataComponentType<Design> designComponent() {
-        return designComponent.get();
-    }
-
     /** The sign's block, one for every cell. */
     public static NeonSignBlock block() {
         return block.get();
@@ -104,7 +93,7 @@ public final class Signs {
     /** A Neon Sign carrying a design. */
     public static ItemStack stackOf(Design design) {
         ItemStack stack = blankStack();
-        stack.set(designComponent(), design);
+        SignDesigns.set(stack, design);
         return stack;
     }
 

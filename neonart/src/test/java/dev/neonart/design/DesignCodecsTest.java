@@ -23,6 +23,7 @@ import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -33,7 +34,13 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+//? if >=1.21.1 {
 import net.minecraft.network.codec.ByteBufCodecs;
+//?} else {
+/*import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
+*///?}
 import org.junit.jupiter.api.Test;
 
 /** A design round-trips through both codecs, each refuses one past the limits, and the largest stays small. */
@@ -48,7 +55,7 @@ class DesignCodecsTest {
         Tube.open(0x40E0FF, List.of(Point.sharp(18, 4), Point.smooth(32, 16)))));
 
     private static JsonObject saved(Design design) {
-        return DesignCodecs.CODEC.encodeStart(JsonOps.INSTANCE, design).getOrThrow().getAsJsonObject();
+        return DesignCodecs.json(design).getAsJsonObject();
     }
 
     private static boolean loads(JsonElement json) {
@@ -58,7 +65,11 @@ class DesignCodecsTest {
     /** Whether a design in its saved form, sent as a client would send it, is taken over the network. */
     private static boolean arrives(JsonElement json) {
         ByteBuf buffer = Unpooled.buffer();
-        ByteBufCodecs.TAG.encode(buffer, JsonOps.INSTANCE.convertTo(NbtOps.INSTANCE, json));
+        Tag tag = JsonOps.INSTANCE.convertTo(NbtOps.INSTANCE, json);
+        //? if >=1.21.1 {
+        ByteBufCodecs.TAG.encode(buffer, tag);
+        //?} else
+        /*new FriendlyByteBuf(buffer).writeNbt((CompoundTag) tag);*/
         try {
             DesignCodecs.STREAM_CODEC.decode(buffer);
             return true;
@@ -110,8 +121,8 @@ class DesignCodecsTest {
     }
 
     @Test
-    void aDesignRoundTripsThroughTheSavedForm() {
-        Design loaded = DesignCodecs.CODEC.parse(JsonOps.INSTANCE, saved(HEART_AND_LINE)).getOrThrow();
+    void aDesignRoundTripsThroughTheSavedForm() throws IOException {
+        Design loaded = DesignCodecs.fromJson(saved(HEART_AND_LINE));
         assertEquals(HEART_AND_LINE, loaded);
     }
 
@@ -154,7 +165,7 @@ class DesignCodecsTest {
     }
 
     @Test
-    void everyTimingIsSavedAndLoadsAsItselfItsSpeedByName() {
+    void everyTimingIsSavedAndLoadsAsItselfItsSpeedByName() throws IOException {
         for (Speed speed : Speed.values()) {
             for (int delay = 0; delay < Timing.STEPS; delay++) {
                 Tube tube = HEART_AND_LINE.tubes().get(0).withEffect(Effect.BLINK).withTiming(new Timing(delay, speed));
@@ -164,7 +175,7 @@ class DesignCodecsTest {
                     tube(json, 0).has("speed") ? tube(json, 0).get("speed").getAsString() : null);
                 Integer saved = tube(json, 0).has("delay") ? tube(json, 0).get("delay").getAsInt() : null;
                 assertEquals(delay == 0 ? null : delay, saved);
-                assertEquals(design, DesignCodecs.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+                assertEquals(design, DesignCodecs.fromJson(json));
                 assertTrue(arrives(json), speed + " at " + delay + " over the network");
             }
         }
@@ -172,23 +183,23 @@ class DesignCodecsTest {
 
     /** As an older version meets a newer one's design: a field it does not know is passed over, the rest loaded. */
     @Test
-    void aFieldNotKnownIsPassedOver() {
+    void aFieldNotKnownIsPassedOver() throws IOException {
         JsonObject json = saved(HEART_AND_LINE);
         tube(json, 0).addProperty("sparkle", 3);
         json.addProperty("frame", "gold");
-        assertEquals(HEART_AND_LINE, DesignCodecs.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+        assertEquals(HEART_AND_LINE, DesignCodecs.fromJson(json));
         assertTrue(arrives(json));
     }
 
     @Test
-    void everyEffectIsSavedByItsNameAndLoadsAsItself() {
+    void everyEffectIsSavedByItsNameAndLoadsAsItself() throws IOException {
         for (Effect effect : Effect.values()) {
             Tube tube = HEART_AND_LINE.tubes().get(0).withEffect(effect);
             Design design = HEART_AND_LINE.withTubes(List.of(tube));
             JsonObject json = saved(design);
             String name = effect == Effect.STEADY ? null : effect.name().toLowerCase(Locale.ROOT);
             assertEquals(name, tube(json, 0).has("effect") ? tube(json, 0).get("effect").getAsString() : null);
-            assertEquals(design, DesignCodecs.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+            assertEquals(design, DesignCodecs.fromJson(json));
             assertTrue(arrives(json), effect + " over the network");
         }
         Design writing = HEART_AND_LINE.withTubes(List.of(HEART_AND_LINE.tubes().get(0).withEffect(Effect.WRITE_ON)));
@@ -196,51 +207,51 @@ class DesignCodecsTest {
     }
 
     @Test
-    void everySwitchingIsSavedByItsNameAndLoadsAsItself() {
+    void everySwitchingIsSavedByItsNameAndLoadsAsItself() throws IOException {
         for (Switching switching : Switching.values()) {
             Design design = HEART_AND_LINE.withSwitching(switching);
             JsonObject json = saved(design);
-            assertEquals(design, DesignCodecs.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+            assertEquals(design, DesignCodecs.fromJson(json));
             assertTrue(arrives(json), switching + " over the network");
         }
     }
 
     /** Lit hours are saved as their two hours, all day left out, and a design saved before them loads lit all day. */
     @Test
-    void litHoursAreSavedAsTheirTwoHoursAllDayLeftOut() {
+    void litHoursAreSavedAsTheirTwoHoursAllDayLeftOut() throws IOException {
         Design night = HEART_AND_LINE.withLitHours(new LitHours(18, 6));
         JsonObject json = saved(night);
         assertEquals(18, json.getAsJsonObject("lit_hours").get("from").getAsInt());
         assertEquals(6, json.getAsJsonObject("lit_hours").get("to").getAsInt());
-        assertEquals(night, DesignCodecs.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
+        assertEquals(night, DesignCodecs.fromJson(json));
         assertTrue(arrives(json), "over the network");
         assertFalse(saved(HEART_AND_LINE).has("lit_hours"), "all day, the default, is left out");
         assertFalse(saved(HEART_AND_LINE.withLitHours(new LitHours(5, 5))).has("lit_hours"), "so is all day by 5 to 5");
         assertEquals(LitHours.ALL_DAY,
-            DesignCodecs.CODEC.parse(JsonOps.INSTANCE, saved(HEART_AND_LINE)).getOrThrow().litHours());
+            DesignCodecs.fromJson(saved(HEART_AND_LINE)).litHours());
     }
 
     /** Lit hours not of a day read as all day, as an unknown name reads as its default, the rest of the design kept. */
     @Test
-    void litHoursNotOfADayReadAsAllDayAndTheRestStillLoads() {
+    void litHoursNotOfADayReadAsAllDayAndTheRestStillLoads() throws IOException {
         for (JsonObject hours : List.of(hours(24, 6), hours(18, -1), hours(18, null))) {
             JsonObject json = saved(HEART_AND_LINE.withLitHours(new LitHours(18, 6)));
             json.add("lit_hours", hours);
-            Design loaded = DesignCodecs.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+            Design loaded = DesignCodecs.fromJson(json);
             assertEquals(HEART_AND_LINE, loaded, "lit " + hours);
             assertTrue(arrives(json), "over the network, lit " + hours);
         }
     }
 
     @Test
-    void aNameNotKnownReadsAsTheDefaultAndTheRestStillLoads() {
+    void aNameNotKnownReadsAsTheDefaultAndTheRestStillLoads() throws IOException {
         JsonObject json = saved(HEART_AND_LINE);
         tube(json, 0).addProperty("effect", "disco");
         tube(json, 0).addProperty("thickness", "enormous");
         tube(json, 0).addProperty("speed", "warp");
         json.addProperty("backing", "velvet");
         json.addProperty("switching", "by_moonlight");
-        Design loaded = DesignCodecs.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+        Design loaded = DesignCodecs.fromJson(json);
         assertEquals(Effect.STEADY, loaded.tubes().get(0).effect());
         assertEquals(Thickness.REGULAR, loaded.tubes().get(0).thickness());
         assertEquals(Speed.NORMAL, loaded.tubes().get(0).timing().speed());

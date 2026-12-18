@@ -151,7 +151,7 @@ public final class SignPlacing {
     private Optional<Component> fit(Level level, BlockPos cell, Cell placed) {
         BlockState there = level.getBlockState(cell);
         if (mount == Mount.GLASS) {
-            return there.is(Mounting.GLASS) ? Optional.empty() : refused("no_glass");
+            return there.is(SignGlass.BLOCKS) ? Optional.empty() : refused("no_glass");
         }
         FluidState fluid = there.getFluidState();
         if (!there.canBeReplaced() || !fluid.isEmpty() && !fluid.is(FluidTags.WATER)) {

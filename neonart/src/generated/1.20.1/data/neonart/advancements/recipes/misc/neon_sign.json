@@ -1,0 +1,19 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_copper_ingot": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {"items": [{"items": ["minecraft:copper_ingot"]}]}
+    },
+    "has_redstone": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {"items": [{"items": ["minecraft:redstone"]}]}
+    },
+    "has_glowstone_dust": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {"items": [{"items": ["minecraft:glowstone_dust"]}]}
+    }
+  },
+  "requirements": [["has_copper_ingot", "has_redstone", "has_glowstone_dust"]],
+  "rewards": {"recipes": ["neonart:neon_sign"]}
+}

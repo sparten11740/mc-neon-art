@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
@@ -29,8 +28,6 @@ import dev.neonart.tube.rules.TubeMesh;
 import dev.neonart.tube.rules.TubeMesh.Layer;
 import dev.neonart.tube.rules.TubeMesh.Picture;
 import dev.neonart.tube.rules.TubeMesh.Quads;
-import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -143,7 +140,8 @@ class SignDrawingTest {
         int[] sides = new int[2];
         for (Matrix4f frame : frames) {
             List<Corner> solid = new ArrayList<>();
-            SignDrawing.drawSolid(recording(solid), frame, mesh, CellLights.all(1, 1, FULL_BRIGHT), Brightness.STEADY);
+            SignDrawing.drawSolid(Corner.recording(solid), frame, mesh, CellLights.all(1, 1, FULL_BRIGHT),
+                Brightness.STEADY);
             for (int quad = 0; quad < solid.size() / 4; quad++) {
                 Vector3f[] in = inOwn(own, solid.subList(4 * quad, 4 * quad + 4));
                 Vector3f normal = new Vector3f(in[1]).sub(in[0]).cross(new Vector3f(in[2]).sub(in[0]));
@@ -236,8 +234,8 @@ class SignDrawingTest {
         int left = 0xA000A0;
         int right = 0x500050;
         List<Corner> solid = new ArrayList<>();
-        SignDrawing.drawSolid(recording(solid), new Matrix4f(), mesh, new CellLights(2, 1, new int[] {left, right}),
-            Brightness.STEADY);
+        SignDrawing.drawSolid(Corner.recording(solid), new Matrix4f(), mesh,
+            new CellLights(2, 1, new int[] {left, right}), Brightness.STEADY);
         int board = mesh.layer(Layer.BOARD).count();
         assertEquals(4 * (board + mesh.layer(Layer.SOLID).count()), solid.size());
         for (int quad = 0; quad < board; quad++) {
@@ -249,7 +247,7 @@ class SignDrawingTest {
         assertTrue(solid.subList(4 * board, solid.size()).stream().allMatch(corner -> corner.light() == FULL_BRIGHT),
             "the cores at full brightness");
         List<Corner> seeThrough = new ArrayList<>();
-        SignDrawing.drawSeeThrough(recording(seeThrough), new Matrix4f(), mesh, false, Brightness.STEADY);
+        SignDrawing.drawSeeThrough(Corner.recording(seeThrough), new Matrix4f(), mesh, false, Brightness.STEADY);
         assertEquals(4 * (mesh.glowCells().count() + mesh.layer(Layer.GLASS).count()), seeThrough.size());
         assertTrue(seeThrough.stream().allMatch(corner -> corner.light() == FULL_BRIGHT), "glow and glass");
     }
@@ -264,9 +262,9 @@ class SignDrawingTest {
             List.of(Point.sharp(4, 4), Point.sharp(28, 4))).withEffect(Effect.PULSE)));
         List<Corner> solid = new ArrayList<>();
         List<Corner> seeThrough = new ArrayList<>();
-        SignDrawing.drawSolid(recording(solid), new Matrix4f(), mesh, CellLights.all(2, 1, FULL_BRIGHT),
+        SignDrawing.drawSolid(Corner.recording(solid), new Matrix4f(), mesh, CellLights.all(2, 1, FULL_BRIGHT),
             Brightness.DARK);
-        SignDrawing.drawSeeThrough(recording(seeThrough), new Matrix4f(), mesh, false, Brightness.DARK);
+        SignDrawing.drawSeeThrough(Corner.recording(seeThrough), new Matrix4f(), mesh, false, Brightness.DARK);
         List<Integer> expected = new ArrayList<>();
         for (Layer layer : List.of(Layer.BOARD, Layer.SOLID)) {
             Quads quads = mesh.layer(layer);
@@ -296,10 +294,10 @@ class SignDrawingTest {
         Brightness off = Brightness.at(mesh.animations(), mesh.lengths(), Effects.BLINK + 1, 0, 0);
         List<Corner> lit = new ArrayList<>();
         List<Corner> unlit = new ArrayList<>();
-        SignDrawing.drawSolid(recording(lit), new Matrix4f(), mesh, CellLights.all(2, 1, FULL_BRIGHT), on);
-        SignDrawing.drawSeeThrough(recording(lit), new Matrix4f(), mesh, false, on);
-        SignDrawing.drawSolid(recording(unlit), new Matrix4f(), mesh, CellLights.all(2, 1, FULL_BRIGHT), off);
-        SignDrawing.drawSeeThrough(recording(unlit), new Matrix4f(), mesh, false, off);
+        SignDrawing.drawSolid(Corner.recording(lit), new Matrix4f(), mesh, CellLights.all(2, 1, FULL_BRIGHT), on);
+        SignDrawing.drawSeeThrough(Corner.recording(lit), new Matrix4f(), mesh, false, on);
+        SignDrawing.drawSolid(Corner.recording(unlit), new Matrix4f(), mesh, CellLights.all(2, 1, FULL_BRIGHT), off);
+        SignDrawing.drawSeeThrough(Corner.recording(unlit), new Matrix4f(), mesh, false, off);
         List<Integer> built = new ArrayList<>();
         List<Integer> dimmed = new ArrayList<>();
         assertEquals(0, mesh.glowCells().count(), "both tubes lit alike, their glows pictures");
@@ -343,7 +341,7 @@ class SignDrawingTest {
             Point.sharp(28, 8)))));
         Picture picture = mesh.pictures().get(0);
         List<Corner> corners = new ArrayList<>();
-        SignDrawing.drawPicture(recording(corners), new Matrix4f(), picture, 0.5F);
+        SignDrawing.drawPicture(Corner.recording(corners), new Matrix4f(), picture, 0.5F);
         float left = picture.left() / 16;
         float right = (picture.left() + (picture.across() - 1) * picture.step()) / 16;
         float bottom = picture.bottom() / 16;
@@ -362,7 +360,7 @@ class SignDrawingTest {
         assertEquals(last[0] + 0.5F, u[1] * (picture.across() + 2), 1e-4F, "the last point's");
         assertEquals(last[1] + 0.5F, v[1] * (picture.up() + 2), 1e-4F);
         List<Corner> mirrored = new ArrayList<>();
-        SignDrawing.drawPicture(recording(mirrored), new Matrix4f().scale(1, 1, -1), picture, 0.5F);
+        SignDrawing.drawPicture(Corner.recording(mirrored), new Matrix4f().scale(1, 1, -1), picture, 0.5F);
         assertEquals(List.of(expected.get(0).u(), expected.get(3).u(), expected.get(2).u(), expected.get(1).u()),
             mirrored.stream().map(Corner::u).toList(), "mirrored, wound the other way");
         assertEquals(List.of(expected.get(0).v(), expected.get(3).v(), expected.get(2).v(), expected.get(1).v()),
@@ -385,10 +383,10 @@ class SignDrawingTest {
             "the chasing tube's glow cells, and not the picture's");
         Brightness lit = Brightness.at(mesh.animations(), mesh.lengths(), 1, 0, 0);
         List<Corner> asPictures = new ArrayList<>();
-        SignDrawing.drawSeeThrough(recording(asPictures), new Matrix4f(), mesh, false, lit, false);
+        SignDrawing.drawSeeThrough(Corner.recording(asPictures), new Matrix4f(), mesh, false, lit, false);
         assertEquals(4 * (mesh.glowCells().count() + mesh.layer(Layer.GLASS).count()), asPictures.size());
         List<Corner> asCells = new ArrayList<>();
-        SignDrawing.drawSeeThrough(recording(asCells), new Matrix4f(), mesh, false, lit, true);
+        SignDrawing.drawSeeThrough(Corner.recording(asCells), new Matrix4f(), mesh, false, lit, true);
         assertEquals(4 * (glow.count() + mesh.layer(Layer.GLASS).count()), asCells.size(), "every glow cell");
         assertTrue(asCells.stream().allMatch(corner -> corner.light() == FULL_BRIGHT));
         long steady = IntStream.range(0, glow.count()).filter(quad -> glow.tubes()[quad] == 0).count();
@@ -399,7 +397,7 @@ class SignDrawingTest {
             }
         }
         List<Corner> glassAlone = new ArrayList<>();
-        SignDrawing.drawSeeThrough(recording(glassAlone), new Matrix4f(), mesh, true, lit, true);
+        SignDrawing.drawSeeThrough(Corner.recording(glassAlone), new Matrix4f(), mesh, true, lit, true);
         assertEquals(4 * mesh.layer(Layer.GLASS).count(), glassAlone.size(), "the glass alone over the light");
     }
 
@@ -413,7 +411,7 @@ class SignDrawingTest {
         Picture picture = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8),
             Point.sharp(28, 8))))).pictures().get(0);
         List<Corner> whole = new ArrayList<>();
-        SignDrawing.drawPicture(recording(whole), new Matrix4f(), picture, 0.5F);
+        SignDrawing.drawPicture(Corner.recording(whole), new Matrix4f(), picture, 0.5F);
         List<float[]> over = new ArrayList<>();
         List<String> textures = new ArrayList<>();
         OverLight.Batch batch = new OverLight.Batch() {
@@ -470,42 +468,9 @@ class SignDrawingTest {
 
     private static List<Integer> picturesDrawn(Held held, TubeMesh mesh, Brightness lit, boolean glowOverLight) {
         List<Corner> corners = new ArrayList<>();
-        SignDrawing.drawPictures((picture, writing) -> writing.write(new Matrix4f(), recording(corners)), held, mesh,
-            glowOverLight, lit);
+        SignDrawing.drawPictures((picture, writing) -> writing.write(new Matrix4f(), Corner.recording(corners)), held,
+            mesh, glowOverLight, lit);
         return IntStream.range(0, corners.size() / 4).mapToObj(quad -> corners.get(4 * quad).argb()).toList();
-    }
-
-    /** A corner written to a vertex consumer: where it lies, its light, its color as ARGB, and where on its texture. */
-    private record Corner(float x, float y, float z, int light, int argb, float u, float v) {
-        Vector3f at() {
-            return new Vector3f(x, y, z);
-        }
-    }
-
-    // A vertex consumer keeping each corner written to it, whatever its version's methods: each vertex begun, and the
-    // light it was given.
-    private static VertexConsumer recording(List<Corner> corners) {
-        Object[] self = new Object[1];
-        self[0] = Proxy.newProxyInstance(VertexConsumer.class.getClassLoader(), new Class<?>[] {VertexConsumer.class},
-            (proxy, method, args) -> written(corners, self[0], method, args));
-        return (VertexConsumer) self[0];
-    }
-
-    private static Object written(List<Corner> corners, Object self, Method method, Object[] args) {
-        if (method.getName().equals("addVertex") && args.length == 3) {
-            corners.add(new Corner((Float) args[0], (Float) args[1], (Float) args[2], -1, 0, 0, 0));
-        } else if (method.getName().equals("setLight")) {
-            Corner last = corners.remove(corners.size() - 1);
-            corners.add(new Corner(last.x(), last.y(), last.z(), (Integer) args[0], last.argb(), last.u(), last.v()));
-        } else if (method.getName().equals("setColor") && args.length == 1) {
-            Corner last = corners.remove(corners.size() - 1);
-            corners.add(new Corner(last.x(), last.y(), last.z(), last.light(), (Integer) args[0], last.u(), last.v()));
-        } else if (method.getName().equals("setUv")) {
-            Corner last = corners.remove(corners.size() - 1);
-            corners.add(new Corner(last.x(), last.y(), last.z(), last.light(), last.argb(), (Float) args[0],
-                (Float) args[1]));
-        }
-        return method.getReturnType() == VertexConsumer.class ? self : null;
     }
 
     // A batch with room for so many quads, keeping the colors of the corners written to it.

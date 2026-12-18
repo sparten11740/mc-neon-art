@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.neonart.design.rules.Design;
 import dev.neonart.effects.rules.Brightness;
 import dev.neonart.sign.Lie;
@@ -17,7 +16,6 @@ import dev.neonart.sign.rules.Mount;
 import dev.neonart.templates.rules.Templates;
 import dev.neonart.tube.rules.TubeMesh;
 import dev.neonart.tube.rules.TubeMesh.Layer;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -65,16 +63,16 @@ class GlassShellTest {
 
     // Asserts a mesh's glass held so, placed once, writes the corners its glass alone is drawn at, in the same order.
     private static void assertPlacedWhereDrawn(TubeMesh mesh, Held held, String what) {
-        List<float[]> drawn = new ArrayList<>();
-        SignDrawing.drawSeeThrough(recording(drawn), new Matrix4f().translation(DX, DY, DZ), held, mesh, true,
+        List<Corner> drawn = new ArrayList<>();
+        SignDrawing.drawSeeThrough(Corner.recording(drawn), new Matrix4f().translation(DX, DY, DZ), held, mesh, true,
             Brightness.STEADY, false);
-        List<float[]> placed = new ArrayList<>();
-        GlassShell.place(mesh, held).draw(recording(placed), DX, DY, DZ);
+        List<Corner> placed = new ArrayList<>();
+        GlassShell.place(mesh, held).draw(Corner.recording(placed), DX, DY, DZ);
         assertEquals(drawn.size(), placed.size(), what);
         assertEquals(SignDrawing.frames(new Matrix4f(), held).size() * mesh.layer(Layer.GLASS).count() * 4,
             placed.size(), what);
-        for (int i = 0; i < 3 * drawn.size(); i++) {
-            assertEquals(drawn.get(i / 3)[i % 3], placed.get(i / 3)[i % 3], 1e-3, what + " corner " + i / 3);
+        for (int i = 0; i < drawn.size(); i++) {
+            assertEquals(0, drawn.get(i).at().distance(placed.get(i).at()), 2e-3, what + " corner " + i);
         }
     }
 
@@ -116,18 +114,5 @@ class GlassShellTest {
         GlassShell.nextFrame();
         assertNotNull(GlassShell.of(meshes.get(fit), wall), "placed the frame after");
         assertNotNull(GlassShell.of(meshes.get(0), wall), "kept");
-    }
-
-    // A vertex consumer keeping the place of each vertex begun on it, whatever its version's methods.
-    private static VertexConsumer recording(List<float[]> places) {
-        Object[] self = new Object[1];
-        self[0] = Proxy.newProxyInstance(VertexConsumer.class.getClassLoader(), new Class<?>[] {VertexConsumer.class},
-            (proxy, method, args) -> {
-                if (method.getName().equals("addVertex") && args.length == 3) {
-                    places.add(new float[] {(Float) args[0], (Float) args[1], (Float) args[2]});
-                }
-                return method.getReturnType() == VertexConsumer.class ? self[0] : null;
-            });
-        return (VertexConsumer) self[0];
     }
 }

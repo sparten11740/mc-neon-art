@@ -1,7 +1,6 @@
 package dev.neonart.compat.blockpilot.client;
 
 import com.mojang.blaze3d.platform.Window;
-import com.mojang.serialization.JsonOps;
 import dev.blockpilot.api.Action;
 import dev.blockpilot.api.ArgType;
 import dev.blockpilot.api.BlockpilotApi;
@@ -34,6 +33,7 @@ import dev.neonart.shapes.rules.Frames;
 import dev.neonart.shapes.rules.Shape;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
+import dev.neonart.sign.SignDesigns;
 import dev.neonart.sign.Signs;
 import dev.neonart.sign.client.SignDrawing;
 import dev.neonart.sign.client.SignMeshes;
@@ -530,7 +530,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         LocalPlayer player = Minecraft.getInstance().player;
         ItemStack stack = player == null ? ItemStack.EMPTY : player.getMainHandItem();
         boolean sign = stack.is(Signs.item());
-        return Result.ok(described(new Fields().put("sign", sign), sign ? stack.get(Signs.designComponent()) : null));
+        return Result.ok(described(new Fields().put("sign", sign), sign ? SignDesigns.of(stack) : null));
     }
 
     // A template's design by its id, written for a give.
@@ -575,8 +575,9 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     // A design put on fields as described has it, and written in JSON as the design component's value, which a give
     // reads as it reads its own text; a blank one for none.
     private static Fields given(Fields fields, Optional<Design> design) {
-        return described(fields, design.orElse(null)).put("design", design.map(each -> DesignCodecs.CODEC
-            .encodeStart(JsonOps.INSTANCE, each).getOrThrow().toString()).orElse(""));
+        return described(fields, design.orElse(null))
+            .put("design", design.map(each -> DesignCodecs.json(each).toString())
+            .orElse(""));
     }
 
     private static Result placed(Position at) {

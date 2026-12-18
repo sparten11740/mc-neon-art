@@ -11,6 +11,6 @@ export const TREE = project.tree;
 export const PACKAGE = "dev/neonart";
 
 export const LOADED_ON = "Neon Art loaded on";
-export const LOADER_NAMES = { neoforge: "NeoForge", fabric: "Fabric" };
+export const LOADER_NAMES = { neoforge: "NeoForge", fabric: "Fabric", forge: "Forge" };
 
 export const { nodes, nodeDir, checkedIn, loaderOf, nodeProperties, treeProperties, jarOf } = project;

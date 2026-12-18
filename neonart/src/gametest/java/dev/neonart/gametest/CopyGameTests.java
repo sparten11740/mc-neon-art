@@ -5,6 +5,7 @@ import static dev.neonart.gametest.GameTestKit.check;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.sign.SignDesigns;
 import dev.neonart.sign.SignPlacing;
 import dev.neonart.sign.Signs;
 import dev.neonart.survival.PlayerPurse;
@@ -93,7 +94,7 @@ final class CopyGameTests {
         int count = 0;
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
             ItemStack stack = player.getInventory().getItem(slot);
-            count += Objects.equals(stack.get(Signs.designComponent()), design) ? stack.getCount() : 0;
+            count += Objects.equals(SignDesigns.of(stack), design) ? stack.getCount() : 0;
         }
         return count;
     }
@@ -102,8 +103,8 @@ final class CopyGameTests {
         ServerPlayer player = hungAndHeld(helper, GameType.SURVIVAL, Signs.blankStack(), true);
         useOnTheSign(helper, player);
         ItemStack hand = player.getMainHandItem();
-        check(HUNG.equals(hand.get(Signs.designComponent())) && hand.getCount() == 1,
-            "the sign in hand carries " + hand.get(Signs.designComponent()) + ", " + hand.getCount() + " of them");
+        check(HUNG.equals(SignDesigns.of(hand)) && hand.getCount() == 1,
+            "the sign in hand carries " + SignDesigns.of(hand) + ", " + hand.getCount() + " of them");
     }
 
     private static void oneOfAStack(GameTestHelper helper) {
@@ -112,8 +113,8 @@ final class CopyGameTests {
         ServerPlayer player = hungAndHeld(helper, GameType.SURVIVAL, blanks, true);
         useOnTheSign(helper, player);
         ItemStack hand = player.getMainHandItem();
-        check(hand.get(Signs.designComponent()) == null && hand.getCount() == 2,
-            "the stack in hand is " + hand.getCount() + " signs carrying " + hand.get(Signs.designComponent()));
+        check(SignDesigns.of(hand) == null && hand.getCount() == 2,
+            "the stack in hand is " + hand.getCount() + " signs carrying " + SignDesigns.of(hand));
         check(carrying(player, HUNG) == 1, "the player holds " + carrying(player, HUNG) + " copies");
     }
 
@@ -121,23 +122,23 @@ final class CopyGameTests {
         ServerPlayer player = hungAndHeld(helper, GameType.CREATIVE, Signs.blankStack(), true);
         useOnTheSign(helper, player);
         ItemStack hand = player.getMainHandItem();
-        check(hand.get(Signs.designComponent()) == null && hand.getCount() == 1,
-            "the sign in hand carries " + hand.get(Signs.designComponent()) + ", " + hand.getCount() + " of them");
+        check(SignDesigns.of(hand) == null && hand.getCount() == 1,
+            "the sign in hand carries " + SignDesigns.of(hand) + ", " + hand.getCount() + " of them");
         check(carrying(player, HUNG) == 1, "the player holds " + carrying(player, HUNG) + " copies");
     }
 
     private static void aDesignedSignKeepsItsOwn(GameTestHelper helper) {
         ServerPlayer player = hungAndHeld(helper, GameType.SURVIVAL, Signs.stackOf(OWN), true);
         useOnTheSign(helper, player);
-        check(OWN.equals(player.getMainHandItem().get(Signs.designComponent())),
-            "the sign in hand now carries " + player.getMainHandItem().get(Signs.designComponent()));
+        check(OWN.equals(SignDesigns.of(player.getMainHandItem())),
+            "the sign in hand now carries " + SignDesigns.of(player.getMainHandItem()));
         check(carrying(player, HUNG) == 0, "the player holds " + carrying(player, HUNG) + " copies");
     }
 
     private static void notSneaking(GameTestHelper helper) {
         ServerPlayer player = hungAndHeld(helper, GameType.SURVIVAL, Signs.blankStack(), false);
         useOnTheSign(helper, player);
-        check(player.getMainHandItem().get(Signs.designComponent()) == null, "the sign in hand took a design");
+        check(SignDesigns.of(player.getMainHandItem()) == null, "the sign in hand took a design");
         check(carrying(player, HUNG) == 0, "the player holds " + carrying(player, HUNG) + " copies");
     }
 
@@ -162,8 +163,8 @@ final class CopyGameTests {
         purse.take(Bill.GLASS, purse.count(Bill.GLASS));
         useOnTheSign(helper, player);
         ItemStack hand = player.getMainHandItem();
-        check(hand.get(Signs.designComponent()) == null && hand.getCount() == 1,
-            "the sign in hand carries " + hand.get(Signs.designComponent()) + ", " + hand.getCount() + " of them");
+        check(SignDesigns.of(hand) == null && hand.getCount() == 1,
+            "the sign in hand carries " + SignDesigns.of(hand) + ", " + hand.getCount() + " of them");
         check(carrying(player, HUNG) == 0, "the player holds " + carrying(player, HUNG) + " copies");
         check(purse.count(Bill.COPPER) == 64, "the player holds " + purse.count(Bill.COPPER) + " copper, not 64");
         helper.succeed();

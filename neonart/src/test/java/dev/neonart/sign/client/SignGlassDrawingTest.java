@@ -3,10 +3,7 @@ package dev.neonart.sign.client;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.neonart.sign.client.SignGlassDrawing.Face;
-import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.Direction;
@@ -16,10 +13,6 @@ import org.junit.jupiter.api.Test;
 
 /** How the glass round a sign inside glass is drawn: each face on its cell's side, facing out, its texture upright. */
 class SignGlassDrawingTest {
-    /** A corner written to a vertex consumer: where it lies and where on the texture. */
-    private record Corner(Vector3f at, float u, float v) {
-    }
-
     /**
      * Each face lies on its side of its cell's cube, its corners within that side, wound counterclockwise seen from
      * outside, its texture's top along the side's top (or, for a top or underside, its north), its left at the left.
@@ -59,25 +52,7 @@ class SignGlassDrawingTest {
     // The corners a face is drawn with, from the anchor's place.
     private static List<Corner> drawn(Face face) {
         List<Corner> corners = new ArrayList<>();
-        SignGlassDrawing.draw(recording(corners), new Matrix4f(), List.of(face));
+        SignGlassDrawing.draw(Corner.recording(corners), new Matrix4f(), List.of(face));
         return corners;
-    }
-
-    // A vertex consumer keeping each corner written to it and its texture's place, whatever its version's methods.
-    private static VertexConsumer recording(List<Corner> corners) {
-        Object[] self = new Object[1];
-        self[0] = Proxy.newProxyInstance(VertexConsumer.class.getClassLoader(), new Class<?>[] {VertexConsumer.class},
-            (proxy, method, args) -> written(corners, self[0], method, args));
-        return (VertexConsumer) self[0];
-    }
-
-    private static Object written(List<Corner> corners, Object self, Method method, Object[] args) {
-        if (method.getName().equals("addVertex") && args.length == 3) {
-            corners.add(new Corner(new Vector3f((Float) args[0], (Float) args[1], (Float) args[2]), 0, 0));
-        } else if (method.getName().equals("setUv")) {
-            Corner last = corners.remove(corners.size() - 1);
-            corners.add(new Corner(last.at(), (Float) args[0], (Float) args[1]));
-        }
-        return method.getReturnType() == VertexConsumer.class ? self : null;
     }
 }

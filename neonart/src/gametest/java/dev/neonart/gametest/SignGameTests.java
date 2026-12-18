@@ -2,9 +2,6 @@ package dev.neonart.gametest;
 
 import static dev.neonart.gametest.GameTestKit.check;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.mojang.serialization.JsonOps;
 import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Point;
@@ -13,6 +10,7 @@ import dev.neonart.mc.Mc;
 import dev.neonart.sign.Lie;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
+import dev.neonart.sign.SignDesigns;
 import dev.neonart.sign.SignItem;
 import dev.neonart.sign.SignPlacing;
 import dev.neonart.sign.Signs;
@@ -24,8 +22,8 @@ import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
@@ -100,6 +98,7 @@ final class SignGameTests {
         tests.put("picking any cell gives the design", SignGameTests::picking);
         tests.put("ctrl-picking the anchor carries its design once", SignGameTests::pickingWithData);
         tests.put("the item's design keeps to the limits", SignGameTests::theItemsDesign);
+        tests.put("a sign from an older world carries its design", SignGameTests::fromAnOlderWorld);
         tests.put("an advancement unlocks the recipe", SignGameTests::recipeUnlocked);
         tests.put("a sign's tooltip says its size, or that it is blank", SignGameTests::tooltip);
         tests.put("a sign is named blank until it carries a design", SignGameTests::named);
@@ -179,8 +178,8 @@ final class SignGameTests {
         List<ItemStack> signs = signsDropped(helper);
         int count = signs.stream().mapToInt(ItemStack::getCount).sum();
         check(count == dropped, count + " signs dropped, not " + dropped);
-        signs.forEach(stack -> check(TWO_BY_TWO.equals(stack.get(Signs.designComponent())),
-            "a sign dropped carrying " + stack.get(Signs.designComponent())));
+        signs.forEach(stack -> check(TWO_BY_TWO.equals(SignDesigns.of(stack)),
+            "a sign dropped carrying " + SignDesigns.of(stack)));
     }
 
     private static void hangsWhole(GameTestHelper helper) {
@@ -376,7 +375,7 @@ final class SignGameTests {
         hangTwoByTwo(helper);
         for (BlockPos cell : CELLS) {
             ItemStack picked = GameTestKit.picked(helper, cell);
-            check(picked.getItem() instanceof SignItem && TWO_BY_TWO.equals(picked.get(Signs.designComponent())),
+            check(picked.getItem() instanceof SignItem && TWO_BY_TWO.equals(SignDesigns.of(picked)),
                 "picking " + cell + " gave " + picked);
         }
     }
@@ -424,7 +423,10 @@ final class SignGameTests {
      */
     private static void recipeUnlocked(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
+        //? if >=1.21.1 {
         var unlock = server.getAdvancements().get(Mc.id("recipes/misc/neon_sign"));
+        //?} else
+        /*var unlock = server.getAdvancements().getAdvancement(Mc.id("recipes/misc/neon_sign"));*/
         check(unlock != null, "no advancement unlocks the sign's recipe");
         ResourceLocation recipe = Mc.id("neon_sign");
         //? if >1.21.1 {
@@ -432,7 +434,10 @@ final class SignGameTests {
         boolean known = server.getRecipeManager().byKey(net.minecraft.resources.ResourceKey.create(
             net.minecraft.core.registries.Registries.RECIPE, recipe)).isPresent();
         *///?} else {
+        //? if 1.21.1 {
         var rewarded = unlock.value().rewards().recipes();
+        //?} else
+        /*var rewarded = List.of(unlock.getRewards().getRecipes());*/
         boolean known = server.getRecipeManager().byKey(recipe).isPresent();
         //?}
         check(rewarded.equals(List.of(recipe)), "the advancement rewards " + rewarded + ", not " + recipe);
@@ -441,31 +446,43 @@ final class SignGameTests {
 
     /**
      * The anchor ctrl-picked, its block entity's data copied onto the item, gives a sign like any other of its design:
-     * the design once, as its component, and no block entity data carrying it again, which would keep the sign from
-     * stacking with others and double its bytes.
+     * the design once, and no block entity data carrying it again, which would keep the sign from stacking with others
+     * and double its bytes.
      */
     private static void pickingWithData(GameTestHelper helper) {
         hangTwoByTwo(helper);
         ItemStack picked = GameTestKit.pickedWithData(helper, ANCHOR);
-        check(!picked.has(DataComponents.BLOCK_ENTITY_DATA), "the picked sign carries block entity data: "
-            + picked.get(DataComponents.BLOCK_ENTITY_DATA));
-        check(ItemStack.isSameItemSameComponents(picked, Signs.stackOf(TWO_BY_TWO)), "the picked sign is " + picked);
+        check(StackKit.alike(picked, Signs.stackOf(TWO_BY_TWO)), "the picked sign is "
+            + StackKit.saved(helper, picked));
     }
 
     /**
      * An item carrying a design round-trips through the game's own item codec, signs of one design stack to 16, and a
-     * saved item whose design breaks the limits does not load: the component goes through the design's own codecs.
+     * saved item whose design breaks the limits does not load, or on 1.20.1, which checks no item's data, loads as a
+     * blank sign.
      */
     private static void theItemsDesign(GameTestHelper helper) {
-        var ops = helper.getLevel().registryAccess().createSerializationContext(JsonOps.INSTANCE);
         ItemStack stack = Signs.stackOf(TWO_BY_TWO);
-        JsonElement saved = ItemStack.CODEC.encodeStart(ops, stack).getOrThrow();
-        ItemStack loaded = ItemStack.CODEC.parse(ops, saved).getOrThrow();
-        check(ItemStack.isSameItemSameComponents(stack, loaded), "the item came back as " + loaded);
-        check(ItemStack.isSameItemSameComponents(stack, Signs.stackOf(TWO_BY_TWO)) && stack.getMaxStackSize() == 16,
+        CompoundTag saved = StackKit.saved(helper, stack);
+        check(StackKit.alike(stack, StackKit.loaded(helper, saved)), "the item came back otherwise: " + saved);
+        check(StackKit.alike(stack, Signs.stackOf(TWO_BY_TWO)) && stack.getMaxStackSize() == 16,
             "signs of one design do not stack to 16");
-        JsonObject broken = saved.deepCopy().getAsJsonObject();
-        broken.getAsJsonObject("components").getAsJsonObject("neonart:design").addProperty("width", 9);
-        check(ItemStack.CODEC.parse(ops, broken).result().isEmpty(), "an item with a design 9 blocks across loaded");
+        CompoundTag broken = saved.copy();
+        ((CompoundTag) ((CompoundTag) broken.get(StackKit.DATA)).get("neonart:design")).putInt("width", 9);
+        check(!SignDesigns.carried(StackKit.loaded(helper, broken)), "an item with a design 9 blocks across loaded");
+    }
+
+    /**
+     * A sign saved by 1.20.1, its design in its tag, carries its design once loaded as this version upgrades it, and
+     * once in a player's inventory is a sign like any other of it.
+     */
+    private static void fromAnOlderWorld(GameTestHelper helper) {
+        CompoundTag tag = new CompoundTag();
+        tag.put("neonart:design", DesignCodecs.tag(TWO_BY_TWO));
+        ItemStack stack = StackKit.from1201(helper, tag);
+        check(TWO_BY_TWO.equals(SignDesigns.of(stack)), "the old sign carries " + SignDesigns.of(stack));
+        StackKit.inInventory(helper, stack);
+        check(StackKit.alike(stack, Signs.stackOf(TWO_BY_TWO)), "the old sign is "
+            + StackKit.saved(helper, stack));
     }
 }

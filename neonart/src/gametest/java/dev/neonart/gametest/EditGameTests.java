@@ -6,6 +6,7 @@ import dev.neonart.design.rules.Tube;
 import dev.neonart.net.DesignPackets;
 import dev.neonart.net.DesignPackets.EditHeldSign;
 import dev.neonart.net.rules.Edits.Outcome;
+import dev.neonart.sign.SignDesigns;
 import dev.neonart.sign.Signs;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -70,7 +71,7 @@ final class EditGameTests {
         GameTestKit.check(was == outcome, "the edit should be " + outcome + ", not " + was);
         ItemStack stack = player.getItemInHand(hand);
         GameTestKit.check(stack.is(Signs.item()), "the hand should still hold a Neon Sign, not " + stack);
-        Design now = stack.get(Signs.designComponent());
+        Design now = SignDesigns.of(stack);
         GameTestKit.check(Objects.equals(now, carried), "the sign should carry " + carried + ", not " + now);
     }
 
@@ -90,7 +91,7 @@ final class EditGameTests {
         Outcome was = send(player, InteractionHand.MAIN_HAND, SENT);
         GameTestKit.check(was == Outcome.NOT_A_SIGN, "the edit should be ignored, not " + was);
         ItemStack stack = player.getMainHandItem();
-        GameTestKit.check(stack.is(Items.STONE) && stack.get(Signs.designComponent()) == null,
+        GameTestKit.check(stack.is(Items.STONE) && SignDesigns.of(stack) == null,
             "the stone should be left as it was, not " + stack);
         helper.succeed();
     }

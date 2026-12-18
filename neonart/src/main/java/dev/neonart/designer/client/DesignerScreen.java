@@ -50,6 +50,8 @@ import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.Screen;
+//? if <1.21.1
+/*import net.minecraft.client.gui.components.EditBox;*/
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -993,7 +995,10 @@ public final class DesignerScreen extends Screen implements DesignerHost {
 
     /** The wheel over the library panel scrolls it a row; over an end of the day's dial, steps it. */
     @Override
+    //? if >=1.21.1 {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    //?} else
+    /*public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {*/
         if (menus.isOpen() && dial.scrolled(mouseX, mouseY, scrollY, hasShift())) {
             return true;
         }
@@ -1002,7 +1007,10 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             library.scrolled(shelf.get(), scrollY);
             return true;
         }
+        //? if >=1.21.1 {
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        //?} else
+        /*return super.mouseScrolled(mouseX, mouseY, scrollY);*/
     }
 
     //? if >=26.4 {
@@ -1017,11 +1025,25 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
         drawDesigner(graphics, mouseX, mouseY);
     }
-    *///?} else {
+    *///?} else if >=1.21.1 {
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(graphics, mouseX, mouseY, partialTick);
         drawDesigner(graphics, mouseX, mouseY);
     }
-    //?}
+    //?} else {
+    /*// 1.20.1 leaves the background to each screen to draw.
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        renderBackground(graphics);
+        drawDesigner(graphics, mouseX, mouseY);
+        super.render(graphics, mouseX, mouseY, partialTick);
+    }
+
+    // 1.20.1 leaves the fields' carets to each screen to blink.
+    @Override
+    public void tick() {
+        children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).forEach(EditBox::tick);
+    }
+    *///?}
 }

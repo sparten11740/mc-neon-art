@@ -6,9 +6,9 @@ plugins {
 stonecutter active "1.21.1-neoforge"
 
 stonecutter parameters {
-    // `//? if fabric` and `//? if neoforge` in the sources, from the loader half of the node's name.
+    // `//? if fabric`, `//? if neoforge` and `//? if forge` in the sources, from the loader half of the node's name.
     val loader = current.project.substringAfterLast('-')
-    constants.match(loader, "fabric", "neoforge")
+    constants.match(loader, "fabric", "neoforge", "forge")
 
     // Plain renames, swapped in for the versions from the checked-in node (1.21.1) up that have them. Anything beyond a
     // rename goes in `//? if` blocks or a version tree (version-sources.gradle.kts). Each rule names the earliest
@@ -17,11 +17,22 @@ stonecutter parameters {
     fun rename(since: String, from: String, to: String) =
         replacements.string(current.parsed >= since) { replace(from, to) }
 
+    // The same for 1.20.1, older than the checked-in node: each gives the name the shared code's has there.
+    fun backport(from: String, to: String) = replacements.string(current.parsed < "1.21.1") { replace(from, to) }
+
+    // Packets' codecs and payloads came after 1.20.1; its version tree has as much of them as the packets use.
+    backport("net.minecraft.network.codec.", "dev.neonart.mc.codec.")
+    backport("net.minecraft.network.protocol.common.custom.", "dev.neonart.mc.packet.")
+    backport("net.minecraft.network.RegistryFriendlyByteBuf;", "dev.neonart.mc.packet.RegistryFriendlyByteBuf;")
+    backport("BlockPos.STREAM_CODEC", "ByteBufCodecs.BLOCK_POS")
+    backport("level.pathfinder.PathType;", "level.pathfinder.BlockPathTypes;")
+    backport(" PathType ", " BlockPathTypes ")
+    backport("PathType.", "BlockPathTypes.")
+
     rename("1.21.11", "resources.ResourceLocation;", "resources.Identifier;")
     rename("1.21.11", "ResourceLocation ", "Identifier ")
     rename("1.21.11", "<ResourceLocation, ", "<Identifier, ")
     rename("1.21.11", "ResourceLocation.", "Identifier.")
-    rename("1.21.11", "<ResourceLocation, ", "<Identifier, ")
     // The game's utilities, its background workers among them, moved into its util package in 1.21.11.
     rename("1.21.11", "import net.minecraft.Util;", "import net.minecraft.util.Util;")
     // A block entity renderer's camera state moved among the level's render states in 26.1.

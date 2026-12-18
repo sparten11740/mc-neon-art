@@ -28,6 +28,7 @@ import dev.neonart.sign.Mounting;
 import dev.neonart.sign.Plane;
 import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
+import dev.neonart.sign.SignDesigns;
 import dev.neonart.sign.SignGlass;
 import dev.neonart.sign.SignPlacing;
 import dev.neonart.sign.SignSpace;
@@ -50,7 +51,6 @@ import java.util.stream.Stream;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -316,7 +316,7 @@ final class SaveFixtures {
         ItemStack blank = Signs.blankStack();
         blank.setCount(3);
         ItemStack renamed = Signs.stackOf(Templates.OPEN);
-        renamed.set(DataComponents.CUSTOM_NAME, Component.literal("Corner shop"));
+        StackKit.rename(renamed, Component.literal("Corner shop"));
         List<ItemStack> stacks = List.of(Signs.stackOf(Templates.ROCKET), blank, renamed);
         for (int slot = 0; slot < stacks.size(); slot++) {
             chest.setItem(slot, stacks.get(slot));
@@ -494,11 +494,11 @@ final class SaveFixtures {
         item.addProperty("slot", slot);
         item.addProperty("item", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
         item.addProperty("count", stack.getCount());
-        Component name = stack.get(DataComponents.CUSTOM_NAME);
+        Component name = StackKit.renamed(stack);
         if (name != null) {
             item.addProperty(NAME, name.getString());
         }
-        Design design = stack.get(Signs.designComponent());
+        Design design = SignDesigns.of(stack);
         if (design != null) {
             item.add(DESIGN, saved(design));
         }
@@ -507,7 +507,7 @@ final class SaveFixtures {
 
     /** A design's saved form, as a saved designs file and a clip hold it. */
     private static JsonElement saved(Design design) {
-        return DesignCodecs.CODEC.encodeStart(JsonOps.INSTANCE, design).getOrThrow(IllegalStateException::new);
+        return DesignCodecs.json(design);
     }
 
     private static String text(BlockPos at) {

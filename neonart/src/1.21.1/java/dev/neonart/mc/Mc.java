@@ -1,6 +1,7 @@
 package dev.neonart.mc;
 
 import dev.neonart.NeonArt;
+import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -64,6 +65,16 @@ public final class Mc {
     /** Gives a player an item on the server: into their inventory, or dropped at their feet where it is full. */
     public static void give(Player player, ItemStack stack) {
         player.getInventory().placeItemBackInInventory(stack);
+    }
+
+    /** Takes one of a stack a player used, but from one whose materials never run out, as in creative mode. */
+    public static void takeOne(ItemStack stack, @Nullable Player player) {
+        stack.consume(1, player);
+    }
+
+    /** Whether a player's materials never run out, as in creative mode. */
+    public static boolean hasInfiniteMaterials(Player player) {
+        return player.hasInfiniteMaterials();
     }
 
     /** Whether a block is within a player's reach, as the server takes it for a use: a block's breadth to spare. */

@@ -28,9 +28,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 
 /**
- * The Neon Sign item: blank, or carrying a design as its {@code neonart:design} component, which used on a block hangs
- * the sign there, held as where it is used and how the player looks pick ({@link Mounting}, {@link SignPlacing}). Signs
- * with the same design stack. Its tooltip says the size of its design, as every sign is named alike; each version's
+ * The Neon Sign item: blank, or carrying a design ({@link SignDesigns}), which used on a block hangs the sign
+ * there, held as where it is used and how the player looks pick ({@link Mounting}, {@link SignPlacing}). Signs with the
+ * same design stack. Its tooltip says the size of its design, as every sign is named alike; each version's
  * {@code NeonSignItem} adds it in that version's terms.
  */
 public abstract class SignItem extends Item {
@@ -55,7 +55,7 @@ public abstract class SignItem extends Item {
      */
     protected void openDesigner(Level level, Player player, InteractionHand hand) {
         if (level.isClientSide()) {
-            designer.accept(hand, player.getItemInHand(hand).get(Signs.designComponent()));
+            designer.accept(hand, SignDesigns.of(player.getItemInHand(hand)));
         }
     }
 
@@ -65,7 +65,7 @@ public abstract class SignItem extends Item {
      */
     @Override
     public Component getName(ItemStack stack) {
-        return stack.has(Signs.designComponent()) ? super.getName(stack)
+        return SignDesigns.carried(stack) ? super.getName(stack)
             : Component.translatable("item." + NeonArt.MOD_ID + ".neon_sign.empty");
     }
 
@@ -75,7 +75,7 @@ public abstract class SignItem extends Item {
      * designer.
      */
     public static List<Component> described(ItemStack stack) {
-        Design design = stack.get(Signs.designComponent());
+        Design design = SignDesigns.of(stack);
         MutableComponent line = design == null
             ? Component.translatable("item." + NeonArt.MOD_ID + ".neon_sign.blank")
             : Component.translatable("item." + NeonArt.MOD_ID + ".neon_sign.size", design.width(), design.height());
@@ -101,7 +101,7 @@ public abstract class SignItem extends Item {
     @Override
     public InteractionResult useOn(UseOnContext context) {
         ItemStack stack = context.getItemInHand();
-        Design design = stack.get(Signs.designComponent());
+        Design design = SignDesigns.of(stack);
         Level level = context.getLevel();
         Player player = context.getPlayer();
         BlockState clicked = level.getBlockState(context.getClickedPos());
@@ -129,7 +129,7 @@ public abstract class SignItem extends Item {
                 CriteriaTriggers.PLACED_BLOCK.trigger(serverPlayer, placing.anchor(), stack);
             }
             level.gameEvent(GameEvent.BLOCK_PLACE, placing.anchor(), GameEvent.Context.of(player, anchor));
-            stack.consume(1, player);
+            Mc.takeOne(stack, player);
             Mc.playPlaced(level, placing.anchor(), Signs.block().defaultBlockState());
         }
         return Mc.success(level);
@@ -155,10 +155,10 @@ public abstract class SignItem extends Item {
             }
             ItemStack stack = player.getItemInHand(hand);
             ItemStack copy = Signs.stackOf(placed);
-            if (stack.getCount() == 1 && !player.hasInfiniteMaterials()) {
+            if (stack.getCount() == 1 && !Mc.hasInfiniteMaterials(player)) {
                 player.setItemInHand(hand, copy);
             } else {
-                stack.consume(1, player);
+                Mc.takeOne(stack, player);
                 Mc.give(player, copy);
             }
             Mc.tell(player, Component.translatable(NeonArt.MOD_ID + ".sign.copied"));

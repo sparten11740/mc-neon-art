@@ -31,7 +31,7 @@ public final class NeonSignBlockEntity extends SignBlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         if (design() != null) {
-            tag.put(DESIGN, DesignCodecs.CODEC.encodeStart(NbtOps.INSTANCE, design()).getOrThrow());
+            tag.put(DESIGN, DesignCodecs.tag(design()));
         }
         if (savedMount() != null) {
             tag.putString(MOUNT, savedMount());

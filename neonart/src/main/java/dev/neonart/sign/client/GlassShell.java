@@ -1,6 +1,7 @@
 package dev.neonart.sign.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.neonart.client.Vertices;
 import dev.neonart.sign.client.SignDrawing.Held;
 import dev.neonart.tube.rules.TubeMesh;
 import dev.neonart.tube.rules.TubeMesh.Layer;
@@ -112,7 +113,7 @@ public final class GlassShell {
     /** Writes the glass's corners, their places alone, its anchor block's corner lying so far from the camera. */
     public void draw(VertexConsumer to, float dx, float dy, float dz) {
         for (int k = 0; k < corners.length; k += 3) {
-            to.addVertex(corners[k] + dx, corners[k + 1] + dy, corners[k + 2] + dz);
+            Vertices.place(to, corners[k] + dx, corners[k + 1] + dy, corners[k + 2] + dz);
         }
     }
 }

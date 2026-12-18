@@ -67,9 +67,9 @@ export function signResources(out) {
   });
   // The glass a sign placed on takes the place of (docs/backlog/15-mounts.md): the game's own, and the loaders' common
   // tag where a mod adds its glass to it.
-  out.json("main", `data/${out.modId}/tags/block/sign_glass.json`, {
+  out.json("main", `data/${out.modId}/${out.format.blockTags}/sign_glass.json`, {
     values: ["minecraft:glass", "minecraft:tinted_glass", ...DYES.map((dye) => `minecraft:${dye}_stained_glass`),
-      { id: "#c:glass_blocks", required: false }],
+      { id: out.format.glassBlocks, required: false }],
   });
   inLanguages(out, {
     [`block.${out.modId}.${NAME}`]: ["Neon Sign", "Neonschild"],

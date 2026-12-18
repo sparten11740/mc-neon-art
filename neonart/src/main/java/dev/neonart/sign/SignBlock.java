@@ -19,7 +19,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
-//? if neoforge {
+//? if neoforge || forge {
 import net.minecraft.world.entity.Mob;
 //?}
 import net.minecraft.world.entity.player.Player;
@@ -45,7 +45,6 @@ import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.pathfinder.PathType;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -206,7 +205,7 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
 
     /** Held where its sign's mount holds it, or by its neighbors alone ({@link #holdOf}). */
     @Override
-    protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+    public boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
         Hold hold = holdOf(level, state, pos);
         return hold == null || holds(level, pos, SignSpace.toward(lieOf(state), hold), hold);
     }
@@ -380,10 +379,9 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
      * (or its water) so it drops nothing, as a door's top takes its bottom; the rest then go as cells do, broken with
      * their drops, which are none, as only the anchor's loot table drops anything. The anchor itself broken in
      * creative drops nothing of its own. A sign inside glass gives its other cells their glass back first ({@link
-     * SignGlass#giveBack}).
+     * SignGlass#giveBack}). Each version's {@code NeonSignBlock} hands its own playerWillDestroy here.
      */
-    @Override
-    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+    protected void breaking(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide() && mountAt(level, state, pos) == Mount.GLASS) {
             SignGlass.giveBack(level, pos, state, player);
         } else if (!level.isClientSide() && player.isCreative() && !isAnchor(state)) {
@@ -394,17 +392,15 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
                 level.levelEvent(player, LevelEvent.PARTICLES_DESTROY_BLOCK, anchor, Block.getId(there));
             }
         }
-        return super.playerWillDestroy(level, pos, state, player);
     }
 
     /**
      * Used while sneaking, which the game asks of a block only with both hands empty: on the server, the designer
      * opened on the sign's design for the player, where they may change it ({@link DesignPackets#openPlaced}); on a
-     * client, the hand swung, the server deciding. Used otherwise, nothing.
+     * client, the hand swung, the server deciding. Used otherwise, nothing. Each version's {@code NeonSignBlock} hands
+     * its own use here.
      */
-    @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
-        BlockHitResult hit) {
+    protected InteractionResult used(BlockState state, Level level, BlockPos pos, Player player) {
         if (!player.isSecondaryUseActive()) {
             return InteractionResult.PASS;
         }
@@ -437,14 +433,14 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
     }
 
     /** What picking a cell gives: a Neon Sign carrying its anchor's design, or a blank one where there is none. */
-    protected ItemStack picked(LevelReader level, BlockPos pos, BlockState state) {
+    protected ItemStack picked(BlockGetter level, BlockPos pos, BlockState state) {
         Design design = designAt(level, state, pos);
         return design == null ? Signs.blankStack() : Signs.stackOf(design);
     }
 
     /** Its cell's outline, as {@link #outline} has it for the sign's mount. */
     @Override
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return outline(mountAt(level, state, pos), lieOf(state));
     }
 
@@ -480,7 +476,7 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
      * never through either; arrows stick in it.
      */
     @Override
-    protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
+    public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
         CollisionContext context) {
         return getShape(state, level, pos, context);
     }
@@ -490,7 +486,7 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
      * across the block's middle where a mob walks, as a pane does, or one inside glass, and where the anchor can't be
      * read, as from the edge of the region a mob searches, since the level keeps what it finds for every mob; null, as
      * the game finds it, for one on a wall, a floor or a ceiling, which leaves a mob room to pass, as a ladder or a
-     * carpet does. Each loader asks it: NeoForge through the block, Fabric as its entry point registered it.
+     * carpet does. Each loader asks it: NeoForge and Forge through the block, Fabric as its entry point registered it.
      */
     public static @Nullable PathType pathType(BlockState state, BlockGetter level, BlockPos pos) {
         Mount mount = knownMount(level, state, pos);
@@ -502,11 +498,11 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
      * read once, with no level and so no mount, which would take a free sign's slab for one on a wall.
      */
     @Override
-    protected VoxelShape getBlockSupportShape(BlockState state, BlockGetter level, BlockPos pos) {
+    public VoxelShape getBlockSupportShape(BlockState state, BlockGetter level, BlockPos pos) {
         return Shapes.empty();
     }
 
-    //? if neoforge {
+    //? if neoforge || forge {
     @Override
     public @Nullable PathType getBlockPathType(BlockState state, BlockGetter level, BlockPos pos, @Nullable Mob mob) {
         return pathType(state, level, pos);
@@ -515,13 +511,13 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
 
     /** The water it holds, or none. */
     @Override
-    protected FluidState getFluidState(BlockState state) {
+    public FluidState getFluidState(BlockState state) {
         return state.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : Fluids.EMPTY.defaultFluidState();
     }
 
     /** Turned with a structure, its cells keep their places, as they are counted from its own lower left. */
     @Override
-    protected BlockState rotate(BlockState state, Rotation rotation) {
+    public BlockState rotate(BlockState state, Rotation rotation) {
         return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
     }
 }

@@ -16,5 +16,5 @@ process.exitCode = runAudit({
   project,
   packagePath: PACKAGE,
   never: NEVER,
-  metadata: { fabric: LOADER_METADATA.fabric, neoforge: LOADER_METADATA.neoforge },
+  metadata: LOADER_METADATA,
 });

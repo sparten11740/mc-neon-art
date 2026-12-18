@@ -8,6 +8,7 @@ import dev.neonart.mc.Mc;
 import dev.neonart.net.rules.Edits;
 import dev.neonart.sign.Lie;
 import dev.neonart.sign.SignBlock;
+import dev.neonart.sign.SignDesigns;
 import dev.neonart.sign.SignPlacing;
 import dev.neonart.sign.Signs;
 import dev.neonart.sign.rules.SignCells;
@@ -165,7 +166,7 @@ public final class DesignPackets {
         ItemStack stack = player.getItemInHand(edit.hand());
         // The server's tick, which counts on while /tick freeze stops the levels'.
         long now = Mc.server(player).getTickCount();
-        Design before = stack.get(Signs.designComponent());
+        Design before = SignDesigns.of(stack);
         Edits.Outcome outcome = Edits.held(stack.is(Signs.item()), before, edit.design(), now, LAST_SAVED.get(player));
         if (outcome != Edits.Outcome.SAVED || !paid(player, edit.design(), before)) {
             return outcome == Edits.Outcome.SAVED ? Edits.Outcome.UNPAID : outcome;
@@ -173,7 +174,7 @@ public final class DesignPackets {
         // The rest copied off first, so only the sign kept takes the design.
         ItemStack rest = stack.copyWithCount(stack.getCount() - 1);
         stack.setCount(1);
-        stack.set(Signs.designComponent(), edit.design());
+        SignDesigns.set(stack, edit.design());
         if (!rest.isEmpty()) {
             Mc.give(player, rest);
         }

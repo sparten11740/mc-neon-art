@@ -1,6 +1,5 @@
 package dev.neonart.design;
 
-import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
@@ -39,9 +38,7 @@ public final class DesignClips {
 
     /** The clip of a design holding the tubes copied. */
     public static String clip(Design tubes) {
-        JsonElement json = DesignCodecs.CODEC.encodeStart(JsonOps.INSTANCE, tubes)
-            .getOrThrow(IllegalStateException::new);
-        return wrapped(json.toString());
+        return wrapped(DesignCodecs.json(tubes).toString());
     }
 
     /** The design a clipboard's text holds a clip of, if it holds one that reads. */

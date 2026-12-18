@@ -18,24 +18,31 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The rename rules in stonecutter.gradle.kts are plain text, which nothing else checks until a node fails to compile.
- * Glowline's test, kept to the one form of rule Neon Art writes: renames upward from the checked-in node.
+ * Glowline's test, kept to the two forms of rule Neon Art writes: renames upward from the checked-in node, and
+ * backports to 1.20.1, older than it.
  */
 class RenameRulesTest {
     /** A Kotlin string, its text in the group. */
     private static final String TEXT = "\"((?:[^\"\\\\]|\\\\.)*)\"";
     private static final Pattern RULE =
         Pattern.compile("rename\\(\\s*" + TEXT + ",\\s*" + TEXT + ",\\s*" + TEXT + "\\s*\\)");
-    /** Every rule's call, read by the pattern above or not. */
-    private static final Pattern CALL = Pattern.compile("^\\s*rename\\(", Pattern.MULTILINE);
+    private static final Pattern BACKPORT = Pattern.compile("backport\\(\\s*" + TEXT + ",\\s*" + TEXT + "\\s*\\)");
+    /** Every rule's call, read by the patterns above or not. */
+    private static final Pattern CALL = Pattern.compile("^\\s*(rename|backport)\\(", Pattern.MULTILINE);
     private static final Pattern ACTIVE_NODE = Pattern.compile("^stonecutter active \"([^\"]+)\"", Pattern.MULTILINE);
     private static final Pattern CHECKED_IN_NODE = Pattern.compile("vcsVersion = \"([^\"]+)\"");
     private static final Pattern VERSION = Pattern.compile("\\d+(\\.\\d+)+");
 
-    /** A rule: from the release named on, the old text is swapped for the new. */
+    /** A rule: from the release named on, or where none is on 1.20.1, the old text is swapped for the new. */
     private record Rule(String since, String from, String to) {
+        boolean backport() {
+            return since.isEmpty();
+        }
+
         @Override
         public String toString() {
-            return "rename(\"" + since + "\", \"" + from + "\", \"" + to + "\")";
+            return backport() ? "backport(\"" + from + "\", \"" + to + "\")"
+                : "rename(\"" + since + "\", \"" + from + "\", \"" + to + "\")";
         }
     }
 
@@ -65,6 +72,10 @@ class RenameRulesTest {
         while (rule.find()) {
             rules.add(new Rule(rule.group(1), unescaped(rule.group(2)), unescaped(rule.group(3))));
         }
+        Matcher backport = BACKPORT.matcher(script);
+        while (backport.find()) {
+            rules.add(new Rule("", unescaped(backport.group(1)), unescaped(backport.group(2))));
+        }
         // A rule written in a form the pattern misses would otherwise go unchecked, and the test would still pass.
         assertEquals(CALL.matcher(script).results().count(), rules.size(), "rules this test could not read");
         return rules;
@@ -91,12 +102,13 @@ class RenameRulesTest {
             "rules whose old text is in no source");
     }
 
-    /** The checked-in node, the oldest, keeps the names the sources are written with. */
+    /** The checked-in node, the oldest but for 1.20.1's, keeps the names the sources are written with. */
     @Test
     void everyRuleRenamesForNewerVersionsThanTheCheckedInNode() throws IOException {
         String node = checkedInNode();
         String checkedIn = node.substring(0, node.indexOf('-'));
-        assertEquals(List.of(), rules().stream().filter(rule -> !newer(rule.since(), checkedIn)).toList(),
+        assertEquals(List.of(), rules().stream().filter(rule -> !rule.backport())
+            .filter(rule -> !newer(rule.since(), checkedIn)).toList(),
             "rules for the checked-in node " + node + " or older");
     }
 

@@ -26,6 +26,8 @@ final class NeonField extends EditBox implements Glowing {
     NeonField(Font font, int x, int y, int width, int height, Component label) {
         super(font, x, y - ABOVE, width, height + ABOVE, label);
         setTextColor(Chrome.TEXT);
+        //? if <1.21.1
+        /*setBordered(false);*/
     }
 
     /** The field shown lit while something holds, as the text tool while it is in hand. */
@@ -41,14 +43,25 @@ final class NeonField extends EditBox implements Glowing {
 
     /** A hint shown in the field while it is empty, muted. */
     void hinted(Component hint) {
-        setHint(hint.copy().withColor(Chrome.MUTED & 0xFFFFFF));
+        setHint(hint.copy().withStyle(style -> style.withColor(Chrome.MUTED & 0xFFFFFF)));
     }
 
+    //? if >=1.21.1 {
     /** No frame of the game's: the well is drawn in its place. */
     @Override
     public boolean isBordered() {
         return false;
     }
+    //?} else {
+    /*// On 1.20.1 the game asks no one whether the field has its frame, so it is told it has none and leaves its text
+    // no inset: the text is drawn at the inset, and a click on it taken back by as much.
+    private static final int INSET = 4;
+
+    @Override
+    public void onClick(double mouseX, double mouseY) {
+        super.onClick(mouseX - INSET, mouseY);
+    }
+    *///?}
 
     /** The room for text, within the well's inset on both sides, as the game's frame leaves it. */
     @Override
@@ -90,7 +103,13 @@ final class NeonField extends EditBox implements Glowing {
     @Override
     public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         paintWell(graphics);
+        //? if <1.21.1 {
+        /*graphics.pose().pushPose();
+        graphics.pose().translate(INSET, (getHeight() - 8) / 2, 0);
+        *///?}
         super.renderWidget(graphics, mouseX, mouseY, partialTick);
+        //? if <1.21.1
+        /*graphics.pose().popPose();*/
         graphics.disableScissor();
     }
     //?}

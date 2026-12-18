@@ -1,7 +1,13 @@
 package dev.neonart.design;
 
+import static dev.neonart.design.SavedFields.atMost;
+import static dev.neonart.design.SavedFields.lenient;
+import static dev.neonart.design.SavedFields.optional;
+
+import com.google.gson.JsonElement;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
@@ -16,11 +22,16 @@ import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
@@ -65,24 +76,24 @@ public final class DesignCodecs {
 
     private static final Codec<Tube> TUBE = RecordCodecBuilder.<SavedTube>create(fields -> fields.group(
         PACKED.fieldOf("points").forGetter(SavedTube::points),
-        Codec.BOOL.optionalFieldOf("closed", false).forGetter(SavedTube::closed),
+        optional(Codec.BOOL, "closed", false).forGetter(SavedTube::closed),
         Codec.INT.fieldOf("color").forGetter(SavedTube::color),
-        byName(Thickness.class, Thickness.REGULAR).optionalFieldOf("thickness", Thickness.REGULAR)
+        optional(byName(Thickness.class, Thickness.REGULAR), "thickness", Thickness.REGULAR)
             .forGetter(SavedTube::thickness),
-        byName(Effect.class, Effect.STEADY).optionalFieldOf("effect", Effect.STEADY).forGetter(SavedTube::effect),
-        Codec.INT.optionalFieldOf("delay", Timing.NONE.delay()).forGetter(SavedTube::delay),
-        byName(Speed.class, Speed.NORMAL).optionalFieldOf("speed", Speed.NORMAL).forGetter(SavedTube::speed)
+        optional(byName(Effect.class, Effect.STEADY), "effect", Effect.STEADY).forGetter(SavedTube::effect),
+        optional(Codec.INT, "delay", Timing.NONE.delay()).forGetter(SavedTube::delay),
+        optional(byName(Speed.class, Speed.NORMAL), "speed", Speed.NORMAL).forGetter(SavedTube::speed)
     ).apply(fields, SavedTube::new)).comapFlatMap(DesignCodecs::tube, DesignCodecs::saved);
 
     /** A design, as a world, an item or a file keeps it. */
     public static final Codec<Design> CODEC = RecordCodecBuilder.<SavedDesign>create(fields -> fields.group(
         Codec.INT.fieldOf("width").forGetter(SavedDesign::width),
         Codec.INT.fieldOf("height").forGetter(SavedDesign::height),
-        TUBE.listOf(0, Limits.MAX_TUBES).optionalFieldOf("tubes", List.of()).forGetter(SavedDesign::tubes),
-        byName(Backing.class, Backing.NONE).optionalFieldOf("backing", Backing.NONE).forGetter(SavedDesign::backing),
-        byName(Switching.class, Switching.ALWAYS_ON).optionalFieldOf("switching", Switching.ALWAYS_ON)
+        optional(atMost(TUBE, Limits.MAX_TUBES), "tubes", List.<Tube>of()).forGetter(SavedDesign::tubes),
+        optional(byName(Backing.class, Backing.NONE), "backing", Backing.NONE).forGetter(SavedDesign::backing),
+        optional(byName(Switching.class, Switching.ALWAYS_ON), "switching", Switching.ALWAYS_ON)
             .forGetter(SavedDesign::switching),
-        LIT_HOURS.lenientOptionalFieldOf("lit_hours", LitHours.ALL_DAY).forGetter(SavedDesign::litHours)
+        lenient(LIT_HOURS, "lit_hours", LitHours.ALL_DAY).forGetter(SavedDesign::litHours)
     ).apply(fields, SavedDesign::new)).comapFlatMap(DesignCodecs::design, DesignCodecs::saved);
 
     // The most a packet's tags may take up as they are read, the game's own limit.
@@ -93,7 +104,7 @@ public final class DesignCodecs {
      * client sending more is cut off before the design is made.
      */
     public static final StreamCodec<ByteBuf, Design> STREAM_CODEC = ByteBufCodecs.fromCodec(CODEC,
-        () -> NbtAccounter.create(PACKET_TAG_BYTES));
+        DesignCodecs::packetTags);
 
     /**
      * The most bytes a design takes over the network, the largest within the limits (DesignCodecsTest builds it): well
@@ -105,6 +116,14 @@ public final class DesignCodecs {
     private DesignCodecs() {
     }
 
+    // What holds a packet's tags to the limit as they are read.
+    private static NbtAccounter packetTags() {
+        //? if >=1.21.1 {
+        return NbtAccounter.create(PACKET_TAG_BYTES);
+        //?} else
+        /*return new NbtAccounter(PACKET_TAG_BYTES);*/
+    }
+
     /** How many bytes a design takes over the network, and so in a chunk's data or an item's. */
     public static int bytes(Design design) {
         ByteBuf buffer = Unpooled.buffer();
@@ -114,6 +133,30 @@ public final class DesignCodecs {
         } finally {
             buffer.release();
         }
+    }
+
+    /** A design's saved form as a tag, as a world or an item holds it. */
+    public static Tag tag(Design design) {
+        return orThrow(CODEC.encodeStart(NbtOps.INSTANCE, design), IllegalStateException::new);
+    }
+
+    /** A design's saved form as JSON, as a file or a clip holds it. */
+    public static JsonElement json(Design design) {
+        return orThrow(CODEC.encodeStart(JsonOps.INSTANCE, design), IllegalStateException::new);
+    }
+
+    /** The design JSON holds in its saved form, or why it does not read. */
+    public static Design fromJson(JsonElement json) throws IOException {
+        return orThrow(CODEC.parse(JsonOps.INSTANCE, json), IOException::new);
+    }
+
+    // What a codec made, or why it made nothing thrown.
+    private static <T, E extends Exception> T orThrow(DataResult<T> result, Function<String, E> why) throws E {
+        Optional<T> made = result.result();
+        if (made.isPresent()) {
+            return made.get();
+        }
+        throw why.apply(result.error().map(error -> error.message()).orElse("nothing made"));
     }
 
     /** An enum by its name in lower case, a name it does not know read as the default given. */

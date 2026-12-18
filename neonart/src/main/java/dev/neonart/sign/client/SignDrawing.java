@@ -1,6 +1,7 @@
 package dev.neonart.sign.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.neonart.client.Vertices;
 import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Limits;
@@ -25,7 +26,6 @@ import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -293,9 +293,9 @@ public final class SignDrawing {
         quadsDrawn++;
         int argb = TubeLook.faded(0xFF000000 | picture.color(), strength);
         int[] whole = {0, 0, picture.across() - 1, picture.up() - 1};
+        Vector3fc normal = Vertices.normal(TOWARD_LIGHT);
         pictureQuad(frame, picture, whole, GlowPictures.Area.WHOLE, (x, y, z, u, v) ->
-            to.addVertex(x, y, z).setColor(argb).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(LightTexture.FULL_BRIGHT).setNormal(TOWARD_LIGHT.x(), TOWARD_LIGHT.y(), TOWARD_LIGHT.z()));
+            Vertices.entity(to, x, y, z, argb, u, v, LightTexture.FULL_BRIGHT, normal));
     }
 
     /**
@@ -356,8 +356,9 @@ public final class SignDrawing {
      * lightest and the bottom darkest.
      */
     static void drawMount(VertexConsumer to, Matrix4f frame, List<Box> parts, CellLights lights) {
+        Vector3fc normal = Vertices.normal(TOWARD_LIGHT);
         for (Box box : parts) {
-            drawBox(vertices(to, lights.at((box.x1() + box.x2()) / 2, (box.y1() + box.y2()) / 2)), frame, box);
+            drawBox(vertices(to, normal, lights.at((box.x1() + box.x2()) / 2, (box.y1() + box.y2()) / 2)), frame, box);
         }
         quadsDrawn += SHADES.length * parts.size();
     }
@@ -413,13 +414,15 @@ public final class SignDrawing {
         float[] corners = board.corners();
         quadsDrawn += board.count();
         boolean mirrored = mirrors(frame);
+        Vector3fc normal = Vertices.normal(TOWARD_LIGHT);
         for (int quad = 0; quad < board.count(); quad++) {
             int first = 12 * quad;
             float x = (corners[first] + corners[first + 3] + corners[first + 6] + corners[first + 9]) / 4;
             float y = (corners[first + 1] + corners[first + 4] + corners[first + 7] + corners[first + 10]) / 4;
-            draw(board, quad, frame, mirrored, vertices(to, lights.at(x, y)), Brightness.STEADY, TubeLook::dimmed);
+            draw(board, quad, frame, mirrored, vertices(to, normal, lights.at(x, y)), Brightness.STEADY,
+                TubeLook::dimmed);
         }
-        draw(mesh.layer(Layer.SOLID), frame, vertices(to, LightTexture.FULL_BRIGHT), lit, TubeLook::dimmed);
+        draw(mesh.layer(Layer.SOLID), frame, vertices(to, normal, LightTexture.FULL_BRIGHT), lit, TubeLook::dimmed);
     }
 
     /**
@@ -440,7 +443,7 @@ public final class SignDrawing {
      */
     public static void drawSeeThrough(VertexConsumer to, Matrix4f frame, TubeMesh mesh, boolean glassAlone,
         Brightness lit, boolean glowAsCells) {
-        Corners corners = vertices(to, LightTexture.FULL_BRIGHT);
+        Corners corners = vertices(to, Vertices.normal(TOWARD_LIGHT), LightTexture.FULL_BRIGHT);
         if (!glassAlone && !lit.dark()) {
             draw(glowAsCells ? mesh.layer(Layer.GLOW) : mesh.glowCells(), frame, corners, lit, TubeLook::faded);
         }
@@ -491,14 +494,12 @@ public final class SignDrawing {
 
     /**
      * Corners written into a consumer as vertices on the white texture, in a light packed as the game packs it, their
-     * normal toward the game's first light, as it lights the world, unturned by the pose: shaded neither in the
-     * overworld, whose second light falls from above too, nor in the Nether, whose second falls from below, so the
-     * tubes keep their colors in both (an upward normal drew them 11% darker there).
+     * normal ({@link #TOWARD_LIGHT}) toward the game's first light, as it lights the world, unturned by the pose:
+     * shaded neither in the overworld, whose second light falls from above too, nor in the Nether, whose second falls
+     * from below, so the tubes keep their colors in both (an upward normal drew them 11% darker there).
      */
-    private static Corners vertices(VertexConsumer to, int light) {
-        return (x, y, z, argb) -> to.addVertex(x, y, z).setColor(argb).setUv(0, 0)
-            .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
-            .setNormal(TOWARD_LIGHT.x(), TOWARD_LIGHT.y(), TOWARD_LIGHT.z());
+    private static Corners vertices(VertexConsumer to, Vector3fc normal, int light) {
+        return (x, y, z, argb) -> Vertices.entity(to, x, y, z, argb, 0, 0, light, normal);
     }
 
     /** Writes a layer of a mesh's quads into corners, each corner placed by a pose and shaded as bright as it is. */
@@ -537,21 +538,5 @@ public final class SignDrawing {
     // How bright a quad's corner is: its tube's brightness at its place along it.
     private static float brightness(TubeMesh.Quads quads, int quad, int corner, Brightness lit) {
         return lit.steady() ? 1 : lit.of(quads.tubes()[quad], quads.along()[corner]);
-    }
-
-    /**
-     * The box round every block a sign covers, for a loader that culls its renderer by one, grown by as far as its
-     * glow reaches past them ({@link TubeMesh#REACH}), so its glow does not go as its blocks leave the screen: its
-     * anchor's block alone where it carries no design.
-     */
-    public static AABB bounds(SignBlockEntity sign) {
-        BlockPos anchor = sign.getBlockPos();
-        Design design = sign.design();
-        if (design == null) {
-            return new AABB(anchor);
-        }
-        BlockPos far = SignBlock.cellPos(anchor, SignBlock.lieOf(sign.getBlockState()),
-            new Cell(design.width() - 1, design.height() - 1));
-        return new AABB(anchor).minmax(new AABB(far)).inflate(TubeMesh.REACH);
     }
 }

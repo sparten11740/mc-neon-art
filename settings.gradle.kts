@@ -31,14 +31,15 @@ if (settingsDir.resolve(".git").exists()) {
 }
 
 // The mod is built once per Minecraft version and loader from the one source tree: each node is named
-// <minecraft>-<loader> and built by that loader's script (neonart/stonecutter.gradle.kts). The nodes are Luminel's,
-// as colored light is the mod's point and Luminel has no 1.20.1.
+// <minecraft>-<loader> and built by that loader's script (neonart/stonecutter.gradle.kts). Each is one Luminel has too,
+// as colored light is the mod's point.
 stonecutter {
     create("neonart") {
         fun target(minecraft: String, vararg loaders: String) = loaders.forEach { loader ->
             version("$minecraft-$loader", minecraft).buildscript = "build.$loader.gradle.kts"
         }
 
+        target("1.20.1", "forge")
         target("1.21.1", "neoforge", "fabric")
         target("1.21.11", "neoforge", "fabric")
         target("26.1.2", "neoforge", "fabric")

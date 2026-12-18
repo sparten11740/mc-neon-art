@@ -10,6 +10,7 @@ import dev.neonart.net.DesignPackets.OpenPlacedSign;
 import dev.neonart.light.SignLights;
 import dev.neonart.light.client.OverLight;
 import dev.neonart.light.client.SignHalos;
+import dev.neonart.sign.SignDesigns;
 import dev.neonart.sign.SignItem;
 import dev.neonart.sign.Signs;
 import dev.neonart.sign.client.NeonSignRenderer;
@@ -37,7 +38,7 @@ public final class NeonArtClient {
     public static void init(ClientPlatform platform) {
         platform.blockEntityRenderer(Signs::blockEntityType, NeonSignRenderer::new);
         //? if <1.21.4
-        platform.itemSwitch(Signs::item, DESIGNED, stack -> stack.has(Signs.designComponent()));
+        platform.itemSwitch(Signs::item, DESIGNED, SignDesigns::carried);
         platform.replaceBlockOutline(SignPreview::outline);
         SignLights.inLevel(() -> Minecraft.getInstance().level);
         SignLights.seenThrough(new SignView());
