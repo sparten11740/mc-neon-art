@@ -99,7 +99,7 @@ final class ToolbarPart {
      */
     Optional<Component> hoursHint() {
         boolean pointed = hoursButton.isHovered() || host.keyboardLast() && hoursButton.isFocused();
-        return hoursButton.visible && pointed ? dial.now() : Optional.empty();
+        return Widgets.shown(hoursButton) && pointed ? dial.now() : Optional.empty();
     }
 
     /** The top row's faces as the editor is now: undo and redo pressable while there is a change to undo or redo. */

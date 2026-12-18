@@ -72,7 +72,14 @@ final class NeonField extends EditBox implements Glowing {
         return getHeight() - ABOVE;
     }
 
-    //? if >=26.1 {
+    //? if >=26.4 {
+    /*@Override
+    public void extractWidgetRenderState(GuiGraphics graphics) {
+        paintWell(graphics);
+        super.extractWidgetRenderState(graphics);
+        graphics.disableScissor();
+    }
+    *///?} else if >=26.1 {
     /*@Override
     public void extractWidgetRenderState(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         paintWell(graphics);

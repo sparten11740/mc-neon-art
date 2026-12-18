@@ -7,6 +7,9 @@ import dev.neonart.sign.rules.Mount;
 import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
+//? if >=26.4 {
+/*import net.minecraft.core.HolderGetter;
+*///?} else
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
@@ -156,6 +159,9 @@ public abstract class SignBlockEntity extends BlockEntity {
 
     /** What a client is sent of it: its design, mount and glass, as saved. */
     @Override
+    //? if >=26.4 {
+    /*public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
+    *///?} else
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         return saveCustomOnly(registries);
     }

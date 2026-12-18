@@ -77,13 +77,14 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         state.glass = SignGlassDrawing.faces(sign, camera, NeonSignRenderer::uv);
     }
 
-    // Whether the glow is drawn as cells alone, its pictures not drawn: from 26.3, while the game draws with Improved
-    // Transparency (its option on, as the game renderer tells it), the eyes render type draws by its order-independent
-    // pipeline (OIT_EYES), which cuts texels less than a tenth opaque by the texture alone, cutting a picture's glow
-    // off where it fades out; a cell, on a white texture, fades by its corners. Before 26.3 the option swaps no
-    // pipeline.
+    // Whether the glow is drawn as cells alone, its pictures not drawn: where the eyes render type cuts texels less
+    // than a tenth opaque by the texture alone, cutting a picture's glow off where it fades out; a cell, on a white
+    // texture, fades by its corners. From 26.4 it always does; on 26.3 while the game draws with Improved Transparency
+    // (its option on, as the game renderer tells it), by its order-independent pipeline (OIT_EYES); before never.
     private static boolean glowAsCells() {
-        //? if >=26.3 {
+        //? if >=26.4 {
+        /*return true;
+        *///?} else if >=26.3 {
         /*return Minecraft.getInstance().gameRenderer.useImprovedTransparency();
         *///?} else
         return false;

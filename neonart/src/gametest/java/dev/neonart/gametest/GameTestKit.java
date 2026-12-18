@@ -142,12 +142,18 @@ final class GameTestKit {
 
     /** A structure template of the site's blocks in a box, their block entities saved as a structure saves them. */
     static StructureTemplate template(GameTestHelper helper, BlockPos corner, BlockPos size) {
+        //? if >=26.4 {
+        /*return StructureTemplate.createFromWorld(helper.getLevel(), helper.absolutePos(corner), size, "", false,
+            java.util.List.of());
+        *///?} else if >1.21.1 {
+        /*StructureTemplate template = new StructureTemplate();
+        template.fillFromWorld(helper.getLevel(), helper.absolutePos(corner), size, false, java.util.List.of());
+        return template;
+        *///?} else {
         StructureTemplate template = new StructureTemplate();
-        //? if >1.21.1 {
-        /*template.fillFromWorld(helper.getLevel(), helper.absolutePos(corner), size, false, java.util.List.of());
-        *///?} else
         template.fillFromWorld(helper.getLevel(), helper.absolutePos(corner), size, false, (Block) null);
         return template;
+        //?}
     }
 
     /** A box of the site saved as a structure, its blocks and their block entities, as this version saves one. */
@@ -163,8 +169,12 @@ final class GameTestKit {
         ServerLevel level = helper.getLevel();
         CompoundTag upgraded = DataFixTypes.STRUCTURE.updateToCurrentVersion(level.getServer().getFixerUpper(), saved,
             NbtUtils.getDataVersion(saved, UNVERSIONED));
+        //? if >=26.4 {
+        /*StructureTemplate template = StructureTemplate.load(level.holderLookup(Registries.BLOCK), upgraded);
+        *///?} else {
         StructureTemplate template = new StructureTemplate();
         template.load(level.holderLookup(Registries.BLOCK), upgraded);
+        //?}
         BlockPos origin = helper.absolutePos(corner);
         template.placeInWorld(level, origin, origin, new StructurePlaceSettings(), level.getRandom(),
             Block.UPDATE_CLIENTS);

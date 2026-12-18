@@ -7,13 +7,16 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * How Minecraft 1.21.1 names things and sets them up, where versions differ: the one place shared code asks, so it
@@ -71,5 +74,11 @@ public final class Mc {
     /** The server a player plays on. */
     public static MinecraftServer server(ServerPlayer player) {
         return player.server;
+    }
+
+    /** Plays the sound of a block placed, as loud and as high as the block has it, to everyone near. */
+    public static void playPlaced(Level level, BlockPos pos, BlockState state) {
+        SoundType sound = state.getSoundType();
+        level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS, sound.getVolume(), sound.getPitch());
     }
 }

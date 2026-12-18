@@ -20,6 +20,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
@@ -84,11 +85,15 @@ public final class DesignCodecs {
         LIT_HOURS.lenientOptionalFieldOf("lit_hours", LitHours.ALL_DAY).forGetter(SavedDesign::litHours)
     ).apply(fields, SavedDesign::new)).comapFlatMap(DesignCodecs::design, DesignCodecs::saved);
 
+    // The most a packet's tags may take up as they are read, the game's own limit.
+    private static final long PACKET_TAG_BYTES = 2 * 1024 * 1024;
+
     /**
      * A design over the network, as its saved form within the game's limit on what a packet's tags may hold, so a
      * client sending more is cut off before the design is made.
      */
-    public static final StreamCodec<ByteBuf, Design> STREAM_CODEC = ByteBufCodecs.fromCodec(CODEC);
+    public static final StreamCodec<ByteBuf, Design> STREAM_CODEC = ByteBufCodecs.fromCodec(CODEC,
+        () -> NbtAccounter.create(PACKET_TAG_BYTES));
 
     /**
      * The most bytes a design takes over the network, the largest within the limits (DesignCodecsTest builds it): well

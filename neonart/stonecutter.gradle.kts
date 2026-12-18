@@ -19,7 +19,9 @@ stonecutter parameters {
 
     rename("1.21.11", "resources.ResourceLocation;", "resources.Identifier;")
     rename("1.21.11", "ResourceLocation ", "Identifier ")
+    rename("1.21.11", "<ResourceLocation, ", "<Identifier, ")
     rename("1.21.11", "ResourceLocation.", "Identifier.")
+    rename("1.21.11", "<ResourceLocation, ", "<Identifier, ")
     // The game's utilities, its background workers among them, moved into its util package in 1.21.11.
     rename("1.21.11", "import net.minecraft.Util;", "import net.minecraft.util.Util;")
     // A block entity renderer's camera state moved among the level's render states in 26.1.
@@ -33,4 +35,11 @@ stonecutter parameters {
     rename("26.1", "graphics.drawString(", "graphics.text(")
     rename("26.1", "graphics.renderItem(", "graphics.item(")
     rename("26.1", "graphics.renderItemDecorations(", "graphics.itemDecorations(")
+    // Still water's source, as opposed to falling water's, lost its argument in 26.4.
+    rename("26.4", "Fluids.WATER.getSource(false)", "Fluids.WATER.getSource()")
+    // A block's sounds became a set in a registry, named by its key, in 26.4.
+    rename("26.4", "world.level.block.SoundType;", "world.level.block.sounds.BlockSoundSets;")
+    rename("26.4", "SoundType.GLASS", "BlockSoundSets.GLASS")
+    // Fabric API split what hands geometry to the frame from what draws in it for 26.4.
+    rename("26.4", "LevelRenderContext", "LevelSubmitContext")
 }

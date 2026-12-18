@@ -20,8 +20,13 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.common.NeoForge;
+//? if >=26.4 {
+/*import net.minecraft.client.core.registries.ClientRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.neoforged.neoforge.registries.RegisterEvent;
+*///?} else
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 //? if >=1.21.11 {
 /*import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 *///?} else
@@ -51,8 +56,11 @@ import net.minecraft.client.renderer.item.ItemProperties;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 //?}
 
-/** Neon Art's client half on NeoForge: renderers handed over as the mod bus gathers them. */
+/** Neon Art's client half on NeoForge: renderers handed over as the mod bus gathers them, from 26.4 a registry. */
 public final class NeoForgeClientPlatform implements ClientPlatform {
+    //? if >=26.4 {
+    /*private final List<Consumer<RegisterEvent>> renderers = new ArrayList<>();
+    *///?} else
     private final List<Consumer<EntityRenderersEvent.RegisterRenderers>> renderers = new ArrayList<>();
     // The item models' switches to give once the client sets up (before 1.21.4).
     private final List<Runnable> switches = new ArrayList<>();
@@ -77,6 +85,10 @@ public final class NeoForgeClientPlatform implements ClientPlatform {
     /*@Override
     public <T extends BlockEntity, S extends BlockEntityRenderState> void blockEntityRenderer(
         Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T, S> provider) {
+        //? if >=26.4 {
+        /^renderers.add(event -> event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, registry ->
+            registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(type.get()), provider)));
+        ^///?} else
         renderers.add(event -> event.registerBlockEntityRenderer(type.get(), provider));
     }
     *///?} else {
@@ -87,6 +99,9 @@ public final class NeoForgeClientPlatform implements ClientPlatform {
     }
     //?}
 
+    //? if >=26.4 {
+    /*private void registerRenderers(RegisterEvent event) {
+    *///?} else
     private void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         renderers.forEach(renderer -> renderer.accept(event));
     }

@@ -132,7 +132,12 @@ final class NeonButton extends Button implements Glowing {
             ChromeIcons.CELL, ChromeIcons.CELL);
     }
 
-    //? if >=26.1 {
+    //? if >=26.4 {
+    /*@Override
+    protected void extractContents(GuiGraphics graphics) {
+        paint(graphics);
+    }
+    *///?} else if >=26.1 {
     /*@Override
     protected void extractContents(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         paint(graphics);

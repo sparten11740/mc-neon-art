@@ -318,6 +318,8 @@ final class SignGameTests {
         hang(helper, GameTestKit.player(helper, GameType.SURVIVAL), TWO_BY_TWO, CLICK, Direction.NORTH);
         checkHangs(helper, CELLS, Direction.NORTH);
         check(at(helper, ANCHOR).getValue(SignBlock.WATERLOGGED), "the anchor did not hold its water");
+        check(at(helper, ANCHOR).getFluidState().equals(Blocks.WATER.defaultBlockState().getFluidState()),
+            "the anchor's water is not still: " + at(helper, ANCHOR).getFluidState());
         GameTestKit.player(helper, GameType.SURVIVAL).gameMode.destroyBlock(helper.absolutePos(FAR_CELL));
         checkTakenDown(helper, 1);
         check(at(helper, ANCHOR).getFluidState().getType() == Fluids.WATER, "the anchor's water went with it");

@@ -1,11 +1,14 @@
 package dev.neonart.mc;
 
-import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.serialization.Codec;
 import dev.neonart.NeonArt;
 import dev.neonart.Platform;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+//? if <26.4
+import com.mojang.brigadier.arguments.BoolArgumentType;
+//? if >=26.4
+/*import net.minecraft.commands.arguments.BooleanArgument;*/
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -18,6 +21,7 @@ import net.minecraft.server.level.ServerPlayer;
 //? if >=26.3 {
 /*import net.minecraft.util.Prediction;
 *///?}
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.flag.FeatureFlagSet;
@@ -25,7 +29,10 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+//? if <26.4
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRule;
 import net.minecraft.world.level.gamerules.GameRuleCategory;
 import net.minecraft.world.level.gamerules.GameRuleType;
@@ -50,7 +57,11 @@ public final class Mc {
      */
     public static Predicate<ServerLevel> booleanRule(Platform platform, String name, boolean fallback) {
         Supplier<GameRule<Boolean>> rule = platform.register(BuiltInRegistries.GAME_RULE, name,
-            () -> new GameRule<>(GameRuleCategory.MISC, GameRuleType.BOOL, BoolArgumentType.bool(),
+            () -> new GameRule<>(GameRuleCategory.MISC, GameRuleType.BOOL,
+                //? if >=26.4 {
+                /*BooleanArgument.INSTANCE,
+                *///?} else
+                BoolArgumentType.bool(),
                 GameRuleTypeVisitor::visitBoolean, Codec.BOOL, on -> on ? 1 : 0, fallback, FeatureFlagSet.of()));
         return level -> level.getGameRules().get(rule.get());
     }
@@ -107,5 +118,20 @@ public final class Mc {
     /** The server a player plays on. */
     public static MinecraftServer server(ServerPlayer player) {
         return player.level().getServer();
+    }
+
+    /**
+     * Plays the sound of a block placed, as loud and as high as the block has it, to everyone near: its sounds are a
+     * set in a registry from 26.4.
+     */
+    public static void playPlaced(Level level, BlockPos pos, BlockState state) {
+        //? if >=26.4 {
+        /*var sounds = state.getSounds(level);
+        sounds.placeSound().ifPresent(sound ->
+            level.playSound(null, pos, sound, SoundSource.BLOCKS, sounds.volume(), sounds.pitch()));
+        *///?} else {
+        SoundType sound = state.getSoundType();
+        level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS, sound.getVolume(), sound.getPitch());
+        //?}
     }
 }

@@ -172,7 +172,7 @@ final class HintLine {
 
     // The labels of the widgets shown that a box, as left, top, right, bottom, lies over.
     private static List<String> widgetsUnder(List<? extends GuiEventListener> children, int[] box) {
-        return children.stream().filter(child -> child instanceof AbstractWidget widget && widget.visible
+        return children.stream().filter(child -> child instanceof AbstractWidget widget && Widgets.shown(widget)
             && widget.getX() < box[2] && box[0] < widget.getX() + widget.getWidth() && widget.getY() < box[3]
             && box[1] < widget.getY() + widget.getHeight())
             .map(child -> ((AbstractWidget) child).getMessage().getString()).toList();
@@ -189,7 +189,7 @@ final class HintLine {
      */
     Optional<Component> namedUnder(List<? extends GuiEventListener> children) {
         boolean keyboard = host.keyboardLast();
-        return children.stream().filter(child -> child instanceof NeonButton button && button.visible
+        return children.stream().filter(child -> child instanceof NeonButton button && Widgets.shown(button)
             && button.iconOnly() && (button.isHovered() || keyboard && button.isFocused()))
             .map(child -> ((NeonButton) child).getMessage()).findFirst();
     }

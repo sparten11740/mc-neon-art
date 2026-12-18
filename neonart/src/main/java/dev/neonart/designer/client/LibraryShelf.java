@@ -89,11 +89,11 @@ final class LibraryShelf {
      */
     void shelved() {
         boolean open = library.isOpen();
-        templatesTab.visible = open;
-        savedTab.visible = open;
+        Widgets.show(templatesTab, open);
+        Widgets.show(savedTab, open);
         open = open && library.tab() == LibraryPanel.Tab.SAVED;
-        nameBox.visible = open;
-        saveButton.visible = open;
+        Widgets.show(nameBox, open);
+        Widgets.show(saveButton, open);
         if (!open && (host.focused() == nameBox || host.focused() == saveButton)) {
             host.focus(null);
         }

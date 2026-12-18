@@ -43,11 +43,11 @@ final class CoveredWidgets {
 
     // A widget hidden as a popup comes over it, and shown again once the popup is off it, if it hid it.
     private void cover(AbstractWidget widget, boolean under) {
-        if (under && widget.visible) {
-            widget.visible = false;
+        if (under && Widgets.shown(widget)) {
+            Widgets.show(widget, false);
             covered.add(widget);
         } else if (!under && covered.remove(widget)) {
-            widget.visible = true;
+            Widgets.show(widget, true);
         }
     }
 

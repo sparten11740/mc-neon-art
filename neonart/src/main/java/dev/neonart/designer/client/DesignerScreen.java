@@ -361,13 +361,13 @@ public final class DesignerScreen extends Screen implements DesignerHost {
 
     // Each button shown's face, for the play tests to measure, split by |.
     private String facesReport() {
-        return children().stream().filter(child -> child instanceof NeonButton button && button.visible)
+        return children().stream().filter(child -> child instanceof NeonButton button && Widgets.shown(button))
             .map(child -> ((NeonButton) child).face()).collect(Collectors.joining("|"));
     }
 
     // The labels of the widgets shown, in order, for the play tests to see which hide.
     private String widgetsReport() {
-        return children().stream().filter(child -> child instanceof AbstractWidget widget && widget.visible)
+        return children().stream().filter(child -> child instanceof AbstractWidget widget && Widgets.shown(widget))
             .map(child -> ((AbstractWidget) child).getMessage().getString()).collect(Collectors.joining("|"));
     }
 
@@ -683,8 +683,13 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             return new double[] {mouseX, mouseY};
         }
         Window window = minecraft.getWindow();
+        //? if >=26.4 {
+        /*double x = minecraft.mouseHandler.getScaledXPos(window);
+        double y = minecraft.mouseHandler.getScaledYPos(window);
+        *///?} else {
         double x = minecraft.mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth();
         double y = minecraft.mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight();
+        //?}
         boolean same = (int) Math.floor(x) == mouseX && (int) Math.floor(y) == mouseY;
         return same ? new double[] {x, y} : new double[] {mouseX, mouseY};
     }
@@ -829,7 +834,7 @@ public final class DesignerScreen extends Screen implements DesignerHost {
     // presses it, as the game's buttons take Enter, rather than finishing a tube. A click leaves a button the focus
     // too, with no ring, and Enter then finishes the tube still.
     private boolean buttonInFocus() {
-        return keyboardLast() && getFocused() instanceof NeonButton button && button.visible && button.active;
+        return keyboardLast() && getFocused() instanceof NeonButton button && Widgets.shown(button) && button.active;
     }
 
     // Whether the keyboard was used last, as Tab moves the focus, rather than the mouse.
@@ -1000,7 +1005,13 @@ public final class DesignerScreen extends Screen implements DesignerHost {
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
-    //? if >=26.1 {
+    //? if >=26.4 {
+    /*@Override
+    public void extractBackground(GuiGraphics graphics) {
+        super.extractBackground(graphics);
+        drawDesigner(graphics, graphics.mouseX(), graphics.mouseY());
+    }
+    *///?} else if >=26.1 {
     /*@Override
     public void extractBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);

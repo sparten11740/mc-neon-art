@@ -11,7 +11,6 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -20,6 +19,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.phys.Vec3;
+//? if >=26.4 {
+/*import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+*///?} else
+import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
 //? if >=26.2 {
 /*import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
@@ -69,6 +74,10 @@ public final class FabricClientPlatform implements ClientPlatform {
     /*@Override
     public <T extends BlockEntity, S extends BlockEntityRenderState> void blockEntityRenderer(
         Supplier<BlockEntityType<T>> type, BlockEntityRendererProvider<T, S> provider) {
+        //? if >=26.4 {
+        /^Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER,
+            BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(type.get()), provider);
+        ^///?} else
         BlockEntityRendererRegistry.register(type.get(), provider);
     }
     *///?} else {

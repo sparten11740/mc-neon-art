@@ -1,6 +1,6 @@
 package dev.neonart.sign.client;
 
-import com.mojang.blaze3d.platform.NativeImage;
+import dev.neonart.client.PaintedTexture;
 import dev.neonart.mc.Mc;
 import dev.neonart.tube.rules.HaloPictures;
 import dev.neonart.tube.rules.TubeMesh;
@@ -11,17 +11,7 @@ import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.Map;
 import javax.annotation.Nullable;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
-//? if >=1.21.11 {
-/*import com.mojang.blaze3d.systems.RenderSystem;
-*///?}
-//? if >=26.3 {
-/*import com.mojang.renderpearl.api.textures.FilterMode;
-*///?} else if >=1.21.11 {
-/*import com.mojang.blaze3d.textures.FilterMode;
-*///?}
 
 /**
  * The textures the glow's pictures are drawn on ({@link TubeMesh.Picture}): one made as a picture is first drawn,
@@ -417,55 +407,26 @@ public final class GlowPictures {
      * one clear fades it without darkening it.
      */
     private static final class GameTextures implements Textures {
+        private final Map<ResourceLocation, PaintedTexture> held = new HashMap<>();
+
         @Override
         public void make(ResourceLocation id, int width, int height, byte[] alpha) {
-            DynamicTexture texture = smoothed(id.getPath(), width, height);
-            NativeImage image = texture.getPixels();
+            PaintedTexture texture = new PaintedTexture(id, width, height, true);
             for (int y = 0; y < height; y++) {
                 for (int x = 0; x < width; x++) {
-                    write(image, x, y, (alpha[y * width + x] & 0xFF) << 24 | 0xFFFFFF);
+                    texture.set(x, y, (alpha[y * width + x] & 0xFF) << 24 | 0xFFFFFF);
                 }
             }
             texture.upload();
-            Minecraft.getInstance().getTextureManager().register(id, texture);
+            held.put(id, texture);
         }
 
         @Override
         public void release(ResourceLocation id) {
-            Minecraft.getInstance().getTextureManager().release(id);
+            PaintedTexture texture = held.remove(id);
+            if (texture != null) {
+                texture.release();
+            }
         }
     }
-
-    //? if >=1.21.11 {
-    /*// A clear texture of a size, sampled linearly and clamped to its edge, without mipmaps.
-    private static DynamicTexture smoothed(String name, int width, int height) {
-        return new DynamicTexture(() -> "Neon Art " + name, width, height, true) {
-            {
-                sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-            }
-        };
-    }
-
-    private static void write(NativeImage image, int x, int y, int argb) {
-        image.setPixel(x, y, argb);
-    }
-    *///?} else {
-    // A clear texture of a size, sampled linearly, without mipmaps: kept so, as the render type it is drawn in sets
-    // its texture's filter to nearest each time it is drawn.
-    private static DynamicTexture smoothed(String name, int width, int height) {
-        DynamicTexture texture = new DynamicTexture(width, height, true) {
-            @Override
-            public void setFilter(boolean blur, boolean mipmap) {
-                super.setFilter(true, false);
-            }
-        };
-        texture.setFilter(true, false);
-        return texture;
-    }
-
-    // White with an alpha reads the same as ARGB and as the ABGR this version's images take.
-    private static void write(NativeImage image, int x, int y, int argb) {
-        image.setPixelRGBA(x, y, argb);
-    }
-    //?}
 }

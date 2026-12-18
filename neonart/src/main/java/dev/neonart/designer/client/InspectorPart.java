@@ -127,7 +127,7 @@ final class InspectorPart {
 
     /** The line's letters' height, between the buttons stepping it, while they show. */
     void drawLetters(GuiGraphics graphics, Editor editor) {
-        if (!smaller.visible) {
+        if (!Widgets.shown(smaller)) {
             return;
         }
         Component letters = Labels.said("letters", editor.line().height());
