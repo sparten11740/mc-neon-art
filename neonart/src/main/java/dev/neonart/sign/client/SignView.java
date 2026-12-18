@@ -7,6 +7,7 @@ import org.joml.Matrix4f;
 import dev.neonart.light.SignLights;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -48,6 +49,20 @@ public final class SignView implements SignLights.View {
         Matrix4f projection = RenderSystem.getProjectionMatrix();
         return projection.m23() == 0 ? Double.NaN : 1 / projection.m11();
         //?}
+    }
+
+    /**
+     * Whether the frame's view takes in a box, by the camera's culling view from 26.1, which the game sets before it
+     * asks the renderers what to draw. The game leaves out no block entity drawn wherever it is by its view, only
+     * NeoForge does, so on Fabric a sign behind the camera was drawn every frame and its mesh held. Taken in always
+     * before 26.1, where the camera keeps no culling view: Fabric's renderer culls by its own before 1.21.9, and on
+     * 1.21.11 Fabric still draws a sign out of view.
+     */
+    public static boolean inView(AABB box) {
+        //? if >=26.1 {
+        /*return camera().getCullFrustum().isVisible(box);
+        *///?} else
+        return true;
     }
 
     /** The camera the frames are drawn from, named mainCamera from 26.2. */

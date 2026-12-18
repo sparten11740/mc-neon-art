@@ -106,10 +106,13 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         return true;
     }
 
-    /** Drawn as far off as the world is ({@link SignMeshes#inReach}), past the game's 64 blocks. */
+    /**
+     * Drawn as far off as the world is ({@link SignMeshes#inReach}), past the game's 64 blocks, where the frame's view
+     * takes in any of it ({@link SignView#inView}).
+     */
     @Override
     public boolean shouldRender(NeonSignBlockEntity sign, Vec3 camera) {
-        return SignMeshes.inReach(sign, camera);
+        return SignMeshes.inReach(sign, camera) && SignView.inView(sign.bounds());
     }
 
     /** The reach, for whatever reads it rather than asking {@link #shouldRender}: the game's render distance. */
