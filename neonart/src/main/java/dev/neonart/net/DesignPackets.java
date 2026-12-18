@@ -17,6 +17,7 @@ import io.netty.buffer.ByteBuf;
 import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
+import java.util.function.Supplier;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -130,16 +131,18 @@ public final class DesignPackets {
     public static void register(Platform platform) {
         DesignPackets.platform = platform;
         platform.serverbound(EditHeldSign.TYPE, EditHeldSign.CODEC,
-            (edit, player) -> answer(player, editHeldSign(edit, player)));
+            (edit, player) -> answered(player, () -> editHeldSign(edit, player)));
         platform.clientbound(OpenPlacedSign.TYPE, OpenPlacedSign.CODEC);
         platform.serverbound(EditPlacedSign.TYPE, EditPlacedSign.CODEC,
-            (edit, player) -> answer(player, editPlacedSign(edit, player)));
+            (edit, player) -> answered(player, () -> editPlacedSign(edit, player)));
         platform.clientbound(EditRefused.TYPE, EditRefused.CODEC);
     }
 
-    // The player's client told where their Done's design was turned down, so it keeps their drawing.
-    private static void answer(ServerPlayer player, Edits.Outcome outcome) {
-        if (outcome.refused() && platform != null) {
+    // Makes a player's edit, their client told where it was turned down, so it keeps their drawing. None is made once
+    // they have left: the loaders still hand on what waited for the server's tick, when the player is saved already, so
+    // signs given back would be there twice.
+    private static void answered(ServerPlayer player, Supplier<Edits.Outcome> edit) {
+        if (!player.hasDisconnected() && edit.get().refused() && platform != null) {
             platform.sendToPlayer(player, EditRefused.REFUSED);
         }
     }
