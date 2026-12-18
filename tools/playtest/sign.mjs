@@ -4,6 +4,10 @@
 import { must, REPLY_SECONDS, send } from "../blockpilot.mjs";
 import { SIGN, signOf } from "./items.mjs";
 
+// Keep the full 480-block camera path clear of other plays. A wall left in front of the camera can hide the
+// target and add its own signs to the measured quad count.
+export const DISTANCE_TEST_OFFSET = 1024;
+
 /** The game's tick now, as Blockpilot counts the messages it hears. */
 export function now(node) {
   return must(node, "messages limit=1").tick;

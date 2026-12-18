@@ -7,7 +7,7 @@ import { expect } from "../harness.mjs";
 import { keepShot, screenshot, SHOTS } from "../shots.mjs";
 import { lumaChange, readPng } from "../png.mjs";
 import { SIGN, signOf } from "../items.mjs";
-import { hangSign, standBefore, takeDown } from "../sign.mjs";
+import { DISTANCE_TEST_OFFSET, hangSign, standBefore, takeDown } from "../sign.mjs";
 import { PINK_ARROW_BOARD } from "../designs.mjs";
 import { templateSign } from "../template-signs.mjs";
 
@@ -77,7 +77,7 @@ const AFAR = 100;
 const FARTHEST = 180;
 
 /**
- * Shop Frame hung at midnight on black concrete, a row of blocks 264 south, and looked at from AFAR blocks off: it must
+ * Shop Frame hung at midnight on black concrete, away from other signs, and looked at from AFAR blocks off: it must
  * be drawn, its quads counted over a second, as a sign is drawn as far off as the world is (SignMeshes.inReach), and
  * as a light renderer draws its light. Shot for review, not judged, for how the depth and the pixels hold up that far
  * off: from AFAR blocks at the game's field of view, and from FARTHEST where the view distance reaches past it; from
@@ -92,7 +92,7 @@ function checkGlowAfar(node) {
     return;
   }
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
-  const row = z - 264;
+  const row = z - DISTANCE_TEST_OFFSET;
   standBefore(node, x, y, row);
   must(node, `server fill ${x - 4} ${y} ${row} ${x + 4} ${y + 4} ${row} minecraft:black_concrete; `
     + "server time set midnight; server weather clear; fly on");
@@ -152,7 +152,7 @@ function checkGlowAfarWall(node) {
   must(node, `option renderDistance ${WIDEST}; wait 100t`);
   const chunks = must(node, "option renderDistance").value;
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
-  const row = z - 264;
+  const row = z - DISTANCE_TEST_OFFSET;
   try {
     standBefore(node, x, y, row);
     must(node, `server fill ${x - 8} ${y} ${row} ${x + 8} ${y + 4} ${row} minecraft:light_gray_concrete; `

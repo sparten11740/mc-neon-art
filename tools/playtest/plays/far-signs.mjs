@@ -9,7 +9,7 @@ import { lumaChange, readPng } from "../png.mjs";
 import { screenshot, SHOTS } from "../shots.mjs";
 import { PINK_ARROW_BOARD } from "../designs.mjs";
 import { signOf } from "../items.mjs";
-import { hangSign, standBefore, takeDown } from "../sign.mjs";
+import { DISTANCE_TEST_OFFSET, hangSign, standBefore, takeDown } from "../sign.mjs";
 import { templateSign } from "../template-signs.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
@@ -37,7 +37,7 @@ const NEAR = 14;
  */
 function checkFarDetail(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
-  const row = z - 264;
+  const row = z - DISTANCE_TEST_OFFSET;
   standBefore(node, x, y, row);
   must(node, `server fill ${x - 4} ${y} ${row} ${x + 4} ${y + 4} ${row} minecraft:black_concrete; `
     + "server time set midnight; server weather clear; fly on");
@@ -147,7 +147,7 @@ function checkFarFree(node) {
   must(node, `option renderDistance ${FREE_CHUNKS}; wait 100t`);
   const chunks = must(node, "option renderDistance").value;
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
-  const row = z - 264;
+  const row = z - DISTANCE_TEST_OFFSET;
   if (chunks * 16 <= FREE_AFAR[1] + 8) {
     console.log(`       the free sign not looked at from ${FREE_AFAR[1]} blocks: the view distance is ${chunks} `
       + "chunks");
