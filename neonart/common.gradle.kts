@@ -62,21 +62,26 @@ tasks.matching { it.name == "runGameTestServer" || it.name == "runGameTest" }.co
         }
     }
 }
-// The other loader's half of dev/neonart/platform (its entry points, event wiring and GameTest glue) is left out of the
-// node's build.
-val otherLoader = if (loader == "fabric") "neoforge" else "fabric"
-val otherHalf = "dev/neonart/platform/$otherLoader/**"
+// The halves of dev/neonart/platform each loader's build takes: its own, and forgelike/ for NeoForge and Forge alike.
+// The other loaders' halves (their entry points, event wiring and GameTest glue) are left out of the node's build.
+val platformHalves = mapOf(
+    "fabric" to setOf("fabric"),
+    "neoforge" to setOf("neoforge", "forgelike"),
+    "forge" to setOf("forge", "forgelike"),
+)
+val otherHalves = (platformHalves.values.flatten().toSet() - platformHalves.getValue(loader))
+    .map { "dev/neonart/platform/$it/**" }
 val treeDir = parent!!.projectDir
 // What tools/generate_resources.mjs writes for this node's data format, for the mod and for its GameTests.
 val dataFormat = property("data_format").toString()
 val sourceSets = the<SourceSetContainer>()
 sourceSets.named("main") {
-    java.exclude(otherHalf)
+    java.exclude(otherHalves)
     resources.srcDir(treeDir.resolve("src/generated/$dataFormat"))
 }
 // The GameTests, whichever way the loader's build makes their source set.
 sourceSets.matching { it.name == "gametest" }.all {
-    java.exclude(otherHalf)
+    java.exclude(otherHalves)
     resources.srcDir(treeDir.resolve("src/gametest/generated/$dataFormat"))
 }
 // The classes that override Minecraft's for this node's range of versions: one tree per range.

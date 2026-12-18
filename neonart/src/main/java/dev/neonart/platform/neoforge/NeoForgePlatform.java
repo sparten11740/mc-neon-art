@@ -2,28 +2,24 @@ package dev.neonart.platform.neoforge;
 
 import dev.neonart.NeonArt;
 import dev.neonart.Platform;
-import dev.neonart.mc.Mc;
+//? if >=1.21.11
+/*import dev.neonart.mc.Mc;*/
+import dev.neonart.platform.forgelike.ClientReceivers;
+import dev.neonart.platform.forgelike.ForgelikeRegistries;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -54,36 +50,23 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 //? if >=26.1
 /*import net.neoforged.neoforge.event.level.block.BreakBlockEvent;*/
-import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
  * Neon Art's platform on NeoForge, which registers through deferred registers the mod's event bus fills when the game
  * is ready, and lists items in the game's creative menu tabs as the mod's event bus fills each.
  */
 public final class NeoForgePlatform implements Platform {
-    private final DeferredRegister<Block> blocks = DeferredRegister.create(Registries.BLOCK, NeonArt.MOD_ID);
-    private final DeferredRegister<Item> items = DeferredRegister.create(Registries.ITEM, NeonArt.MOD_ID);
-    private final DeferredRegister<BlockEntityType<?>> blockEntities =
-        DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, NeonArt.MOD_ID);
-    /** The mod's event bus, and the deferred registers for the game's other registries, made as each is first asked. */
+    /** The mod's event bus, and what it registers. */
     private final IEventBus modBus;
-    private final Map<ResourceKey<?>, DeferredRegister<?>> others = new HashMap<>();
+    private final ForgelikeRegistries registries;
     /** Neon Art's packets, both ways, each registered as the mod's event bus asks for its payloads. */
     private final List<Consumer<PayloadRegistrar>> packets = new ArrayList<>();
     /** Whether the mod's event bus has asked for the payloads, after which one asked for would never be registered. */
     private boolean payloadsRegistered;
-    /**
-     * What the client does with each packet the server sends it, as the client half gives it ({@link #onClient}): on
-     * NeoForge a packet's handler is registered with the packet, where the client half's is not yet known.
-     */
-    private static final Map<CustomPacketPayload.Type<?>, Consumer<?>> CLIENT_HANDLERS = new ConcurrentHashMap<>();
-
     /** The platform, registering through the mod's event bus. */
     NeoForgePlatform(IEventBus modBus) {
         this.modBus = modBus;
-        blocks.register(modBus);
-        items.register(modBus);
-        blockEntities.register(modBus);
+        registries = new ForgelikeRegistries(modBus);
         modBus.addListener(RegisterPayloadHandlersEvent.class, this::registerPayloads);
     }
 
@@ -112,7 +95,8 @@ public final class NeoForgePlatform implements Platform {
     @Override
     public <T extends CustomPacketPayload> void clientbound(CustomPacketPayload.Type<T> type,
         StreamCodec<? super RegistryFriendlyByteBuf, T> codec) {
-        asked(type, registrar -> registrar.playToClient(type, codec, (payload, context) -> onClient(payload)));
+        asked(type, registrar -> registrar.playToClient(type, codec,
+            (payload, context) -> ClientReceivers.received(payload)));
     }
 
     // A packet's registration kept for the payloads event; refused once it has passed, as it would never be made.
@@ -122,20 +106,6 @@ public final class NeoForgePlatform implements Platform {
                 + "registered the payloads; register packets as the mod starts");
         }
         packets.add(registration);
-    }
-
-    /** What the client does with a packet the server sends, given by the client half as the client starts. */
-    public static <T extends CustomPacketPayload> void onClient(CustomPacketPayload.Type<T> type, Consumer<T> handler) {
-        CLIENT_HANDLERS.put(type, handler);
-    }
-
-    // A packet from the server, handed to what the client half gave for its type, if it gave anything.
-    @SuppressWarnings("unchecked")
-    private static <T extends CustomPacketPayload> void onClient(T payload) {
-        Consumer<T> handler = (Consumer<T>) CLIENT_HANDLERS.get(payload.type());
-        if (handler != null) {
-            handler.accept(payload);
-        }
     }
 
     @Override
@@ -168,42 +138,23 @@ public final class NeoForgePlatform implements Platform {
     @Override
     public <T extends Block> Supplier<T> block(String name, Function<BlockBehaviour.Properties, T> factory,
         Supplier<BlockBehaviour.Properties> properties) {
-        return blocks.register(name, () -> factory.apply(Mc.blockProperties(name, properties.get())));
+        return registries.block(name, factory, properties);
     }
 
     @Override
     public <T extends Item> Supplier<T> item(String name, Function<Item.Properties, T> factory) {
-        return items.register(name, () -> factory.apply(Mc.itemProperties(name, new Item.Properties())));
+        return registries.item(name, factory);
     }
 
-    /** Registers a block entity type through vanilla's constructor, which NeoForge opens to mods. */
     @Override
     public <T extends BlockEntity> Supplier<BlockEntityType<T>> blockEntity(String name,
         BiFunction<BlockPos, BlockState, T> factory, List<? extends Supplier<? extends Block>> blocks) {
-        //? if >=1.21.2 {
-        /*return blockEntities.register(name, () -> new BlockEntityType<>(factory::apply, validFor(blocks)));
-        *///?} else
-        return blockEntities.register(name, () -> new BlockEntityType<>(factory::apply, validFor(blocks), null));
-    }
-
-    /** The blocks a block entity type is for, as the game's constructor takes them, once they are registered. */
-    private static Set<Block> validFor(List<? extends Supplier<? extends Block>> blocks) {
-        return blocks.stream().<Block>map(Supplier::get).collect(Collectors.toUnmodifiableSet());
+        return registries.blockEntity(name, factory, blocks);
     }
 
     @Override
     public <T, V extends T> Supplier<V> register(Registry<T> registry, String name, Supplier<V> factory) {
-        @SuppressWarnings("unchecked")
-        DeferredRegister<T> register = (DeferredRegister<T>) others.computeIfAbsent(registry.key(),
-            key -> registerOn(registry));
-        return register.register(name, factory);
-    }
-
-    /** A deferred register for a registry, filled through the mod's event bus. */
-    private <T> DeferredRegister<T> registerOn(Registry<T> registry) {
-        DeferredRegister<T> register = DeferredRegister.create(registry.key(), NeonArt.MOD_ID);
-        register.register(modBus);
-        return register;
+        return registries.register(registry, name, factory);
     }
 
     /** Into the Redstone tab after the redstone lamp, as the mod's event bus fills the tab. */

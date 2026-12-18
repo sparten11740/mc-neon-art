@@ -23,10 +23,12 @@ class BoundariesTest {
     /** What a feature's rules may not import: the level, the server, the client, a version tree's names or a loader. */
     private static final Pattern LEVEL_LOADER_OR_VERSION =
         Pattern.compile("import (static )?(net\\.minecraft\\.(world|server|client)|dev\\.neonart\\.(mc|platform))\\.");
-    private static final Pattern LOADER = Pattern.compile("import (static )?(net\\.neoforged|net\\.fabricmc)\\.");
+    private static final Pattern LOADER =
+        Pattern.compile("import (static )?(net\\.neoforged|net\\.minecraftforge|net\\.fabricmc)\\.");
     /** A client class: the game's client, its renderer (blaze3d, which a dedicated server lacks) or a loader's. */
     private static final Pattern CLIENT = Pattern.compile("import (static )?(net\\.minecraft\\.client"
-        + "|com\\.mojang\\.blaze3d|net\\.neoforged\\.neoforge\\.client|net\\.fabricmc\\.fabric\\.api\\.client)\\.");
+        + "|com\\.mojang\\.blaze3d|net\\.neoforged\\.neoforge\\.client|net\\.minecraftforge\\.client"
+        + "|net\\.fabricmc\\.fabric\\.api\\.client)\\.");
     /** An integration's class, its mod's folder under compat in the second group. */
     private static final Pattern INTEGRATION =
         Pattern.compile("import (static )?dev\\.neonart\\.compat\\.([a-z0-9]+)\\.");
@@ -100,9 +102,11 @@ class BoundariesTest {
     /** A loader imported into shared code is caught; into its platform half, it is not. */
     @Test
     void aLoaderImportedOutsidePlatformIsCaught() {
-        String neoForge = "import net.neoforged.neoforge.common.NeoForge;";
-        assertCaught(LOADERS, neoForge, "main/java/dev/neonart/NeonArt.java");
-        assertLetBy(LOADERS, neoForge, "main/java/dev/neonart/platform/neoforge/NeoForgeEntrypoint.java");
+        for (String loader : List.of("import net.neoforged.neoforge.common.NeoForge;",
+            "import net.minecraftforge.common.MinecraftForge;", "import net.fabricmc.loader.api.FabricLoader;")) {
+            assertCaught(LOADERS, loader, "main/java/dev/neonart/NeonArt.java");
+            assertLetBy(LOADERS, loader, "main/java/dev/neonart/platform/neoforge/NeoForgeEntrypoint.java");
+        }
     }
 
     /** The client, its renderer or a loader's client imported into a block entity is caught; in client, it is not. */
@@ -111,6 +115,7 @@ class BoundariesTest {
         for (String client : List.of("import net.minecraft.client.Minecraft;",
             "import com.mojang.blaze3d.vertex.VertexConsumer;",
             "import net.neoforged.neoforge.client.event.RenderLevelStageEvent;",
+            "import net.minecraftforge.client.event.RenderLevelStageEvent;",
             "import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;")) {
             assertCaught(CLIENT_CLASSES, client, "main/java/dev/neonart/sign/SignBlockEntity.java");
             assertLetBy(CLIENT_CLASSES, client, "main/java/dev/neonart/sign/client/SignRenderer.java");

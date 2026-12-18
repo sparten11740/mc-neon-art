@@ -3,6 +3,7 @@ package dev.neonart.platform.neoforge.client;
 import dev.neonart.client.BlockOutline;
 import dev.neonart.client.ClientPlatform;
 import dev.neonart.mc.Mc;
+import dev.neonart.platform.forgelike.ClientReceivers;
 import dev.neonart.platform.neoforge.NeoForgePlatform;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -183,9 +184,9 @@ public final class NeoForgeClientPlatform implements ClientPlatform {
         PacketDistributor.sendToServer(payload);
     }
 
-    /** Handed to the packet's registration, made on both sides as the mod starts ({@link NeoForgePlatform}). */
+    /** Handed to the packet's registration, made on both sides as the mod starts ({@link ClientReceivers}). */
     @Override
     public <T extends CustomPacketPayload> void receive(CustomPacketPayload.Type<T> type, Consumer<T> handler) {
-        NeoForgePlatform.onClient(type, handler);
+        ClientReceivers.on(type, handler);
     }
 }
