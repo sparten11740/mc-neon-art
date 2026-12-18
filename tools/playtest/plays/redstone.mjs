@@ -3,7 +3,8 @@
 import { must, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { hangSquare, MOD_ID, onSign, SIGN, takeDown } from "../sign.mjs";
+import { MOD_ID, SIGN } from "../items.mjs";
+import { hangSquare, onSign, takeDown } from "../sign.mjs";
 import { PINK } from "../designs.mjs";
 import { glow } from "../light.mjs";
 import { clickButtons, clickOption, clickPixels, designer, held, openDesigner } from "../designer-ui.mjs";

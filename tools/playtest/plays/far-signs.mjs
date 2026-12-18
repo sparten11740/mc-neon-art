@@ -8,7 +8,8 @@ import { expect } from "../harness.mjs";
 import { lumaChange, readPng } from "../png.mjs";
 import { screenshot, SHOTS } from "../shots.mjs";
 import { PINK_ARROW_BOARD } from "../designs.mjs";
-import { hangSign, signOf, standBefore, takeDown } from "../sign.mjs";
+import { signOf } from "../items.mjs";
+import { hangSign, standBefore, takeDown } from "../sign.mjs";
 import { templateSign } from "../template-signs.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
@@ -159,8 +160,8 @@ function checkFarFree(node) {
       + `server setblock ${x + 2} ${y} ${row + 1} minecraft:stone; server weather clear; server gamemode creative @p; `
       + "fly on");
     send(node, "?server time set midnight");
-    hangSign(node, signOf(PINK_ARROW_BOARD), [2, 1], x - 5, y + 1, row);
-    must(node, `server give @p ${signOf(PINK_ARROW_BOARD)} 1; wait 5t; select 0; `
+    hangSign(node, signOf(node, PINK_ARROW_BOARD), [2, 1], x - 5, y + 1, row);
+    must(node, `server give @p ${signOf(node, PINK_ARROW_BOARD)} 1; wait 5t; select 0; `
       + `server tp @p ${x + 2.5} ${y} ${row + 4.5} 180 0; wait 5t; use ${x + 2},${y},${row + 1} at 0.5,1,0.5; wait 5t`);
     // The player behind the wall, out of the shots.
     must(node, `server tp @p ${x - 4.5} ${y} ${row - 2.5}; wait 5t`);

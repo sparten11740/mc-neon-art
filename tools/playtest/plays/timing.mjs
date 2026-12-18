@@ -3,14 +3,15 @@
 import { must, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { hangSquare, onSign, SIGN, takeDown } from "../sign.mjs";
+import { SIGN } from "../items.mjs";
+import { hangSquare, onSign, takeDown } from "../sign.mjs";
 import { PINK } from "../designs.mjs";
 import { BLINK, stepToPhase } from "../phases.mjs";
 import { clickButtons, clickOption, clickPixels, designer, held, openDesigner } from "../designer-ui.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
 export const plays = {
-  timing: { run: checkTiming,
+  timing: { run: checkTiming, stepsClock: true,
     about: "each tube's delay and speed: four blinking bars read apart, and in the designer" },
 };
 
@@ -44,7 +45,7 @@ function checkTiming(node) {
   hangSquare(node, FOUR_TIMINGS, x, y + 1, row);
   const sign = [x, y + 1, row + 1];
   must(node, `server tp @p ${x + 1} ${y} ${row + 7.5} 180 0; `
-    + `camera at ${x + 1},${y + 2},${row + 6} look ${x + 1},${y + 2},${row + 1}; wait 20t; server tick freeze`);
+    + `camera at ${x + 1},${y + 2},${row + 6} look ${x + 1},${y + 2},${row + 1}; wait 20t; tick freeze`);
   const bars = [0, 1, 2, 3];
   const bar = (i) => `@${onSign(x + 1, y, row, 16, 28 - 8 * i, 1.5)}`;
   const seen = TIMING_PHASES.map(([phase, expected]) => {
@@ -53,7 +54,7 @@ function checkTiming(node) {
     screenshot(node, `timing-${phase}`);
     return { phase, expected, report, lumas: bars.map((i) => Math.round(pixels[`bar${i}`].luma)) };
   });
-  must(node, "server tick unfreeze; wait 5t; camera reset");
+  must(node, "tick unfreeze; wait 5t; camera reset");
   const set = timingSet(node, x, y, row + 10);
   send(node, "?server time set noon");
   takeDown(node, [[[x - 4, y, row + 1], [x + 5, y + 4, row + 1]], [[x - 4, y, row], [x + 5, y + 4, row]]]);

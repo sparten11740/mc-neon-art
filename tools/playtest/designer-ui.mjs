@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { must, send } from "../blockpilot.mjs";
 import { ROOT } from "../nodes.mjs";
-import { MOD_ID } from "./sign.mjs";
+import { MOD_ID } from "./items.mjs";
 
 /**
  * The designer's words in a language, as Neon Art's language file gives them, alike on every node: a word by its name

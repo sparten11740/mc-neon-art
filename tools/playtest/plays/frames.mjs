@@ -5,7 +5,8 @@
 import { must, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { hangSign, MOD_ID, placed, SIGN, standBefore, takeDown } from "../sign.mjs";
+import { SIGN, signCarrying } from "../items.mjs";
+import { hangSign, placed, standBefore, takeDown } from "../sign.mjs";
 import { clickButtons, clickOption, clickPixels, designer, designerWords, held, hoverOption, hoverSize,
   openDesigner, sizeTo } from "../designer-ui.mjs";
 
@@ -191,7 +192,7 @@ function hangSize(node, [x, y, row], [across, up], perRow) {
       const report = must(node, `neonart:frame ${style} ${across} ${up}`);
       const left = from + (i % perRow) * (across + 1);
       const bottom = y + 1 + (rows - 1 - Math.floor(i / perRow)) * (up + 1);
-      hangRaised(node, `${SIGN}[${MOD_ID}:design=${report.design}]`, [across, up], [left, bottom, row], y);
+      hangRaised(node, signCarrying(node, report.design), [across, up], [left, bottom, row], y);
       const sign = placed(node, [left, bottom, row + 1]);
       if (!report.fits || sign.sign !== true || sign.tubes !== report.tubes) {
         wrong.push(`${style} ${across} × ${up}: ${sign.sign ? `${sign.tubes} tubes for ${report.tubes}` : "no sign"}`);

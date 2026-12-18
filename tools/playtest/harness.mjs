@@ -8,7 +8,7 @@ import { answers, GameGone, launcher, must, REPLY_SECONDS, send } from "../block
 import { nodeDir, nodeProperties, nodes, ROOT } from "../nodes.mjs";
 
 // The Blockpilot release the dev clients run, from its GitHub releases (see neonart/blockpilot.gradle.kts).
-export const BLOCKPILOT_VERSION = "1.8.0";
+export const BLOCKPILOT_VERSION = "1.10.1";
 // The test world the checks play in, made afresh for each run.
 export const WORLD = "neonart-test";
 // How long a client may take to start, and a world to be made or left, in seconds.
@@ -28,6 +28,15 @@ export function expect(held, what, seen = "") {
 /** The nodes Blockpilot has a jar for: those marked `blockpilot=true` in their gradle.properties. */
 export function blockpilotNodes() {
   return nodes().filter((node) => nodeProperties(node).blockpilot === "true");
+}
+
+/**
+ * Whether Blockpilot's tick freeze stops the client's clock on a node, as the plays that step it to an effect's phase
+ * need (phases.mjs): not on 1.20.1, which has no tick rate manager, where Blockpilot's port of it freezes the server
+ * alone.
+ */
+export function clockSteps(node) {
+  return nodeProperties(node).minecraft_version !== "1.20.1";
 }
 
 /**
@@ -113,7 +122,7 @@ export function freshWorld(node) {
  * clock to the time it is at already fails.
  */
 export function backToStart(node, [x, y, z]) {
-  send(node, "?server clear @p; ?fly off; ?camera reset; ?server tick unfreeze; ?server time set noon");
+  send(node, "?server clear @p; ?fly off; ?camera reset; ?tick unfreeze; ?server time set noon");
   must(node, `option hud off; server gamemode creative @p; server tp @p ${x} ${y} ${z} 0 0; wait 5t`);
 }
 

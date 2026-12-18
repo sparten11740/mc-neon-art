@@ -3,7 +3,8 @@
 import { must, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { hangSquare, itemsIn, now, placed, said, SIGN, takeDown } from "../sign.mjs";
+import { SIGN, itemsIn } from "../items.mjs";
+import { hangSquare, now, placed, said, takeDown } from "../sign.mjs";
 import { PINK_HEART } from "../designs.mjs";
 import { designer, held } from "../designer-ui.mjs";
 
@@ -40,7 +41,7 @@ function checkSignCopy(node) {
   const told = said(node, since, "*copied*").length;
   const shut = designer(node).open !== true;
   const copy = held(node);
-  const left = bill.map((item) => itemsIn(node, "entity @p", "container.*", item));
+  const left = bill.map((item) => itemsIn(node, "container.*", item));
   must(node, `server tp @p ${x + 3} ${y} ${row + 3.5} 180 0; wait 10t; use ${x + 2},${y + 1},${row}; wait 10t; `
     + `camera at ${x + 0.5},${y + 2},${row + 7} `
     + `look ${x + 0.5},${y + 2},${row + 1}; wait 20t`);

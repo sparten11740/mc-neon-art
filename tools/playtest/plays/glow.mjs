@@ -6,7 +6,8 @@ import { must, REPLY_SECONDS, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { keepShot, screenshot, SHOTS } from "../shots.mjs";
 import { lumaChange, readPng } from "../png.mjs";
-import { hangSign, SIGN, signOf, standBefore, takeDown } from "../sign.mjs";
+import { SIGN, signOf } from "../items.mjs";
+import { hangSign, standBefore, takeDown } from "../sign.mjs";
 import { PINK_ARROW_BOARD } from "../designs.mjs";
 import { templateSign } from "../template-signs.mjs";
 
@@ -295,7 +296,7 @@ function checkGlowStaggered(node) {
     const open = templateSign(node, "Open");
     hangSign(node, open.item, open.size, x - Math.floor(open.size[0] / 2), y + 1, row);
     send(node, "?server clear @p");
-    must(node, `server give @p ${signOf(PINK_ARROW_BOARD)} 1; wait 5t; select 0; `
+    must(node, `server give @p ${signOf(node, PINK_ARROW_BOARD)} 1; wait 5t; select 0; `
       + `server tp @p ${x + 0.5} ${y + 1} ${row + 7.5} 180 0; wait 5t; use ${x},${y + 4},${row + 4} at 0.5,0,0.5; `
       + "wait 5t");
     const far = must(node, `block ${x},${y + 1},${row + 1}`).id === SIGN;

@@ -3,7 +3,8 @@
 import { must, send, USE_DELAY } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { itemsIn, now, said, SIGN, signOf, standing } from "../sign.mjs";
+import { SIGN, signOf, signsIn, itemsIn, signsLyingBy } from "../items.mjs";
+import { now, said, standing } from "../sign.mjs";
 import { faceWallWithFramedStar, FRAMED_STAR, hangFramedStar, useFramedStar } from "../framed-star.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
@@ -25,7 +26,7 @@ function checkSignHangs(node) {
     || blocks[i].props.col !== col || blocks[i].props.row !== row || blocks[i].props.lit !== "true"
     || blocks[i].block_light !== 10);
   const design = must(node, `nbt ${cells[0].at} path=design`).value ?? {};
-  const left = itemsIn(node, "entity @p", "container.*", SIGN);
+  const left = itemsIn(node, "container.*", SIGN);
   expect(wrong.length === 0 && design.width === 3 && design.height === 2 && design.tubes?.length === 2 && left === 0,
     "a framed star hung by a survival player stands whole, lit, its anchor holding the design, the sign used up",
     `${6 - wrong.length} of 6 blocks right${wrong.length ? ` (${wrong.map(({ at }) => at).join(" ")} not)` : ""}, `
@@ -55,7 +56,7 @@ function checkSignRefused(node) {
   const row = z - 16;
   must(node, `server fill ${x - 4} ${y} ${row} ${x + 4} ${y + 3} ${row} minecraft:stone; `
     + `server setblock ${x + 1} ${y + 2} ${row + 1} minecraft:glass; server setblock ${x} ${y + 3} ${row + 2} `
-    + `minecraft:stone; server give @p ${signOf(FRAMED_STAR)} 1; wait 5t; select 0; `
+    + `minecraft:stone; server give @p ${signOf(node, FRAMED_STAR)} 1; wait 5t; select 0; `
     + `server tp @p ${x + 0.5} ${y} ${row + 3.5} 180 0; wait 5t`);
   const underBlock = now(node);
   send(node, `use ${x},${y + 3},${row + 2} at 0.5,0,0.5`);
@@ -69,7 +70,7 @@ function checkSignRefused(node) {
   const covered = [0, 1].flatMap((up) => [-1, 0, 1].flatMap((across) => [`${x + across},${y + 1 + up},${row + 1}`,
     `${x + across},${y + 1 + up},${row + 2}`]));
   const placed = standing(node, covered.map((at) => ({ at })));
-  const inHand = itemsIn(node, "entity @p", "weapon.mainhand", signOf(FRAMED_STAR));
+  const inHand = signsIn(node, "weapon.mainhand", FRAMED_STAR);
   expect(corners > 0 && room > 0 && placed === 0 && inHand === 1,
     "a sign hung where its corners have nothing over them, or with a block in its way, is refused, saying why, and "
       + "stays in hand",
@@ -84,9 +85,7 @@ function checkSignTakenDown(node) {
   const cells = hangFramedStar(node, x, y, row, "survival");
   must(node, `mine ${cells[5].at}; server tp @p ${x + 8.5} ${y} ${row + 6.5} 180 0; wait 20t`);
   const left = standing(node, cells);
-  const near = `@e[type=minecraft:item,x=${x},y=${y},z=${row + 1},distance=..4]`;
-  const [carrying, signs] = [signOf(FRAMED_STAR), SIGN]
-    .map((item) => itemsIn(node, `entity ${near}`, "contents", item));
+  const [carrying, signs] = [FRAMED_STAR, null].map((design) => signsLyingBy(node, [x, y, row + 1], design));
   const drop = (must(node, "find minecraft:item 24").rows ?? []).find((row) => row.item === SIGN)?.at_abs;
   if (drop) {
     must(node, `camera at ${drop[0] + 1.5},${y + 1.1},${row + 3.6} look ${drop.join(",")}; wait 20t`);

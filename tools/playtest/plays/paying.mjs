@@ -3,7 +3,8 @@
 import { must, REPLY_SECONDS, send } from "../../blockpilot.mjs";
 import { expect, WORLD, WORLD_SECONDS } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { itemsIn, placed, SIGN, takeDown } from "../sign.mjs";
+import { SIGN, itemsIn } from "../items.mjs";
+import { placed, takeDown } from "../sign.mjs";
 import { clickButtons, clickPixels, designer, held, openDesigner, sizeTo } from "../designer-ui.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
@@ -37,7 +38,7 @@ function checkPaying(node) {
 
 // How many of an item the player carries in their inventory's slots.
 function carriedBy(node, item) {
-  return itemsIn(node, "entity @p", "container.*", item);
+  return itemsIn(node, "container.*", item);
 }
 
 // The player stood before the wall at a column, facing it, close enough to use it.

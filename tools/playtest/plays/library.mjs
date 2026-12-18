@@ -6,7 +6,7 @@ import { must, send } from "../../blockpilot.mjs";
 import { nodeDir } from "../../nodes.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { SIGN } from "../sign.mjs";
+import { SIGN } from "../items.mjs";
 import { cellMiddle, clickButtons, clickPixels, designer, openDesigner, typeField } from "../designer-ui.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */

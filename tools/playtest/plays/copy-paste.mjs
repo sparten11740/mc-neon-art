@@ -3,7 +3,7 @@
 import { must, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { SIGN, signOf } from "../sign.mjs";
+import { SIGN, signOf } from "../items.mjs";
 import {
   clickButtons, clickOption, clickPixels, designer, designerWords, held, onGrid, openDesigner, SHORTCUT,
 } from "../designer-ui.mjs";
@@ -101,7 +101,8 @@ function checkCopyPaste(node) {
     must(node, "wait 10t");
     report.saved = held(node);
     send(node, "?server clear @p");
-    must(node, `server give @p ${signOf({ width: 3, height: 2, backing: "none", tubes: [] })} 1; wait 5t; select 0`);
+    must(node, `server give @p ${signOf(node, { width: 3, height: 2, backing: "none", tubes: [] })} 1; wait 5t; `
+      + "select 0");
     report.other = openDesigner(node, x, y, row).pixels;
     must(node, `key press ${SHORTCUT}+v; wait 3t`);
     report.otherFloating = designer(node).floating;

@@ -26,9 +26,9 @@ export function stepToPhase(node, [x, y, z], cycle, phase) {
     const before = (((phase - 1 - report.tick) % cycle) + cycle) % cycle;
     // The server steps at its own rate, 20 ticks a second, and sends its time each 20 ticks.
     if (before > 0) {
-      must(node, `server tick step ${before}; wait ${before + 25}t`);
+      must(node, `tick step ${before}; wait ${before + 25}t`);
     }
-    must(node, "server tick step 1; wait 20t");
+    must(node, "tick step 1; wait 20t");
     report = glow(node, x, y, z);
   }
   if (!landed(report)) {

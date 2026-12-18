@@ -3,7 +3,8 @@
 import { must, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { hangSquare, placed, SIGN, takeDown } from "../sign.mjs";
+import { SIGN } from "../items.mjs";
+import { hangSquare, placed, takeDown } from "../sign.mjs";
 import { designer, openDesigner, swatchMiddle } from "../designer-ui.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */

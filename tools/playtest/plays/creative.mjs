@@ -3,7 +3,7 @@
 import { must, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { itemsIn, MOD_ID, SIGN, signOf } from "../sign.mjs";
+import { SIGN, signOf, signsIn, blankSigns } from "../items.mjs";
 import { FRAMED_STAR, hangFramedStar } from "../framed-star.mjs";
 import { PINK_ARROW } from "../designs.mjs";
 
@@ -20,7 +20,7 @@ function checkSignPicked(node) {
   const cells = hangFramedStar(node, x, y, z - 32, "creative");
   send(node, "?server clear @p");
   must(node, `select 0; face ${cells[5].at}; wait 5t; key press key.pickItem; wait 10t`);
-  const picked = itemsIn(node, "entity @p", "weapon.mainhand", signOf(FRAMED_STAR));
+  const picked = signsIn(node, "weapon.mainhand", FRAMED_STAR);
   expect(picked === 1, "picking a block of a sign in creative gives a sign carrying its design",
     `${picked} such signs in hand`);
 }
@@ -67,7 +67,8 @@ function checkSignTab(node) {
   }
   // A sign carrying a design beside a blank one in the hotbar, the designed one in hand, named over the hotbar: the lit
   // icon and the blank one side by side.
-  must(node, `key press escape; wait 5t; server give @p ${signOf(PINK_ARROW)} 1; server give @p ${SIGN} 1; wait 5t; `
+  must(node, `key press escape; wait 5t; server give @p ${signOf(node, PINK_ARROW)} 1; `
+    + `server give @p ${SIGN} 1; wait 5t; `
     + "select 1; wait 2t; select 0; wait 10t");
   screenshot(node, "sign-hotbar");
   must(node, "option hud off; server clear @p");
@@ -84,7 +85,7 @@ function checkSignCrafted(node) {
     + "server give @p minecraft:glass_pane 3; server give @p minecraft:copper_ingot 1; "
     + "server give @p minecraft:redstone 1; server give @p minecraft:glowstone_dust 1; wait 10t");
   const [crafted] = send(node, `craft ${SIGN}`);
-  const blank = itemsIn(node, "entity @p", "container.*", `${SIGN}[!${MOD_ID}:design]`);
+  const blank = blankSigns(node);
   expect(crafted.ok !== false && blank === 1, "a survival player crafts a blank sign through the recipe book",
     crafted.ok === false ? `craft said ${crafted.err} ${crafted.arg ?? ""}` : `${blank} blank signs made`);
 }

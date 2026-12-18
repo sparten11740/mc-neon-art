@@ -90,12 +90,12 @@ function checkSignDetail(node) {
     .join(" ");
   const cost = streetCost(node);
   const details = () => signs.map(({ at: [sx, sy, sz] }) => glow(node, sx, sy, sz + 1).detail).join(",");
-  must(node, "server tick freeze; wait 20t");
+  must(node, "tick freeze; wait 20t");
   const frozen = details();
   must(node, "wait 200t");
   const stillFrozen = details();
   const heldBefore = send(node, "?neonart:meshes")[0].held;
-  must(node, `server tick unfreeze; camera at ${x - 25},${y + 4.5},${row + 20} look ${x - 60},${y + 4.5},${row + 40}; `
+  must(node, `tick unfreeze; camera at ${x - 25},${y + 4.5},${row + 20} look ${x - 60},${y + 4.5},${row + 40}; `
     + "wait 20t");
   const away = details();
   must(node, "wait 300t");

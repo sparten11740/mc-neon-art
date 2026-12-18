@@ -3,7 +3,8 @@
 import { must, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { hangSign, MOD_ID, SIGN, standBefore, takeDown } from "../sign.mjs";
+import { signCarrying } from "../items.mjs";
+import { hangSign, standBefore, takeDown } from "../sign.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
 export const plays = {
@@ -33,7 +34,7 @@ function checkSmallLettering(node) {
       });
       const size = report.size.split("x").map(Number);
       const left = x - Math.floor(size[0] / 2);
-      hangSign(node, `${SIGN}[${MOD_ID}:design=${JSON.stringify(design)}]`, size, left, bottom, row);
+      hangSign(node, signCarrying(node, JSON.stringify(design)), size, left, bottom, row);
       return { height, left, bottom, size };
     });
     for (const { height, left, bottom, size: [across, up] } of signs) {

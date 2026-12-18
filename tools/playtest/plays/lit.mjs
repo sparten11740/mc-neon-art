@@ -114,12 +114,12 @@ function checkSignLit(node) {
     + `blueFloor=${floor(x + 4)} r=0.15`);
   // Neon Art's own command, there where its jar was built with Blockpilot's API in the local Maven repository.
   const [halos] = send(node, "?neonart:halos");
-  must(node, "server tick freeze; wait 60t");
+  must(node, "tick freeze; wait 60t");
   const frozen = must(node, `pixels pinkFloor=${floor(x - 3)} r=0.15`).pinkFloor;
   screenshot(node, "sign-lit-frozen");
-  must(node, "server tick step 20; wait 40t");
+  must(node, "tick step 20; wait 40t");
   const stepped = must(node, `pixels pinkFloor=${floor(x - 3)} r=0.15`).pinkFloor;
-  must(node, "server tick unfreeze; wait 5t");
+  must(node, "tick unfreeze; wait 5t");
   must(node, `camera at ${x + 8.5},${y + 1.5},${row + 4} look ${x - 2},${y + 1},${row + 1}; wait 20t`);
   screenshot(node, "sign-lit-along");
   must(node, "camera reset; server time set noon");

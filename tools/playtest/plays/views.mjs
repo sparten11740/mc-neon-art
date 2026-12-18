@@ -4,7 +4,7 @@ import { must, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { keepShot } from "../shots.mjs";
 import { readPng } from "../png.mjs";
-import { SIGN } from "../sign.mjs";
+import { SIGN } from "../items.mjs";
 import { clickButtons, designer, hoverSize, openDesigner, pickSize } from "../designer-ui.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */

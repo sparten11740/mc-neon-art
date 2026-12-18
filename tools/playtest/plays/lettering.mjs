@@ -3,7 +3,8 @@
 import { must, mustAll, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { keepShot, screenshot } from "../shots.mjs";
-import { placed, SIGN } from "../sign.mjs";
+import { SIGN } from "../items.mjs";
+import { placed, takeDown } from "../sign.mjs";
 import {
   clickButtons, clickOption, clickPixels, clickSwatch, designer, held, hoverPixel, hoverSize, onGrid, openDesigner,
   RED_SWATCH, SHORTCUT, sizeTo,
@@ -274,6 +275,8 @@ function checkLettering(node) {
   expect(hung.every((one) => one.sign === true), "the three lettered signs hang on the wall",
     hung.map((one) => (one.sign ? "hung" : "not hung")).join(", "));
   must(node, "server time set noon");
+  // Taken down, as it stands in far-detail's line of sight from its farthest.
+  takeDown(node, [[[x - 8, y, row], [x + 8, y + 5, row + 1]]]);
 }
 
 // The board's top and bottom on the screen, from a designer's report, and its caret's place across, top and bottom

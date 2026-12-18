@@ -3,7 +3,8 @@
 import { must, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { placed, SIGN, takeDown } from "../sign.mjs";
+import { SIGN } from "../items.mjs";
+import { placed, takeDown } from "../sign.mjs";
 import { glow } from "../light.mjs";
 import { BLINK, stepToPhase } from "../phases.mjs";
 import { cellMiddle, clickButtons, designer, designerWords, held, openDesigner } from "../designer-ui.mjs";
@@ -11,7 +12,7 @@ import { TEMPLATES, templateKey } from "../template-signs.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
 export const plays = {
-  templates: { run: checkTemplates,
+  templates: { run: checkTemplates, stepsClock: true,
     about: "the library's tabs in English and German, and each template opened, lit and hung on a wall" },
 };
 
@@ -68,7 +69,7 @@ function checkTemplates(node) {
     lever = [pairLeft + sizes["Open (Lever)"][1], pairBottom, pairFront];
     must(node, `server setblock ${lever.join(" ")} minecraft:lever[face=wall,facing=south,powered=false]; wait 10t`);
     must(node, `fly on; server tp @p ${from + width / 2} ${middle - 1.5} ${row + 20.5} 180 0; wait 40t; `
-      + "server tick freeze");
+      + "tick freeze");
     on = stepToPhase(node, signs.Cocktail, 2 * BLINK, 2);
     screenshot(node, "templates-hung");
     off = stepToPhase(node, signs.Cocktail, 2 * BLINK, BLINK + 2);
@@ -94,14 +95,14 @@ function checkTemplates(node) {
     must(node, `camera at ${from + width / 2},${middle},${row + 9} look ${from + width / 2},${middle},${row}; `
       + "wait 20t");
     screenshot(node, "templates-8-blocks");
-    send(node, "?server tick unfreeze");
+    send(node, "?tick unfreeze");
     const pulled = leverPair(node, signs, lever);
     expect(pulled.off === "Open off, Closed on" && pulled.on === "Open on, Closed off" && pulled.back === pulled.off,
       "with the lever off the lever pair shows Closed, Open dark; with it on, Open, Closed dark; off again, Closed",
       `lever off: ${pulled.off}; on: ${pulled.on}; put back: ${pulled.back}`);
     must(node, "camera reset; wait 5t");
   } finally {
-    send(node, "?server tick unfreeze");
+    send(node, "?tick unfreeze");
     takeDown(node, [[[from - 1, y, row], [from + width, top, row + 1]]]);
   }
   expect(lines.every((line) => line.endsWith("same")),

@@ -3,7 +3,8 @@
 import { must, send, USE_DELAY } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { itemsIn, now, said, SIGN, signOf, standBefore, standing, takeDown } from "../sign.mjs";
+import { SIGN, signOf, signsIn } from "../items.mjs";
+import { now, said, standBefore, standing, takeDown } from "../sign.mjs";
 import { PINK_ARROW, PINK_ARROW_BOARD } from "../designs.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
@@ -47,7 +48,7 @@ function checkMounts(node) {
     + `server fill ${x + 1} ${y + 3} ${row} ${x + 3} ${y + 3} ${row} minecraft:stone; `
     + `server setblock ${x + 6} ${y} ${row} minecraft:oak_fence; `
     + `server setblock ${x + 10} ${y} ${row} minecraft:stone; `
-    + `server give @p ${signOf(PINK_ARROW_BOARD)} 4; server give @p ${signOf(PINK_ARROW)} 4; wait 5t`);
+    + `server give @p ${signOf(node, PINK_ARROW_BOARD)} 4; server give @p ${signOf(node, PINK_ARROW)} 4; wait 5t`);
   const along = (cx, cy) => [`${cx},${cy},${row}`, `${cx + 1},${cy},${row}`];
   const held = {
     bracket: mountedArrow(node, 0, [x - 2.7, y, row + 4.5], [x - 4, y + 1, row], "0.99,0.5,0.5", along(x - 3, y + 1)),
@@ -94,7 +95,7 @@ function checkSolid(node) {
   send(node, "?server clear @p");
   must(node, `server gamemode creative @p; server weather clear; `
     + `server fill ${x - 2} ${y - 1} ${row - 4} ${x + 7} ${y - 1} ${row + 4} minecraft:stone; `
-    + `server give @p ${signOf(PINK_ARROW)} 2; wait 5t`);
+    + `server give @p ${signOf(node, PINK_ARROW)} 2; wait 5t`);
   const based = mountedArrow(node, 0, [x + 0.5, y, row + 3.5], [x, y - 1, row], "0.5,1,0.5",
     [`${x},${y},${row}`, `${x + 1},${y},${row}`]);
   const walked = (from, yaw) => {
@@ -110,12 +111,12 @@ function checkSolid(node) {
   must(node, "camera reset; option hud on");
   must(node, `server summon minecraft:pig ${x + 5.5} ${y} ${row + 0.5} {NoAI:1b}; server gamemode survival @p; `
     + `server tp @p ${x + 4.5} ${y} ${row + 3.5} 180 0; wait 5t`);
-  const held = itemsIn(node, "entity @p", "weapon.mainhand", signOf(PINK_ARROW));
+  const held = signsIn(node, "weapon.mainhand", PINK_ARROW);
   const since = now(node);
   send(node, `wait ${USE_DELAY}; use ${x + 4},${y - 1},${row} at 0.5,1,0.5`);
   const refused = said(node, since, "*standing*where*").length;
   const placed = standing(node, [`${x + 4},${y},${row}`, `${x + 5},${y},${row}`].map((at) => ({ at })));
-  const inHand = itemsIn(node, "entity @p", "weapon.mainhand", signOf(PINK_ARROW));
+  const inHand = signsIn(node, "weapon.mainhand", PINK_ARROW);
   send(node, "?server gamemode creative @p");
   send(node, `?server kill @e[type=minecraft:pig,x=${x + 5},y=${y},z=${row},dx=1,dy=1,dz=1]`);
   takeDown(node, [[[x - 2, y, row - 4], [x + 7, y + 2, row + 4]]]);
@@ -145,7 +146,7 @@ function checkFlat(node) {
   must(node, `server gamemode creative @p; server weather clear; `
     + `server fill ${x - 3} ${y - 1} ${row - 2} ${x + 8} ${y - 1} ${row + 3} minecraft:stone; `
     + `server fill ${x + 4} ${y + 3} ${row} ${x + 6} ${y + 3} ${row + 2} minecraft:stone; `
-    + `server give @p ${signOf(PINK_ARROW_BOARD)} 4; wait 5t; select 0`);
+    + `server give @p ${signOf(node, PINK_ARROW_BOARD)} 4; wait 5t; select 0`);
   const lying = (cells) => {
     const anchor = must(node, `block ${cells[0]}`);
     return { facing: anchor.props?.facing, plane: anchor.props?.plane, standing: standing(node,
@@ -193,7 +194,7 @@ function checkPreview(node) {
     + `server fill ${x - 4} ${y} ${row - 1} ${x - 4} ${y + 3} ${row + 1} minecraft:stone; `
     + `server setblock ${x + 2} ${y + 3} ${row} minecraft:stone; `
     + `server setblock ${x + 6} ${y} ${row} minecraft:oak_fence; `
-    + `server give @p ${signOf(PINK_ARROW_BOARD)} 1; wait 5t; select 0; option hud on`);
+    + `server give @p ${signOf(node, PINK_ARROW_BOARD)} 1; wait 5t; select 0; option hud on`);
   const aimed = (name, [px, pz], [bx, by, bz], at) => {
     const before = must(node, "neonart:preview").drawn;
     must(node, `server tp @p ${px} ${y} ${pz}; wait 5t; face ${bx},${by},${bz} at ${at}; wait 10t`);

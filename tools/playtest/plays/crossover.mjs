@@ -3,7 +3,8 @@
 import { must, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { SIGN, signOf, standing, takeDown } from "../sign.mjs";
+import { SIGN, signOf } from "../items.mjs";
+import { standing, takeDown } from "../sign.mjs";
 import { BLUE, PINK, PINK_ARROW } from "../designs.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
@@ -49,7 +50,7 @@ function checkGlass(node) {
     + `server fill ${at - 3} ${y - 1} ${row - 3} ${at + 11} ${y - 1} ${row + 6} minecraft:stone; `
     + `server fill ${at - 2} ${y} ${row + 2} ${at + 4} ${y + 2} ${row + 2} minecraft:glass; `
     + `server fill ${at + 6} ${y} ${row + 2} ${at + 10} ${y + 2} ${row + 2} minecraft:light_blue_stained_glass; `
-    + `server give @p ${signOf(PINK_ARROW)} 2; wait 5t; select 0`);
+    + `server give @p ${signOf(node, PINK_ARROW)} 2; wait 5t; select 0`);
   must(node, `option hud on; server tp @p ${at - 1.5} ${y} ${row - 0.5} 0 0; wait 5t; `
     + `face ${at - 2},${y + 1},${row + 2} at 0.5,0.5,0; wait 10t`);
   const refusedPreview = must(node, "neonart:preview");
@@ -105,7 +106,7 @@ function checkCrossover(node, design = CROSSED_BARS, name = "crossover") {
   must(node, `server gamemode creative @p; server weather clear; `
     + `server fill ${at - 2} ${y - 2} ${row - 2} ${at + 3} ${y - 1} ${row + 3} minecraft:stone; `
     + `server setblock ${at + 2} ${y - 1} ${row + 1} minecraft:air; `
-    + `server give @p ${signOf(design)} 1; wait 5t; select 0`);
+    + `server give @p ${signOf(node, design)} 1; wait 5t; select 0`);
   must(node, `server tp @p ${at + 0.5} ${y} ${row + 0.9}; wait 5t; face ${at},${y - 1},${row + 1} at 0.5,1,0.5; `
     + "wait 10t");
   must(node, `use ${at},${y - 1},${row + 1} at 0.5,1,0.5; wait 5t`);

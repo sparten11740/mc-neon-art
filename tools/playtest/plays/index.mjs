@@ -8,6 +8,7 @@ import { plays as mounts } from "./mounts.mjs";
 import { plays as crossover } from "./crossover.mjs";
 import { plays as claims } from "./claims.mjs";
 import { plays as lit } from "./lit.mjs";
+import { plays as hud } from "./hud.mjs";
 import { plays as designer } from "./designer.mjs";
 import { plays as designerEdit } from "./designer-edit.mjs";
 import { plays as copyPaste } from "./copy-paste.mjs";
@@ -47,6 +48,7 @@ export const CHECKS = {
   ...crossover,
   ...claims,
   ...lit,
+  ...hud,
   ...designer,
   ...designerEdit,
   ...copyPaste,

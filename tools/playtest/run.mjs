@@ -1,11 +1,16 @@
 // Plays the chosen plays on a node, each from where every play starts, one that throws failing alone.
 
 import { GameGone } from "../blockpilot.mjs";
-import { backToStart, closeGame, expect, failures, freshWorld, leaveWorld, reachGame } from "./harness.mjs";
+import { backToStart, clockSteps, closeGame, expect, failures, freshWorld, leaveWorld, reachGame } from "./harness.mjs";
 import { CHECKS } from "./plays/index.mjs";
 
 /** Plays a check from where every check starts: one that throws has failed, but the others still play. */
 function runCheck(name, node, start) {
+  if (CHECKS[name].stepsClock && !clockSteps(node)) {
+    console.log(`  skipping ${name}: it steps the frozen game's clock, which Blockpilot's tick freeze on this version `
+      + "stops on the server alone, the client's clock running on");
+    return;
+  }
   try {
     backToStart(node, start);
     CHECKS[name].run(node);

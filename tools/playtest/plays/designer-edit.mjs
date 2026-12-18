@@ -3,7 +3,7 @@
 import { must, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { SIGN } from "../sign.mjs";
+import { SIGN } from "../items.mjs";
 import {
   clickButtons, clickPixels, clickSwatch, designer, designerWords, GREEN_SWATCH, held, onGrid, openDesigner, overlaps,
   SHORTCUT, sizeTo, tabTo,

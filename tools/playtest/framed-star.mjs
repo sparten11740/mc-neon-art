@@ -1,7 +1,7 @@
 // A framed star, as the mod once came with, and a player hanging it on a stone wall.
 
 import { must } from "../blockpilot.mjs";
-import { signOf } from "./sign.mjs";
+import { signOf } from "./items.mjs";
 
 /** A five-pointed star's corners round a middle. */
 function star(x, y, outer, inner) {
@@ -27,7 +27,8 @@ export const FRAMED_STAR = {
 export function faceWallWithFramedStar(node, x, y, row, mode, dimension = "minecraft:overworld") {
   const there = `server execute in ${dimension} run`;
   must(node, `${there} fill ${x - 4} ${y} ${row} ${x + 4} ${y + 3} ${row} minecraft:stone; server gamemode ${mode} @p; `
-    + `server give @p ${signOf(FRAMED_STAR)} 1; wait 5t; select 0; ${there} tp @p ${x + 0.5} ${y} ${row + 3.5} 180 0; `
+    + `server give @p ${signOf(node, FRAMED_STAR)} 1; wait 5t; select 0; `
+    + `${there} tp @p ${x + 0.5} ${y} ${row + 3.5} 180 0; `
     + "wait 5t");
 }
 

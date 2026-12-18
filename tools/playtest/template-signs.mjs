@@ -2,13 +2,13 @@
 
 import { must } from "../blockpilot.mjs";
 import { expect } from "./harness.mjs";
-import { MOD_ID, SIGN } from "./sign.mjs";
+import { signCarrying } from "./items.mjs";
 
 /** A template's sign as a give names it, and its size, across and up, from neonart:template, by its TEMPLATES name. */
 export function templateSign(node, name) {
   const report = must(node, `neonart:template ${templateKey(name)}`);
   expect(report.found, `the template ${name} is found`);
-  return { item: `${SIGN}[${MOD_ID}:design=${report.design}]`, size: report.size.split("x").map(Number) };
+  return { item: signCarrying(node, report.design), size: report.size.split("x").map(Number) };
 }
 
 /** A template's id, as neonart:template and the lang files know it, from the name the library lists it by. */

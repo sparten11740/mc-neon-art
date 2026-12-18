@@ -3,7 +3,7 @@
 import { must, send } from "../../blockpilot.mjs";
 import { nodeProperties } from "../../nodes.mjs";
 import { expect } from "../harness.mjs";
-import { SIGN, signOf } from "../sign.mjs";
+import { SIGN, signOf } from "../items.mjs";
 import { FRAMED_STAR } from "../framed-star.mjs";
 import { clickButtons, clickPixels, designer, held, openDesigner } from "../designer-ui.mjs";
 
@@ -118,7 +118,7 @@ function keptWaiting(node, x, y, row) {
   const waiting = designer(node);
   must(node, "key press escape; wait 3t");
   const closed = designer(node).open === false;
-  must(node, `server item replace entity @p hotbar.1 with ${signOf(FRAMED_STAR)}; wait 5t; select 1`);
+  must(node, `server item replace entity @p hotbar.1 with ${signOf(node, FRAMED_STAR)}; wait 5t; select 1`);
   const star = held(node);
   const other = openDesigner(node, x, y, row);
   clickButtons(node, "Cancel");

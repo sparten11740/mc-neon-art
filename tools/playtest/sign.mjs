@@ -1,34 +1,8 @@
-// Builds and reads the plays' signs in the world: a design as a sign item, signs hung and taken down, what the
+// Builds and reads the plays' signs in the world: signs hung and taken down, what the
 // game says of them, and the player brought before a build.
 
 import { must, REPLY_SECONDS, send } from "../blockpilot.mjs";
-import { treeProperties } from "../nodes.mjs";
-
-export const MOD_ID = treeProperties().mod_id;
-export const SIGN = `${MOD_ID}:neon_sign`;
-
-/** A point of a tube as the design's codec packs it: x, then y and whether the point is sharp above it. */
-const packed = ([x, y, sharp = true]) => x | (y << 8) | ((sharp ? 1 : 0) << 16);
-
-/**
- * A sign carrying a design, as a command names the item: the design written out as its component, each tube's points
- * a list of ints, as the `[I;` of an int array would end a Blockpilot command at its `;`.
- */
-export function signOf({ width, height, backing, switching, hours, tubes }) {
-  const tube = ({ points, closed, color, effect, thickness, delay, speed }) => `{points:[${points.map(packed)
-    .join(",")}],closed:${closed},color:${color}${effect ? `,effect:"${effect}"` : ""}`
-    + `${thickness ? `,thickness:"${thickness}"` : ""}${delay ? `,delay:${delay}` : ""}`
-    + `${speed ? `,speed:"${speed}"` : ""}}`;
-  return `${SIGN}[${MOD_ID}:design={width:${width},height:${height},backing:"${backing}",`
-    + `${switching ? `switching:"${switching}",` : ""}`
-    + `${hours ? `lit_hours:{from:${hours[0]},to:${hours[1]}},` : ""}tubes:[${tubes.map(tube).join(",")}]}]`;
-}
-
-/** How many items matching an item predicate a command's target holds in its slots, as `execute if items` counts. */
-export function itemsIn(node, target, slots, item) {
-  const [reply] = send(node, `?server execute if items ${target} ${slots} ${item}`);
-  return reply.ok ? reply.result : 0;
-}
+import { SIGN, signOf } from "./items.mjs";
 
 /** The game's tick now, as Blockpilot counts the messages it hears. */
 export function now(node) {
@@ -76,7 +50,7 @@ export function takeDown(node, boxes) {
  * (SignCells.clicked), which is the anchor's own up to two blocks across and up.
  */
 export function hangSquare(node, design, x, y, row) {
-  hangSign(node, signOf(design), [design.width, design.height], x, y, row);
+  hangSign(node, signOf(node, design), [design.width, design.height], x, y, row);
 }
 
 /**

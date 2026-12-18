@@ -3,7 +3,8 @@
 import { must, send, USE_DELAY } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { itemsIn, now, said, signOf, standing, takeDown } from "../sign.mjs";
+import { signsIn } from "../items.mjs";
+import { now, said, standing, takeDown } from "../sign.mjs";
 import { faceWallWithFramedStar, FRAMED_STAR, framedStarCells } from "../framed-star.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
@@ -32,7 +33,7 @@ function checkClaims(node) {
   must(node, "option hud off");
   const refused = said(node, before, "*build*").length;
   const reaching = standing(node, framedStarCells(x, y, row));
-  const kept = itemsIn(node, "entity @p", "weapon.mainhand", signOf(FRAMED_STAR));
+  const kept = signsIn(node, "weapon.mainhand", FRAMED_STAR);
   must(node, `server tp @p ${x - 2.5} ${y} ${row + 3.5} 180 0; wait ${USE_DELAY}; `
     + `use ${x - 3},${y + 1},${row}; wait 5t`);
   const outside = standing(node, framedStarCells(x - 3, y, row));

@@ -3,7 +3,7 @@
 import { must, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { SIGN } from "../sign.mjs";
+import { SIGN } from "../items.mjs";
 import {
   clickButtons, clickPixels, clickSwatch, CYAN_SWATCH, designer, held, hoverPixel, openDesigner,
 } from "../designer-ui.mjs";
@@ -58,7 +58,7 @@ function checkDesigner(node) {
     "the tube being drawn shows reaching the mouse, where a click would lay its next point, before the click",
     `${reaching.drawing} points laid, ${reaching.shownPoints} shown, ${reaching.tubes} tubes in the design`);
   // Each open aims straight up again: the cursor's moves on the designer can turn the camera as the screen closes.
-  must(node, "server tick freeze; wait 5t");
+  must(node, "tick freeze; wait 5t");
   openDesigner(node, x, y, row);
   clickButtons(node, "Draw");
   clickPixels(node, [[4, 2], [8, 2]]);
@@ -72,7 +72,7 @@ function checkDesigner(node) {
   clickButtons(node, "Done");
   must(node, "wait 10t");
   const frozen = held(node);
-  must(node, "server tick unfreeze; wait 5t");
+  must(node, "tick unfreeze; wait 5t");
   expect(frozen.tubes === 4, "with the game's ticks frozen, two edits 20 ticks apart are both saved",
     `the sign carries ${frozen.tubes} tubes after two more edits, 4 if both saved`);
   must(node, `server tp @p ${x + 0.5} ${y} ${row + 3.5} 180 0; wait 5t; use ${x},${y + 1},${row}; wait 10t; `

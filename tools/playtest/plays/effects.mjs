@@ -3,7 +3,8 @@
 import { must, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { hangSquare, onSign, SIGN } from "../sign.mjs";
+import { SIGN } from "../items.mjs";
+import { hangSquare, onSign } from "../sign.mjs";
 import { PINK } from "../designs.mjs";
 import { glow, leans, LIT_LEANS } from "../light.mjs";
 import { BLINK, stepToPhase, WRITE_ON, WRITING } from "../phases.mjs";
@@ -11,8 +12,9 @@ import { clickButtons, clickOption, clickPixels, designer, hoverOption, openDesi
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
 export const plays = {
-  effects: { run: checkEffects, about: "each tube's effect drawn by the game's clock, its buzz, and in the designer" },
-  "effects-lit": { run: checkEffectsLit, needs: "luminel",
+  effects: { run: checkEffects, stepsClock: true,
+    about: "each tube's effect drawn by the game's clock, its buzz, and in the designer" },
+  "effects-lit": { run: checkEffectsLit, needs: "luminel", stepsClock: true,
     about: "with Luminel, a blinking tube's light snaps on and off with it" },
 };
 
@@ -67,7 +69,7 @@ function checkEffects(node) {
   hangSquare(node, SIX_EFFECTS, x - 1, y + 1, row);
   const sign = [x - 1, y + 1, row + 1];
   must(node, `server tp @p ${x + 0.5} ${y} ${row + 7.5} 180 0; `
-    + `camera at ${x + 0.5},${y + 2.5},${row + 6} look ${x + 0.5},${y + 2.5},${row + 1}; wait 20t; server tick freeze`);
+    + `camera at ${x + 0.5},${y + 2.5},${row + 6} look ${x + 0.5},${y + 2.5},${row + 1}; wait 20t; tick freeze`);
   // A point on a bar, its middle unless told how many pixels across, at the tubes' axis off the wall.
   const bar = (i, across = 24) => `@${onSign(x, y, row, across, 44 - 8 * i, 1.5)}`;
   const read = () => must(node, `pixels steady=${bar(0)} blink=${bar(2)} start=${bar(5, 6)} end=${bar(5, 42)} `
@@ -81,7 +83,7 @@ function checkEffects(node) {
   const writing = stepToPhase(node, sign, WRITE_ON, WRITING / 2);
   const written = read();
   screenshot(node, "effects-writing");
-  must(node, "server tick unfreeze; wait 5t");
+  must(node, "tick unfreeze; wait 5t");
   // Watched running, as no one frame shows an effect: four frames over two seconds.
   for (const frame of [1, 2, 3, 4]) {
     must(node, "wait 7t");
@@ -169,7 +171,7 @@ function checkEffectsLit(node) {
   // draws the wall's face over the whole picture, and the signs before it, now solid, keep the player from being
   // pushed out.
   must(node, `server tp @p ${x + 1} ${y} ${row + 7.5} 180 0; `
-    + `camera at ${x + 1},${y + 1.5},${row + 7} look ${x + 1},${y + 1.5},${row + 1}; wait 60t; server tick freeze`);
+    + `camera at ${x + 1},${y + 1.5},${row + 7} look ${x + 1},${y + 1.5},${row + 1}; wait 60t; tick freeze`);
   const wall = `@${x - 0.5},${y + 1.5},${row + 1.02}`;
   const on = stepToPhase(node, sign, 2 * BLINK, 0);
   const lit = must(node, `pixels wall=${wall} r=0.15`).wall;
@@ -177,7 +179,7 @@ function checkEffectsLit(node) {
   const off = stepToPhase(node, sign, 2 * BLINK, BLINK);
   const dark = must(node, `pixels wall=${wall} r=0.15`).wall;
   screenshot(node, "effects-lit-off");
-  must(node, "server tick unfreeze; wait 5t; camera reset; server time set noon");
+  must(node, "tick unfreeze; wait 5t; camera reset; server time set noon");
   expect(leans(lit, "r") >= LIT_LEANS && leans(dark, "r") < LIT_LEANS / 3 && lit.luma > dark.luma,
     "with Luminel, a blinking bar lights the wall pink while it is on and leaves it unlit while it is off",
     `wall ${Math.round(lit.luma)} luma leaning ${Math.round(leans(lit, "r"))} red on, ${Math.round(dark.luma)} `

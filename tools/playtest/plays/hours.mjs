@@ -4,7 +4,8 @@
 import { must, mustAll, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { keepShot, screenshot } from "../shots.mjs";
-import { hangSquare, MOD_ID, placed, SIGN, takeDown } from "../sign.mjs";
+import { MOD_ID, SIGN } from "../items.mjs";
+import { hangSquare, placed, takeDown } from "../sign.mjs";
 import { PINK } from "../designs.mjs";
 import { glow } from "../light.mjs";
 import { clickButtons, clickOption, clickPixels, designer, held, hoverOption, openDesigner, SHORTCUT }

@@ -3,7 +3,8 @@
 import { must, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { hangSign, signOf, standBefore, takeDown } from "../sign.mjs";
+import { signOf } from "../items.mjs";
+import { hangSign, standBefore, takeDown } from "../sign.mjs";
 import { PINK } from "../designs.mjs";
 import { costWords, sceneCost } from "../costs.mjs";
 import { FIRST_TEN, templateSign } from "../template-signs.mjs";
@@ -96,7 +97,7 @@ const AFAR = [100, 180];
 // on another build with --costs.
 function checkWallCost(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
-  const most = { item: signOf(MOST_STEADY), size: [MOST_STEADY.width, MOST_STEADY.height] };
+  const most = { item: signOf(node, MOST_STEADY), size: [MOST_STEADY.width, MOST_STEADY.height] };
   const templates = FIRST_TEN.map((name) => templateSign(node, name));
   let wall;
   try {

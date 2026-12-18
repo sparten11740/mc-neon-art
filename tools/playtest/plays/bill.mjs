@@ -3,7 +3,8 @@
 import { must, send } from "../../blockpilot.mjs";
 import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
-import { hangSquare, SIGN, signOf, takeDown } from "../sign.mjs";
+import { SIGN, signOf } from "../items.mjs";
+import { hangSquare, takeDown } from "../sign.mjs";
 import { PINK } from "../designs.mjs";
 import { clickButtons, clickPixels, designer, openDesigner, overlaps } from "../designer-ui.mjs";
 
@@ -109,7 +110,7 @@ function billEdited(node, x, y, row) {
 // A bill of more items than the span holds, at GUI scales 1 to 4: what is drawn stays clear of the widgets.
 function billCrowded(node, x, y, row) {
   send(node, "?server clear @p");
-  must(node, `server gamemode survival @p; server give @p ${signOf(DYED)} 1; wait 5t; select 0`);
+  must(node, `server gamemode survival @p; server give @p ${signOf(node, DYED)} 1; wait 5t; select 0`);
   const opened = openDesigner(node, x, y, row);
   if (opened.open !== true) {
     expect(false, "a Neon Sign with a design used in the air in survival opens the designer", "not open");
@@ -138,7 +139,7 @@ function billCrowded(node, x, y, row) {
 // A bill counting over 1000 of an item: a held sign of a long zigzag, cleared, gives its panes back.
 function billThousands(node, x, y, row) {
   send(node, "?server clear @p");
-  must(node, `server gamemode survival @p; server give @p ${signOf(ZIGZAG)} 1; wait 5t; select 0`);
+  must(node, `server gamemode survival @p; server give @p ${signOf(node, ZIGZAG)} 1; wait 5t; select 0`);
   const opened = openDesigner(node, x, y, row);
   if (opened.open !== true) {
     expect(false, "a 6 × 4 Neon Sign used in the air in survival opens the designer", "not open");
