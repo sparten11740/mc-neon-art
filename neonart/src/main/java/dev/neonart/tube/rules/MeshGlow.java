@@ -53,10 +53,10 @@ record MeshGlow(List<Grid> grids, List<int[]> alphas, List<float[]> shares, int[
         }
         boolean[] pictured = new boolean[groups.size()];
         for (int g = 0; g < pictured.length; g++) {
-            pictured[g] = Effects.uniform(tubes.get(groups.get(g).getFirst()).effect());
+            pictured[g] = Effects.uniform(tubes.get(groups.get(g).get(0)).effect());
         }
-        return new MeshGlow(grids, alphas, shares, groups.stream().mapToInt(List::getFirst).toArray(),
-            groups.stream().mapToInt(group -> tubes.get(group.getFirst()).color() & 0xFFFFFF).toArray(), pictured,
+        return new MeshGlow(grids, alphas, shares, groups.stream().mapToInt(group -> group.get(0)).toArray(),
+            groups.stream().mapToInt(group -> tubes.get(group.get(0)).color() & 0xFFFFFF).toArray(), pictured,
             cells);
     }
 

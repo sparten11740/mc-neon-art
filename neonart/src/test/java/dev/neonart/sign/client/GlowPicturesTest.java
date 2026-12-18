@@ -101,7 +101,7 @@ class GlowPicturesTest {
     @Test
     void aPicturesStepsShareOneTextureATileAStep() {
         HaloPictures halo = moving(Effect.CHASE, 28);
-        Picture bar = halo.pictures().getFirst();
+        Picture bar = halo.pictures().get(0);
         GlowPictures.Tile first = pictures.stepOf(halo, 0, 0);
         GlowPictures.Tile fifth = pictures.stepOf(halo, 0, 5);
         assertEquals(List.of("glow/0"), made);
@@ -213,13 +213,13 @@ class GlowPicturesTest {
         assertEquals(8 * texels[0], pictures.stepBytes(), "8 bytes a texel");
         assertEquals(List.of("glow/1", "glow/2", "glow/3", "glow/4", "glow/5"), released.stream().sorted().toList());
         assertNotEquals(GlowPictures.Area.WHOLE, pictures.stepOf(halos.get(4), 0, 1).area(), "room again");
-        assertEquals("glow/1", made.getLast(), "on the first name let go");
+        assertEquals("glow/1", made.get(made.size() - 1), "on the first name let go");
     }
 
     // A fresh picture of a short pink bar so many points long, from its own mesh.
     private static Picture bar(int length) {
         return TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8),
-            Point.sharp(4 + length, 8))))).pictures().getFirst();
+            Point.sharp(4 + length, 8))))).pictures().get(0);
     }
 
     // The halo pictures of a short pink bar so many points long with an effect, from its own mesh.

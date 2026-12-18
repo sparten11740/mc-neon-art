@@ -43,7 +43,7 @@ class EditorFrameTest {
             }
         }
         Design doubled = framed(Style.DOUBLE, 3, 2, CHASING_BLUE);
-        assertEquals(Style.STRAIGHT, new Framing(doubled.withTubes(List.of(doubled.tubes().getFirst()))).found()
+        assertEquals(Style.STRAIGHT, new Framing(doubled.withTubes(List.of(doubled.tubes().get(0)))).found()
             .orElseThrow().style());
         assertEquals(Optional.empty(), new Framing(Design.blank(3, 2).withTubes(List.of(BAR))).found());
         assertEquals(Optional.empty(), new Framing(Design.blank(1, 1).withTubes(Frames.laid(Style.WAVY, 1, 1, BLUE,
@@ -59,11 +59,11 @@ class EditorFrameTest {
         Editor editor = Editor.of(Design.blank(4, 2).withTubes(List.of(BAR))).colored(BLUE).thickened(Thickness.BOLD)
             .animated(Effect.CHASE).sped(Speed.FAST);
         Editor waved = editor.framed(Style.WAVY);
-        assertEquals(Frames.laid(Style.WAVY, 4, 2, BLUE, Thickness.BOLD).getFirst().points(),
-            waved.design().tubes().getFirst().points());
+        assertEquals(Frames.laid(Style.WAVY, 4, 2, BLUE, Thickness.BOLD).get(0).points(),
+            waved.design().tubes().get(0).points());
         assertEquals(List.of(BLUE, Thickness.BOLD, Effect.CHASE, Speed.FAST), List.of(waved.design().tubes()
-            .getFirst().color(), waved.design().tubes().getFirst().thickness(), waved.design().tubes().getFirst()
-            .effect(), waved.design().tubes().getFirst().timing().speed()));
+            .get(0).color(), waved.design().tubes().get(0).thickness(), waved.design().tubes().get(0)
+            .effect(), waved.design().tubes().get(0).timing().speed()));
         assertEquals(BAR, waved.design().tubes().get(1), "the bar after the frame, as it was");
         assertEquals(Style.WAVY, waved.frame().orElseThrow().style());
         Editor zigzag = waved.framed(Style.ZIGZAG);
@@ -123,7 +123,7 @@ class EditorFrameTest {
             .orElseThrow(), wider.design().tubes().get(1)));
         assertEquals(rounded.design(), wider.undone().design(), "one change");
         Design adopted = Design.blank(4, 2).withTubes(List.of(BAR, Frames.laid(Style.STRAIGHT, 4, 2, BLUE,
-            Thickness.THIN).getFirst()));
+            Thickness.THIN).get(0)));
         Editor same = Editor.of(adopted).resized(4, 2);
         assertEquals(List.of(adopted, false), List.of(same.design(), same.history().canUndo()),
             "at its own size, a frame drawn after the rest stays where it lies, no change made");
@@ -132,7 +132,7 @@ class EditorFrameTest {
         tubes.add(Tube.open(RED, List.of(Point.sharp(30, 8), Point.sharp(30, 24))));
         Framing.Resized narrower = new Framing(pressed.withTubes(tubes)).resized(2, 2);
         assertTrue(narrower.frameDropped(), "the new right side would run along the red bar");
-        assertEquals(List.of(BAR, tubes.getLast()), narrower.design().tubes());
+        assertEquals(List.of(BAR, tubes.get(tubes.size() - 1)), narrower.design().tubes());
         Design dashes = new Framing(Design.blank(1, 1).withTubes(manyBars(57))).framed(Style.DASHED, CHASING_BLUE);
         Framing.Resized wide = new Framing(dashes).resized(8, 3);
         assertEquals(List.of(true, 57), List.of(wide.frameDropped(), wide.design().tubes().size()),
@@ -149,7 +149,7 @@ class EditorFrameTest {
     void aFramePressedIntoAlreadyMayBeReplaced() {
         Tube along = Tube.open(RED, List.of(Point.sharp(12, 3), Point.sharp(40, 3)));
         Design pressed = Design.blank(4, 2).withTubes(List.of(Frames.laid(Style.STRAIGHT, 4, 2, BLUE,
-            Thickness.REGULAR).getFirst(), along));
+            Thickness.REGULAR).get(0), along));
         Editor editor = Editor.of(pressed);
         assertEquals(Fit.SET, editor.frameFit(Style.ROUNDED));
         assertEquals(Fit.CLASHES, Editor.of(pressed.withTubes(List.of(along))).frameFit(Style.ROUNDED),

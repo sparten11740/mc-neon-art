@@ -86,15 +86,15 @@ class TemplatesTest {
         assertEquals(Switching.ON_WHILE_POWERED, Templates.OPEN_LEVER.switching());
         assertEquals(List.of(6, 2, 6, 2), List.of(Templates.OPEN_LEVER.width(), Templates.OPEN_LEVER.height(),
             Templates.CLOSED_LEVER.width(), Templates.CLOSED_LEVER.height()), "a matched pair, each six blocks by two");
-        assertEquals(Templates.CLOSED_LEVER.tubes().getFirst().points(),
-            Templates.OPEN_LEVER.tubes().getFirst().points(), "their frames alike");
-        assertEquals("2E6BFF CHASE", looks(Templates.OPEN_LEVER).getFirst(), "OPEN's argon blue chasing frame");
+        assertEquals(Templates.CLOSED_LEVER.tubes().get(0).points(),
+            Templates.OPEN_LEVER.tubes().get(0).points(), "their frames alike");
+        assertEquals("2E6BFF CHASE", looks(Templates.OPEN_LEVER).get(0), "OPEN's argon blue chasing frame");
         assertEquals(Templates.OPEN.tubes().size(), Templates.OPEN_LEVER.tubes().size(), "a frame and OPEN's letters");
         assertEquals(Switching.OFF_WHILE_POWERED, Templates.CLOSED_LEVER.switching());
         assertEquals(Switching.ALWAYS_ON, Templates.OPEN.switching());
         List<Tube> tubes = Templates.CLOSED_LEVER.tubes();
-        assertEquals("FF3A1A STEADY", looks(Templates.CLOSED_LEVER).getFirst(), "a neon red frame");
-        assertEquals(94, tubes.getFirst().points().stream().mapToInt(Point::x).max().orElseThrow(),
+        assertEquals("FF3A1A STEADY", looks(Templates.CLOSED_LEVER).get(0), "a neon red frame");
+        assertEquals(94, tubes.get(0).points().stream().mapToInt(Point::x).max().orElseThrow(),
             "the frame across all six blocks, two pixels in");
         assertTrue(tubes.size() >= 7, () -> tubes.size() + " tubes: a frame and CLOSED's six letters");
         for (String letter : looks(Templates.CLOSED_LEVER).subList(1, tubes.size())) {
@@ -134,7 +134,7 @@ class TemplatesTest {
             assertEquals(k % 2 == 0 ? 0xFFD8A8 : 0xFF3A1A, stripe.color(), "white at the foot's stub, then red");
             assertEquals(Effect.PULSE, stripe.effect());
             assertEquals(new Timing(Math.floorMod(2 * (k - 1), Timing.STEPS), Speed.FAST), stripe.timing());
-            assertTrue(stripe.points().getLast().y() > stripe.points().getFirst().y(), "rising to the right");
+            assertTrue(last(stripe.points()).y() > stripe.points().get(0).y(), "rising to the right");
         }
     }
 
@@ -150,13 +150,13 @@ class TemplatesTest {
             .map(head -> head.timing().delay()).toList(), "in turn");
         assertEquals(List.of("FFD8A8 STEADY", "FFD8A8 STEADY", "FFD8A8 STEADY", "FFD8A8 STEADY", "FF7A10 CHASE",
             "FF7A10 CHASE", "FFE81A FLICKER"), looks(Templates.ROCKET));
-        int nozzle = Templates.ROCKET.tubes().getFirst().points().stream().mapToInt(Point::y).min().orElseThrow();
+        int nozzle = Templates.ROCKET.tubes().get(0).points().stream().mapToInt(Point::y).min().orElseThrow();
         for (Tube flame : Templates.ROCKET.tubes().subList(4, 6)) {
-            assertTrue(flame.points().getFirst().y() > flame.points().getLast().y(), "chasing down from the nozzle");
-            assertEquals(2, nozzle - flame.points().getFirst().y(), "two pixels under the body, not floating");
+            assertTrue(flame.points().get(0).y() > last(flame.points()).y(), "chasing down from the nozzle");
+            assertEquals(2, nozzle - flame.points().get(0).y(), "two pixels under the body, not floating");
         }
         List<Point> core = Templates.ROCKET.tubes().get(6).points();
-        assertTrue(core.get(1).y() < core.getFirst().y() && core.get(1).y() < core.getLast().y(), "a V, its tip down");
+        assertTrue(core.get(1).y() < core.get(0).y() && core.get(1).y() < last(core).y(), "a V, its tip down");
         assertEquals(List.of(0, 0), Templates.ROCKET.tubes().subList(4, 6).stream()
             .map(flame -> flame.timing().delay()).toList());
         for (Design design : List.of(Templates.MUSIC, Templates.ROCKET)) {
@@ -232,6 +232,10 @@ class TemplatesTest {
             looks(Templates.PIZZA));
         assertEquals(List.of("6A1BFF STEADY", "FFE81A FLICKER", "FFE81A FLICKER"), looks(Templates.MOON_AND_STARS));
         assertEquals(List.of("1FE6FF STEADY", "FFE81A FLICKER"), looks(Templates.STORM_CLOUD));
+    }
+
+    private static Point last(List<Point> points) {
+        return points.get(points.size() - 1);
     }
 
     // Each tube's color and effect, in order.

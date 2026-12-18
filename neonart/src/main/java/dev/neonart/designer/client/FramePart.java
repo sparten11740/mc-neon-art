@@ -60,7 +60,7 @@ final class FramePart {
             return;
         }
         Optional<Framing.Found> frame = new Framing(design).found();
-        boolean redone = !redoable.isEmpty() && redoable.getLast() == design;
+        boolean redone = !redoable.isEmpty() && redoable.get(redoable.size() - 1) == design;
         boolean made = !editor.history().canRedo() && !redone;
         if (seen != null && made && found.isPresent() && frame.isEmpty() && new Framing(seen).loosenedInto(design)) {
             host.tell(Labels.of("frame.loosened"));

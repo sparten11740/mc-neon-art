@@ -37,7 +37,7 @@ class HaloRegionsTest {
     void aFramesPictureIsCutByItsLights() {
         Design frame = Design.blank(8, 2).withTube(Tube.loop(PINK, List.of(Point.sharp(4, 4), Point.sharp(124, 4),
             Point.sharp(124, 28), Point.sharp(4, 28))));
-        List<Region> regions = cutOf(frame).regions().getFirst();
+        List<Region> regions = cutOf(frame).regions().get(0);
         assertEquals(4, regions.stream().map(Region::light).distinct().count(), "standing in for its four lights");
         int cells = TubeMesh.of(frame).layer(Layer.GLOW).count();
         assertTrue(regions.size() * 10 < cells, regions.size() + " rectangles for " + cells + " cells");
@@ -69,11 +69,11 @@ class HaloRegionsTest {
         Design edge = Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(1, 1), Point.sharp(30, 1),
             Point.sharp(30, 14))));
         int budget = TubeMesh.budget(edge);
-        while (TubeMesh.of(edge, budget).pictures().getFirst().step() < 4) {
+        while (TubeMesh.of(edge, budget).pictures().get(0).step() < 4) {
             budget = budget * 3 / 4;
         }
         TubeMesh coarse = TubeMesh.of(edge, budget);
-        Picture picture = coarse.pictures().getFirst();
+        Picture picture = coarse.pictures().get(0);
         assertEquals(4, picture.step(), "points 4 pixels apart");
         assertTrue(picture.left() < -TubeMesh.REACH * 16, "its grid reaching past where the quads are held");
         assertCutMatchesCells(coarse, LightFit.fit(edge));
@@ -130,7 +130,7 @@ class HaloRegionsTest {
             List<Region> holding = cut.regions().get(p).stream().filter(region -> region.left() <= i
                 && i < region.right() && region.bottom() <= j && j < region.top()).toList();
             assertEquals(1, holding.size(), "quad " + quad + "'s cell " + i + "," + j + " in one rectangle");
-            assertEquals(lightOf[quad], holding.getFirst().light(), "quad " + quad + " standing in for its light");
+            assertEquals(lightOf[quad], holding.get(0).light(), "quad " + quad + " standing in for its light");
         }
         cut.regions().forEach(HaloRegionsTest::assertApart);
     }

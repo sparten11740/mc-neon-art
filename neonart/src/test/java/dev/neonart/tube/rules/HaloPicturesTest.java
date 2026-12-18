@@ -60,7 +60,7 @@ class HaloPicturesTest {
         HaloPictures halo = mesh.halo();
         assertEquals(List.of(0, 2, 3, 4), halo.pictures().stream().map(Picture::tube).toList());
         assertEquals(1, mesh.pictures().size(), "the frame's pass draws only the steady tube's as a picture");
-        assertSame(mesh.pictures().getFirst(), halo.pictures().getFirst(), "one picture for both");
+        assertSame(mesh.pictures().get(0), halo.pictures().get(0), "one picture for both");
         assertEquals(List.of(0, EffectSteps.CHASE_STEPS, 0, EffectSteps.count(Effect.WRITE_ON, 24)),
             List.of(halo.steps(0), halo.steps(1), halo.steps(2), halo.steps(3)), "chase and write-on in steps");
     }

@@ -69,7 +69,7 @@ class FramesTest {
     void repeatingFramesCrestEvenly() {
         for (Frame frame : FRAMES.stream().filter(frame -> frame.style() == Style.WAVY || frame.style() == Style.ZIGZAG
             || frame.style() == Style.SCALLOPED).toList()) {
-            float[] path = TubePath.sample(frame.design().tubes().getFirst(), FINE);
+            float[] path = TubePath.sample(frame.design().tubes().get(0), FINE);
             assertCrests(frame, crests(path, true, frame.across()), frame.across());
             assertCrests(frame, crests(path, false, frame.up()), frame.up());
         }
@@ -106,7 +106,7 @@ class FramesTest {
     void smoothFramesBendNoTighterThanTheirGlass() {
         for (Style style : List.of(Style.WAVY, Style.SCALLOPED)) {
             for (Thickness thickness : Thickness.values()) {
-                Tube tube = Frames.laid(style, 8, 3, PINK, thickness).getFirst();
+                Tube tube = Frames.laid(style, 8, 3, PINK, thickness).get(0);
                 double tightest = tightest(TubePath.sample(tube, DRAWN), tube);
                 assertTrue(tightest >= thickness.pixels() / 2, style + " " + thickness + ": " + tightest);
             }
@@ -153,7 +153,7 @@ class FramesTest {
                 .toList()).toList());
         List<Tube> wide = Frames.laid(Style.DASHED, 8, 3, PINK, Thickness.REGULAR);
         assertEquals(List.of(List.of(58, 2), List.of(126, 10), List.of(70, 46), List.of(2, 38)), wide.subList(4, 8)
-            .stream().map(dash -> List.of(dash.points().getFirst().x(), dash.points().getFirst().y())).toList(),
+            .stream().map(dash -> List.of(dash.points().get(0).x(), dash.points().get(0).y())).toList(),
             "each side's middle dash first, of two as near it the one counterclockwise first");
     }
 

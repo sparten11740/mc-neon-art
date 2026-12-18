@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.neonart.design.rules.Limits;
+import dev.neonart.design.rules.Numbers;
 import dev.neonart.lettering.rules.Lettering.Placed;
 import dev.neonart.lettering.rules.Lettering.Spot;
 import java.io.IOException;
@@ -13,6 +14,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -210,13 +212,13 @@ public final class StrokeFont {
             double[] first = stroke.get(0);
             double[] last = stroke.get(stroke.size() - 1);
             if (distance(end, first) <= WELD || distance(end, last) <= WELD) {
-                List<double[]> on = distance(end, first) <= WELD ? stroke : stroke.reversed();
+                List<double[]> on = distance(end, first) <= WELD ? stroke : reversed(stroke);
                 joins.add(points.size() - 1);
                 points.addAll(on.subList(1, on.size()));
                 return true;
             }
             if (distance(start, last) <= WELD || distance(start, first) <= WELD) {
-                List<double[]> before = distance(start, last) <= WELD ? stroke : stroke.reversed();
+                List<double[]> before = distance(start, last) <= WELD ? stroke : reversed(stroke);
                 int shift = before.size() - 1;
                 joins.replaceAll(join -> join + shift);
                 joins.add(0, shift);
@@ -269,6 +271,13 @@ public final class StrokeFont {
         return spots;
     }
 
+    // A stroke run the other way.
+    private static List<double[]> reversed(List<double[]> stroke) {
+        List<double[]> turned = new ArrayList<>(stroke);
+        Collections.reverse(turned);
+        return turned;
+    }
+
     // How far a path turns at a point between two others, in degrees: 0 running straight on, 180 turning back.
     private static double turn(int[] before, int[] at, int[] after) {
         double ux = at[0] - before[0];
@@ -276,7 +285,7 @@ public final class StrokeFont {
         double vx = after[0] - at[0];
         double vy = after[1] - at[1];
         double lengths = Math.hypot(ux, uy) * Math.hypot(vx, vy);
-        return lengths == 0 ? 0 : Math.toDegrees(Math.acos(Math.clamp((ux * vx + uy * vy) / lengths, -1, 1)));
+        return lengths == 0 ? 0 : Math.toDegrees(Math.acos(Numbers.clamp((ux * vx + uy * vy) / lengths, -1, 1)));
     }
 
     // Points simplified (Ramer-Douglas-Peucker) to the fewest that keep within a tolerance of the rest, ends kept.

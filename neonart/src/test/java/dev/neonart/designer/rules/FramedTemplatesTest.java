@@ -119,7 +119,7 @@ class FramedTemplatesTest {
     // Steady pink in regular glass, and the design's first tube's look.
     private static List<Framing.Look> looks(Design design) {
         return List.of(new Framing.Look(PINK, Thickness.REGULAR, Effect.STEADY, Timing.NONE),
-            Framing.Look.of(design.tubes().getFirst()));
+            Framing.Look.of(design.tubes().get(0)));
     }
 
     // A design drawn as finely as with no budget at all, its glow's cells a pixel apart.

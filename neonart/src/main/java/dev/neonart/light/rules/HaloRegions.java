@@ -90,7 +90,7 @@ public final class HaloRegions {
         if (cut.isEmpty()) {
             return cut;
         }
-        int light = cut.getFirst().light();
+        int light = cut.get(0).light();
         float first = strength(light, strengths);
         if (cut.stream().allMatch(region -> strength(region.light(), strengths) == first)) {
             return first > 0 ? List.of(new Region(0, 0, across - 1, up - 1, light)) : List.of();

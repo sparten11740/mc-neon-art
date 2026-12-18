@@ -125,7 +125,7 @@ class TubeGlowTest {
             Point.sharp(28, 4))).withEffect(Effect.CHASE)));
         assertEquals(List.of(), mesh.pictures());
         assertSame(mesh.layer(Layer.GLOW), mesh.glowCells());
-        Picture chasing = mesh.halo().pictures().getFirst();
+        Picture chasing = mesh.halo().pictures().get(0);
         assertEquals(mesh.quads() * 84L + mesh.layer(Layer.GLASS).count() * 4L * Integer.BYTES + 4
             + chasing.across() * chasing.up() * (1 + Float.BYTES), mesh.bytes());
     }
@@ -140,7 +140,7 @@ class TubeGlowTest {
             Point.sharp(28, 8)))).withTube(Tube.open(PINK, List.of(Point.sharp(4, 12), Point.sharp(28, 12))))
             .withTube(Tube.open(BLUE, List.of(Point.sharp(4, 4), Point.sharp(28, 4))).withEffect(Effect.CHASE)));
         assertEquals(1, mesh.pictures().size(), "the two steady pink tubes' one picture");
-        Picture picture = mesh.pictures().getFirst();
+        Picture picture = mesh.pictures().get(0);
         assertEquals(0, picture.tube());
         assertEquals(PINK & 0xFFFFFF, picture.color());
         Quads glow = mesh.layer(Layer.GLOW);

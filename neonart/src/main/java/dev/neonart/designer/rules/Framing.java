@@ -161,7 +161,7 @@ public final class Framing {
         Set<Course> held = design.tubes().stream().map(Course::of).collect(Collectors.toSet());
         return laid.stream().filter(frame -> frame.tubes().stream().map(Course::of).allMatch(held::contains))
             .max(Comparator.comparingInt(frame -> frame.tubes().size())).map(frame -> new Found(frame.style(),
-                Look.of(design.tubes().get(indexOf(design, Course.of(frame.tubes().getFirst()))))));
+                Look.of(design.tubes().get(indexOf(design, Course.of(frame.tubes().get(0)))))));
     }
 
     // A style's frame round a sign so many blocks across and up, in a look.

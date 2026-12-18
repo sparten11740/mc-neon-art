@@ -3,6 +3,7 @@ package dev.neonart.lettering.rules;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
+import dev.neonart.design.rules.Numbers;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Thickness;
 import dev.neonart.design.rules.Timing;
@@ -68,7 +69,7 @@ public final class Lettering {
     public static int stepped(int height, int steps) {
         int found = Collections.binarySearch(HEIGHTS, height);
         int at = found >= 0 ? found + steps : -found - 1 + (steps > 0 ? steps - 1 : steps);
-        return HEIGHTS.get(Math.clamp(at, 0, HEIGHTS.size() - 1));
+        return HEIGHTS.get(Numbers.clamp(at, 0, HEIGHTS.size() - 1));
     }
 
     /** How far apart lines set at a height stand, top to top, in pixels: their height and a third of it between. */
@@ -203,7 +204,7 @@ public final class Lettering {
             int y = Strokes.scaled(key.y(), TubeFont.CAP, baseline, top);
             boolean between = key.y() > 0 && key.y() < TubeFont.CAP && top - baseline >= 2;
             return new int[] {Strokes.scaled(key.x(), shape.width(), left, left + across(shape.width(), scale)),
-                between ? Math.clamp(y, baseline + 1, top - 1) : y};
+                between ? Numbers.clamp(y, baseline + 1, top - 1) : y};
         }
 
         Spot spot(int glyph, Key key) {

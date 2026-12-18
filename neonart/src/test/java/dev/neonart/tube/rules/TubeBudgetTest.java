@@ -118,7 +118,7 @@ class TubeBudgetTest {
         TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),
             Point.sharp(28, 8)))).withTube(Tube.open(BLUE, List.of(Point.sharp(4, 4), Point.sharp(28, 4)))
             .withEffect(Effect.CHASE)));
-        Picture picture = mesh.pictures().getFirst();
+        Picture picture = mesh.pictures().get(0);
         Picture chasing = mesh.halo().pictures().get(1);
         assertEquals((mesh.quads() + mesh.glowCells().count()) * 84L + mesh.layer(Layer.GLASS).count() * 4L
             * Integer.BYTES + 2 * 4 + picture.across() * picture.up() + chasing.across() * chasing.up() * (1

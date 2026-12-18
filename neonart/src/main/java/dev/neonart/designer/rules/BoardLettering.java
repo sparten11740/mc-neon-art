@@ -2,6 +2,7 @@ package dev.neonart.designer.rules;
 
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
+import dev.neonart.design.rules.Numbers;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Timing;
 import dev.neonart.design.rules.Tube;
@@ -42,7 +43,7 @@ record BoardLettering(Editor editor) {
         Design design = editor.design();
         int inset = editor.thickness().reach();
         int left = Math.min(inset, design.pixelsAcross());
-        int x = Math.clamp(at.x(), left, Math.max(left, design.pixelsAcross() - inset));
+        int x = Numbers.clamp(at.x(), left, Math.max(left, design.pixelsAcross() - inset));
         int[] span = span(new Point(x, at.y(), at.sharp()), caretRow);
         return new Point(x, Math.max(0, at.y() + heldUp(span[0], span[1], design.pixelsUp(), inset)), at.sharp());
     }
@@ -82,9 +83,9 @@ record BoardLettering(Editor editor) {
         if (tallAt(shortest(), height) <= most) {
             return OptionalInt.empty();
         }
-        return Lettering.HEIGHTS.reversed().stream().mapToInt(Integer::intValue)
+        return Lettering.HEIGHTS.stream().mapToInt(Integer::intValue)
             .filter(each -> each < height && each >= line().style().smallest() && tallAt(shortest(), each) <= most)
-            .findFirst();
+            .max();
     }
 
     // The line's style's shortest letter: a capital in the Tube style, an n in Script.
@@ -108,7 +109,7 @@ record BoardLettering(Editor editor) {
     // above from the top; else the key points alone. With nothing typed, the caret's line counts as typed on.
     private int[] span(Point at, int caretRow) {
         List<String> lines = Typing.of(line().text()).lines();
-        int caret = Math.clamp(caretRow, 0, lines.size() - 1);
+        int caret = Numbers.clamp(caretRow, 0, lines.size() - 1);
         int[] typed = IntStream.range(0, lines.size()).filter(row -> !lines.get(row).isBlank()).toArray();
         int first = typed.length == 0 ? caret : typed[0];
         int last = typed.length == 0 ? caret : typed[typed.length - 1];

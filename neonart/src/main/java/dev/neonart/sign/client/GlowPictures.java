@@ -356,7 +356,7 @@ public final class GlowPictures {
         int across = picture.across() + 2;
         int up = picture.up() + 2;
         int columns = (int) Math.max(1, Math.min(count, Math.round(Math.sqrt((double) count * up / across))));
-        int rows = Math.ceilDiv(count, columns);
+        int rows = (count + columns - 1) / columns;
         long texels = (long) columns * across * rows * up;
         boolean roomThisTick = stepTexelsMade == 0 || stepTexelsMade + texels <= stepTexelsATick;
         if (!roomThisTick || stepBytes + texels * TEXEL_BYTES > mostStepBytes) {

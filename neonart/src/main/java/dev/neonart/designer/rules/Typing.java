@@ -1,5 +1,6 @@
 package dev.neonart.designer.rules;
 
+import dev.neonart.design.rules.Numbers;
 import dev.neonart.lettering.rules.TubeFont;
 import java.util.Arrays;
 import java.util.List;
@@ -103,6 +104,6 @@ public record Typing(String text, int caret) {
     private Typing edited(String edited, int at) {
         String kept = Arrays.stream(edited.split("\n", -1)).map(TubeFont::typed).collect(Collectors.joining("\n"));
         boolean tooLong = Arrays.stream(kept.split("\n", -1)).anyMatch(line -> line.length() > LINE_LENGTH);
-        return tooLong ? this : new Typing(kept, Math.clamp(at + kept.length() - edited.length(), 0, kept.length()));
+        return tooLong ? this : new Typing(kept, Numbers.clamp(at + kept.length() - edited.length(), 0, kept.length()));
     }
 }

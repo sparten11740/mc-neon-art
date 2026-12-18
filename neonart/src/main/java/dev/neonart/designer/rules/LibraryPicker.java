@@ -1,5 +1,6 @@
 package dev.neonart.designer.rules;
 
+import dev.neonart.design.rules.Numbers;
 import dev.neonart.designer.rules.DesignerLayout.Box;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -162,7 +163,7 @@ public record LibraryPicker(int left, int top, int right, int across, int card, 
 
     // Rows scrolled held between none and the last rows shown.
     private static int held(int scroll, int count, int across, int shown) {
-        return Math.clamp(scroll, 0, Math.max(0, rows(count, across) - shown));
+        return Numbers.clamp(scroll, 0, Math.max(0, rows(count, across) - shown));
     }
 
     // The rows so many cards take, so many to a row.

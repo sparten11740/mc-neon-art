@@ -12,6 +12,8 @@ import dev.neonart.lettering.rules.Lettering.Fit;
 import dev.neonart.lettering.rules.Lettering.Placed;
 import dev.neonart.lettering.rules.Lettering.Spot;
 import dev.neonart.lettering.rules.Lettering.Style;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -192,7 +194,9 @@ class StrokeFontTest {
     @Test
     void aStrokeWeldedBeforeARunsStartMovesItsJoinsOn() {
         String before = zigzag(410, 60, 1);
-        String away = String.join(", ", List.of(before.split(", ")).reversed());
+        List<String> points = new ArrayList<>(List.of(before.split(", ")));
+        Collections.reverse(points);
+        String away = String.join(", ", points);
         for (String stroke : List.of(before, away)) {
             List<Placed> runs = font("\"z\": {\"advance\": 3000, \"strokes\": [[" + zigzag(1000, 100, 0) + "], ["
                 + stroke + "]]}").placed("z", 100, 0, 100);

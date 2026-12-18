@@ -1,5 +1,7 @@
 package dev.neonart.tube.rules;
 
+import dev.neonart.design.rules.Numbers;
+
 /**
  * How a tube looks, alike wherever it is shown, built into a mesh in the world ({@link TubeMesh}) or painted in the
  * designer: a bright core, a little whiter than the tube's color, inside glass of that color, round as a tube is, and a
@@ -89,7 +91,7 @@ public final class TubeLook {
     // How much of a glow is left at a distance out, in pixels, given how far it reaches: all of it until FADE short of
     // its reach, then easing smoothly down to none at its reach and beyond.
     private static float faded(float out, float reach) {
-        float left = Math.clamp((reach - out) / FADE, 0F, 1F);
+        float left = Numbers.clamp((reach - out) / FADE, 0F, 1F);
         return left * left * (3 - 2 * left);
     }
 

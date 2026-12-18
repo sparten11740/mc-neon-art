@@ -2,6 +2,7 @@ package dev.neonart.light.rules;
 
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Limits;
+import dev.neonart.design.rules.Numbers;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.effects.rules.Animation;
 import dev.neonart.effects.rules.Effects;
@@ -73,7 +74,7 @@ public final class LightFit {
             double dx = x2 - x1;
             double dy = y2 - y1;
             double squared = dx * dx + dy * dy;
-            double along = squared == 0 ? 0 : Math.clamp(((x - x1) * dx + (y - y1) * dy) / squared, 0, 1);
+            double along = squared == 0 ? 0 : Numbers.clamp(((x - x1) * dx + (y - y1) * dy) / squared, 0, 1);
             return Math.hypot(x - x1 - along * dx, y - y1 - along * dy);
         }
 
