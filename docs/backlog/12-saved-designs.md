@@ -2,26 +2,26 @@
 
 Milestone: M3 · Status: done · Depends on: F05
 
-## Why
-
-A builder making a street wants the same logo on five buildings, and wants to keep a good sign for the next world.
-
-## What the player gets
-
-- **Copy**: using a blank Neon Sign on a placed sign while sneaking copies its design into the item.
-- **Library**: Save in the designer keeps the design under a name, kept across worlds in `config/neonart/designs/`;
-  Open lists them with their pictures under Saved; a design can be deleted.
-- **Templates**: ten common signs come with the mod under the library's Templates tab, each lit with its effects:
-  Open, Shop Frame, Arrow, Cocktail, Beer, Coffee, Pizza, Heart, Moon and Stars, Storm Cloud. A click opens a copy.
-  The panel opens on the tab last picked; before one is, on Saved where something is saved.
+Players can reuse a logo on several buildings or carry a design from one world to another.
 
 ## Acceptance criteria
 
-- [x] Copy from a placed sign into a blank item, in survival too, server-checked.
-- [x] Save, open and delete in the library; a broken file skipped with a log line, never a crash.
-- [x] The templates, each opened and placed once, and the tabs played in English and German.
+- [x] Sneak and use a Blank Neon Sign on a placed sign to copy its design. The server checks the request.
+  In Survival, the copy costs the [full material bill](20-paying-for-signs.md).
+- [x] **Save** stores a named design in `config/neonart/designs/`. **Open → Saved** shows previews and lets
+  players load or delete designs. Skip damaged files and log the problem.
+- [x] **Open → Templates** loads an editable copy. The library remembers the last tab and initially prefers
+  Saved if the player has saved designs. The original ten templates and the [six additions](22-more-templates.md)
+  bring the total to sixteen.
 
 ## Tests
 
-- Unit: the library's file format round-trips; a broken file is skipped.
-- GameTests: copying fills a blank item and leaves a designed item alone.
+Unit tests cover saving, loading, and skipping damaged files. GameTests check that copying fills a blank sign
+and leaves an existing design alone. Client tests cover opening and placing templates and navigating the library
+in English and German.
+
+## Performance
+
+A stress test with 64 tubes and roughly 80,000 crossings took 1.8 seconds to render the first library preview
+on the render thread. Dragging the whole selection took about 0.13 seconds per tube for collision checks.
+If real designs hit these limits, generate previews off the render thread and bound the work per drag.

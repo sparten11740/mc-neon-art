@@ -1,100 +1,82 @@
-# F08 Luminel lights
+# F08 Luminel lighting
 
 Milestone: M2 · Status: done · Depends on: F04
 
-## Why
-
-Colored light on the walls is what no other neon sign mod has. With Luminel installed, a sign's tubes light the wall,
-the floor and whoever stands in front in their own colors.
-
-## What the player gets
-
-With Luminel: each sign casts real light in its tubes' colors, a pink heart washing the wall pink and a blue arrow
-blue beside it, standing in for the sign's game light so the floor doesn't read pale. Without Luminel, under a shader
-pack Luminel leaves alone, or past Luminel's cap, the sign keeps its own glow (F04's halo) as before.
+With Luminel enabled, a pink heart casts pink light on nearby walls, floors, and players. Without it, the tubes
+still glow and Minecraft provides the usual block light. [F10](10-light-budget.md) covers busy scenes where
+Luminel has to limit the number of lights.
 
 ## Acceptance criteria
 
-- [x] Each sign casts at most 8 segment lights (4 for a 1×1), fitted to its tubes (`LightFit`, on the game's
-  background workers): each tube's sampled path simplified to within half a block, close pieces of one color running
-  the same way merged, each color's longest kept first (a quarter block long at least, for half the lights at most),
-  then the longest of the rest, each ranked among its color's.
-- [x] Lights lie along the tubes' axis, face out of the wall, stand in for the sign's game light (10) and reach as far.
-  Each stands in for its share (`standInShare`, `StandInShares`): the lights crossing a lit cell share its light by
-  length, a light in several cells taking its smallest share, so no cell is lit more than once over. Cells counted as
-  Luminel counts a stand-in's blocks (grown by 1/64, ends drawn in by 2/64): a light along an edge stands in for both.
-  Lights kept half a pixel inside the sign's border, so they stand in for no block beyond it.
-- [x] Lights kept by the sign's own keys: one group per sign (`keyedGroupFor(sign, level)`), each light by its color and
-  rank, so editing one color's tubes leaves the others' lights steady.
-- [x] Set every client tick from the block entity (a client ticker, only once a light renderer is installed), never
-  from the renderer; the group made for the client's level, leased 10 ticks, forgotten when the sign goes; never for
-  a contraption's level. The light holds under `/tick freeze`, while the signs stop ticking.
-- [x] The halo drawn over Luminel's light (`drawAfterLights`) into `frame.beforeTranslucents()`, blended, each glow quad
-  at `HaloShares.strength` of how much the light it stands for shows (`HaloShares`: the nearest of its kind cast, where
-  one lies within a block at the sign's finest detail), whole where it stands for none and where Luminel does not draw.
-  Only signs drawn that frame, nearest first, each whole or not at all; a sign without room draws its glow in the
-  frame's pass for at least 20 frames (`Crowding`).
-- [ ] A light shown whole keeps part of its halo, `KEEP`, for every effect, as Luminel's light barely brightens the
-  board near the tube (Jan, 11 Dec 2026): 0.9, the least of 0.3 to 1 at which the glow's first half block out from
-  Shop Frame's corner comes within 10 of 255 of the look without Luminel, no pixel brighter (9 and 10 short on
-  1.21.1-fabric and 26.3-neoforge; 0.6 falls 45 short). The halo is drawn as pictures, a quad for each rectangle of
-  one (`HaloPictures`): each group's at its brightness where its effect is alike all along a tube (steady, blink,
-  pulse, flicker); chase and write-on each on its step's picture, chase in 16 steps of its cycle and write-on in 20 to
-  40 by its front, at the last it has reached (`EffectSteps`). A picture's steps are one texture, a tile a step,
-  shared by pictures alike, made as any is first drawn, at most 256 Ki texels made a tick and 48 MiB held
-  (`GlowPictures`); a picture with no room yet is drawn whole till there is, write-on's once written and chase's as
-  bright as its tube on the whole. A mesh weighs none of them. A write-on's halo front steps a fortieth of a long
-  tube a tick, where its glass glides. A chasing 6×4 board's halo takes 8 quads, one a row, where as cells it took
-  15,328 of the 8,192 quads a frame Luminel holds for every mod. Kept quads go after every sign's owed ones, nearest
-  first, each sign's whole or not, at most 1,024 a frame (`HaloRoom`); a sign without room for them gives way whole,
-  never crowded for them. Played by sign-lit and halo-detail (a chasing board keeps its share on its step's picture,
-  16,288 of 16,288 cells at KEEP, on both nodes); its cost to be timed against the halo that gives way whole.
-- [x] The board drawn in the world's light at each of its cells, the cores alone at full brightness: Luminel relights
-  full-bright art dimmer than a white block as a surface, so a full-bright board washed pale (21 to 171 luma).
-- [x] Nothing of Luminel loaded where it is not installed (`Compat` enters `LuminelLights` by name); a node built
-  without its API leaves the integration out; a Luminel without `standInShare` is refused as it is entered.
+- [x] Fit up to eight segment lights to a sign, or four to a single block. On a background thread, `LightFit`
+  simplifies each path to within half a block and merges nearby parallel segments of the same color. Reserve up
+  to half the slots for distinct colors, choosing the longest segment of each color if it's at least a quarter
+  block long. Fill the remaining slots with the longest segments left.
+- [x] Align lights with the tubes, point them away from the wall, and match the reach of light level 10.
+  `StandInShares` divides each lit cell's contribution by segment length. A segment crossing several cells takes
+  its smallest share so no cell contributes twice. Luminel counts a 1/64-block margin around cells and trims
+  2/64 of a block from segment ends. Keep lights half a pixel inside the sign's outer edge.
+- [x] Use one keyed group per sign and client level. Update it from the anchor block entity every client tick.
+  The lease lasts ten ticks and survives `/tick freeze`. Forget the group when the sign disappears. Skip
+  contraption levels.
+- [x] Draw the halo after Luminel's lights through `drawAfterLights` and `frame.beforeTranslucents()`.
+  `HaloShares` matches each quad to a light of the same kind if one is within a block at full detail.
+  Unmatched quads keep their full glow. Draw visible signs nearest first. If a whole sign cannot fit, use the
+  normal render pass for at least 20 frames (`Crowding`).
+- [x] Retain 90% of the halo for every effect when its light is fully visible and space permits. The visual
+  checks passed on both reference clients. The performance comparison remains [open](#follow-ups).
+- [x] Light the board according to the world light at each cell. Only tube cores use full brightness.
+  Full brightness on the board let Luminel wash it out, raising measured luma from 21 to 171.
+- [x] Load `LuminelLights` by name through `Compat`. A missing integration or incompatible API must leave
+  the sign's own glow intact.
 
-Open:
-- Worth asking Luminel for, never naming Neon Art there: a best-effort tier for drawings, room offered after every
-  drawing's first call; a stated room per drawing once it shares the frame out; a near-field core on segment lights,
-  drawn in the light pass, which would leave nothing for the kept halo to do.
-- Kept quads go to the nearest signs first, measured to each sign's anchor, its lower left block, not its middle, so
-  on a wall past 1,024 kept quads the signs giving way whole lean left. On wall-cost's 24 signs the five are the
-  leftmost 8x3 board, both Open signs and both Storm Clouds (`neonart:halos` unkeptAt, 13 Dec 2026). The rightmost
-  8x3 board keeps its halo, though by their middles both boards stand 13.5 blocks off; by their anchors, 17 and 10.
-  Measuring to a sign's middle would even it out; some board at a busy wall's edge stays bare either way.
-- Keys are a sign's own, 0 up under its detail, one group per sign, sharing none: two signs' lights by the same key
-  are different lights, so one fading out as the other's fades in is right, but Luminel warns once a session as a
-  sign lets go of a key another sets (Jan's modpack, 13 Dec 2026). Keys unique per sign (its anchor and stretch) with
-  `shareKeys(true)` would quiet it and hand a re-created block entity's lights over (a chunk reloaded).
-- Shares lean dim: a light across a cell it lights alone and one it shares leaves part of the first cell's warm game
-  light (the arrow's shaft, 0.54). Splitting lights at cells would fix it at the cost of more lights.
-- Glow that no light of its kind comes within a block of at the finest detail keeps its halo, though Luminel recolors
-  the game light there too: a letter past a lettering sign's eight lights ("NEON ART" at 16 px, 726 of 3,924 quads). At
-  KEEP 0.9 that letter's halo is whole where the others keep nine tenths, and NEON ART at its finest reads even (look
-  turn, 13 Dec 2026), so it may close. Identity is to judge it from those shots (halo panel, 12 Dec 2026). Up close
-  its edge is a hard step about a tenth brighter (beside Open's E, on both nodes; visual review, 13 Dec 2026).
-- On 1.21.1 a sign inside glass loses its whole halo under Luminel: the glass box writes depth before the halo is
-  drawn (rendering review, 13 Dec 2026). Drawing the tube glass and the box after the halo, as from 26.1, would fix
-  it and replace `GlassDepth`; it needs a hook after Luminel's halo.
+## Halo rendering
 
-## Design
+Luminel lights the surrounding wall but adds little brightness immediately beside a tube. In the Shop Frame
+corner test, `HaloShares.KEEP = 0.9` was the lowest tested value that kept the first half block of glow within
+10 brightness levels of the reference without Luminel. The maximum differences were 9 on Fabric 1.21.1 and
+10 on NeoForge 26.3. At 0.6 the difference reached 45.
 
-- `light/rules/LightFit`, `light/rules/StandInShares`, `light/rules/HaloShares`, `tube/rules/HaloPictures`,
-  `effects/rules/EffectSteps`, `light/client/Crowding`: pure.
-- `light/SignLights`: the seam a light renderer casts through, ticked by the anchor; `light/client/OverLight` and
-  `SignHalos`: the halo over a renderer's light. Glowline's `GlowLights` and `OverLight` shapes.
-- `compat/luminel/client/LuminelLights`: both seams through Luminel, entered by name.
+`HaloPictures` draws each rectangular region as one quad. Steady, blink, pulse, and flicker can vary the brightness
+of a whole region at once. `EffectSteps` uses 16 frames for Chase and 20–40 for Write-on. A long Write-on halo
+advances in steps of 1/40 of the tube while the glass animation moves smoothly. On the 6 × 4 Chase board this
+reduced the halo from 15,328 quads to eight, within Luminel's shared allowance of 8,192 per frame.
+
+`GlowPictures` packs animation frames into a shared texture and generates at most 256 Ki texels per tick.
+The texture cache has a separate 48 MiB budget. While a texture is unavailable, Write-on shows the completed
+stroke and Chase uses the average brightness. `HaloRoom` prioritizes missing or fading lights, then spends up to
+1,024 extra quads per frame on retained halos, nearest signs first. Each sign gets its entire extra allocation
+or none.
+
+## Follow-ups
+
+- [ ] Measure frame time with halo retention enabled and disabled under the same conditions. The visual result
+  and quad count alone don't establish the cost.
+- On 1.21.1, the glass around an embedded sign writes depth before the halo pass, hiding the halo under Luminel.
+  Test drawing the tube glass and enclosure after the halo, as on 26.1 and later. This needs a hook after
+  Luminel draws halos and could replace `GlassDepth`.
+- Measure distance to the center of each sign. Using the lower-left anchor biases allocation on crowded walls.
+  In `wall-cost`, two boards equally distant by center (13.5 blocks) measured 17 and 10 blocks by anchor.
+  Five of 24 signs lost retention, including the left board, both Open signs, and both Storm Clouds.
+- Investigate the warning when one sign releases a key that another uses. Keys are local to each group.
+  Keys based on anchor and segment, with `shareKeys(true)`, could also preserve light across chunk reloads.
+- A segment that shares one cell can leave some warm light in another cell it covers alone. The arrow shaft
+  measured a share of 0.54. Splitting at cell boundaries would use more lights.
+- Review close-ups of lettering. In “NEON ART” at 16 px, 726 of 3,924 quads retained full glow because no
+  matching light was close enough. The difference is subtle at normal distance, but the edge near the E in
+  Open is about 10% brighter up close.
+- Discuss general API options with the Luminel team, including a lower-priority drawing pass, a per-draw
+  budget, and a brighter core for segment lights.
 
 ## Tests
 
-- Unit: `LightFitTest`, `StandInSharesTest`, `HaloSharesTest`, `SignLightsTest`, `CrowdingTest`, `OverLightTest`,
-  `BuildingTest`; `LuminelLightsTest` against Luminel's test kit (placed with its share, kept by key across an edit,
-  gone with the sign, none while Luminel draws nothing, fades by key, the halo's quads from the camera, blended).
-- Played, with Luminel's jar for each node (`--mods '.../luminel-1.0.0-alpha.1+{node}-....jar'`):
-  - `sign-lit`: a pink heart and a blue arrow on a white wall at midnight, the wall and floor beside each leaning to
-    its color; each halo fading to `KEEP` as its light shows (`neonart:halos`, Neon Art's Blockpilot command); the
-    light held through `/tick freeze` and a step.
-  - `sign-shared`: a sign of eight lights reading as one of a light to each cell, beside it, in front, round a corner.
-  - `sign-edge`: a tube along a sign's middle line standing in for both rows, and one along its outer edge for no block
-    beyond it (Luminel's `/luminel status` count).
+Unit coverage includes `LightFitTest`, `StandInSharesTest`, `HaloSharesTest`, `SignLightsTest`, `CrowdingTest`,
+`OverLightTest`, and `BuildingTest`. `LuminelLightsTest` uses the Luminel test kit to check placement, keys,
+level ownership, cleanup, visibility, and blending.
+
+Run Blockpilot with the Luminel jar matching each node via `--mods`.
+
+- `sign-lit` checks wall and floor color, halo strength, and lighting while time is frozen or stepped.
+- `sign-shared` compares eight lights with one light per cell from several viewpoints.
+- `sign-edge` checks cells along internal and external edges using `/luminel status`.
+- `halo-detail` verified that all 16,288 cells on the Chase board retained their intended glow on both clients.

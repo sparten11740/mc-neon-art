@@ -1,64 +1,69 @@
-# Neon Art plan
+# Developing Neon Art
 
-Rules the code keeps. The work is in the backlog. A change's commit body says what checked it.
+See the [README](../README.md) for build instructions and the [backlog](backlog/README.md) for open work.
+The [v1 checklist](backlog/14-release-v1.md) covers release testing and publication.
 
-## Rules
+## Working in the repository
 
-- Nodes: Luminel's ten (1.21.1, 1.21.11, 26.1.2, 26.2, 26.3 on NeoForge and Fabric). No 1.20.1: Luminel has no
-  build there, and colored light is the point. 1.21.1-neoforge is the checked-in node.
-- The repository follows Glowline's shape (Stonecutter tree, loader halves under `platform/`, version trees, hooks,
-  gate, audit, boot, playtest). A piece of Glowline's comes over when a feature first needs it.
-- Docs stay short: this file and the README. No checks catalogue, no long plan.
-- Spelling is American, as in Luminel's API and the listing.
-- Designer moves forward, and anything merges to main, only at a commit where every play ran green on
-  1.21.1-fabric and 26.3-neoforge; the counts go in the report of that move. A play left red is fixed, never listed
-  as expected to fail.
-- A sign's design lives in its block entity; the server syncs it to clients. Drawing it needs a packet of the mod's
-  own, client to server.
-- Luminel is optional, on the client only, compiled against `luminel-api` and never bundled. Changes to Luminel go
-  through the Luminel session: never edit its repository, never name Neon Art in it.
-- An optional mod never stops the game. The metadata accepts any Luminel; Neon Art works with one that fits the API it
-  was built against (`VersionFit`: an alpha alone, a release up to the next version that may change the API), and
-  leaves another be with a warning, the signs keeping their own glow.
-- Light, in two layers:
-  - Near the tubes: the emissive tube mesh plus additive halo quads through `drawAfterLights`. This layer costs no
-    lights.
-  - The wash on walls and floors: a few segment lights per sign, 4 to 8. Strokes are split by color, simplified at
-    about 0.25 to 0.5 block, and close parallel strokes are merged.
-  - Lights are kept by Neon Art's own keys (sign, stroke, piece), not by place, so a stroke growing tick by tick
-    keeps its light.
-  - Animation is a `set()` each tick of each light's intensity, never a light removed and added again. A light of a
-    snapping effect (flicker, blink) is `smooth(false)` on its own, as Luminel 1.0.0-alpha.1 allows per light.
-  - Where `LuminelApi.drawing()` is false, the signs keep their own glow.
-- Design limits only ever loosen: both codecs refuse a design past them, so a tighter limit would lose saved signs.
-  The largest design takes at most 12 KiB, and a chunk holds at most 256 KiB of designs.
-- Saves: a release's saved signs load as they were in every later build of their Minecraft version or a newer
-  one, on either loader. Each GameTest run saves signs of every mount and setting to files and loads them, then each
-  frozen release's (SaveFixtures); `node tools/fixtures.mjs` freezes a release's straight after its build. A field
-  added to a design is optional and left out at its default.
-- Tubes may cross, as a bender's do: the earlier tube bends back under the later, and in the designer it breaks
-  beside it. Glass pressing into glass (tubes running along each other, crossing under 30°, a tube folded back) is
-  refused by the editor alone, for new edits. The codecs and the server don't refuse it, so saved signs keep loading.
-- Light budget: 256 lights a frame for everything, block and entity lights included. Far signs drop to 1 or 2 lights,
-  with hysteresis so their keys don't churn.
-- No area lights for v1. The case for them would be a billboard play test that shows stripes, or a dense street that
-  measures over the cap (`/luminel owners`). Neon Art's needs then shape Luminel's API.
+Stonecutter builds 13 combinations of Minecraft and mod loader from one source tree. Each combination is
+called a node, such as `1.21.1-fabric`. See [settings.gradle.kts](../settings.gradle.kts) for the full list.
+Build with Java 17 for Forge on 1.20.1, Java 21 for 1.21.x, and Java 25 for 26.x.
 
-## Open
+Keep loader-specific code under `platform/`. Forge and NeoForge share code in `platform/forgelike/`. Use
+the version tree for Minecraft API differences and keep shared code compatible with Java 17.
+The layout follows Glowline. Bring over shared code only when a feature needs it. Switch Stonecutter back to
+`1.21.1-neoforge` before committing. Use American English and keep documentation concise.
 
-The work, feature by feature, is in [backlog/](backlog/README.md).
+The developer tools require Node.js 24.2 or later, pnpm, and access to the private
+[mod-tooling](https://github.com/sparten11740/mod-tooling) repository. Run `pnpm install --frozen-lockfile`
+once. Gradle enables the hooks in `.githooks/` automatically.
 
-- Before a release: `javap` Light in the published luminel-api 1.0.0-alpha.4 for `smooth(Z)` and `intensity(F)`. The
-  build was tested on the jar in the local Maven repository; Luminel raises the alpha number if the API changes before
-  it publishes. Any alpha may change the API, so Neon Art works with the alpha built against alone: each new one
-  means raising `luminel_api_version`, and building and playing against it.
-- Before a release with the glow as pictures on 26.x: with the game's Improved Transparency on, its eyes pipeline
-  cuts texels less than a tenth opaque again (`OIT_ENTITY_SNIPPET`). While that option is on, draw the glow as cells,
-  read from the game's option; one play shot with it on, held to glow-close's edge check.
-- Before a release: one shot with Iris and a widely used shader pack, a sign's pictures against its cells. If the
-  pack's eyes program draws them additively and unlike the cells, draw cells while a pack is in use, as Iris's
-  public API tells (`isShaderPackInUse`), detected no other way.
-- At coarse detail, stripes pulsing out of step merge under one's timing (the barber pole's).
-- A design at the limits (64 tubes crossing each other some 80,000 times) paints its library picture in 1.8 s on the
-  render thread the first time it shows, and the editor's clash check costs about 0.13 s a tube while all of them are
-  dragged. Painting pictures off the render thread, and bounding that check, wait until a real design needs them.
+| Task | Command |
+| --- | --- |
+| Regenerate mod and GameTest resources | `node tools/generate_resources.mjs` |
+| Check formatting and code conventions | `node tools/lint.mjs` |
+| List Blockpilot scenarios | `node tools/playtest.mjs --list` |
+| Check packaged classes and metadata | `node tools/audit.mjs` |
+| Start each jar on a dedicated server | `node tools/boot.mjs` |
+| Run the pre-push checks on the current commit | `node tools/gate.mjs` |
+| Render the icons and banner (ffmpeg required for animation) | `node tools/branding.mjs` |
+
+The commit hooks run lint and check the commit message. The pre-push hook checks generated resources, runs lint,
+tool tests, builds and GameTests, and audits the jars. It also starts dedicated servers when changes affect loading.
+
+Before merging into `main`, all playtests must pass on both `1.21.1-fabric` and
+`26.3-neoforge` at the candidate commit. Run with and without Luminel to cover both sets of scenarios.
+Report the counts for each node and fix any failures. Record the checks in the commit body.
+
+## Design and save compatibility
+
+- The server owns the design stored in each sign's block entity and syncs it to clients. Clients submit edits
+  through a custom packet. The server validates edits and calculates Survival costs.
+- Keep existing saves readable across loaders for the same or a newer Minecraft version. New fields must be
+  optional. Omit them when they have their default value.
+- Both codecs enforce [design limits](../neonart/src/main/java/dev/neonart/design/rules/Limits.java).
+  Tightening a limit can make a saved sign unreadable. Only increase limits, keeping the encoded size within
+  12 KiB per design and 256 KiB per chunk.
+- Each GameTest run saves and reloads all mounts and settings, then loads fixtures from previous releases.
+  [F14](backlog/14-release-v1.md) explains how to freeze the fixtures for a release.
+- At a crossing, the earlier tube bends behind the later one. The editor shows a gap and rejects overlapping
+  glass, folds, and crossings below 30°. Keep those checks in the editor so older designs still load.
+
+## Rendering and lighting
+
+Neon Art draws the tubes and their glow. Luminel adds colored light to nearby surfaces. Keep Luminel optional,
+client-only, and outside the Neon Art jar. Coordinate API changes with the Luminel session. Keep its repository
+independent of Neon Art and leave edits there to that session.
+
+- Accept any installed version in mod metadata. At runtime, `VersionFit` requires the exact alpha used to build
+  Neon Art. For stable releases it accepts compatible versions up to the next breaking change. Log a warning on
+  a mismatch and keep the sign's glow. The same glow works when `LuminelApi.drawing()` returns false.
+- The emissive mesh and halo use no light slots. With Luminel, draw the halo through `drawAfterLights`.
+  [F08](backlog/08-luminel-lights.md) explains how the halo blends with the light on the wall.
+- Each sign uses up to eight segment lights, or four for a single block. Keep stable keys within each sign's
+  light group. Update intensity each tick with `set()` and disable smoothing for blink and flicker.
+- Luminel's frame budget includes block and entity lights. [F10](backlog/10-light-budget.md) explains how
+  signs merge lights when the renderer hits its cap and gradually restore detail when space opens up.
+  Mesh detail depends on screen size. Light detail depends on the available light budget.
+- Use segment lights for v1. Revisit area lights if the billboard test shows stripes or a dense street exceeds
+  the budget in `/luminel owners`.

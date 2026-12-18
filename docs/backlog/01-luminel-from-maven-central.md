@@ -1,32 +1,27 @@
-# F01 Luminel from Maven Central
+# F01 Build with Luminel from Maven Central
 
-Milestone: M0 foundation · Status: todo · Depends on: Luminel's API released to Maven Central (Jan)
+Milestone: M0 · Status: in progress
 
-## Why
+Every Neon Art jar includes support for colored lighting. Players can use Neon Art on its own or install
+Luminel 1.x on the client. The remaining work is to test lighting in game on every supported version and loader.
 
-Until `dev.luminel:luminel-api` is on Maven Central, only a machine with Luminel built into its local Maven repository
-compiles the integration; CI and anyone else build jars without colored light.
+## Build checks
 
-## What the player gets
+- [x] Resolve the API and test kit from Maven Central at the version pinned in
+  [gradle.properties](../../neonart/gradle.properties). Only tests need the test kit. Luminel supplies the API
+  at runtime.
+- [x] Remove Luminel's local Maven checks and `-Pneonart.requireLuminel`. Keep Blockpilot's local setup.
+- [x] Check the published 1.0.0 API with `javap`. It includes `Light.smooth(boolean)`, `Light.intensity(float)`,
+  `Light.standInShare(float)`, `Light.standInBox(BlockBox)`, and `KeyedLightGroup.inSight`.
+- [x] Update the [build instructions](../../README.md#build-from-source).
 
-Nothing directly: every released jar carries the Luminel integration.
+## Verification
 
-## Acceptance criteria
+Build with an empty local Maven repository (`-Dmaven.repo.local=<empty-directory>`). Check that each jar
+includes the integration and that the Luminel tests run. Commit `7734f6f` passed these checks on the ten
+nodes available at the time.
 
-- [ ] `dev.luminel:luminel-api` and `luminel-api-testkit` at `luminel_api_version` (1.0.0-alpha.4 at this writing)
-  resolve from `mavenCentral()` (checked by fetching
-  `https://repo1.maven.org/maven2/dev/luminel/luminel-api/1.0.0-alpha.4/luminel-api-1.0.0-alpha.4.pom`).
-- [ ] `integrations.gradle.kts` takes both from Maven Central; mavenLocal, the local-repository checks and
-  `-Pneonart.requireLuminel` go.
-- [ ] The integration and its tests compile on every node with an empty local Maven repository
-  (`-Dmaven.repo.local=<empty dir>`).
-- [ ] The released 1.0.0-alpha.4 is the one Neon Art was built against: it has `Light.standInShare`,
-  `Light.standInBox` with `BlockBox`, `KeyedLightGroup.inSight`, and holds a lease under `/tick freeze` (sign-lit,
-  sign-shared, sign-detail and billboard pass with it on every node); else `luminel_api_version` goes up to the release
-  that does. A Luminel without the share or the box is refused as the integration is entered.
+- [ ] Run `sign-lit`, `sign-shared`, `sign-detail`, and `billboard` on every node with a released Luminel jar.
+  Confirm that lights stay on during `/tick freeze` where the client clock can be frozen.
 
-## Design
-
-The Luminel session said on 2026-12-07 that Jan is about to release it; it was still 404 that evening. On 2026-12-08
-it said Luminel stays on pre-releases: the share and the freeze hold are in 1.0.0-alpha.1 (API 1.0), and the 1.1.0
-built before was a local test build.
+The four scenarios passed with Luminel 1.0.0 on Fabric and NeoForge for 1.21.1 and on NeoForge for 26.3.

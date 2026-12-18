@@ -2,32 +2,28 @@
 
 Milestone: M1 · Status: done · Depends on: F02
 
-## Why
+## Using a sign
 
-A design needs something to carry it and somewhere to hang: an item in the hand and a sign on the wall, sized by its
-grid.
+Craft a **Blank Neon Sign** with a row of three glass panes above a copper ingot, redstone dust, and glowstone
+dust, from left to right. Picking up any of the bottom three ingredients unlocks the recipe. In Creative, look
+in the Redstone Blocks tab after the lamp.
 
-## What the player gets
+The item stores its design in the `neonart:design` component, which also works with `/give`. The tooltip shows
+the size of a designed sign. Identical signs stack to 16 and cannot go in bundles or shulker boxes. **Done**
+applies the design to one sign in the stack. See [F20](20-paying-for-signs.md) for payments and refunds.
 
-- A **Neon Sign** item, crafted from three glass panes over a copper ingot, redstone dust and glowstone dust (in the
-  recipe book once a player holds copper, redstone or glowstone), blank in the Redstone tab after the lamp. It carries
-  its design; one without a design is blank, and the tooltip says which ("Blank", or the grid's size, "3 × 2 blocks",
-  even where no tube is drawn on it yet, as it hangs at that size).
-  Signs with the same design stack to 16 and stay out of shulker boxes and bundles; the designer's Done designs one
-  sign of a stack held, the rest given back as they were (F20). The designer's templates (F12) give a sign to hang
-  without drawing one, and `/give` takes a design written out as the `neonart:design` component.
-- Used on a wall, a sign with a design hangs there, covering as many blocks as its grid, centered on the block clicked
-  (the clicked block the lower left of the middle where the grid has no middle cell), running to the player's right
-  and up. Every block it covers must be free (air, replaceable or water), have a solid wall behind it, lie within the
-  world's height and border, and be one the player may build at (spawn protection, adventure mode; claims on
-  NeoForge, see F16 for Fabric). Otherwise nothing is placed and the hotbar says why.
-- The sign is thin, lets players and mobs through, is outlined block by block when looked at, holds water like a wall
-  sign (so flowing water neither washes it away nor flows through it), and pistons neither push nor break it.
-- Taking any of its blocks away takes the whole sign down and drops one Neon Sign carrying its design: broken by a
-  player in survival, blown up, set to air by `/setblock`, or with the wall behind any block gone. Broken in creative,
-  it drops nothing. A sign belongs to its anchor's block: it may be broken from any cell where its anchor may be.
-- Its blocks with tubes in them give off light level 10, so mobs don't spawn under a lit sign.
-- Picking a placed sign in creative, with or without its data, gives a Neon Sign with its design, like any other.
+## Placement and removal
+
+- For a flat wall sign, aim at the center of the intended area. With an even width or height, the clicked block
+  is the left or lower one of the central pair. Each cell needs a solid wall behind it and space in front
+  (air, a replaceable block, or water). The player must have permission to build across the entire area.
+- Signs have solid collision, can hold water, and resist pistons. [F15](15-mounts.md) covers other mounting
+  options, collision, and placement previews.
+- Each cell containing a lit tube emits light level 10.
+- Breaking any cell in Survival drops one sign with its design intact. Losing support, explosions, and replacing
+  a cell with air also remove the whole sign. Creative mode drops nothing. Breaking any part of the sign requires
+  permission at its anchor.
+- Pick Block in Creative copies the design from any cell, even without the modifier key.
 
 ## Acceptance criteria
 

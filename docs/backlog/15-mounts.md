@@ -2,67 +2,51 @@
 
 Milestone: after v1 · Status: in progress · Depends on: F14
 
-## Why
+The only remaining mount is **inside a glass pane**. Full glass blocks already work. The sign preview shows
+which mount the game will use before the player places the sign.
 
-Signs hang flat on walls, but also on brackets out from a wall, on posts, under ceilings, on counters and in
-windows. Blade signs sticking out over a street are a large part of what a neon street looks like.
+## Placement
 
-## What the player gets
+The clicked face and the angle from the player's eyes to the click determine the mount. Using the click position
+avoids a one-tick delay in the direction the server receives from the client.
 
-A sign placed at an angle to the wall on a bracket, standing on a post, hanging under a block on chains, lying flat on
-a floor or under a ceiling, standing on a small base on a counter or shelf, or hung inside glass, the last three
-picked with Jan on 2026-12-08. Signs that can be seen from behind show both sides.
+| Click location | Viewing angle | Mount |
+| --- | --- | --- |
+| Side of a block | Less than 60° from straight on | Flat against the wall |
+| Side of a block | At least 60° from straight on | Bracket projecting from the wall |
+| Top of a fence or wall | Any | Post |
+| Top of another block | Less than 60° down from horizontal | Small base |
+| Top of another block | At least 60° down | Flat on the floor |
+| Underside of a block | Less than 60° up from horizontal | Chains |
+| Underside of a block | At least 60° up | Flat against the ceiling |
+| Any face of a full glass block | Any | Inside the glass |
 
-## Placing
+Signs snap to the four cardinal directions. Sneaking keeps its usual behavior. The anchor stores the mount.
+A bracket needs support along the edge against the wall. Chains attach above both top corners. A post or base
+needs support under the center of the bottom row.
 
-The sign faces you: the face clicked picks where it goes, and what is clicked and how the player looks pick the mount,
-as a piston or banner picks from the look. Asked for by Jan on 2026-12-08 ("decide the way the sign is mounted
-automatically based on where the user clicks/looks").
+## Appearance and collision
 
-| Clicked | Looking | Mount |
-|---|---|---|
-| Side of a block | at the wall, under 60° off straight | Flat on the wall, as before |
-| Side of a block | along the wall, 60° or more off straight | On a bracket, standing out from the wall, facing you |
-| Top of a fence or wall | any | On a post |
-| Top of another block | across | On a small base |
-| Top of another block | steeply down | Flat on the floor |
-| Underside of a block | across | Hanging on chains |
-| Underside of a block | steeply up | Flat under the ceiling |
-| A glass block or pane | any | Inside the glass |
-
-Signs bigger than a block snap to the four directions. Sneaking stays the game's own. A free-standing sign is held
-where its mount is: a bracket by its cells against the wall, chains by the blocks over its two top corners, a post or
-base by the block under its middle; its other cells hang on their neighbors, as before. The anchor keeps the mount, so
-the block's states stay as they are. The look is the way from the player's eyes to the point clicked, not the way the
-server last heard them face, which lags the click by a tick.
-
-A free sign on a board shows two faces back to back, each reading as the front does. One with no board is its tubes
-alone, in the middle of its blocks: from behind they read the other way round, as glass does, and they have no glow,
-as nothing stands behind them. Its light shines both ways from the middle.
-
-A sign inside glass takes the place of the glass blocks it covers, each of which must be glass (the
-`neonart:sign_glass` tag), facing the face clicked or, for a top or underside, the player. It is drawn in that glass
-and is as solid as it. The anchor keeps each block's glass: a player breaking the sign smashes the block broken and
-gives the rest their glass back. Panes come later.
-
-Every sign is as solid as it shows, asked for by Jan on 2026-12-11 ("you can't just glitch through them"): players,
-mobs and arrows stop at its slab, against its wall, floor or ceiling or through the middle of a free sign's blocks. A
-free sign is refused where a player or mob stands in its way; one against a block is not, as that block is past it.
-Mobs find their way past a sign on a wall, as past a ladder, and round a free one, as round a pane. Nothing hangs on
-a sign. As with panes, anything already inside a slab, as after an ender pearl, can walk out through it.
+- A freestanding sign with a backing shows readable text on both sides. Without a backing, the tubes sit in
+  the middle of the blocks and the lettering appears reversed from behind. There is no board to catch the halo.
+  The tubes cast light in both directions.
+- A sign embedded in glass replaces every block it covers. Each must belong to `neonart:sign_glass`. The sign
+  faces the clicked side, or the player for a top or bottom click. The anchor records the original glass blocks.
+  Breaking one shatters that block and restores the others.
+- The sign's solid surface stops players, mobs, and arrows. Placement fails if a freestanding sign would intersect
+  a player or mob. Mobs can walk past wall signs and route around freestanding signs. An entity already inside
+  the sign can walk out. Signs cannot support other blocks.
 
 ## Preview
 
-Ruled by Identity on 2026-12-09. While a sign is held and aimed at a face in reach, an unlit outline shows where it
-would go: the sign's edge and its block lines in the designer's block-line accent, thin, blended, depth-tested, at
-about the game's block outline alpha, and the mount's metal outlined too, as the mount is what a player can't guess.
-No ghost of the design, glow or pulse. Cells that refuse are dashed in REFUSED (dashes of 2/16 block), and then the
-rest of the outline is dashed too. Aimed at glass, the outline is the glass blocks whole, with no metal.
+Show a thin, unlit outline around the sign, its block grid, and the mounting hardware. Use the designer's grid
+color, depth testing, and opacity close to Minecraft's block outline. For glass, outline the full blocks without
+hardware. If placement fails, dash the outline and highlight blocked cells in `REFUSED` with 2/16-block dashes.
 
 ## Acceptance criteria
 
-- [x] Bracket, post and hanging mounts, each chosen by where the sign is placed, with a preview.
-- [x] Flat on a floor or under a ceiling, free-standing on a base, and inside a glass block.
-- [ ] Inside a glass pane.
-- [x] Two-sided signs: the design drawn on the back, the light cast both ways.
-- [x] Solid: walked into from either side, a sign stops the player; refused over a mob; mobs path round free signs.
+- [x] Preview and automatically select brackets, posts, and chains.
+- [x] Support flat floor and ceiling signs, freestanding bases, and full glass blocks.
+- [x] Draw both sides of freestanding signs and cast light in both directions.
+- [x] Verify collision from both sides, blocked placement over mobs, and mob pathfinding.
+- [ ] Support signs inside glass panes.
