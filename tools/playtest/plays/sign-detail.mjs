@@ -1,7 +1,7 @@
 // With Luminel, a wall of signs past the cap keeps its near signs whole and cuts its far ones (F10).
 
 import { must, send } from "../../blockpilot.mjs";
-import { expect } from "../harness.mjs";
+import { clockSteps, expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
 import { hangSquare } from "../sign.mjs";
 import { PINK_EIGHT } from "../designs.mjs";
@@ -90,12 +90,21 @@ function checkSignDetail(node) {
     .join(" ");
   const cost = streetCost(node);
   const details = () => signs.map(({ at: [sx, sy, sz] }) => glow(node, sx, sy, sz + 1).detail).join(",");
-  must(node, "tick freeze; wait 20t");
-  const frozen = details();
-  must(node, "wait 200t");
-  const stillFrozen = details();
+  // Blockpilot on 1.20.1 only freezes the server. Detail follows client ticks and can still change there.
+  const checkFreeze = clockSteps(node);
+  let frozen, stillFrozen;
+  if (checkFreeze) {
+    must(node, "tick freeze; wait 20t");
+    frozen = details();
+    must(node, "wait 200t");
+    stillFrozen = details();
+    must(node, "tick unfreeze");
+  }
+  const freezeResult = checkFreeze
+    ? `frozen 200 ticks, the detail ${frozen === stillFrozen ? "held" : `went from ${frozen} to ${stillFrozen}`}`
+    : "client freeze unavailable, skipped";
   const heldBefore = send(node, "?neonart:meshes")[0].held;
-  must(node, `tick unfreeze; camera at ${x - 25},${y + 4.5},${row + 20} look ${x - 60},${y + 4.5},${row + 40}; `
+  must(node, `camera at ${x - 25},${y + 4.5},${row + 20} look ${x - 60},${y + 4.5},${row + 40}; `
     + "wait 20t");
   const away = details();
   must(node, "wait 300t");
@@ -135,12 +144,13 @@ function checkSignDetail(node) {
       + `${street.filter(standsIn).length} of ${street.length} signs stand in alike at every detail, `
       + `${street.filter(castAsLevel).length} cast as their detail counts`);
   expect(near.every((each) => each === 8) && far.some((each) => each < 8) && nearCapped === 0
-    && frozen === stillFrozen && away === stillAway && heldAway >= heldBefore && left.every((each) => each === 8),
+    && (!checkFreeze || frozen === stillFrozen) && away === stillAway && heldAway >= heldBefore
+    && left.every((each) => each === 8),
   "with Luminel, a wall of signs past the cap keeps its near signs whole and cuts its far ones, back to whole once "
     + "the near ones go",
   `detail by column, nearest first: ${byColumn(street, "detail")}; capped: `
-    + `${byColumn(street, "capped")}; Luminel: ${luminel}; ${cost}; frozen 200 ticks, the detail `
-    + `${frozen === stillFrozen ? "held" : `went from ${frozen} to ${stillFrozen}`}; seen from behind 300 ticks, it `
+    + `${byColumn(street, "capped")}; Luminel: ${luminel}; ${cost}; ${freezeResult}; `
+    + `seen from behind 300 ticks, it `
     + `${away === stillAway ? "held" : `went from ${away} to ${stillAway}`}, ${heldAway} of ${heldBefore} meshes still `
     + "held; with the "
     + "28 nearest taken down, the 12 "
