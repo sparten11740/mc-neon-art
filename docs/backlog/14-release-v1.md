@@ -7,7 +7,7 @@ The [release guide](../release.md) covers version tags, release notes, save comp
 - [x] Adapt Glowline's release workflow. Use the same changelog section for CurseForge and GitHub.
 - [x] Prepare the CurseForge listing and list Luminel as required.
 - [x] Play the Fabric 1.20.1 and NeoForge 26.4 builds.
-- [ ] Keep a set of saved signs from every 1.0.0 build for future compatibility tests.
+- [x] Keep a set of saved signs from every 1.0.0 build for future compatibility tests.
 
 ## After publication
 
