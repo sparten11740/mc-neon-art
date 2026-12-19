@@ -12,9 +12,24 @@ import { PACKAGE, project } from "./nodes.mjs";
 const NEVER = [/^dev\/neonart\/gametest\//, /NeonArtGameTests/, /\/structures?\/empty\.nbt$/, /gametest_site\.json$/,
   /blockpilot/i, /^dev\/luminel\//];
 
+// NeoForge 26.2 and later warn on startup if the square icon still uses logoFile.
+function checkIcon(jar, node) {
+  const loader = project.loaderOf(node);
+  if (loader === "fabric") {
+    return [];
+  }
+  const key = loader === "neoforge" && project.minecraftAtLeast(node, "26.2") ? "iconFile" : "logoFile";
+  const icon = "assets/neonart/icon.png";
+  const toml = jar.text(LOADER_METADATA[loader].file);
+  const fields = [...toml.matchAll(/^\s*(logoFile|iconFile)\s*=\s*"([^"]+)"/gm)];
+  return fields.length === 1 && fields[0][1] === key && fields[0][2] === icon && jar.entries().includes(icon)
+    ? [] : [`expected ${key} to point to the packaged ${icon}`];
+}
+
 process.exitCode = runAudit({
   project,
   packagePath: PACKAGE,
   never: NEVER,
   metadata: LOADER_METADATA,
+  checks: [checkIcon],
 });
