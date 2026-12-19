@@ -138,7 +138,8 @@ public final class SignMeshes {
      * not within the 64 blocks of its anchor the game draws a block entity to unless its renderer says otherwise.
      */
     public static boolean inReach(SignBlockEntity sign, Vec3 camera) {
-        return within(sign, camera, reach());
+        // A render section can still list a removed sign until the section rebuilds.
+        return !sign.isRemoved() && within(sign, camera, reach());
     }
 
     /** The game's render distance in blocks, the renderers' reach ({@link #inReach}). */
