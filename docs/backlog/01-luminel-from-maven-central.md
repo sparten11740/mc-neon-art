@@ -18,10 +18,17 @@ Luminel 1.x on the client. The remaining work is to test lighting in game on eve
 ## Verification
 
 Build with an empty local Maven repository (`-Dmaven.repo.local=<empty-directory>`). Check that each jar
-includes the integration and that the Luminel tests run. Commit `7734f6f` passed these checks on the ten
-nodes available at the time.
+includes the integration and that the Luminel tests run. All 13 builds passed at `0d3bac4`. Each ran 737 unit tests,
+including 18 Luminel tests.
 
 - [ ] Run `sign-lit`, `sign-shared`, `sign-detail`, and `billboard` on every node with a released Luminel jar.
   Confirm that lights stay on during `/tick freeze` where the client clock can be frozen.
 
-The four scenarios passed with Luminel 1.0.0 on Fabric and NeoForge for 1.21.1 and on NeoForge for 26.3.
+These four scenarios passed with Luminel 1.0.0 on both loaders for 1.21.1 and on NeoForge for 26.3.
+They also passed with Luminel 1.2.2 on Forge for 1.20.1, Fabric for 1.21.1, NeoForge for 26.3,
+and both loaders for 26.4.
+On 1.20.1, Blockpilot freezes only the server. Skip checks that require a frozen client clock.
+
+- [ ] Retest `glow-close` on Fabric 26.4 when a Luminel fix ships. With 1.2.2, enabling Improved Transparency
+  while a light is active crashes the renderer. This also happens without Neon Art. Aim at a block, run
+  `/luminel light red`, then enable Improved Transparency.

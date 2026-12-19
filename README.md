@@ -64,6 +64,9 @@ install Neon Art on the server and on each player's client.
 For colored lighting, install Luminel 1.x on your client. Neon Art includes the integration, so the server
 doesn't need Luminel.
 
+**Fabric 26.4 with Luminel 1.2.2** — Leave Improved Transparency off. Turning it on while a light is active
+can crash Minecraft.
+
 ## Build from source
 
 Run `./gradlew build` to build and test every supported combination of Minecraft version and loader.
