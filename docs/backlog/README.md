@@ -1,11 +1,9 @@
 # Neon Art backlog
 
-## Before v1
+## Release checks
 
-1. **[F01 · Build with Luminel from Maven Central](01-luminel-from-maven-central.md)** needs in-game lighting checks
-   on the remaining versions and loaders. The API and test kit are available from Maven Central.
-2. **[F14 · Release v1](14-release-v1.md)** depends on F01. The checklist covers shader compatibility, the release
-   workflow, saved signs, screenshots, store listings, and final approval.
+- [F01 · Luminel](01-luminel-from-maven-central.md) tracks in-game lighting tests across versions and loaders.
+- [F14 · Release v1](14-release-v1.md) covers the release and follow-up checks with shader packs.
 
 ## After v1
 
