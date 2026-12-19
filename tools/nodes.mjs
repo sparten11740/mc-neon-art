@@ -16,17 +16,37 @@ export const LOADER_NAMES = { neoforge: "NeoForge", fabric: "Fabric", forge: "Fo
 
 export const { nodes, nodeDir, checkedIn, loaderOf, nodeProperties, treeProperties, jarOf } = project;
 
-/** Boot the same jar on earlier Minecraft releases with their matching Fabric API or NeoForge. */
-function additionalReleases(context) {
-  const { loader, properties } = context;
+/** Share the same Minecraft versions between the server tests and the release listings. */
+function earlierReleases(loader, properties) {
   const key = loader === "fabric" ? "fabric_api_version" : "neo_version";
   const prefix = key + ".";
   return Object.keys(properties).filter((name) => name.startsWith(prefix)).map((name) => {
-    const minecraft = name.slice(prefix.length);
-    const release = { ...properties, minecraft_version: minecraft, [key]: properties[name] };
-    const [{ server }] = servers.ownLoader({ ...context, properties: release });
-    return { suffix: `on-${minecraft}`, server };
+    return { ...properties, minecraft_version: name.slice(prefix.length), [key]: properties[name] };
+  });
+}
+
+/** Boot the same jar on earlier Minecraft releases with their matching Fabric API or NeoForge. */
+function additionalReleases(context) {
+  return earlierReleases(context.loader, context.properties).map((properties) => {
+    const [{ server }] = servers.ownLoader({ ...context, properties });
+    return { suffix: `on-${properties.minecraft_version}`, server };
   });
 }
 
 export const bootServers = combine(servers.ownLoader, servers.withLegacyNeoforge, additionalReleases);
+
+/** Each jar gets one upload, even if it runs on multiple Minecraft versions or loaders. */
+export function releaseMatrix() {
+  const include = nodes().map((node) => {
+    const properties = nodeProperties(node);
+    const loader = loaderOf(node);
+    const games = [...earlierReleases(loader, properties), properties].map((p) => p.minecraft_version)
+      .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+    return {
+      node, loader, minecraft: properties.minecraft_version, java: properties.java_version,
+      loaderName: LOADER_NAMES[loader], games: games.join(","),
+      loaders: properties.boot_neoforge_version ? "forge,neoforge" : loader,
+    };
+  });
+  return { include };
+}

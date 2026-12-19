@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { bootsOf } from "mod-tooling/boot";
 import { vcsVersion } from "mod-tooling/lint";
-import { bootServers, checkedIn, jarOf, nodes, project, ROOT } from "./nodes.mjs";
+import { bootServers, checkedIn, jarOf, nodes, project, releaseMatrix, ROOT } from "./nodes.mjs";
 
 test("the node the sources are checked in for is one of the nodes, and Stonecutter is left on it", () => {
   const node = vcsVersion(readFileSync(join(ROOT, "settings.gradle.kts"), "utf8"));
@@ -37,4 +37,21 @@ test("NeoForge boots both betas with the same jar and keeps the new break event 
   const stable = plan("26.1.2-neoforge");
   assert.equal(stable.length, 1);
   assert.ok(stable[0].server.installer.includes("/neoforge/26.1.2."));
+});
+
+test("the release lists each jar once and covers exactly its tested Minecraft and loader combinations", () => {
+  const { include } = releaseMatrix();
+  assert.deepEqual(include.map((row) => row.node), nodes());
+  for (const row of include) {
+    assert.equal(row.node, `${row.minecraft}-${row.loader}`);
+    assert.equal(row.loaderName.toLowerCase(), row.loader);
+    const boots = bootsOf({ project, servers: bootServers, expect: [] }, row.node);
+    assert.equal(row.java, boots[0].java);
+    assert.equal(row.games.split(",").length * row.loaders.split(",").length, boots.length, row.node);
+  }
+  const byNode = Object.fromEntries(include.map((row) => [row.node, row]));
+  assert.equal(byNode["1.20.1-forge"].loaders, "forge,neoforge");
+  assert.equal(byNode["26.1.2-fabric"].games, "26.1,26.1.1,26.1.2");
+  assert.equal(byNode["26.1.1-neoforge"].games, "26.1,26.1.1");
+  assert.equal(byNode["26.1.2-neoforge"].games, "26.1.2");
 });

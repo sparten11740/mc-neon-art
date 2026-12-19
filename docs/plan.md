@@ -1,7 +1,7 @@
 # Developing Neon Art
 
 See the [README](../README.md) for build instructions and the [backlog](backlog/README.md) for open work.
-The [v1 checklist](backlog/14-release-v1.md) covers release testing and publication.
+See the [release guide](release.md) for publication and the [v1 checklist](backlog/14-release-v1.md) for testing.
 
 ## Working in the repository
 

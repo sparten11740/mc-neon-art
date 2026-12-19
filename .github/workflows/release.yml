@@ -1,0 +1,182 @@
+name: release
+
+# Push v<mod_version> to publish the jars with the matching section of CHANGELOG.md.
+# Alphas go to GitHub only. See docs/release.md.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      uploads: ${{ steps.jars.outputs.uploads }}
+      release-type: ${{ steps.version.outputs.release-type }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the tag against the mod version
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          expected="$(sed -n 's/^mod_version=//p' neonart/gradle.properties)"
+          if [ "$version" != "$expected" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match mod_version $expected in neonart/gradle.properties"
+            exit 1
+          fi
+          case "$version" in
+            *-alpha*) type=alpha ;;
+            *-beta*) type=beta ;;
+            *) type=release ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release-type=$type" >> "$GITHUB_OUTPUT"
+      - name: Extract release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir dist
+          awk -v heading="## $VERSION " 'index($0, heading) == 1 { found = 1; next } found && /^## / { exit } found' \
+            CHANGELOG.md > dist/release-notes.md
+          if ! grep -q '[^[:space:]]' dist/release-notes.md; then
+            echo "::error::CHANGELOG.md has no section headed ## $VERSION"
+            exit 1
+          fi
+      - name: Check for saved sign examples from each stable build
+        if: steps.version.outputs.release-type == 'release'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          missing=0
+          for properties in neonart/versions/*/gradle.properties; do
+            fixture="neonart/src/test/resources/fixtures/$VERSION/$(basename "$(dirname "$properties")")"
+            if [ ! -s "$fixture/fixture.nbt" ] || [ ! -s "$fixture/fixture.json" ]; then
+              echo "::error::$fixture is not frozen: run node tools/fixtures.mjs after ./gradlew build and commit it"
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+            25
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install the pinned mod-tooling revision
+        env:
+          TOKEN: ${{ secrets.MOD_TOOLING_TOKEN }}
+        run: |
+          : "${TOKEN:?Set the MOD_TOOLING_TOKEN repository secret}"
+          repo=github.com/sparten11740/mod-tooling
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="url.https://x-access-token:${TOKEN}@${repo}.insteadOf"
+          export GIT_CONFIG_VALUE_0="https://${repo}"
+          pnpm install --frozen-lockfile
+      - name: Build and test every node
+        run: ./gradlew build -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64
+      - name: Audit the jars
+        run: node tools/audit.mjs
+      - name: Collect the jars and their supported versions
+        id: jars
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cp build/libs/neonart-"$VERSION"+*.jar dist/
+          node --input-type=module >> "$GITHUB_OUTPUT" <<'JS'
+          import { releaseMatrix } from "./tools/nodes.mjs";
+          console.log("uploads=" + JSON.stringify(releaseMatrix()));
+          JS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist/
+          if-no-files-found: error
+
+  # A failed upload must leave the GitHub release unpublished.
+  github-release:
+    needs: [build, curseforge]
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success'
+      && (needs.curseforge.result == 'success' || needs.build.outputs.release-type == 'alpha') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          RELEASE_TYPE: ${{ needs.build.outputs.release-type }}
+        run: |
+          prerelease=()
+          if [ "$RELEASE_TYPE" != release ]; then
+            prerelease=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag "${prerelease[@]}" \
+            --title "Neon Art $VERSION" --notes-file dist/release-notes.md dist/*.jar
+
+  curseforge:
+    needs: build
+    if: needs.build.outputs.release-type != 'alpha'
+    runs-on: ubuntu-latest
+    environment: release
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.build.outputs.uploads) }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+      # Modrinth skips existing version numbers on retry. Upload to CurseForge last to avoid duplicate files.
+      - uses: sparten11740/mod-publish-actions/modrinth/upload@49f3d9c95e771ad087a5dea2a4b05dff39889447 # v1
+        if: matrix.minecraft == '26.1.2' && vars.MODRINTH_PROJECT_ID != ''
+        with:
+          token: ${{ secrets.MODRINTH_TOKEN }}
+          project-id: ${{ vars.MODRINTH_PROJECT_ID }}
+          file: dist/neonart-${{ needs.build.outputs.version }}+${{ matrix.node }}.jar
+          version-number: ${{ needs.build.outputs.version }}+${{ matrix.node }}
+          game-versions: ${{ matrix.games }}
+          loaders: ${{ matrix.loader }}
+          environment: both
+          release-type: ${{ needs.build.outputs.release-type }}
+          changelog-file: dist/release-notes.md
+          dependencies: |
+            luminel:required
+            ${{ matrix.loader == 'fabric' && 'fabric-api:required' || '' }}
+      - uses: sparten11740/mod-publish-actions/curseforge/upload@49f3d9c95e771ad087a5dea2a4b05dff39889447 # v1
+        with:
+          token: ${{ secrets.CURSEFORGE_TOKEN }}
+          project-id: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          file: dist/neonart-${{ needs.build.outputs.version }}+${{ matrix.node }}.jar
+          display-name: >-
+            Neon Art ${{ needs.build.outputs.version }} for ${{ matrix.loaderName }} ${{ matrix.minecraft }}
+          game-versions: ${{ matrix.games }}
+          loaders: ${{ matrix.loaders }}
+          java-versions: ${{ matrix.java }}
+          environment: both
+          release-type: ${{ needs.build.outputs.release-type }}
+          changelog-file: dist/release-notes.md
+          dependencies: |
+            luminel:required
+            ${{ matrix.loader == 'fabric' && 'fabric-api:required' || '' }}
