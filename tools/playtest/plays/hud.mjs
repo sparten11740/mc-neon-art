@@ -27,7 +27,7 @@ function checkHudShown(node) {
   try {
     faceWallWithFramedStar(node, x, y, row, "creative");
     // Four and a half blocks off the wall, within a creative player's reach, the wall either side of the sign in view.
-    must(node, `server tp @p ${x + 0.5} ${y} ${row + 5.5} 180 0; server time set noon; server weather clear; `
+    must(node, `server tp @p ${x + 0.5} ${y} ${row + 5.5} 180 0; server weather clear; `
       + `option hud on; wait 40t; use ${x},${y + 1},${row}`);
     const read = must(node, `flicker 3s wall=@${x - 3.5},${y + 2.5},${row + 1.02} `
       + `ground=@${x - 1.5},${y - 0.02},${row + 2.5} r=0.03`);
