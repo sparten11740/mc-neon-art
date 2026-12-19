@@ -7,13 +7,15 @@ set -eu
 if [ -x "$HOME/.config/git/hooks/unslop-staged" ]; then "$HOME/.config/git/hooks/unslop-staged" || exit 1; fi
 staged=$(mktemp -d)
 trap 'rm -rf "$staged"' EXIT INT TERM
-git ls-files -z -- '*.java' '*.kts' '*.mjs' '*.md' '.githooks/*' 'neonart/versions/*/gradle.properties' \
+git ls-files -z -- '*.java' '*.kts' '*.mjs' '*.md' '.githooks/*' \
+    'neonart/gradle.properties' 'neonart/versions/*/gradle.properties' \
     'tools/resources/fonts/*' \
     | git checkout-index -z --stdin --prefix="$staged/"
 [ -d node_modules/mod-tooling ] || { echo "pre-commit: run pnpm install first, the tools need mod-tooling" >&2; exit 1; }
 ln -s "$PWD/node_modules" "$staged/node_modules"
 node "$staged/tools/lint.mjs" --root "$staged"
-if ! git diff --cached --quiet -- tools .githooks settings.gradle.kts package.json pnpm-lock.yaml; then
+if ! git diff --cached --quiet -- tools .githooks settings.gradle.kts package.json pnpm-lock.yaml \
+    neonart/gradle.properties 'neonart/versions/*/gradle.properties'; then
     node --test "$staged"/tools/*.test.mjs "$staged"/tools/resources/*.test.mjs > "$staged/tests.log" 2>&1 \
         || { cat "$staged/tests.log"; exit 1; }
 fi

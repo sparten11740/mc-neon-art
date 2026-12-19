@@ -5,9 +5,14 @@ The [v1 checklist](backlog/14-release-v1.md) covers release testing and publicat
 
 ## Working in the repository
 
-Stonecutter builds 13 combinations of Minecraft and mod loader from one source tree. Each combination is
-called a node, such as `1.21.1-fabric`. See [settings.gradle.kts](../settings.gradle.kts) for the full list.
-Build with Java 17 for Forge on 1.20.1, Java 21 for 1.21.x, and Java 25 for 26.x.
+Stonecutter builds 16 jars from one source tree. Each build target is called a node, such as
+`1.21.1-fabric`. See [settings.gradle.kts](../settings.gradle.kts) for the full list.
+Build with Java 17 for 1.20.1, Java 21 for 1.21.x, and Java 25 for 26.x.
+
+The Fabric jar for 26.1.2 also runs on 26.1 and 26.1.1. NeoForge changed its block break event in
+26.1.2, so the two earlier versions share a separate 26.1.1 jar. Each shared jar lists the extra
+releases in its node’s `gradle.properties` with the matching `fabric_api_version.<minecraft>` or
+`neo_version.<minecraft>`. The server boot test checks every listed release.
 
 Keep loader-specific code under `platform/`. Forge and NeoForge share code in `platform/forgelike/`. Use
 the version tree for Minecraft API differences and keep shared code compatible with Java 17.

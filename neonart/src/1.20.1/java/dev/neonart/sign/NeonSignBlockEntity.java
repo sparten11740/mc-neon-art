@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.level.block.state.BlockState;
+//? if forge
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -41,9 +42,11 @@ public final class NeonSignBlockEntity extends SignBlockEntity {
         }
     }
 
+    //? if forge {
     /** The box Forge culls it by, which it asks of the block entity: round every block the sign covers. */
     @Override
     public AABB getRenderBoundingBox() {
         return bounds();
     }
+    //?}
 }

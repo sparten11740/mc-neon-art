@@ -81,6 +81,10 @@ public final class Mc {
 
     /** Whether a block is within a player's reach, as the server takes it for a use: a block's breadth to spare. */
     public static boolean inReach(Player player, BlockPos pos) {
+        //? if fabric {
+        /*// Vanilla 1.20.1 accepts block uses within six blocks of the player's eyes.
+        return player.getEyePosition().distanceToSqr(pos.getCenter()) <= 36.0;
+        *///?} else
         return player.canReach(pos, 1.5);
     }
 

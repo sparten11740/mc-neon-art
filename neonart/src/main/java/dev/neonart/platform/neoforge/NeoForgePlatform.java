@@ -48,7 +48,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
-//? if >=26.1
+//? if >=26.1.2
 /*import net.neoforged.neoforge.event.level.block.BreakBlockEvent;*/
 
 /**
@@ -174,7 +174,7 @@ public final class NeoForgePlatform implements Platform {
     /** Posts NeoForge's break event for the block, as it does before a player breaks one, and says if it went ahead. */
     @Override
     public boolean mayBreak(Level level, Player player, BlockPos pos, BlockState state) {
-        //? if >=26.1 {
+        //? if >=26.1.2 {
         /*return !NeoForge.EVENT_BUS.post(new BreakBlockEvent(level, pos, state, player)).isCanceled();
         *///?} else
         return !NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, state, player)).isCanceled();
@@ -207,7 +207,7 @@ public final class NeoForgePlatform implements Platform {
      */
     @Override
     public void beforeBreaking(BreakCheck check) {
-        //? if >=26.1 {
+        //? if >=26.1.2 {
         /*NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST,
             (BreakBlockEvent event) -> heard(check, event, event.getPlayer()));
         *///?} else {

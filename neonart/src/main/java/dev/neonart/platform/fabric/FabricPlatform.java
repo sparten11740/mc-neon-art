@@ -18,6 +18,7 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.gamerule.v1.GameRuleFactory;
 import net.fabricmc.fabric.api.gamerule.v1.GameRuleRegistry;
 //?}
+//? if >=1.21.1
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 //? if >=26.1 {
@@ -163,18 +164,31 @@ public final class FabricPlatform implements Platform {
     }
 
     /**
-     * Registers a packet players' clients send, as Fabric's networking reads it, handled on the server thread, where
-     * Fabric hands it on; Fabric names its registry for that direction serverbound from 26.1.
+     * Handle edits on the server thread. On 1.20.1 the receiver runs on the network thread, so it must decode
+     * the payload before returning and schedule the edit itself.
      */
     @Override
     public <T extends CustomPacketPayload> void serverbound(CustomPacketPayload.Type<T> type,
         StreamCodec<? super RegistryFriendlyByteBuf, T> codec, BiConsumer<T, ServerPlayer> handler) {
+        //? if <1.21.1 {
+        /*FabricPackets.register(type, codec);
+        ServerPlayNetworking.registerGlobalReceiver(type.id(), (server, player, connection, buffer, reply) -> {
+            T payload = FabricPackets.read(type, buffer);
+            server.execute(() -> {
+                // A respawn replaces the player on the same connection while an edit may still be queued.
+                if (connection.isAcceptingMessages() && connection.player == player) {
+                    handler.accept(payload, player);
+                }
+            });
+        });
+        *///?} else {
         //? if >=26.1 {
         /*PayloadTypeRegistry.serverboundPlay().register(type, codec);
         *///?} else
         PayloadTypeRegistry.playC2S().register(type, codec);
         ServerPlayNetworking.registerGlobalReceiver(type,
             (payload, context) -> handler.accept(payload, context.player()));
+        //?}
     }
 
     /**
@@ -184,7 +198,9 @@ public final class FabricPlatform implements Platform {
     @Override
     public <T extends CustomPacketPayload> void clientbound(CustomPacketPayload.Type<T> type,
         StreamCodec<? super RegistryFriendlyByteBuf, T> codec) {
-        //? if >=26.1 {
+        //? if <1.21.1 {
+        /*FabricPackets.register(type, codec);
+        *///?} else if >=26.1 {
         /*PayloadTypeRegistry.clientboundPlay().register(type, codec);
         *///?} else
         PayloadTypeRegistry.playS2C().register(type, codec);
@@ -192,6 +208,9 @@ public final class FabricPlatform implements Platform {
 
     @Override
     public void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
+        //? if <1.21.1 {
+        /*ServerPlayNetworking.send(player, payload.type().id(), FabricPackets.write(payload));
+        *///?} else
         ServerPlayNetworking.send(player, payload);
     }
 }

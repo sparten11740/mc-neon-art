@@ -1,6 +1,7 @@
 package dev.neonart.sign.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.neonart.client.BoundedRenderer;
 import dev.neonart.effects.rules.Brightness;
 import dev.neonart.light.client.SignHalos;
 import dev.neonart.sign.NeonSignBlockEntity;
@@ -13,6 +14,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
@@ -20,7 +22,8 @@ import org.joml.Matrix4f;
  * Draws a sign as {@link SignDrawing} does, in Minecraft 1.20.1's terms: from its block entity each frame, into the
  * frame's buffers.
  */
-public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlockEntity> {
+public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlockEntity>,
+    BoundedRenderer<NeonSignBlockEntity> {
     public NeonSignRenderer(BlockEntityRendererProvider.Context context) {
     }
 
@@ -77,5 +80,11 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
     @Override
     public int getViewDistance() {
         return SignMeshes.reach();
+    }
+
+    /** Fabric checks the whole sign even when the anchor is outside the camera's view. */
+    @Override
+    public AABB getRenderBoundingBox(NeonSignBlockEntity sign) {
+        return sign.bounds();
     }
 }

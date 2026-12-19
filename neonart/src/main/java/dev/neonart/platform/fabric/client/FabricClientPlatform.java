@@ -3,6 +3,8 @@ package dev.neonart.platform.fabric.client;
 import dev.neonart.client.BlockOutline;
 import dev.neonart.client.ClientPlatform;
 import dev.neonart.mc.Mc;
+//? if <1.21.1
+/*import dev.neonart.platform.fabric.FabricPackets;*/
 import dev.neonart.platform.fabric.FabricPlatform;
 import java.nio.file.Path;
 import java.util.Optional;
@@ -98,7 +100,7 @@ public final class FabricClientPlatform implements ClientPlatform {
      */
     private static final class Framed<T extends BlockEntity> implements BlockEntityRenderer<T> {
         // Where each block entity was drawn this frame, by its pose, so the same draw again is left out. Render thread
-        // only, emptied as each frame begins.
+        // only, cleared at the end of the frame so the last world can be collected after disconnect.
         private static final Map<BlockEntity, Matrix4f> DRAWN = new IdentityHashMap<>();
         private static boolean listening;
         // What this frame's view takes in; none where Fabric gave none, drawing everything.
@@ -113,12 +115,12 @@ public final class FabricClientPlatform implements ClientPlatform {
         static void listen() {
             if (!listening) {
                 listening = true;
-                WorldRenderEvents.AFTER_SETUP.register(context -> began(context.frustum()));
+                WorldRenderEvents.AFTER_SETUP.register(context -> reset(context.frustum()));
+                WorldRenderEvents.END.register(context -> reset(null));
             }
         }
 
-        // A frame begun, its view known: nothing drawn in it yet.
-        private static void began(Frustum frameView) {
+        private static void reset(Frustum frameView) {
             DRAWN.clear();
             view = frameView;
         }
@@ -215,12 +217,25 @@ public final class FabricClientPlatform implements ClientPlatform {
 
     @Override
     public void sendToServer(CustomPacketPayload payload) {
+        //? if <1.21.1 {
+        /*ClientPlayNetworking.send(payload.type().id(), FabricPackets.write(payload));
+        *///?} else
         ClientPlayNetworking.send(payload);
     }
 
-    /** Through Fabric's client networking, whose receivers run on the client's main thread. */
+    /** Decode on receipt and handle on the client thread. Fabric schedules the handler from 1.21.1 on. */
     @Override
     public <T extends CustomPacketPayload> void receive(CustomPacketPayload.Type<T> type, Consumer<T> handler) {
+        //? if <1.21.1 {
+        /*ClientPlayNetworking.registerGlobalReceiver(type.id(), (client, connection, buffer, reply) -> {
+            T payload = FabricPackets.read(type, buffer);
+            client.execute(() -> {
+                if (client.getConnection() == connection && connection.isAcceptingMessages()) {
+                    handler.accept(payload);
+                }
+            });
+        });
+        *///?} else
         ClientPlayNetworking.registerGlobalReceiver(type, (payload, context) -> handler.accept(payload));
     }
 }
