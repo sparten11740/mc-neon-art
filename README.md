@@ -78,3 +78,9 @@ for release plans and feature notes.
 ## License
 
 Neon Art is licensed under the [PolyForm Perimeter License 1.0.1](LICENSE).
+
+You can include Neon Art in modpacks and run it on servers. If you distribute a copy, include the license or
+[a link to it](https://polyformproject.org/licenses/perimeter/1.0.1) and keep any required notices.
+You may not use Neon Art to offer a competing product, even for free.
+
+Copyright © 2026 sparten11740. Third-party components retain their own licenses.
