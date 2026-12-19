@@ -1,10 +1,16 @@
-![Neon Art](docs/branding/banner.png)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/branding/banner.png">
+  <img src="docs/branding/banner.webp" alt="Neon Art">
+</picture>
 
 Neon Art lets you draw, animate, and hang neon signs in Minecraft. Sketch a logo, write your shop's name in
 cursive, or start with one of 16 templates.
 
 The tubes glow on their own. Add [Luminel](https://github.com/sparten11740/mc-luminel) and a pink heart will
 cast pink light on the wall behind it and the pavement below.
+
+Supports select **Minecraft Java Edition** versions from **1.20.1 to 26.4.1** on Fabric, NeoForge,
+and Forge (1.20.1 only).
 
 ## Hang your first sign
 
@@ -45,27 +51,6 @@ from 6 PM to 2 AM, for example. If you also use redstone, the sign lights up onl
 
 **Switch between Open and Closed.** Hang the **Open (Lever)** and **Closed (Lever)** templates on a wall with
 one empty block between them. Place a lever in the gap. Turn it on for Open and off for Closed.
-
-## Compatibility
-
-Neon Art is in development for **Minecraft Java Edition**.
-
-| Minecraft | Mod loader | Java |
-| --- | --- | --- |
-| 1.20.1 | Forge | 17 |
-| 1.21.1, 1.21.11 | Fabric or NeoForge | 21 |
-| 26.1.2, 26.2, 26.3, 26.4 | Fabric or NeoForge | 25 |
-
-The 26.4 NeoForge build uses a beta version of the loader (`26.4.0.34-beta`).
-
-Install the jar for your Minecraft version and loader. Fabric also requires Fabric API. For multiplayer,
-install Neon Art on the server and on each player's client.
-
-For colored lighting, install Luminel 1.x on your client. Neon Art includes the integration, so the server
-doesn't need Luminel.
-
-**Fabric 26.4 with Luminel 1.2.2** — Leave Improved Transparency off. Turning it on while a light is active
-can crash Minecraft.
 
 ## Build from source
 
