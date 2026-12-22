@@ -155,8 +155,10 @@ class AcrylicPanelTest {
         long quick = (System.nanoTime() - start) / 1000;
         System.out.println("cut the fullest panel in " + micros + " µs finely, " + quick + " µs a pixel at a time; "
             + "Hello's finely in " + timed(Templates.HELLO) + " µs");
-        assertTrue(micros < 200_000, micros + " µs");
-        assertTrue(quick < 20_000, "quick enough for each edit: " + quick + " µs");
+        // Bounds far past what an idle machine takes (46 ms and 5 ms), as the gate tests every node at once: they
+        // catch a cut gone many times slower, not a busy machine.
+        assertTrue(micros < 1_000_000, micros + " µs");
+        assertTrue(quick < 200_000, "quick enough for each edit: " + quick + " µs");
     }
 
     private static long timed(Design design) {
