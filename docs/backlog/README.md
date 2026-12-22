@@ -7,8 +7,8 @@
 
 ## After v1
 
-- **[F15 · Mounts](15-mounts.md)** is in progress. All planned mounts except glass panes work. Signs already fit
-  inside full glass blocks.
+- **[F28 · Clear acrylic backer and wire frame](28-acrylic-and-wire-frame.md)** is ready to start. Players choose
+  how a sign is held, and the metal of free signs no longer crosses their tubes.
 - **[F26 · Continuous animations for Script](26-split-words-write-on.md)** is ready to start. When a long word
   spans multiple tubes, Write-on and Chase should follow the word from start to finish.
 
@@ -33,6 +33,7 @@ Each feature file records its original scope, decisions, and test results. Later
 - [F02 · Design format and limits](02-design-model.md)
 - [F03 · Sign block and item](03-sign-block-and-item.md)
 - [F11 · Redstone](11-redstone.md)
+- [F15 · Mounts](15-mounts.md)
 - [F16 · Claim protection on Fabric](16-fabric-claims.md)
 - [F27 · Lit hours](27-lit-hours.md)
 

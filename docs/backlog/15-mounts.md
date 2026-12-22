@@ -1,9 +1,10 @@
 # F15 Mounts
 
-Milestone: after v1 · Status: in progress · Depends on: F14
+Milestone: after v1 · Status: done · Depends on: F14
 
-The only remaining mount is **inside a glass pane**. Full glass blocks already work. The sign preview shows
-which mount the game will use before the player places the sign.
+Every planned mount works, and the sign preview shows which one the game will use before the player places the
+sign. Signs inside glass panes were dropped (Jan, 2026-12-22). Full glass blocks work. Free signs' metal crosses
+their tubes, which [F28](28-acrylic-and-wire-frame.md) fixes.
 
 ## Placement
 
@@ -49,4 +50,3 @@ hardware. If placement fails, dash the outline and highlight blocked cells in `R
 - [x] Support flat floor and ceiling signs, freestanding bases, and full glass blocks.
 - [x] Draw both sides of freestanding signs and cast light in both directions.
 - [x] Verify collision from both sides, blocked placement over mobs, and mob pathfinding.
-- [ ] Support signs inside glass panes.
