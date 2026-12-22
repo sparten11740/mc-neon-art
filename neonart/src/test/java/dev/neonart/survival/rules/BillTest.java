@@ -103,6 +103,18 @@ class BillTest {
         assertEquals(0, Bill.of(design.withBacking(Backing.NONE)).count(Bill.CONCRETE));
     }
 
+    /** A clear acrylic panel costs a glass pane for each block it reaches into, besides its tubes' panes. */
+    @Test
+    void anAcrylicPanelCostsAGlassPaneForEachBlockItReaches() {
+        Design one = Design.blank(3, 2).withTube(line(RED, 4, 12));
+        assertEquals(Bill.of(one).count(Bill.GLASS) + 1, Bill.of(one.withBacking(Backing.ACRYLIC)).count(Bill.GLASS),
+            "a short tube in one block: one pane more");
+        Design across = Design.blank(3, 2).withTube(line(RED, 2, 46));
+        assertEquals(Bill.of(across).count(Bill.GLASS) + 3,
+            Bill.of(across.withBacking(Backing.ACRYLIC)).count(Bill.GLASS), "across three blocks of a row");
+        assertEquals(0, Bill.of(across.withBacking(Backing.ACRYLIC)).count(Bill.CONCRETE), "no concrete");
+    }
+
     /** An edit pays what it adds and gives back what it takes: more tube and a new dye up, the board down. */
     @Test
     void anEditIsTheBillAfterLessTheBillBefore() {

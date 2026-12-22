@@ -5,6 +5,7 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.tube.rules.AcrylicPanel;
 import dev.neonart.tube.rules.TubePath;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -19,8 +20,9 @@ import java.util.function.ToIntFunction;
  * What a sign costs in survival (docs/backlog/19-survival-bill.md), by items' names, so the rules never reach a game
  * class: a copper ingot for each block past the first, which the blank sign held covers; a glass pane for each block
  * of tube, all its tubes together, rounded up, whatever their thickness; one of each dye its colors cost
- * ({@link Dyes}), two colors of one dye costing one; a black concrete for each block its board covers; and a redstone
- * dust for each tube that is not steady. An edit's bill is the design's whole bill after less its whole bill before,
+ * ({@link Dyes}), two colors of one dye costing one; a black concrete for each block its board covers; a glass pane
+ * more for each block its clear acrylic panel reaches into ({@link AcrylicPanel}); and a redstone dust for each tube
+ * that is not steady. An edit's bill is the design's whole bill after less its whole bill before,
  * item by item, never a bill of the parts changed, whose rounding would mint glass: what is more is paid, what is less
  * given back, so a run of edits nets the last design's bill less the first's. Items are kept in a fixed order: copper,
  * glass, the dyes in the game's order, concrete, redstone; an item of no count is left out.
@@ -28,7 +30,7 @@ import java.util.function.ToIntFunction;
 public record Bill(Map<String, Integer> items) {
     /** A copper ingot, for each block past the first. */
     public static final String COPPER = "minecraft:copper_ingot";
-    /** A glass pane, for each block of tube. */
+    /** A glass pane, for each block of tube and each block of acrylic panel. */
     public static final String GLASS = "minecraft:glass_pane";
     /** A black concrete, for each block of board. */
     public static final String CONCRETE = "minecraft:black_concrete";
@@ -64,7 +66,8 @@ public record Bill(Map<String, Integer> items) {
         Map<String, Integer> items = new LinkedHashMap<>();
         int blocks = design.width() * design.height();
         items.put(COPPER, blocks - 1);
-        items.put(GLASS, panes(design.tubes()));
+        items.put(GLASS, panes(design.tubes())
+            + (design.backing() == Backing.ACRYLIC ? AcrylicPanel.blocks(design) : 0));
         Set<String> dyes = new LinkedHashSet<>();
         design.tubes().forEach(tube -> dyes.add(Dyes.of(tube.color()).item()));
         dyes.forEach(dye -> items.put(dye, 1));
