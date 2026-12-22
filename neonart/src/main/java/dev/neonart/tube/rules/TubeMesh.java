@@ -98,7 +98,9 @@ public final class TubeMesh {
          * draws only those of the tubes whose glow is no picture ({@link #glowCells}), the rest as {@link #pictures};
          * a light renderer's light, which takes no textures, gets them all.
          */
-        GLOW
+        GLOW,
+        /** See-through, at full brightness: a clear acrylic panel and its cut edges ({@link AcrylicPanel}). */
+        PANEL
     }
 
     /**
@@ -173,6 +175,7 @@ public final class TubeMesh {
     private final Quads solid;
     private final Quads glass;
     private final Quads glow;
+    private final Quads panel;
     private final Quads glowCells;
     private final HaloPictures halo;
     private final List<Animation> animations;
@@ -185,6 +188,7 @@ public final class TubeMesh {
         this.solid = layers[1];
         this.glass = layers[2];
         this.glow = layers[3];
+        this.panel = layers[4];
         this.glowCells = glowCells;
         this.halo = halo;
         this.animations = animations;
@@ -210,7 +214,7 @@ public final class TubeMesh {
      * points as far apart and its paths as coarsely sampled at least, and further as its budget asks.
      */
     public static TubeMesh of(Design design, int budget, Detail detail) {
-        float glowAt = (design.backing() == Backing.BOARD ? BOARD : 0) + LIFT;
+        float glowAt = (design.backing() == Backing.NONE ? 0 : BOARD) + LIFT;
         List<Crossing> crossings = Crossings.withoutClashes(design).crossings().stream()
             .filter(each -> detail == Detail.FINE || !alike(design.tubes().get(each.under()),
                 design.tubes().get(each.over())))
@@ -232,6 +236,10 @@ public final class TubeMesh {
         Builder glowCells = new Builder();
         if (design.backing() == Backing.BOARD) {
             board(board, design.width(), design.height());
+        }
+        Builder panel = new Builder();
+        if (design.backing() == Backing.ACRYLIC) {
+            AcrylicPanel.build(panel, AcrylicPanel.of(design));
         }
         float[] lengths = new float[paths.length];
         boolean[][] buried = BuriedEnds.of(design.tubes(), paths);
@@ -262,7 +270,8 @@ public final class TubeMesh {
         if (!pictures.isEmpty()) {
             fit.glow().draw(glowCells, glowAt, false);
         }
-        return new TubeMesh(new Quads[] {board.build(design), solid.build(design), glass.build(design), glowQuads},
+        return new TubeMesh(new Quads[] {board.build(design), solid.build(design), glass.build(design), glowQuads,
+            panel.build(design)},
             pictures.isEmpty() ? glowQuads : glowCells.build(design), halo,
             design.tubes().stream().map(Animation::of).toList(), lengths);
     }
@@ -295,12 +304,17 @@ public final class TubeMesh {
 
     // The quads of a design's board, where it has one.
     private static int boardQuads(Design design) {
-        return design.backing() == Backing.BOARD ? boardQuads(design.width(), design.height()) : 0;
+        return switch (design.backing()) {
+            case BOARD -> boardQuads(design.width(), design.height());
+            case ACRYLIC -> AcrylicPanel.quads(AcrylicPanel.of(design));
+            case NONE -> 0;
+        };
     }
 
     /** The bytes its quads take as held: their arrays' contents. */
     public long bytes() {
-        return bytes(board) + bytes(solid) + bytes(glass) + bytes(glow) + (glowCells == glow ? 0 : bytes(glowCells))
+        return bytes(board) + bytes(solid) + bytes(glass) + bytes(glow) + bytes(panel)
+            + (glowCells == glow ? 0 : bytes(glowCells))
             + halo.bytes() + Float.BYTES * (long) lengths.length;
     }
 
@@ -317,6 +331,7 @@ public final class TubeMesh {
             case SOLID -> solid;
             case GLASS -> glass;
             case GLOW -> glow;
+            case PANEL -> panel;
         };
     }
 
@@ -352,7 +367,7 @@ public final class TubeMesh {
 
     /** How many quads it is drawn with, in every layer together. */
     public int quads() {
-        return board.count() + solid.count() + glass.count() + glow.count();
+        return board.count() + solid.count() + glass.count() + glow.count() + panel.count();
     }
 
     /**

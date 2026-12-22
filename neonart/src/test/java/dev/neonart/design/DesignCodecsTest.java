@@ -181,6 +181,21 @@ class DesignCodecsTest {
         }
     }
 
+    /**
+     * A clear acrylic backing is saved as acrylic and loads as itself; read by a version before it, as a name it does
+     * not know is, it is no backing (docs/backlog/28-acrylic-and-wire-frame.md).
+     */
+    @Test
+    void acrylicIsSavedByNameAndAnOlderVersionReadsItAsNoBacking() throws IOException {
+        Design acrylic = HEART_AND_LINE.withBacking(Backing.ACRYLIC);
+        JsonObject json = saved(acrylic);
+        assertEquals("acrylic", json.get("backing").getAsString());
+        assertEquals(acrylic, DesignCodecs.fromJson(json));
+        assertTrue(arrives(json), "over the network");
+        json.addProperty("backing", "velvet");
+        assertEquals(Backing.NONE, DesignCodecs.fromJson(json).backing(), "a backing not known, as acrylic was");
+    }
+
     /** As an older version meets a newer one's design: a field it does not know is passed over, the rest loaded. */
     @Test
     void aFieldNotKnownIsPassedOver() throws IOException {
