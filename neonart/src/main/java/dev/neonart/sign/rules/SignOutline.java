@@ -1,5 +1,6 @@
 package dev.neonart.sign.rules;
 
+import dev.neonart.design.rules.Design;
 import dev.neonart.designer.rules.Chrome;
 import dev.neonart.designer.rules.Chrome.Run;
 import dev.neonart.sign.rules.MountParts.Box;
@@ -43,8 +44,10 @@ public final class SignOutline {
     private SignOutline() {
     }
 
-    /** The outline of a sign of a size, held by a mount, where the cells given would not fit. */
-    public static List<Line> of(int width, int height, Mount mount, Collection<Cell> refusing) {
+    /** The outline of a sign of a design, held by a mount, where the cells given would not fit. */
+    public static List<Line> of(Design design, Mount mount, Collection<Cell> refusing) {
+        int width = design.width();
+        int height = design.height();
         float[] span = span(mount);
         float back = span[0];
         float front = span[1];
@@ -53,7 +56,7 @@ public final class SignOutline {
         if (mount.twoSided()) {
             lines.addAll(blockLines(width, height, back));
         }
-        for (Box part : MountParts.of(mount, width, height)) {
+        for (Box part : MountParts.of(mount, design)) {
             lines.addAll(edges(new Box(part.x1(), part.y1(), part.z1(), part.x2(), part.y2(), part.z2(), LINE)));
         }
         if (refusing.isEmpty()) {

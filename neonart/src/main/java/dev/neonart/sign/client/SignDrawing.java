@@ -124,24 +124,47 @@ public final class SignDrawing {
     }
 
     /**
-     * How a sign is held, as drawing it asks each frame: how it lies, its mount, its size and whether it has a board;
-     * on its wall, a block big, for one carrying no design.
+     * How a sign is held, as drawing it asks each frame: how it lies, its mount, its size, what stands behind its tubes
+     * and the metal it is held by ({@link MountParts}); on its wall, a block big, for one carrying no design.
      */
-    public record Held(Lie lie, Mount mount, int width, int height, boolean board) {
+    public record Held(Lie lie, Mount mount, int width, int height, Backing backing, List<Box> parts) {
+        /** A sign carrying no design, on its wall. */
+        public static Held blank(Lie lie) {
+            return new Held(lie, Mount.WALL, 1, 1, Backing.NONE, List.of());
+        }
+
         /** How a sign's anchor says it is held. */
         public static Held of(SignBlockEntity sign) {
             Lie lie = SignBlock.lieOf(sign.getBlockState());
             Design design = sign.design();
-            return design == null ? new Held(lie, Mount.WALL, 1, 1, false)
-                : new Held(lie, sign.mount(), design.width(), design.height(), design.backing() == Backing.BOARD);
+            return design == null ? blank(lie)
+                : new Held(lie, sign.mount(), design.width(), design.height(), design.backing(), sign.mountParts());
+        }
+
+        /** Held so, but by no metal: what its frames, and so its glass, depend on, as a key for them. */
+        public Held shape() {
+            return parts.isEmpty() ? this : new Held(lie, mount, width, height, backing, List.of());
+        }
+
+        /** Whether its tubes stand on a board. */
+        public boolean board() {
+            return backing == Backing.BOARD;
         }
 
         /**
-         * Whether its tubes glow on what stands behind them, its wall or its board: not where it is free with no
-         * board, its tubes in the open with nothing behind them.
+         * Whether its tubes glow on what stands behind them, its wall, its board or its acrylic panel: not where it is
+         * free with no backing, its tubes in the open with nothing behind them.
          */
         public boolean glows() {
-            return board || !mount.twoSided();
+            return backing != Backing.NONE || !mount.twoSided();
+        }
+
+        /**
+         * Whether its tubes glow in a frame of its ({@link #frames}): the first, and a board's back face's; not a free
+         * acrylic sign's back, which draws its tubes' far half only, their glow on the panel seen through it.
+         */
+        public boolean glowsIn(int frame) {
+            return glows() && (frame == 0 || board());
         }
     }
 
@@ -149,13 +172,13 @@ public final class SignDrawing {
     }
 
     /**
-     * The light the world gives each of a sign's cells, for its board; full brightness, as one cell, for a sign in no
-     * level, blank, or with no board to light, read for nothing.
+     * The light the world gives each of a sign's cells, for its board and the metal it is held by; full brightness, as
+     * one cell, for a sign in no level, blank, or with neither to light, read for nothing.
      */
     public static CellLights cellLights(SignBlockEntity sign) {
         Design design = sign.design();
         Level level = sign.getLevel();
-        if (design == null || level == null || design.backing() != Backing.BOARD) {
+        if (design == null || level == null || design.backing() != Backing.BOARD && sign.mountParts().isEmpty()) {
             return CellLights.all(1, 1, LightTexture.FULL_BRIGHT);
         }
         Lie lie = SignBlock.lieOf(sign.getBlockState());
@@ -210,17 +233,27 @@ public final class SignDrawing {
     }
 
     /**
-     * The frames a sign's tubes are drawn in, from the pose of its anchor's block: its own on a wall. A free sign
-     * ({@link Mount#twoSided}) on a board has two, their walls back to back in the blocks' middle, the back one turned
-     * half round about the sign's upright middle, so the design reads from behind as it does from the front. One with
-     * no board has its tubes alone in the open, their axis in the blocks' middle: two frames mirrored through it, each
-     * drawing the half of each tube toward its side, so the tubes are whole and read from behind as glass tubes do,
-     * the other way round; the mirrored one's quads are drawn wound the other way ({@link #mirrors}).
+     * The frames a sign's tubes are drawn in, from the pose of its anchor's block: its own on a wall, an acrylic
+     * panel's stood off it ({@link MountParts#STANDOFF}). A free sign ({@link Mount#twoSided}) on a board has two,
+     * their walls back to back in the blocks' middle, the back one turned half round about the sign's upright middle,
+     * so the design reads from behind as it does from the front. One with no board has its tubes alone in the open,
+     * their axis in the blocks' middle: two frames mirrored through it, each drawing the half of each tube toward its
+     * side, so the tubes are whole and read from behind as glass tubes do, the other way round. One on acrylic has its
+     * panel in the blocks' middle and its tubes on the panel's face: the first frame drawing the panel and the tubes'
+     * near half, the second mirrored through their axis, drawing their far half. A mirrored frame's quads are drawn
+     * wound the other way ({@link #mirrors}).
      */
     public static List<Matrix4f> frames(Matrix4f anchor, Held held) {
         Matrix4f own = frame(anchor, held.lie());
+        boolean acrylic = held.backing() == Backing.ACRYLIC;
         if (!held.mount().twoSided()) {
-            return List.of(own);
+            return List.of(acrylic ? own.translate(0, 0, MountParts.STANDOFF / 16) : own);
+        }
+        if (acrylic) {
+            float back = MIDDLE - TubeMesh.BOARD / 32;
+            float axis = back + TubeMesh.AXIS / 16;
+            return List.of(new Matrix4f(own).translate(0, 0, back),
+                new Matrix4f(own).translate(0, 0, 2 * axis - back).scale(1, 1, -1));
         }
         if (!held.board()) {
             float axis = TubeMesh.AXIS / 16;
@@ -242,7 +275,7 @@ public final class SignDrawing {
         for (int side = 0; side < frames.size(); side++) {
             drawSolid(to, frames.get(side), mesh, side == 0 ? lights : lights.mirrored(), lit);
         }
-        drawMount(to, frame(anchor, held.lie()), MountParts.of(held.mount(), held.width(), held.height()), lights);
+        drawMount(to, frame(anchor, held.lie()), held.parts(), lights);
     }
 
     /**
@@ -252,8 +285,18 @@ public final class SignDrawing {
      */
     public static void drawSeeThrough(VertexConsumer to, Matrix4f anchor, Held held, TubeMesh mesh,
         boolean glowOverLight, Brightness lit, boolean glowAsCells) {
-        for (Matrix4f frame : frames(anchor, held)) {
-            drawSeeThrough(to, frame, mesh, glowOverLight || !held.glows(), lit, glowAsCells);
+        List<Matrix4f> frames = frames(anchor, held);
+        // An acrylic panel stands behind its tubes and their glow seen from in front, so is drawn before them there,
+        // as nothing in this pass hides what lies behind it; seen from behind, after them.
+        boolean panelFirst = facesCamera(frames.get(0));
+        if (panelFirst) {
+            drawPanel(to, frames.get(0), mesh);
+        }
+        for (int side = 0; side < frames.size(); side++) {
+            drawSeeThrough(to, frames.get(side), mesh, glowOverLight || !held.glowsIn(side), lit, glowAsCells);
+        }
+        if (!panelFirst) {
+            drawPanel(to, frames.get(0), mesh);
         }
     }
 
@@ -278,8 +321,11 @@ public final class SignDrawing {
     // A picture drawn in each of a sign's frames, from the pose of its anchor's block.
     private static void drawPicture(VertexConsumer to, Matrix4f anchor, Held held, TubeMesh.Picture picture,
         float strength) {
-        for (Matrix4f frame : frames(anchor, held)) {
-            drawPicture(to, frame, picture, strength);
+        List<Matrix4f> frames = frames(anchor, held);
+        for (int side = 0; side < frames.size(); side++) {
+            if (held.glowsIn(side)) {
+                drawPicture(to, frames.get(side), picture, strength);
+            }
         }
     }
 
@@ -448,6 +494,22 @@ public final class SignDrawing {
             draw(glowAsCells ? mesh.layer(Layer.GLOW) : mesh.glowCells(), frame, corners, lit, TubeLook::faded);
         }
         draw(mesh.layer(Layer.GLASS), frame, corners, lit, TubeLook::dimmed);
+    }
+
+    // Whether a frame's face, the way its z runs, is toward the camera, at the origin of the pose a sign is drawn from.
+    static boolean facesCamera(Matrix4f frame) {
+        Vector3f origin = frame.transformPosition(new Vector3f());
+        Vector3f out = frame.transformDirection(new Vector3f(0, 0, 1));
+        return -origin.dot(out) > 0;
+    }
+
+    /**
+     * Draws a sign's acrylic panel, placed by its frame, into a see-through render type's, after its glass: faint and
+     * at full brightness, as clear acrylic catches the light round it; nothing where it has none.
+     */
+    public static void drawPanel(VertexConsumer to, Matrix4f frame, TubeMesh mesh) {
+        draw(mesh.layer(Layer.PANEL), frame, vertices(to, Vertices.normal(TOWARD_LIGHT), LightTexture.FULL_BRIGHT),
+            Brightness.STEADY, TubeLook::dimmed);
     }
 
     /**

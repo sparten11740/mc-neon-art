@@ -251,7 +251,13 @@ public final class SignHalos {
         if (strengths == null) {
             return sign;
         }
-        for (Matrix4f frame : SignDrawing.frames(fromCamera(sign, camera), SignDrawing.Held.of(sign))) {
+        SignDrawing.Held held = SignDrawing.Held.of(sign);
+        List<Matrix4f> frames = SignDrawing.frames(fromCamera(sign, camera), held);
+        for (int side = 0; side < frames.size(); side++) {
+            if (!held.glowsIn(side)) {
+                continue;
+            }
+            Matrix4f frame = frames.get(side);
             SignDrawing.drawFaded(batch, frame, strengths.glow(), strengths, strengths.lit());
             for (int p = 0; p < strengths.pictures().size(); p++) {
                 writePicture(strengths, p, batch, frame);
@@ -393,7 +399,7 @@ public final class SignHalos {
         }
         Shares shares = sharesOf(mesh, SignLights.fittedBy(sign), SignLights.finestBy(sign));
         Strengths kept = new Strengths(mesh.layer(Layer.GLOW), shares.lightOf(), shares.cut().pictureOf(),
-            mesh.halo(), shares.cut().regions(), keeping, lit, held.mount().twoSided() ? 2 : 1);
+            mesh.halo(), shares.cut().regions(), keeping, lit, held.glowsIn(1) ? 2 : 1);
         return new Ways(mesh, held, kept, kept.at(givingWay));
     }
 

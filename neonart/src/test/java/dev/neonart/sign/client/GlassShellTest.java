@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.effects.rules.Brightness;
 import dev.neonart.sign.Lie;
@@ -52,10 +53,10 @@ class GlassShellTest {
         for (Plane plane : Plane.values()) {
             for (Direction facing : List.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST)) {
                 Lie lie = new Lie(facing, plane);
-                ways.add(new Held(lie, Mount.WALL, design.width(), design.height(), true));
-                ways.add(new Held(lie, Mount.WALL, design.width(), design.height(), false));
-                ways.add(new Held(lie, Mount.HANGING, design.width(), design.height(), true));
-                ways.add(new Held(lie, Mount.HANGING, design.width(), design.height(), false));
+                ways.add(held(lie, Mount.WALL, design.width(), design.height(), Backing.BOARD));
+                ways.add(held(lie, Mount.WALL, design.width(), design.height(), Backing.NONE));
+                ways.add(held(lie, Mount.HANGING, design.width(), design.height(), Backing.BOARD));
+                ways.add(held(lie, Mount.HANGING, design.width(), design.height(), Backing.NONE));
             }
         }
         return ways;
@@ -81,12 +82,12 @@ class GlassShellTest {
     void theGlassIsPlacedOnceForEachWayOfHoldingIt() {
         Design design = Templates.ALL.get(0);
         TubeMesh mesh = TubeMesh.of(design);
-        Held wall = new Held(Lie.upright(Direction.NORTH), Mount.WALL, design.width(), design.height(), true);
-        Held hung = new Held(Lie.upright(Direction.NORTH), Mount.HANGING, design.width(), design.height(), false);
+        Held wall = held(Lie.upright(Direction.NORTH), Mount.WALL, design.width(), design.height(), Backing.BOARD);
+        Held hung = held(Lie.upright(Direction.NORTH), Mount.HANGING, design.width(), design.height(), Backing.NONE);
         GlassShell.nextFrame();
         assertSame(GlassShell.of(mesh, wall), GlassShell.of(mesh, wall));
         assertSame(GlassShell.of(mesh, wall), GlassShell.of(mesh,
-            new Held(Lie.upright(Direction.NORTH), Mount.WALL, design.width(), design.height(), true)));
+            held(Lie.upright(Direction.NORTH), Mount.WALL, design.width(), design.height(), Backing.BOARD)));
         GlassShell.nextFrame();
         assertNotSame(GlassShell.of(mesh, wall), GlassShell.of(mesh, hung));
         GlassShell.nextFrame();
@@ -103,7 +104,7 @@ class GlassShellTest {
     @Test
     void aFramePlacesSoMuchGlassAndTheNextTheRest() {
         Design design = Templates.ALL.get(0);
-        Held wall = new Held(Lie.upright(Direction.NORTH), Mount.WALL, design.width(), design.height(), true);
+        Held wall = held(Lie.upright(Direction.NORTH), Mount.WALL, design.width(), design.height(), Backing.BOARD);
         int each = TubeMesh.of(design).layer(Layer.GLASS).count();
         int fit = (GlassShell.PLACED_A_FRAME + each - 1) / each;
         List<TubeMesh> meshes = IntStream.range(0, fit + 2).mapToObj(any -> TubeMesh.of(design)).toList();
@@ -114,5 +115,10 @@ class GlassShellTest {
         GlassShell.nextFrame();
         assertNotNull(GlassShell.of(meshes.get(fit), wall), "placed the frame after");
         assertNotNull(GlassShell.of(meshes.get(0), wall), "kept");
+    }
+
+    // How a sign is held, by no metal.
+    private static Held held(Lie lie, Mount mount, int width, int height, Backing backing) {
+        return new Held(lie, mount, width, height, backing, List.of());
     }
 }

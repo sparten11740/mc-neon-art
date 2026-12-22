@@ -4,10 +4,14 @@ import dev.neonart.design.DesignCodecs;
 import dev.neonart.design.rules.Design;
 import dev.neonart.light.SignLights;
 import dev.neonart.sign.rules.Mount;
+import dev.neonart.sign.rules.MountParts;
+import dev.neonart.sign.rules.MountParts.Box;
 import dev.neonart.sign.rules.SignCells.Cell;
 import dev.neonart.tube.rules.TubeMesh;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import javax.annotation.Nullable;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 //? if >=26.4 {
 /*import net.minecraft.core.HolderGetter;
@@ -44,6 +48,14 @@ public abstract class SignBlockEntity extends BlockEntity {
     private int bytes;
     private Mount mount = Mount.WALL;
     private List<String> glass = List.of();
+    // The metal the sign is held by, as last fitted, the design and mount it is being fitted to, and the fitting off
+    // the render thread; none before it is asked.
+    private List<Box> parts = List.of();
+    @Nullable
+    private Design partsDesign;
+    private Mount partsMount = Mount.WALL;
+    @Nullable
+    private CompletableFuture<List<Box>> fitting;
     // Whether the sign's hours lit it as its server tick last looked; none before it first looks, as after loading.
     @Nullable
     private Boolean hoursLit;
@@ -85,6 +97,30 @@ public abstract class SignBlockEntity extends BlockEntity {
     /** How the sign is held ({@link Mount}): on its wall where it was placed so, or saved before mounts. */
     public Mount mount() {
         return mount;
+    }
+
+    /**
+     * The metal the sign is held by ({@link MountParts}), as drawing asks for it each frame: fitted to its design's
+     * tubes once for each design and mount it takes, off the render thread, as its meshes are; what was fitted last
+     * until then, none at first, and none where it carries no design. Render thread only.
+     */
+    public List<Box> mountParts() {
+        if (design == null) {
+            return List.of();
+        }
+        if (partsDesign != design || partsMount != mount) {
+            Design fitted = design;
+            Mount held = mount;
+            partsDesign = fitted;
+            partsMount = held;
+            fitting = CompletableFuture.supplyAsync(() -> MountParts.of(held, fitted), Util.backgroundExecutor())
+                .exceptionally(failed -> List.of());
+        }
+        if (fitting != null && fitting.isDone()) {
+            parts = fitting.join();
+            fitting = null;
+        }
+        return parts;
     }
 
     /**

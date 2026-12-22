@@ -110,8 +110,8 @@ class SignDrawingTest {
         for (Direction facing : Direction.Plane.HORIZONTAL) {
             Lie lie = Lie.upright(facing);
             Matrix4f own = SignDrawing.frame(new Matrix4f(), lie);
-            assertEquals(List.of(own), SignDrawing.frames(new Matrix4f(), new Held(lie, Mount.WALL, 3, 2, true)));
-            List<Matrix4f> frames = SignDrawing.frames(new Matrix4f(), new Held(lie, Mount.HANGING, 3, 2, true));
+            assertEquals(List.of(own), SignDrawing.frames(new Matrix4f(), held(lie, Mount.WALL, 3, 2, Backing.BOARD)));
+            List<Matrix4f> frames = SignDrawing.frames(new Matrix4f(), held(lie, Mount.HANGING, 3, 2, Backing.BOARD));
             assertEquals(2, frames.size());
             Vector3f front = frames.get(0).transformPosition(new Vector3f(0, 1, 0.1F));
             Vector3f back = frames.get(1).transformPosition(new Vector3f(0, 1, 0.1F));
@@ -129,7 +129,7 @@ class SignDrawingTest {
      */
     @Test
     void aFreeSignWithNoBoardIsItsTubesWholeInTheOpen() {
-        Held held = new Held(Lie.upright(Direction.SOUTH), Mount.HANGING, 2, 1, false);
+        Held held = held(Lie.upright(Direction.SOUTH), Mount.HANGING, 2, 1, Backing.NONE);
         Matrix4f own = SignDrawing.frame(new Matrix4f(), Lie.upright(Direction.SOUTH));
         List<Matrix4f> frames = SignDrawing.frames(new Matrix4f(), held);
         float axis = TubeMesh.AXIS / 16;
@@ -152,8 +152,32 @@ class SignDrawingTest {
         }
         assertTrue(sides[0] > 0 && sides[0] == sides[1], "halves of the cores: " + Arrays.toString(sides));
         assertFalse(held.glows(), "glowing on nothing");
-        assertTrue(new Held(Lie.upright(Direction.SOUTH), Mount.HANGING, 2, 1, true).glows(), "on a board");
-        assertTrue(new Held(Lie.upright(Direction.SOUTH), Mount.WALL, 2, 1, false).glows(), "on its wall");
+        assertTrue(held(Lie.upright(Direction.SOUTH), Mount.HANGING, 2, 1, Backing.BOARD).glows(), "on a board");
+        assertTrue(held(Lie.upright(Direction.SOUTH), Mount.WALL, 2, 1, Backing.NONE).glows(), "on its wall");
+    }
+
+    /**
+     * An acrylic sign's panel stands off its wall on stand-offs; free, the panel lies in the blocks' middle, the first
+     * frame drawing it, its tubes' near half and their glow on it, the second, mirrored through their axis, only their
+     * far half.
+     */
+    @Test
+    void anAcrylicSignStandsOffItsWallOrHoldsItsPanelInTheMiddle() {
+        Lie lie = Lie.upright(Direction.SOUTH);
+        Matrix4f own = SignDrawing.frame(new Matrix4f(), lie);
+        List<Matrix4f> wall = SignDrawing.frames(new Matrix4f(), held(lie, Mount.WALL, 2, 1, Backing.ACRYLIC));
+        assertEquals(1, wall.size());
+        assertWhere(own, wall.get(0).transformPosition(new Vector3f(1, 0.5F, 0)), 1, 0.5F,
+            MountParts.STANDOFF / 16, "the panel's back on its stand-offs");
+        Held free = held(lie, Mount.HANGING, 2, 1, Backing.ACRYLIC);
+        List<Matrix4f> frames = SignDrawing.frames(new Matrix4f(), free);
+        float back = 0.5F - TubeMesh.BOARD / 32;
+        assertWhere(own, frames.get(0).transformPosition(new Vector3f(1, 0.5F, 0)), 1, 0.5F, back, "the panel");
+        float axis = TubeMesh.AXIS / 16;
+        assertWhere(own, frames.get(1).transformPosition(new Vector3f(1, 0.5F, axis)), 1, 0.5F, back + axis,
+            "the far halves' axis on the near halves'");
+        assertTrue(frames.get(1).determinant() < 0, "mirrored");
+        assertTrue(free.glows() && free.glowsIn(0) && !free.glowsIn(1), "glowing on the panel, once");
     }
 
     // A quad's four corners drawn, in a sign's own space, its frame given.
@@ -312,13 +336,16 @@ class SignDrawingTest {
         }
         assertEquals(built, lit.stream().map(Corner::argb).toList(), "on: as built");
         assertEquals(dimmed, unlit.stream().map(Corner::argb).toList(), "off: dulled");
-        Held held = new Held(Lie.upright(Direction.SOUTH), Mount.WALL, 2, 1, false);
+        Held held = held(Lie.upright(Direction.SOUTH), Mount.WALL, 2, 1, Backing.NONE);
         assertEquals(List.of(0xFFFF2D95, 0xFF40E0FF), picturesDrawn(held, mesh, on), "on: both glows, whole");
         assertEquals(List.of(0xFF40E0FF), picturesDrawn(held, mesh, off), "off: the blinking glow gone");
-        assertEquals(List.of(), picturesDrawn(new Held(Lie.upright(Direction.SOUTH), Mount.HANGING, 2, 1, false), mesh,
-            on, false), "hung free without a board: nothing behind its tubes to glow on");
-        assertEquals(List.of(0xFFFF2D95, 0xFFFF2D95, 0xFF40E0FF, 0xFF40E0FF), picturesDrawn(new Held(
-            Lie.upright(Direction.SOUTH), Mount.HANGING, 2, 1, true), mesh, on, false), "hung free on a board: twice");
+        Lie south = Lie.upright(Direction.SOUTH);
+        assertEquals(List.of(), picturesDrawn(held(south, Mount.HANGING, 2, 1, Backing.NONE), mesh, on, false),
+            "hung free without a board: nothing behind its tubes to glow on");
+        assertEquals(List.of(0xFFFF2D95, 0xFFFF2D95, 0xFF40E0FF, 0xFF40E0FF), picturesDrawn(held(south, Mount.HANGING,
+            2, 1, Backing.BOARD), mesh, on, false), "hung free on a board: twice");
+        assertEquals(List.of(0xFFFF2D95, 0xFF40E0FF), picturesDrawn(held(south, Mount.HANGING, 2, 1, Backing.ACRYLIC),
+            mesh, on, false), "hung free on acrylic: once, on the panel, seen through it from behind");
         assertEquals(List.of(), picturesDrawn(held, mesh, on, true), "drawn over a light renderer's light instead");
         assertEquals(0xFF4D0E2D, TubeLook.dimmed(0xFFFF2D95, 0), "unlit glass: three tenths of its color");
         List<Integer> halo = new ArrayList<>();
@@ -491,5 +518,10 @@ class SignDrawingTest {
                 return (dx, dy, dz, u, v, argb) -> written.add(argb);
             }
         };
+    }
+
+    // How a sign is held, by no metal.
+    private static Held held(Lie lie, Mount mount, int width, int height, Backing backing) {
+        return new Held(lie, mount, width, height, backing, List.of());
     }
 }

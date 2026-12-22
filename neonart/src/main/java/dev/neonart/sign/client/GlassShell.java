@@ -69,7 +69,8 @@ public final class GlassShell {
      * and the frame has placed as much as it may ({@link #PLACED_A_FRAME}).
      */
     @Nullable
-    public static GlassShell of(TubeMesh mesh, Held held) {
+    public static GlassShell of(TubeMesh mesh, Held heldBy) {
+        Held held = heldBy.shape();
         Map<Held, GlassShell> ways = PLACED.computeIfAbsent(mesh, placed -> new HashMap<>());
         GlassShell shell = ways.get(held);
         if (shell == null && placing < PLACED_A_FRAME) {

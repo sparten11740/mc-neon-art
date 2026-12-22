@@ -5,7 +5,6 @@ import dev.neonart.effects.rules.Brightness;
 import dev.neonart.light.client.SignHalos;
 import dev.neonart.sign.Lie;
 import dev.neonart.sign.NeonSignBlockEntity;
-import dev.neonart.sign.rules.Mount;
 import dev.neonart.tube.rules.TubeMesh;
 import java.util.List;
 import javax.annotation.Nullable;
@@ -48,7 +47,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
     public static final class State extends BlockEntityRenderState {
         @Nullable
         private TubeMesh mesh;
-        private SignDrawing.Held held = new SignDrawing.Held(Lie.upright(Direction.SOUTH), Mount.WALL, 1, 1, false);
+        private SignDrawing.Held held = SignDrawing.Held.blank(Lie.upright(Direction.SOUTH));
         private SignDrawing.CellLights cellLights = SignDrawing.CellLights.all(1, 1, 0);
         private boolean glowOverLight;
         private Brightness brightness = Brightness.STEADY;

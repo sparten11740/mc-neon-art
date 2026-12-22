@@ -3,6 +3,7 @@ package dev.neonart.sign.client;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.neonart.design.rules.Design;
 import dev.neonart.sign.Lie;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.sign.client.SignPreview.Shown;
@@ -35,7 +36,7 @@ class SignPreviewTest {
     // The lines a two by two sign on a wall, facing a way, writes from the camera, each end back in the world.
     private static List<End> ends(Direction facing) {
         Shown shown = new Shown(ANCHOR, Lie.upright(facing), Mount.WALL, List.of(),
-            SignOutline.of(2, 2, Mount.WALL, List.of()));
+            SignOutline.of(Design.blank(2, 2), Mount.WALL, List.of()));
         List<End> ends = new ArrayList<>();
         SignPreview.LineWriter writer = (from, to, way, argb) -> {
             ends.add(new End(from));
@@ -88,7 +89,7 @@ class SignPreviewTest {
     @Test
     void eachLineRunsItsWayAtLengthOne() {
         Shown shown = new Shown(ANCHOR, Lie.upright(Direction.EAST), Mount.HANGING, List.of(),
-            SignOutline.of(2, 1, Mount.HANGING, List.of()));
+            SignOutline.of(Design.blank(2, 1), Mount.HANGING, List.of()));
         long before = SignPreview.framesDrawn();
         List<Float> off = new ArrayList<>();
         SignPreview.LineWriter writer = (from, to, way, argb) -> off.add(Math.abs(way.length() - 1)

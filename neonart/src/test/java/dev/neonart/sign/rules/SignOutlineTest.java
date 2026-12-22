@@ -3,6 +3,7 @@ package dev.neonart.sign.rules;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.neonart.design.rules.Design;
 import dev.neonart.sign.rules.SignCells.Cell;
 import dev.neonart.sign.rules.SignOutline.Line;
 import java.util.List;
@@ -18,7 +19,7 @@ class SignOutlineTest {
     /** A sign on a wall that fits: its slab's twelve edges off the wall and one line between its two blocks. */
     @Test
     void aWallSignThatFitsIsItsSlabAndItsBlockLines() {
-        List<Line> lines = SignOutline.of(2, 1, Mount.WALL, List.of());
+        List<Line> lines = SignOutline.of(Design.blank(2, 1), Mount.WALL, List.of());
         assertEquals(12 + 1, lines.size());
         assertTrue(lines.stream().allMatch(line -> line.argb() == SignOutline.LINE), "all in the block-line accent");
         assertTrue(lines.contains(new Line(1, 0, DEPTH, 1, 1, DEPTH, SignOutline.LINE)), "the block line on its face");
@@ -30,8 +31,8 @@ class SignOutlineTest {
     @Test
     void aFreeSignShowsBothFacesAndItsMetal() {
         for (Mount mount : List.of(Mount.BRACKET_LEFT, Mount.BRACKET_RIGHT, Mount.HANGING, Mount.POST, Mount.BASE)) {
-            List<Line> lines = SignOutline.of(3, 2, mount, List.of());
-            int parts = MountParts.of(mount, 3, 2).size();
+            List<Line> lines = SignOutline.of(Design.blank(3, 2), mount, List.of());
+            int parts = MountParts.of(mount, Design.blank(3, 2)).size();
             assertEquals(12 + 2 * (2 + 1) + 12 * parts, lines.size(), mount + "'s lines");
             assertTrue(lines.contains(new Line(0, 0, 0.5F - DEPTH, 3, 0, 0.5F - DEPTH, SignOutline.LINE)), "back edge");
             assertTrue(lines.contains(new Line(1, 0, 0.5F + DEPTH, 1, 2, 0.5F + DEPTH, SignOutline.LINE)), "front");
@@ -45,13 +46,13 @@ class SignOutlineTest {
      */
     @Test
     void aSignInsideGlassOutlinesTheGlassBlocksWhole() {
-        List<Line> lines = SignOutline.of(2, 1, Mount.GLASS, List.of());
+        List<Line> lines = SignOutline.of(Design.blank(2, 1), Mount.GLASS, List.of());
         assertEquals(12 + 2, lines.size(), "the blocks' edges and a block line on each face, no metal");
         assertTrue(lines.contains(new Line(0, 0, 0, 2, 0, 0, SignOutline.LINE)), "the back edge on the blocks' back");
         assertTrue(lines.contains(new Line(0, 1, 1, 2, 1, 1, SignOutline.LINE)), "the front edge on their front");
         assertTrue(lines.contains(new Line(1, 0, 1, 1, 1, 1, SignOutline.LINE)), "the block line on the front");
         assertTrue(lines.contains(new Line(1, 0, 0, 1, 1, 0, SignOutline.LINE)), "and on the back");
-        List<Line> refused = SignOutline.of(2, 1, Mount.GLASS, List.of(new Cell(0, 0))).stream()
+        List<Line> refused = SignOutline.of(Design.blank(2, 1), Mount.GLASS, List.of(new Cell(0, 0))).stream()
             .filter(line -> line.argb() == SignOutline.REFUSED).toList();
         assertTrue(!refused.isEmpty() && refused.stream().allMatch(line -> line.z1() > 1 || line.z1() < 0),
             "a refusing cell dashed outside both faces");
@@ -64,7 +65,7 @@ class SignOutlineTest {
      */
     @Test
     void aRefusingCellIsDashedAndSoIsTheRest() {
-        List<Line> lines = SignOutline.of(2, 2, Mount.HANGING, List.of(new Cell(1, 1)));
+        List<Line> lines = SignOutline.of(Design.blank(2, 2), Mount.HANGING, List.of(new Cell(1, 1)));
         List<Line> refused = lines.stream().filter(line -> line.argb() == SignOutline.REFUSED).toList();
         assertEquals(2 * 4 * 4, refused.size(), "a block's side in four dashes, four sides on each of two faces");
         assertTrue(refused.stream().allMatch(line -> line.x1() >= 1 && line.y1() >= 1), "round the top right cell");

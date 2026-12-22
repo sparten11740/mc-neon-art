@@ -39,6 +39,9 @@ import org.joml.Vector3f;
  * asks for it as the frame draws its lines and writes it through a {@link LineWriter}.
  */
 public final class SignPreview {
+    // The outline last drawn, kept while the design, mount and refusing cells stay the same. Render thread only.
+    @Nullable
+    private static Outlined lastOutlined;
     // The frames that have drawn a preview since the client started, for the play tests. Render thread only.
     private static long framesDrawn;
 
@@ -83,7 +86,24 @@ public final class SignPreview {
         SignPlacing placing = SignPlacing.at(hit.getBlockPos(), hit.getDirection(), design, mounting);
         List<Cell> refusing = placing.misfits(level);
         return Optional.of(new Shown(placing.anchor(), placing.lie(), placing.mount(), refusing,
-            SignOutline.of(design.width(), design.height(), placing.mount(), refusing)));
+            outlined(design, placing.mount(), refusing)));
+    }
+
+    // The outline of a design held by a mount, refusing cells, as last outlined where they are the same, as they are
+    // frame after frame while the player aims at one place: its metal fitted to the design once.
+    private static List<Line> outlined(Design design, Mount mount, List<Cell> refusing) {
+        Outlined last = lastOutlined;
+        boolean same = last != null && last.mount() == mount && last.refusing().equals(refusing)
+            && last.design().equals(design);
+        if (!same) {
+            last = new Outlined(design, mount, List.copyOf(refusing), SignOutline.of(design, mount, refusing));
+            lastOutlined = last;
+        }
+        return last.lines();
+    }
+
+    /** An outline and what it was drawn for. */
+    private record Outlined(Design design, Mount mount, List<Cell> refusing, List<Line> lines) {
     }
 
     /**
