@@ -5,6 +5,7 @@
 import { plays as smoke } from "./smoke.mjs";
 import { plays as signs } from "./signs.mjs";
 import { plays as mounts } from "./mounts.mjs";
+import { plays as backings } from "./backings.mjs";
 import { plays as crossover } from "./crossover.mjs";
 import { plays as claims } from "./claims.mjs";
 import { plays as lit } from "./lit.mjs";
@@ -45,6 +46,7 @@ export const CHECKS = {
   ...smoke,
   ...signs,
   ...mounts,
+  ...backings,
   ...crossover,
   ...claims,
   ...lit,

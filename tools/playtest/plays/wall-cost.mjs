@@ -13,6 +13,8 @@ import { FIRST_TEN, templateSign } from "../template-signs.mjs";
 export const plays = {
   "wall-cost": { run: checkWallCost,
     about: "what a wall of 24 signs, the templates twice and four of the most a design holds, costs the frames" },
+  "wall-cost-acrylic": { run: checkAcrylicWallCost,
+    about: "what a wall of 30 signs on clear acrylic, the first ten templates three times, costs the frames" },
 };
 
 /** The most a design holds, lit steady: 64 bold tubes of 16 smooth points each, zigzagging across an 8×3 board. */
@@ -122,6 +124,29 @@ function checkWallCost(node) {
     screenshot(node, "wall-cost-most-close");
     expect(true, `what a wall of ${wall.count} signs costs the frames`,
       [`in view: ${costWords(costs["in-view"])}`, `turned away: ${costWords(costs.away)}`, ...afar].join("; "));
+  } finally {
+    send(node, "?camera reset");
+    if (wall) {
+      takeDown(node, [wall.box]);
+    }
+  }
+}
+
+// A wall of 30 signs on clear acrylic (signWall, F28): the first ten templates three rows over, each cut from its
+// panel. Once every mesh has landed, screenshotted, and what it costs the frames read (sceneCost) in view and turned
+// away; then taken down. Reported, not judged: kept as wall-cost-acrylic.json, to set against the wall-cost play's
+// templates and another build with --costs.
+function checkAcrylicWallCost(node) {
+  const [x, y, z] = must(node, "status").pos.map(Math.floor);
+  const templates = FIRST_TEN.map((name) => templateSign(node, name, "acrylic"));
+  let wall;
+  try {
+    wall = signWall(node, [templates, templates, templates], [x, y, z - DISTANCE_TEST_OFFSET]);
+    must(node, "wait 40t");
+    screenshot(node, "wall-cost-acrylic");
+    const costs = sceneCost(node, "wall-cost-acrylic", wall.eye, { "in-view": wall.toward, away: wall.away });
+    expect(true, `what a wall of ${wall.count} acrylic signs costs the frames`,
+      `in view: ${costWords(costs["in-view"])}; turned away: ${costWords(costs.away)}`);
   } finally {
     send(node, "?camera reset");
     if (wall) {
