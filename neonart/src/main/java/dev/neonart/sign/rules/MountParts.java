@@ -5,6 +5,7 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.tube.rules.AcrylicPanel;
 import dev.neonart.tube.rules.Footprint;
+import dev.neonart.tube.rules.TubeMesh;
 import java.util.ArrayList;
 import java.util.List;
 import javax.annotation.Nullable;
@@ -46,6 +47,10 @@ public final class MountParts {
     private static final float PIXELS = Limits.PIXELS;
     // How far short of an acrylic panel the metal holding it stops, in pixels, so no face of the two lies in one plane.
     private static final float SHY = 0.05F;
+    // How far a stand-off's cap stands proud of an acrylic panel's face, in pixels.
+    private static final float CAP = 0.35F;
+    // How far metal reaching an acrylic panel's cut overlaps it past where it meets it, in pixels, as a clamp does.
+    private static final float CLAMPED = 0.3F;
 
     /** A box of metal from one corner to the other, in its color as ARGB. */
     public record Box(float x1, float y1, float z1, float x2, float y2, float z2, int argb) {
@@ -117,13 +122,13 @@ public final class MountParts {
 
     // On a clear acrylic panel: stand-offs on a wall, or the mount reaching to the panel's cut edge.
     private static List<Box> acrylic(Mount mount, Design design) {
-        Footprint panel = AcrylicPanel.of(design);
+        Footprint panel = AcrylicPanel.reached(design);
         if (!panel.any()) {
             return mount == Mount.WALL ? List.of() : boarded(mount, design.width(), design.height(), panel);
         }
         List<Box> parts = new ArrayList<>();
         if (mount == Mount.WALL) {
-            standoffs(parts, panel, Footprint.of(design));
+            standoffs(parts, AcrylicPanel.whole(design), Footprint.of(design));
         } else {
             held(parts, mount, design, panel, panel);
         }
@@ -143,7 +148,8 @@ public final class MountParts {
         return List.copyOf(parts);
     }
 
-    // Stand-offs from the wall to a panel's back, at the panel's pixels nearest its four corners that no tube covers.
+    // Stand-offs from the wall through the panel, at its pixels nearest its four corners that no tube covers, each
+    // with a polished cap on the panel's face, as a stand-off's bolt shows through clear acrylic.
     private static void standoffs(List<Box> parts, Footprint panel, Footprint tubes) {
         int[] bounds = panel.bounds();
         List<int[]> kept = new ArrayList<>();
@@ -152,7 +158,10 @@ public final class MountParts {
             int[] nearest = nearest(panel, tubes, corner);
             if (nearest != null && kept.stream().noneMatch(at -> at[0] == nearest[0] && at[1] == nearest[1])) {
                 kept.add(nearest);
-                parts.add(box(nearest[0], nearest[1], 0, nearest[0] + 1, nearest[1] + 1, STANDOFF - SHY, STEEL));
+                float face = STANDOFF + TubeMesh.BOARD;
+                parts.add(box(nearest[0], nearest[1], 0, nearest[0] + 1, nearest[1] + 1, face, STEEL));
+                parts.add(box(nearest[0] + 0.125F, nearest[1] + 0.125F, face, nearest[0] + 0.875F, nearest[1] + 0.875F,
+                    face + CAP, STEEL));
             }
         }
     }
@@ -182,7 +191,7 @@ public final class MountParts {
      * sign, or a bracket's arms out from its wall.
      */
     private static void held(List<Box> parts, Mount mount, Design design, Footprint keepOut, Footprint holds) {
-        Reach reach = new Reach(keepOut, design.backing() == Backing.ACRYLIC ? -SHY : 1);
+        Reach reach = new Reach(design, keepOut);
         switch (mount) {
             case POST, BASE -> stood(parts, mount == Mount.POST, design, reach, holds);
             case HANGING -> hung(parts, holds, reach);
@@ -193,12 +202,27 @@ public final class MountParts {
 
     /**
      * How far a mount reaches into the first pixel it holds by, in pixels: a wire frame's to the wire's middle; a
-     * tube's through it, into its glass; an acrylic panel's not quite to it, so no face of the metal lies on the
-     * panel's cut edge.
+     * tube's through it, into its glass; an acrylic panel's through the pixel its smooth cut runs through, so it
+     * meets the panel wherever in that pixel the cut runs, as a clamp holds its edge.
      */
-    private record Reach(Footprint keepOut, float intoKept) {
-        float into(int x, int y) {
-            return keepOut.has(x, y) ? intoKept : 0.5F;
+    private record Reach(Design design, Footprint keepOut) {
+        // Below, above, the left and the right: the side a mount comes into a pixel from.
+        static final int BELOW = 0;
+        static final int ABOVE = 1;
+        static final int LEFT = 2;
+        static final int RIGHT = 3;
+
+        float into(int x, int y, int from) {
+            if (!keepOut.has(x, y)) {
+                return 0.5F;
+            }
+            boolean acrylic = design.backing() == Backing.ACRYLIC;
+            return acrylic ? Math.min(1, AcrylicPanel.met(design, x, y, from) + CLAMPED) : 1;
+        }
+
+        // How far a foot stands short of what it keeps out of, so its top lies in no plane of the panel's cut.
+        float shy() {
+            return design.backing() == Backing.ACRYLIC ? SHY : 0;
         }
     }
 
@@ -210,14 +234,14 @@ public final class MountParts {
         int column = column(holds, middle);
         int half = post ? 2 : 6;
         int deep = post ? 2 : 3;
-        float footTop = clearUp(keepOut, column - half, column + half + 1, post ? 3 : 2);
+        float footTop = Math.max(0, clearUp(keepOut, column - half, column + half + 1, post ? 3 : 2) - reach.shy());
         if (footTop > 0) {
             parts.add(box(column + 0.5F - half, 0, MIDDLE - deep, column + 0.5F + half, footTop, MIDDLE + deep,
                 IRON));
         }
         int first = lowest(holds, column);
         if (first > footTop && first < holds.height()) {
-            parts.add(box(column, footTop, MIDDLE - 0.5F, column + 1, first + reach.into(column, first),
+            parts.add(box(column, footTop, MIDDLE - 0.5F, column + 1, first + reach.into(column, first, Reach.BELOW),
                 MIDDLE + 0.5F, IRON));
         }
     }
@@ -231,7 +255,7 @@ public final class MountParts {
         for (int column : left == right ? new int[] {left} : new int[] {left, right}) {
             int first = highest(holds, column);
             if (first + 1 < holds.height()) {
-                parts.add(box(column, first + 1 - reach.into(column, first), MIDDLE - 0.5F, column + 1,
+                parts.add(box(column, first + 1 - reach.into(column, first, Reach.ABOVE), MIDDLE - 0.5F, column + 1,
                     holds.height(), MIDDLE + 0.5F, CHAIN));
             }
         }
@@ -254,7 +278,7 @@ public final class MountParts {
         int first = fromWall(holds, row, left);
         float wall = left ? 0 : width;
         if (left ? first > 0 : first < width - 1) {
-            float into = reach.into(first, row);
+            float into = reach.into(first, row, left ? Reach.LEFT : Reach.RIGHT);
             parts.add(box(wall, row, MIDDLE - 0.5F, left ? first + into : first + 1 - into, row + 1, MIDDLE + 0.5F,
                 IRON));
         }

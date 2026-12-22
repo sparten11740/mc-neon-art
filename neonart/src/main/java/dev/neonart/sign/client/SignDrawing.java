@@ -18,6 +18,7 @@ import dev.neonart.sign.rules.Mount;
 import dev.neonart.sign.rules.MountParts;
 import dev.neonart.sign.rules.MountParts.Box;
 import dev.neonart.sign.rules.SignCells.Cell;
+import dev.neonart.tube.rules.AcrylicPanel;
 import dev.neonart.tube.rules.TubeLook;
 import dev.neonart.tube.rules.TubeMesh;
 import dev.neonart.tube.rules.TubeMesh.Layer;
@@ -286,45 +287,64 @@ public final class SignDrawing {
     public static void drawSeeThrough(VertexConsumer to, Matrix4f anchor, Held held, TubeMesh mesh,
         boolean glowOverLight, Brightness lit, boolean glowAsCells) {
         List<Matrix4f> frames = frames(anchor, held);
-        // An acrylic panel stands behind its tubes and their glow seen from in front, so is drawn before them there,
-        // as nothing in this pass hides what lies behind it; seen from behind, after them.
-        boolean panelFirst = facesCamera(frames.get(0));
-        if (panelFirst) {
-            drawPanel(to, frames.get(0), mesh);
-        }
         for (int side = 0; side < frames.size(); side++) {
             drawSeeThrough(to, frames.get(side), mesh, glowOverLight || !held.glowsIn(side), lit, glowAsCells);
         }
-        if (!panelFirst) {
-            drawPanel(to, frames.get(0), mesh);
+    }
+
+    /**
+     * Draws a sign's acrylic panel, where it has one, as one picture in its first frame, before its glow's pictures,
+     * whether or not its glow is drawn over a light renderer's light, as it is the panel and no light, and whether or
+     * not its glow is drawn as pictures; none where every tube is dark, as clear acrylic shows only by the light it
+     * catches. Where the render type culls faces turned away and the sign is seen from both sides, it is drawn a
+     * second time wound the other way.
+     */
+    public static void drawPanel(Textured to, Held held, TubeMesh mesh, Brightness lit, boolean culled) {
+        TubeMesh.Picture panel = mesh.panel();
+        if (panel != null && !lit.dark()) {
+            to.draw(panel, (anchor, consumer) -> drawBothWays(consumer, frames(anchor, held).get(0), panel,
+                AcrylicPanel.STRENGTH, culled && held.mount().twoSided()));
+        }
+    }
+
+    // A picture drawn in a frame, and again wound the other way, mirrored through its own plane, where asked.
+    private static void drawBothWays(VertexConsumer to, Matrix4f frame, TubeMesh.Picture picture, float strength,
+        boolean bothWays) {
+        drawPicture(to, frame, picture, strength);
+        if (bothWays) {
+            float at = 2 * picture.at() / Limits.PIXELS;
+            drawPicture(to, new Matrix4f(frame).translate(0, 0, at).scale(1, 1, -1), picture, strength);
         }
     }
 
     /**
      * Draws the glow of a sign's tubes lit alike, as it is held, each group's picture on its texture, in each of its
-     * frames, as bright as the group's first tube is: before its glass and the rest of
-     * its glow, which are drawn over it; none where its glow is drawn over a light renderer's light instead, it has
-     * nothing to glow on ({@link Held#glows}), or every tube is dark.
+     * frames, as bright as the group's first tube is: before its glass and the rest of its glow, which are drawn over
+     * it; none where its glow is drawn over a light renderer's light instead, it has nothing to glow on ({@link
+     * Held#glows}), or every tube is dark. On acrylic, glowing in its first frame only, drawn there a second time
+     * wound the other way where the render type culls faces turned away and the sign is seen from both sides.
      */
-    public static void drawPictures(Textured to, Held held, TubeMesh mesh, boolean glowOverLight, Brightness lit) {
+    public static void drawPictures(Textured to, Held held, TubeMesh mesh, boolean glowOverLight, Brightness lit,
+        boolean culled) {
         if (glowOverLight || !held.glows() || lit.dark()) {
             return;
         }
         for (TubeMesh.Picture picture : mesh.pictures()) {
             float strength = lit.steady() ? 1 : lit.of(picture.tube(), 0);
             if (strength > 0) {
-                to.draw(picture, (anchor, consumer) -> drawPicture(consumer, anchor, held, picture, strength));
+                to.draw(picture, (anchor, consumer) -> drawPicture(consumer, anchor, held, picture, strength, culled));
             }
         }
     }
 
     // A picture drawn in each of a sign's frames, from the pose of its anchor's block.
     private static void drawPicture(VertexConsumer to, Matrix4f anchor, Held held, TubeMesh.Picture picture,
-        float strength) {
+        float strength, boolean culled) {
         List<Matrix4f> frames = frames(anchor, held);
+        boolean bothWays = culled && held.mount().twoSided() && !held.glowsIn(1);
         for (int side = 0; side < frames.size(); side++) {
             if (held.glowsIn(side)) {
-                drawPicture(to, frames.get(side), picture, strength);
+                drawBothWays(to, frames.get(side), picture, strength, bothWays);
             }
         }
     }
@@ -494,22 +514,6 @@ public final class SignDrawing {
             draw(glowAsCells ? mesh.layer(Layer.GLOW) : mesh.glowCells(), frame, corners, lit, TubeLook::faded);
         }
         draw(mesh.layer(Layer.GLASS), frame, corners, lit, TubeLook::dimmed);
-    }
-
-    // Whether a frame's face, the way its z runs, is toward the camera, at the origin of the pose a sign is drawn from.
-    static boolean facesCamera(Matrix4f frame) {
-        Vector3f origin = frame.transformPosition(new Vector3f());
-        Vector3f out = frame.transformDirection(new Vector3f(0, 0, 1));
-        return -origin.dot(out) > 0;
-    }
-
-    /**
-     * Draws a sign's acrylic panel, placed by its frame, into a see-through render type's, after its glass: faint and
-     * at full brightness, as clear acrylic catches the light round it; nothing where it has none.
-     */
-    public static void drawPanel(VertexConsumer to, Matrix4f frame, TubeMesh mesh) {
-        draw(mesh.layer(Layer.PANEL), frame, vertices(to, Vertices.normal(TOWARD_LIGHT), LightTexture.FULL_BRIGHT),
-            Brightness.STEADY, TubeLook::dimmed);
     }
 
     /**

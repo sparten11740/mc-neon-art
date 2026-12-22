@@ -10,13 +10,13 @@ import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.templates.rules.Templates;
 import dev.neonart.tube.rules.TubeMesh.Layer;
-import dev.neonart.tube.rules.TubeMesh.Quads;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * A design's clear acrylic panel (docs/backlog/28-acrylic-and-wire-frame.md): its tubes' pixels and a margin round
- * them, holes filled, drawn as faint faces and brighter cut edges a board's depth deep, its tubes' glow on its face.
+ * A design's clear acrylic panel (docs/backlog/28-acrylic-and-wire-frame.md): cut smooth a margin round its tubes,
+ * holes closed, the pixels it reaches into billed and kept clear of metal, drawn as an all but clear face and cut
+ * edges catching the tubes' light, a board's depth deep, its tubes' glow on its face.
  */
 class AcrylicPanelTest {
     private static final int PINK = 0xFF2D95;
@@ -44,40 +44,125 @@ class AcrylicPanelTest {
     }
 
     @Test
-    void thePanelsBoxesCoverItExactly() {
-        for (Design template : Templates.ALL) {
-            Footprint panel = AcrylicPanel.of(template);
-            Footprint covered = Footprint.empty(panel.width(), panel.height());
-            int pixels = 0;
-            for (int[] box : panel.boxes()) {
-                covered = covered.with(Footprint.box(panel.width(), panel.height(), box[0], box[1], box[2], box[3]));
-                pixels += (box[2] - box[0]) * (box[3] - box[1]);
-            }
-            assertEquals(null, covered.differing(panel), "every pixel, none past it");
-            assertEquals(panel.count(), pixels, "none twice");
-        }
-    }
-
-    @Test
-    void anAcrylicMeshHasItsPanelAndItsGlowOnThePanelsFace() {
+    void anAcrylicMeshHasItsPanelAsOnePictureAndItsGlowOnThePanelsFace() {
         Design design = Design.blank(2, 1).withTube(across(4, 28, 8));
         TubeMesh none = TubeMesh.of(design);
         TubeMesh acrylic = TubeMesh.of(design.withBacking(Backing.ACRYLIC));
-        assertEquals(0, none.layer(Layer.PANEL).count(), "no panel without one");
-        Quads panel = acrylic.layer(Layer.PANEL);
-        assertTrue(panel.count() > 0);
+        assertEquals(null, none.panel(), "no panel without one");
+        TubeMesh.Picture panel = acrylic.panel();
+        assertTrue(panel != null);
         assertEquals(0, acrylic.layer(Layer.BOARD).count(), "no board");
-        float most = 0;
-        for (int i = 2; i < panel.corners().length; i += 3) {
-            most = Math.max(most, panel.corners()[i]);
-        }
-        assertEquals(TubeMesh.BOARD / 16, most, 1e-6, "the panel a board's depth deep");
+        assertEquals(32, (panel.across() - 1) * panel.step(), 1e-6, "over the whole sign");
+        assertTrue(panel.at() > 0 && panel.at() < TubeMesh.BOARD, "within the panel's depth: " + panel.at());
         float glowAt = acrylic.layer(Layer.GLOW).corners()[2];
         assertTrue(glowAt > TubeMesh.BOARD / 16 && glowAt < TubeMesh.AXIS / 16, "the glow on the panel's face");
+        assertEquals(none.quads() + 1, acrylic.quads(), "one quad more than with no backing");
         assertTrue(acrylic.quads() <= TubeMesh.budget(design.withBacking(Backing.ACRYLIC)), "within its budget");
     }
 
     private static Tube across(int fromX, int toX, int y) {
         return Tube.open(PINK, List.of(Point.sharp(fromX, y), Point.sharp(toX, y)));
+    }
+
+    /**
+     * The picture shows the cut smooth, the margin off the glass all round a line's sides and its rounded ends, as a
+     * laser cuts it, not along the pixels' edges: all but clear inside, brightest along a rim just in from the cut,
+     * nothing past it.
+     */
+    @Test
+    void thePictureShowsTheCutTheMarginOffTheGlassAllRound() {
+        Tube line = across(10, 40, 12);
+        TubeMesh.Picture panel = AcrylicPanel.picture(Design.blank(3, 2).withTube(line));
+        float out = line.thickness().pixels() / 2 + AcrylicPanel.MARGIN;
+        for (float angle = 0; angle < 2 * Math.PI; angle += 0.1F) {
+            // Out from the line's nearest point, round its ends as well as off its sides.
+            float fromX = Math.cos(angle) < 0 ? 10 : Math.cos(angle) > 0 ? 40 : 25;
+            float cutX = fromX + (float) Math.cos(angle) * out;
+            float cutY = 12 + (float) Math.sin(angle) * out;
+            assertTrue(strength(panel, cutX, cutY, -0.75F, angle) >= AcrylicPanel.FACE, "inside, at " + angle);
+            assertTrue(strength(panel, cutX, cutY, -0.3F, angle) > 255 / 3, "the rim, at " + angle);
+            assertTrue(strength(panel, cutX, cutY, 0.5F, angle) <= 2, "all but nothing just past it, at " + angle);
+            assertEquals(0, strength(panel, cutX, cutY, 1, angle), "nothing a pixel past it, at " + angle);
+        }
+        assertEquals(AcrylicPanel.FACE, panel.alphaAt(100, 48), "all but clear inside, over the line");
+    }
+
+    // The picture's strength, smoothed between its points as its texture is drawn, at a point so far out past the
+    // cut, at an angle, from a point on the cut.
+    private static int strength(TubeMesh.Picture panel, float cutX, float cutY, float past, float angle) {
+        float x = (cutX + (float) Math.cos(angle) * past) / panel.step();
+        float y = (cutY + (float) Math.sin(angle) * past) / panel.step();
+        int i = (int) x;
+        int j = (int) y;
+        float u = x - i;
+        float v = y - j;
+        float low = panel.alphaAt(i, j) * (1 - u) + panel.alphaAt(i + 1, j) * u;
+        float high = panel.alphaAt(i, j + 1) * (1 - u) + panel.alphaAt(i + 1, j + 1) * u;
+        return Math.round(low * (1 - v) + high * v);
+    }
+
+    /** A closed hole leaves no rim behind: the panel all but clear where the hole was, the rim only round the cut. */
+    @Test
+    void aClosedHoleLeavesNoRim() {
+        List<Point> square = List.of(Point.sharp(6, 6), Point.sharp(42, 6), Point.sharp(42, 42), Point.sharp(6, 42));
+        Design ring = Design.blank(3, 3).withTube(Tube.loop(PINK, square));
+        TubeMesh.Picture panel = AcrylicPanel.picture(ring);
+        int row = Math.round(24 / panel.step());
+        for (int i = Math.round(12 / panel.step()); i <= Math.round(36 / panel.step()); i++) {
+            assertEquals(AcrylicPanel.FACE, panel.alphaAt(i, row), "only the face where the hole was, at " + i);
+        }
+    }
+
+    /** Metal coming into a pixel from below meets a sloping cut the whole pixel's width: at its further edge. */
+    @Test
+    void metalMeetsASlopingCutItsWholeWidth() {
+        Design slope = Design.blank(3, 2).withTube(Tube.open(PINK, List.of(Point.sharp(4, 26), Point.sharp(44, 6))));
+        AcrylicCut cut = AcrylicCut.of(slope, AcrylicPanel.MARGIN, AcrylicPanel.STEP);
+        Footprint touched = cut.touched();
+        int x = 24;
+        int y = 0;
+        while (!touched.has(x, y)) {
+            y++;
+        }
+        float met = cut.met(x, y, 0);
+        assertTrue(met > 0 && met <= 1, "met within the pixel: " + met);
+        for (float across = 0; across <= 1; across += 0.25F) {
+            int i = Math.round((x + across) / AcrylicPanel.STEP);
+            int j = (int) Math.ceil((y + met) / AcrylicPanel.STEP - 1e-3);
+            assertTrue(cut.inside(i, j), "the panel reached all across the pixel, at " + across);
+        }
+    }
+
+    /** The fullest design's panel is cut in good time, as the bill and the designer cut it on each edit. */
+    @Test
+    void theFullestPanelIsCutQuickly() {
+        List<Tube> tubes = new java.util.ArrayList<>();
+        for (int tube = 0; tube < 64; tube++) {
+            List<Point> points = new java.util.ArrayList<>();
+            for (int i = 0; i < 16; i++) {
+                points.add(Point.smooth(i % 2 == 1 ? 127 : 1, 2 + (i / 2 * 7 + tube) % 44));
+            }
+            tubes.add(Tube.open(PINK, points));
+        }
+        Design most = Design.blank(8, 3).withTubes(tubes);
+        AcrylicCut.of(most, AcrylicPanel.MARGIN, AcrylicPanel.STEP);
+        long start = System.nanoTime();
+        AcrylicCut.of(most, AcrylicPanel.MARGIN, AcrylicPanel.STEP);
+        long micros = (System.nanoTime() - start) / 1000;
+        AcrylicCut.of(most, AcrylicPanel.MARGIN, 1);
+        start = System.nanoTime();
+        AcrylicCut.of(most, AcrylicPanel.MARGIN, 1);
+        long quick = (System.nanoTime() - start) / 1000;
+        System.out.println("cut the fullest panel in " + micros + " µs finely, " + quick + " µs a pixel at a time; "
+            + "Hello's finely in " + timed(Templates.HELLO) + " µs");
+        assertTrue(micros < 200_000, micros + " µs");
+        assertTrue(quick < 20_000, "quick enough for each edit: " + quick + " µs");
+    }
+
+    private static long timed(Design design) {
+        AcrylicCut.of(design, AcrylicPanel.MARGIN, AcrylicPanel.STEP);
+        long start = System.nanoTime();
+        AcrylicCut.of(design, AcrylicPanel.MARGIN, AcrylicPanel.STEP);
+        return (System.nanoTime() - start) / 1000;
     }
 }

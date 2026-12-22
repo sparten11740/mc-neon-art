@@ -148,10 +148,14 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         // entities are, but keeping every texel however faint, where the emissive translucent pipeline's alpha cutout
         // drops those less than a tenth opaque by the texture alone, cutting a picture's glow off where it fades out.
         // None while the eyes render type cuts them too (glowAsCells), the whole glow drawn as cells instead.
+        // The eyes render type culls faces turned away, so a picture to be seen from both sides is drawn both ways. The
+        // acrylic panel is drawn either way, its faintest texels a tenth opaque, which the cutout keeps.
+        SignDrawing.Textured pictures = (picture, writing) -> collector.order(PICTURES_ORDER).submitCustomGeometry(
+            pose, RenderTypes.eyes(GlowPictures.texture(picture)), (last, consumer) ->
+                writing.write(last.pose(), consumer));
+        SignDrawing.drawPanel(pictures, held, mesh, lit, true);
         if (!glowAsCells) {
-            SignDrawing.drawPictures((picture, writing) -> collector.order(PICTURES_ORDER).submitCustomGeometry(pose,
-                RenderTypes.eyes(GlowPictures.texture(picture)), (last, consumer) ->
-                    writing.write(last.pose(), consumer)), held, mesh, glowOverLight, lit);
+            SignDrawing.drawPictures(pictures, held, mesh, glowOverLight, lit, true);
         }
         collector.order(SEE_THROUGH_ORDER).submitCustomGeometry(pose,
             RenderTypes.entityTranslucentEmissive(SignDrawing.WHITE), (last, consumer) ->

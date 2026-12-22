@@ -15,6 +15,7 @@ import dev.neonart.sign.rules.MountParts.Box;
 import dev.neonart.templates.rules.Templates;
 import dev.neonart.tube.rules.AcrylicPanel;
 import dev.neonart.tube.rules.Footprint;
+import dev.neonart.tube.rules.TubeMesh;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -92,7 +93,7 @@ class MountPartsTest {
     @Test
     void aFreeAcrylicPanelsMountReachesItsEdge() {
         for (Case held : cases(FREE, Backing.ACRYLIC)) {
-            Footprint panel = AcrylicPanel.of(held.design());
+            Footprint panel = AcrylicPanel.reached(held.design());
             boolean reaches = held.parts().stream().anyMatch(box -> touches(box, panel));
             assertTrue(reaches || reachesSupport(panel, held.mount()), held + ": " + held.parts());
         }
@@ -114,19 +115,20 @@ class MountPartsTest {
     }
 
     @Test
-    void anAcrylicPanelOnAWallStandsOnStandOffsBehindIt() {
+    void anAcrylicPanelOnAWallStandsOnStandOffsThroughIt() {
         Design design = Templates.ARROW.withBacking(Backing.ACRYLIC);
         List<Box> standoffs = MountParts.of(Mount.WALL, design);
         assertFalse(standoffs.isEmpty());
-        Footprint panel = AcrylicPanel.of(design);
+        Footprint panel = AcrylicPanel.whole(design);
         Footprint tubes = Footprint.of(design);
+        float face = (MountParts.STANDOFF + TubeMesh.BOARD) / PIXELS;
         for (Box box : standoffs) {
-            assertEquals(0, box.z1());
-            assertTrue(box.z2() < MountParts.STANDOFF / PIXELS && box.z2() > (MountParts.STANDOFF - 0.1F) / PIXELS,
-                "just short of the panel's back: " + box);
+            boolean cap = box.z1() > 0;
+            assertEquals(cap ? face : 0, box.z1(), 1e-6, "from the wall, or a cap from the panel's face: " + box);
+            assertTrue(cap || Math.abs(box.z2() - face) < 1e-6, "a stand-off up to its cap: " + box);
             int x = (int) (box.x1() * PIXELS);
             int y = (int) (box.y1() * PIXELS);
-            assertTrue(panel.has(x, y) && !tubes.has(x, y), "under the panel, clear of the tubes: " + box);
+            assertTrue(panel.has(x, y) && !tubes.has(x, y), "within the panel, clear of the tubes: " + box);
         }
     }
 
@@ -204,7 +206,9 @@ class MountPartsTest {
                 bands.add(new float[] {MIDDLE - 0.5F - TUBES, MIDDLE - 0.5F});
             }
             default -> {
-                keepOut = AcrylicPanel.of(design);
+                // Stems, chains and arms reach through the pixel the smooth cut runs through, as a clamp holds an
+                // edge; never into the panel's whole pixels past it.
+                keepOut = AcrylicPanel.whole(design);
                 bands.add(new float[] {MIDDLE - 0.25F, MIDDLE + 0.25F + TUBES});
             }
         }
@@ -264,7 +268,7 @@ class MountPartsTest {
         int height = design.height() * (int) PIXELS;
         return switch (design.backing()) {
             case BOARD -> Footprint.box(width, height, 0, 0, width, height);
-            case ACRYLIC -> AcrylicPanel.of(design);
+            case ACRYLIC -> AcrylicPanel.reached(design);
             case NONE -> Footprint.of(design);
         };
     }

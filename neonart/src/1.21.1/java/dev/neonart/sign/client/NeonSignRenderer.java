@@ -51,9 +51,11 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         boolean glowOverLight = SignHalos.overLight(sign, lit);
         SignDrawing.drawSolid(buffers.getBuffer(RenderType.entityCutout(SignDrawing.WHITE)), anchor, held, mesh,
             SignDrawing.cellLights(sign), lit);
-        SignDrawing.drawPictures((picture, writing) -> writing.write(anchor,
-            buffers.getBuffer(GlowRenderType.on(GlowPictures.texture(picture)))), held, mesh,
-            glowOverLight, lit);
+        SignDrawing.Textured pictures = (picture, writing) -> writing.write(anchor,
+            buffers.getBuffer(GlowRenderType.on(GlowPictures.texture(picture))));
+        // The glow's render type here culls no face, so a picture shows from both sides drawn once.
+        SignDrawing.drawPanel(pictures, held, mesh, lit, false);
+        SignDrawing.drawPictures(pictures, held, mesh, glowOverLight, lit, false);
         SignDrawing.drawSeeThrough(buffers.getBuffer(RenderType.entityTranslucentEmissive(SignDrawing.WHITE)), anchor,
             held, mesh, glowOverLight, lit, false);
     }

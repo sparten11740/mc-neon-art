@@ -3,10 +3,6 @@ package dev.neonart.tube.rules;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.design.rules.Tube;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
-import java.util.List;
 import java.util.function.IntPredicate;
 import javax.annotation.Nullable;
 
@@ -209,48 +205,6 @@ public final class Footprint {
         return grown;
     }
 
-    /** These pixels with every hole in them filled: each pixel not in them that no path off the grid reaches. */
-    public Footprint filled() {
-        boolean[] outside = new boolean[on.length];
-        Deque<Integer> next = new ArrayDeque<>();
-        for (int i = 0; i < on.length; i++) {
-            boolean edge = x(i) == 0 || y(i) == 0 || x(i) == width - 1 || y(i) == height - 1;
-            if (edge && !on[i]) {
-                outside[i] = true;
-                next.add(i);
-            }
-        }
-        while (!next.isEmpty()) {
-            List<Integer> reached = beside(next.poll()).stream().filter(there -> !on[there] && !outside[there])
-                .toList();
-            reached.forEach(there -> outside[there] = true);
-            next.addAll(reached);
-        }
-        Footprint filled = empty(width, height);
-        filled.fill(i -> !outside[i]);
-        return filled;
-    }
-
-    // The indexes of the pixels beside one, on the grid, by its index.
-    private List<Integer> beside(int index) {
-        int x = x(index);
-        int y = y(index);
-        List<Integer> beside = new ArrayList<>(4);
-        if (x > 0) {
-            beside.add(index - 1);
-        }
-        if (x < width - 1) {
-            beside.add(index + 1);
-        }
-        if (y > 0) {
-            beside.add(index - width);
-        }
-        if (y < height - 1) {
-            beside.add(index + width);
-        }
-        return beside;
-    }
-
     /**
      * The smallest box holding every pixel in one of these masks of the same grid and not the other, as {@link
      * #bounds} gives it; none where they hold the same.
@@ -274,62 +228,6 @@ public final class Footprint {
         Footprint both = empty(width, height);
         both.fill(i -> on[i] || other.on[i]);
         return both;
-    }
-
-    /**
-     * The pixels as few boxes as runs along each row merged up while the next row runs alike allow, each left, bottom,
-     * right and top, past the last two.
-     */
-    public List<int[]> boxes() {
-        List<int[]> boxes = new ArrayList<>();
-        List<int[]> open = new ArrayList<>();
-        for (int y = 0; y <= height; y++) {
-            open = nextRow(y, open, boxes);
-        }
-        return boxes;
-    }
-
-    // The boxes still open past a row: those its runs carry on, grown up over it, and its other runs' new ones; the
-    // rest done, into the boxes.
-    private List<int[]> nextRow(int y, List<int[]> open, List<int[]> boxes) {
-        List<int[]> runs = y < height ? runs(y) : new ArrayList<>();
-        List<int[]> stillOpen = new ArrayList<>();
-        for (int[] box : open) {
-            int[] same = sameRun(runs, box);
-            if (same == null) {
-                boxes.add(box);
-                continue;
-            }
-            box[3] = y + 1;
-            stillOpen.add(box);
-            runs.remove(same);
-        }
-        for (int[] run : runs) {
-            stillOpen.add(new int[] {run[0], y, run[1], y + 1});
-        }
-        return stillOpen;
-    }
-
-    // The run of a row as wide as a box, where the row has one.
-    @Nullable
-    private static int[] sameRun(List<int[]> runs, int[] box) {
-        return runs.stream().filter(run -> run[0] == box[0] && run[1] == box[2]).findFirst().orElse(null);
-    }
-
-    // A row's runs of pixels, each its first x and the x past its last.
-    private List<int[]> runs(int y) {
-        List<int[]> runs = new ArrayList<>();
-        int from = -1;
-        for (int x = 0; x <= width; x++) {
-            boolean set = x < width && on[y * width + x];
-            if (set && from < 0) {
-                from = x;
-            } else if (!set && from >= 0) {
-                runs.add(new int[] {from, x});
-                from = -1;
-            }
-        }
-        return runs;
     }
 
     /** How many of the grid's blocks hold any pixel. */

@@ -11,6 +11,7 @@ import dev.neonart.effects.rules.Effects;
 import dev.neonart.tube.rules.Crossings.Crossing;
 import java.util.Arrays;
 import java.util.List;
+import javax.annotation.Nullable;
 
 /**
  * The quads a design is drawn as, in its sign's own space, in blocks: x to the right and y up from the design's lower
@@ -98,9 +99,7 @@ public final class TubeMesh {
          * draws only those of the tubes whose glow is no picture ({@link #glowCells}), the rest as {@link #pictures};
          * a light renderer's light, which takes no textures, gets them all.
          */
-        GLOW,
-        /** See-through, at full brightness: a clear acrylic panel and its cut edges ({@link AcrylicPanel}). */
-        PANEL
+        GLOW
     }
 
     /**
@@ -175,20 +174,21 @@ public final class TubeMesh {
     private final Quads solid;
     private final Quads glass;
     private final Quads glow;
-    private final Quads panel;
+    @Nullable
+    private final Picture panel;
     private final Quads glowCells;
     private final HaloPictures halo;
     private final List<Animation> animations;
     private final float[] lengths;
     private final boolean steady;
 
-    private TubeMesh(Quads[] layers, Quads glowCells, HaloPictures halo, List<Animation> animations,
-        float[] lengths) {
+    private TubeMesh(Quads[] layers, @Nullable Picture panel, Quads glowCells, HaloPictures halo,
+        List<Animation> animations, float[] lengths) {
         this.board = layers[0];
         this.solid = layers[1];
         this.glass = layers[2];
         this.glow = layers[3];
-        this.panel = layers[4];
+        this.panel = panel;
         this.glowCells = glowCells;
         this.halo = halo;
         this.animations = animations;
@@ -237,10 +237,6 @@ public final class TubeMesh {
         if (design.backing() == Backing.BOARD) {
             board(board, design.width(), design.height());
         }
-        Builder panel = new Builder();
-        if (design.backing() == Backing.ACRYLIC) {
-            AcrylicPanel.build(panel, AcrylicPanel.of(design));
-        }
         float[] lengths = new float[paths.length];
         boolean[][] buried = BuriedEnds.of(design.tubes(), paths);
         for (int i = 0; i < paths.length; i++) {
@@ -270,8 +266,8 @@ public final class TubeMesh {
         if (!pictures.isEmpty()) {
             fit.glow().draw(glowCells, glowAt, false);
         }
-        return new TubeMesh(new Quads[] {board.build(design), solid.build(design), glass.build(design), glowQuads,
-            panel.build(design)},
+        return new TubeMesh(new Quads[] {board.build(design), solid.build(design), glass.build(design), glowQuads},
+            design.backing() == Backing.ACRYLIC ? AcrylicPanel.picture(design) : null,
             pictures.isEmpty() ? glowQuads : glowCells.build(design), halo,
             design.tubes().stream().map(Animation::of).toList(), lengths);
     }
@@ -302,18 +298,19 @@ public final class TubeMesh {
         return 2 * (design.pixelsAcross() + design.pixelsUp());
     }
 
-    // The quads of a design's board, where it has one.
+    // The quads of a design's board, where it has one; an acrylic panel is a picture, one quad.
     private static int boardQuads(Design design) {
         return switch (design.backing()) {
             case BOARD -> boardQuads(design.width(), design.height());
-            case ACRYLIC -> AcrylicPanel.quads(AcrylicPanel.of(design));
+            case ACRYLIC -> 1;
             case NONE -> 0;
         };
     }
 
     /** The bytes its quads take as held: their arrays' contents. */
     public long bytes() {
-        return bytes(board) + bytes(solid) + bytes(glass) + bytes(glow) + bytes(panel)
+        return bytes(board) + bytes(solid) + bytes(glass) + bytes(glow)
+            + (panel == null ? 0 : panel.alpha().length)
             + (glowCells == glow ? 0 : bytes(glowCells))
             + halo.bytes() + Float.BYTES * (long) lengths.length;
     }
@@ -331,8 +328,13 @@ public final class TubeMesh {
             case SOLID -> solid;
             case GLASS -> glass;
             case GLOW -> glow;
-            case PANEL -> panel;
         };
+    }
+
+    /** A clear acrylic panel, as a picture drawn with the glow's ({@link AcrylicPanel#picture}); none without one. */
+    @Nullable
+    public Picture panel() {
+        return panel;
     }
 
     /** The glow's cells the frame's own pass draws as quads: those of the tubes whose glow is no picture. */
@@ -367,7 +369,7 @@ public final class TubeMesh {
 
     /** How many quads it is drawn with, in every layer together. */
     public int quads() {
-        return board.count() + solid.count() + glass.count() + glow.count() + panel.count();
+        return board.count() + solid.count() + glass.count() + glow.count() + (panel == null ? 0 : 1);
     }
 
     /**

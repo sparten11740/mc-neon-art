@@ -24,6 +24,7 @@ import dev.neonart.light.rules.HaloRegions;
 import dev.neonart.mc.Mc;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.tube.rules.TubeLook;
+import dev.neonart.templates.rules.Templates;
 import dev.neonart.tube.rules.TubeMesh;
 import dev.neonart.tube.rules.TubeMesh.Layer;
 import dev.neonart.tube.rules.TubeMesh.Picture;
@@ -496,7 +497,7 @@ class SignDrawingTest {
     private static List<Integer> picturesDrawn(Held held, TubeMesh mesh, Brightness lit, boolean glowOverLight) {
         List<Corner> corners = new ArrayList<>();
         SignDrawing.drawPictures((picture, writing) -> writing.write(new Matrix4f(), Corner.recording(corners)), held,
-            mesh, glowOverLight, lit);
+            mesh, glowOverLight, lit, false);
         return IntStream.range(0, corners.size() / 4).mapToObj(quad -> corners.get(4 * quad).argb()).toList();
     }
 
@@ -518,6 +519,38 @@ class SignDrawingTest {
                 return (dx, dy, dz, u, v, argb) -> written.add(argb);
             }
         };
+    }
+
+    /**
+     * An acrylic panel is one picture: drawn whatever its glow goes over, none while every tube is dark; on a wall
+     * once; free, once where the render type culls no face, and again wound the other way in the same plane where it
+     * does, so it shows from behind.
+     */
+    @Test
+    void anAcrylicPanelIsOnePictureShownFromWhereverItIsSeen() {
+        Design design = Templates.ARROW.withBacking(Backing.ACRYLIC);
+        TubeMesh mesh = TubeMesh.of(design);
+        Lie lie = Lie.upright(Direction.SOUTH);
+        Held wall = held(lie, Mount.WALL, design.width(), design.height(), Backing.ACRYLIC);
+        Held hanging = held(lie, Mount.HANGING, design.width(), design.height(), Backing.ACRYLIC);
+        assertEquals(1, panelsDrawn(wall, mesh, Brightness.STEADY, true).size() / 4, "once on a wall");
+        assertEquals(0, panelsDrawn(wall, mesh, Brightness.DARK, false).size(), "none while dark");
+        assertEquals(1, panelsDrawn(hanging, mesh, Brightness.STEADY, false).size() / 4, "once where nothing culls");
+        List<Corner> both = panelsDrawn(hanging, mesh, Brightness.STEADY, true);
+        assertEquals(2, both.size() / 4, "both ways where the render type culls");
+        for (int corner = 0; corner < 4; corner++) {
+            assertEquals(both.get(corner).z(), both.get(4 + corner).z(), 1e-6F, "in the same plane");
+        }
+        assertEquals(both.get(0).x(), both.get(4).x(), 1e-6F, "its first corner where it was");
+        assertEquals(both.get(1).x(), both.get(7).x(), 1e-6F, "the rest wound the other way");
+    }
+
+    // The corners of a sign's acrylic panel as drawn, a picture a quad.
+    private static List<Corner> panelsDrawn(Held held, TubeMesh mesh, Brightness lit, boolean culled) {
+        List<Corner> corners = new ArrayList<>();
+        SignDrawing.drawPanel((picture, writing) -> writing.write(new Matrix4f(), Corner.recording(corners)), held,
+            mesh, lit, culled);
+        return corners;
     }
 
     // How a sign is held, by no metal.
