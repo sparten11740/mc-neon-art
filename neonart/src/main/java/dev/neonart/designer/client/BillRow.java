@@ -1,6 +1,7 @@
 package dev.neonart.designer.client;
 
 import dev.neonart.NeonArt;
+import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.designer.rules.Chrome;
 import dev.neonart.mc.Mc;
@@ -37,8 +38,11 @@ final class BillRow {
     // longest a sign has, make under 9000 panes, drawn at most as +8k. More points allowed may need a wider slot.
     private static final int WIDEST = 99_999;
 
-    /** An item the bill shows: how many it takes, or gives back, and how many of those the player lacks. */
-    record Shown(String item, int count, int lacking, boolean back) {
+    /**
+     * An item the bill shows: how many it takes, or gives back, how many of those the player lacks, and the key of why
+     * it is billed.
+     */
+    record Shown(String item, int count, int lacking, boolean back, String why) {
     }
 
     // Whether the server last said signs are free where the player stands; none said, they are not.
@@ -82,9 +86,12 @@ final class BillRow {
         Bill paid = bill.paid();
         Bill lacking = paid.lacking(new PlayerPurse(player)::count);
         List<Shown> shown = new ArrayList<>();
-        paid.items().forEach((item, count) -> shown.add(new Shown(item, count, lacking.count(item), false)));
+        boolean acrylic = design.backing() == Backing.ACRYLIC;
+        paid.items().forEach((item, count) -> shown.add(new Shown(item, count, lacking.count(item), false,
+            reason(item, acrylic))));
         shown.sort(Comparator.comparing(item -> item.lacking() == 0));
-        bill.returned().items().forEach((item, count) -> shown.add(new Shown(item, count, 0, true)));
+        bill.returned().items().forEach((item, count) -> shown.add(new Shown(item, count, 0, true,
+            reason(item, acrylic))));
         return shown;
     }
 
@@ -121,7 +128,7 @@ final class BillRow {
         if (item.back()) {
             return Component.translatable(KEY + "back", item.count(), name);
         }
-        Component why = Component.translatable(KEY + reason(item.item()), item.count(), name);
+        Component why = Component.translatable(KEY + item.why(), item.count(), name);
         return item.lacking() > 0 ? Component.translatable(KEY + "lacking", why, item.lacking()) : why;
     }
 
@@ -137,8 +144,9 @@ final class BillRow {
 
     /** Everything the hint may say of a bill, of any item, as Done waits on one, for the room it may take. */
     static Stream<Component> hints() {
-        return Stream.concat(Stream.of(waited()), Bill.ITEMS.stream().flatMap(item -> Stream.of(
-            said(new Shown(item, WIDEST, WIDEST, false)), said(new Shown(item, WIDEST, 0, true)))));
+        return Stream.concat(Stream.of(waited()), Bill.ITEMS.stream().flatMap(item -> Stream.of(false, true)
+            .flatMap(acrylic -> Stream.of(said(new Shown(item, WIDEST, WIDEST, false, reason(item, acrylic))),
+                said(new Shown(item, WIDEST, 0, true, reason(item, acrylic)))))));
     }
 
     /**
@@ -174,11 +182,11 @@ final class BillRow {
         return (from + to - across) / 2;
     }
 
-    // Why an item is billed: the key of its reason.
-    private static String reason(String item) {
+    // Why an item is billed, for a design on acrylic or not: the key of its reason.
+    private static String reason(String item, boolean acrylic) {
         return switch (item) {
             case Bill.COPPER -> "copper";
-            case Bill.GLASS -> "glass";
+            case Bill.GLASS -> acrylic ? "glass.acrylic" : "glass";
             case Bill.CONCRETE -> "concrete";
             case Bill.REDSTONE -> "redstone";
             default -> "dye";

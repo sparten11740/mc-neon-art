@@ -1,5 +1,6 @@
 package dev.neonart.designer.rules;
 
+import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Speed;
 import dev.neonart.design.rules.Switching;
@@ -54,6 +55,11 @@ public final class ChromeIcons implements Picture {
             "........."),
         BOARD("XXXXXXXXX", "X.......X", "X.X...X.X", "X.......X", "X.......X", "X.......X", "X.X...X.X", "X.......X",
             "XXXXXXXXX"),
+        // The backings: a clear acrylic panel cut round a tube, and a wire frame clipped to one.
+        ACRYLIC("..XXXXX..", ".X.....X.", "X.......X", "X..X.X..X", "X.X.X.X.X", "X.......X", "X.......X", ".X.....X.",
+            "..XXXXX.."),
+        WIRE_FRAME("XXXXXXXXX", "X...X...X", "X...X...X", "X.XXXXX.X", "X.......X", "X.XXXXX.X", "X...X...X",
+            "X...X...X", "XXXXXXXXX"),
         // The effects, as each lights a tube: those over time a tube's brightness along the time, over a dotted line
         // for dark, a pulse never down to it; those running along a tube an arrow, chase's in bands, write-on's lit
         // up to its head and dark past it.
@@ -217,6 +223,15 @@ public final class ChromeIcons implements Picture {
         return switch (style) {
             case TUBE -> Icon.TUBE_LETTERS;
             case SCRIPT -> Icon.SCRIPT_LETTERS;
+        };
+    }
+
+    /** The icon showing what stands behind a design's tubes. */
+    public static Icon of(Backing backing) {
+        return switch (backing) {
+            case BOARD -> Icon.BOARD;
+            case ACRYLIC -> Icon.ACRYLIC;
+            case NONE -> Icon.WIRE_FRAME;
         };
     }
 

@@ -146,7 +146,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("shape", "the selected tube's points, x,y each, ~ after a smooth one")
             .field("color", "the color of the next tube, as hex")
             .field("thickness", "thin, regular or bold, of the next tube")
-            .field("backing", "none or board")
+            .field("backing", "none, board or acrylic")
             .field("switching", "how the design answers redstone: always_on, on_while_powered or off_while_powered")
             .field("frame", "the frame round the whole sign the design has, by its style, as wavy, or none")
             .field("hours", "the hours of the day the design is lit, from-to on a 24-hour clock, 0-0 all day")
@@ -238,7 +238,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("points", "its design's points")
             .field("colors", "its tubes' colors, as hex, in order")
             .field("timings", "its tubes' delays in twelfths of their cycles and speeds, as 6:fast, in order")
-            .field("backing", "none or board")
+            .field("backing", "none, board or acrylic")
             .field("switching", "how it answers redstone: always_on, on_while_powered or off_while_powered")
             .field("hours", "the hours of the day it is lit, from-to on a 24-hour clock, 0-0 all day"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("template",
@@ -250,7 +250,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("points", "its design's points")
             .field("colors", "its tubes' colors, as hex, in order")
             .field("timings", "its tubes' delays in twelfths of their cycles and speeds, as 6:fast, in order")
-            .field("backing", "none or board")
+            .field("backing", "none, board or acrylic")
             .field("switching", "how it answers redstone: always_on, on_while_powered or off_while_powered")
             .field("hours", "the hours of the day it is lit, from-to on a 24-hour clock, 0-0 all day")
             .field("design", "the design as the sign's design component takes it, for a give; blank for none"));
@@ -265,7 +265,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("points", "its design's points")
             .field("colors", "its tubes' colors, as hex, in order")
             .field("timings", "its tubes' delays in twelfths of their cycles and speeds, as 6:fast, in order")
-            .field("backing", "none or board")
+            .field("backing", "none, board or acrylic")
             .field("switching", "how it answers redstone: always_on, on_while_powered or off_while_powered")
             .field("hours", "the hours of the day it is lit, from-to on a 24-hour clock, 0-0 all day")
             .field("design", "the design as the sign's design component takes it, for a give; blank for none"));
@@ -280,7 +280,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("points", "its design's points")
             .field("colors", "its tubes' colors, as hex, in order")
             .field("timings", "its tubes' delays in twelfths of their cycles and speeds, as 6:fast, in order")
-            .field("backing", "none or board")
+            .field("backing", "none, board or acrylic")
             .field("switching", "how it answers redstone: always_on, on_while_powered or off_while_powered")
             .field("hours", "the hours of the day it is lit, from-to on a 24-hour clock, 0-0 all day")
             .field("design", "the design as the sign's design component takes it, for a give; blank for none"));
@@ -293,7 +293,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("points", "its design's points")
             .field("colors", "its tubes' colors, as hex, in order")
             .field("timings", "its tubes' delays in twelfths of their cycles and speeds, as 6:fast, in order")
-            .field("backing", "none or board")
+            .field("backing", "none, board or acrylic")
             .field("switching", "how it answers redstone: always_on, on_while_powered or off_while_powered")
             .field("hours", "the hours of the day it is lit, from-to on a 24-hour clock, 0-0 all day"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("glow", (context, args) -> glow(args.position(AT)))

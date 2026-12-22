@@ -5,8 +5,8 @@ import { expect } from "../harness.mjs";
 import { screenshot } from "../shots.mjs";
 import { SIGN } from "../items.mjs";
 import {
-  clickButtons, clickPixels, clickSwatch, designer, designerWords, GREEN_SWATCH, held, onGrid, openDesigner, overlaps,
-  SHORTCUT, sizeTo, tabTo,
+  clickButtons, clickOption, clickPixels, clickSwatch, designer, designerWords, GREEN_SWATCH, held, onGrid,
+  openDesigner, overlaps, SHORTCUT, sizeTo, tabTo,
 } from "../designer-ui.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
@@ -223,7 +223,8 @@ function checkDesignerEdit(node) {
   clickButtons(node, "Bold");
   clickSwatch(node, bent, GREEN_SWATCH);
   const typed = designer(node);
-  clickButtons(node, "Board: off");
+  clickButtons(node, "No backing");
+  clickOption(node, "Board");
   clickPixels(node, [[16, 24]]);
   const second = designer(node);
   must(node, `drag left ${onGrid(second, [16, 24]).join(",")} ${onGrid(second, [20, 28]).join(",")} 10t; wait 3t`);
@@ -250,16 +251,16 @@ function checkDesignerEdit(node) {
       + `carried to ${carried.shape}, `
       + `${deleted.tubes} left deleted, ${cleared.tubes} cleared, ${restored.tubes} undone, ${restored.backing}`);
   // The keyboard: Tab moves the focus along the controls, the hint naming the icon button it is on, and Enter presses
-  // that button, as the game's buttons take Enter, rather than finishing a tube; once more puts the board back.
+  // that button, as the game's buttons take Enter, rather than finishing a tube, opening the backing menu.
   const tabs = tabTo(node, "Board");
   must(node, "key press enter; wait 3t");
   const pressed = designer(node);
-  must(node, "key press enter; wait 3t");
+  clickOption(node, "Board");
   const back = designer(node);
-  expect(tabs > 0 && pressed.backing !== "board" && back.backing === "board",
+  expect(tabs > 0 && (pressed.menu ?? "").startsWith("Board*|Clear acrylic|No backing") && back.backing === "board",
     "Tab moves the keyboard's focus along the buttons, the hint naming the one it is on, and Enter presses it",
-    `${tabs > 0 ? `on Board after ${tabs} Tabs` : "never on Board"}; Enter: ${pressed.backing}, again: `
-      + `${back.backing}`);
+    `${tabs > 0 ? `on Board after ${tabs} Tabs` : "never on Board"}; Enter opened "${pressed.menu ?? ""}", the `
+      + `board kept: ${back.backing}`);
   const before = held(node);
   clickButtons(node, "Done");
   must(node, "wait 10t");

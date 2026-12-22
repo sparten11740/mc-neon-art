@@ -6,7 +6,7 @@ import { screenshot } from "../shots.mjs";
 import { SIGN, signOf } from "../items.mjs";
 import { hangSquare, takeDown } from "../sign.mjs";
 import { PINK } from "../designs.mjs";
-import { clickButtons, clickPixels, designer, openDesigner, overlaps } from "../designer-ui.mjs";
+import { clickButtons, clickOption, clickPixels, designer, openDesigner, overlaps } from "../designer-ui.mjs";
 
 /** This family's plays by name, in the order they run, for the registry (plays/index.mjs). */
 export const plays = {
@@ -97,14 +97,26 @@ function billEdited(node, x, y, row) {
     expect(false, "a sneak-use on a hung sign in survival opens the designer", "not open");
     return;
   }
-  clickButtons(node, "Board: on");
+  clickButtons(node, "Board");
+  clickOption(node, "No backing");
   const edited = designer(node);
   screenshot(node, "bill-edit");
+  clickButtons(node, "No backing");
+  clickOption(node, "Clear acrylic");
+  const acrylic = designer(node);
+  const [left, top] = (acrylic.billAt ?? "0,0").split(",").map(Number);
+  must(node, `cursor ${left + 8},${top + 8}; wait 3t`);
+  const panes = designer(node);
+  screenshot(node, "bill-acrylic");
   clickButtons(node, "Cancel");
   expect(opened.fixed === true && opened.bill === "" && edited.backing === "none"
     && edited.bill === "black_concrete=+2",
-    "an edit of a hung sign bills nothing until it changes, and turning its board off gives back two black concrete",
-    `opened: fixed ${opened.fixed}, bill "${opened.bill}"; board off: "${edited.bill}"`);
+    "an edit of a hung sign bills nothing until it changes, and taking its board away gives back two black concrete",
+    `opened: fixed ${opened.fixed}, bill "${opened.bill}"; no backing: "${edited.bill}"`);
+  expect(acrylic.backing === "acrylic" && acrylic.bill === "glass_pane=2/2 black_concrete=+2"
+    && panes.said === "2 × Glass Pane: one for each block of tube and of acrylic; 2 more needed",
+    "clear acrylic in its place bills a glass pane for each of the two blocks its panel reaches, the board given back",
+    `acrylic: "${acrylic.bill}", the panes say "${panes.said}"`);
 }
 
 // A bill of more items than the span holds, at GUI scales 1 to 4: what is drawn stays clear of the widgets.

@@ -60,9 +60,10 @@ final class ToolbarPart {
     void add(DesignerLayout at) {
         sizeButton = host.added(NeonButton.of(sizeLabel(), () -> sizes.toggle(sizeButton), at.size()));
         sizeButton.active = !sizeFixed;
-        boardButton = host.added(worded(NeonButton.of(boardLabel(), this::toggleBoard, at.board())
-            .icon(Icon.BOARD, host.icons()).onWhile(() -> host.gestures().editor().design().backing() == Backing.BOARD),
-            at.board(), () -> Labels.of("board").getString()));
+        boardButton = host.added(worded(NeonButton.of(boardLabel(), () -> settings.backing(boardButton), at.board())
+            .icon(() -> ChromeIcons.of(host.gestures().editor().design().backing()), host.icons())
+            .onWhile(() -> host.gestures().editor().design().backing() != Backing.NONE), at.board(),
+            () -> boardLabel().getString()));
         frameButton = host.added(worded(NeonButton.of(frames.label(), () -> frames.toggle(frameButton), at.frame())
             .icon(frames::icon, host.icons()).onWhile(frames::framed), at.frame(),
             () -> Labels.of("frame").getString()));
@@ -129,8 +130,9 @@ final class ToolbarPart {
         return Labels.said("size", design.width(), design.height());
     }
 
+    // What stands behind the design's tubes, which the backing button shows.
     private Component boardLabel() {
-        return Labels.of(host.gestures().editor().design().backing() == Backing.BOARD ? "board.on" : "board.off");
+        return Labels.of("backing." + host.gestures().editor().design().backing().name());
     }
 
     // How the design answers redstone, which the switching button shows.
@@ -165,10 +167,5 @@ final class ToolbarPart {
         menus.shut();
         host.hush();
         library.toggle();
-    }
-
-    private void toggleBoard() {
-        Backing now = host.gestures().editor().design().backing();
-        host.edit(host.gestures().editor().backed(now == Backing.BOARD ? Backing.NONE : Backing.BOARD));
     }
 }

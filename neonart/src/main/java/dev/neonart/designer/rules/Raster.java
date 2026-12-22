@@ -6,8 +6,10 @@ import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.effects.rules.Animation;
 import dev.neonart.effects.rules.Effects;
+import dev.neonart.tube.rules.AcrylicPanel;
 import dev.neonart.tube.rules.Crossings;
 import dev.neonart.tube.rules.Crossings.Crossing;
+import dev.neonart.tube.rules.Footprint;
 import dev.neonart.tube.rules.GlowField;
 import dev.neonart.tube.rules.GlowField.Grid;
 import dev.neonart.tube.rules.TubeLook;
@@ -37,6 +39,10 @@ public final class Raster implements Picture {
     public static final int SCALE = 4;
     /** What stands behind the tubes where the design has no board: a dim wall, the identity's brick. */
     static final int WALL = 0xFF2E2326;
+    /** What stands behind the tubes on a clear acrylic panel: the wall, a little paler through it. */
+    static final int ACRYLIC = 0xFF4A4148;
+    /** The panel's cut edge, catching the light. */
+    static final int ACRYLIC_EDGE = 0xFF7A737C;
     /** How far beyond the glass of a tube in front a tube crossing behind it is left out, in pixels. */
     static final double GAP = 0.5;
     // How closely a tube's curve is followed, in pixels: finer than a texel.
@@ -57,6 +63,8 @@ public final class Raster implements Picture {
     // Where the design last found its crossings had them.
     private Design crossed;
     private Crossings crossings;
+    // The acrylic panel of the design it was last cut for, where it has one.
+    private Footprint panel;
     // Each tube's curve followed and how far along it each sample lies, as the cuts at its crossings are found from
     // them, for the design the crossings were found for; filled as asked.
     private final Map<Integer, float[][]> traced = new HashMap<>();
@@ -95,8 +103,8 @@ public final class Raster implements Picture {
     }
 
     /**
-     * Paints another design: only within the boxes of the tubes it changed where it keeps the size and backing, whole
-     * otherwise. How many texels it wrote.
+     * Paints another design: only within the boxes of the tubes it changed where it keeps the size and backing, and
+     * on acrylic round the pixels its panel gained or lost; whole otherwise. How many texels it wrote.
      */
     public int paint(Design next) {
         if (next.width() != design.width() || next.height() != design.height() || next.backing() != design.backing()) {
@@ -110,6 +118,15 @@ public final class Raster implements Picture {
         } else {
             changed(design.tubes(), next.tubes()).forEach(tube -> boxes.add(boxOf(tube)));
             changed(next.tubes(), design.tubes()).forEach(tube -> boxes.add(boxOf(tube)));
+        }
+        if (next.backing() == Backing.ACRYLIC && !next.tubes().equals(design.tubes())) {
+            int[] changed = AcrylicPanel.of(next).differing(panel);
+            if (changed != null) {
+                int up = height / SCALE;
+                // A pixel round those too, whose edge or inside changes with them.
+                boxes.add(new int[] {(changed[0] - 1) * SCALE, (up - 2 - changed[3]) * SCALE, (changed[2] + 2) * SCALE,
+                    (up + 1 - changed[1]) * SCALE});
+            }
         }
         design = next;
         return paintWithin(boxes);
@@ -215,6 +232,7 @@ public final class Raster implements Picture {
         int behind = design.backing() == Backing.BOARD ? TubeLook.BOARD_COLOR : WALL;
         if (crossed != design) {
             crossings = Crossings.withoutClashes(design);
+            panel = design.backing() == Backing.ACRYLIC ? AcrylicPanel.of(design) : null;
             crossed = design;
             traced.clear();
         }
@@ -239,7 +257,7 @@ public final class Raster implements Picture {
             for (int x = held[0]; x < held[2]; x++) {
                 marked += dirty[y * width + x] ? 0 : 1;
                 dirty[y * width + x] = true;
-                pixels[y * width + x] = behind;
+                pixels[y * width + x] = panel == null ? behind : onPanel(x / SCALE, height / SCALE - 1 - y / SCALE);
             }
         }
         bounds[0] = Math.min(bounds[0], held[0]);
@@ -247,6 +265,15 @@ public final class Raster implements Picture {
         bounds[2] = Math.max(bounds[2], held[2]);
         bounds[3] = Math.max(bounds[3], held[3]);
         return marked;
+    }
+
+    // What stands behind the tubes at a pixel of an acrylic sign: its panel, its edge, or the wall round it.
+    private int onPanel(int x, int y) {
+        if (!panel.has(x, y)) {
+            return WALL;
+        }
+        boolean edge = !panel.has(x - 1, y) || !panel.has(x + 1, y) || !panel.has(x, y - 1) || !panel.has(x, y + 1);
+        return edge ? ACRYLIC_EDGE : ACRYLIC;
     }
 
     private static int[] within(int[] box, int[] bounds) {

@@ -3,6 +3,7 @@ package dev.neonart.designer.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import dev.neonart.design.DesignLibrary;
+import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
@@ -334,7 +335,8 @@ public final class DesignerScreen extends Screen implements DesignerHost {
             .mapToInt(switching -> font.width(Labels.of("switching." + switching.name()))).max().orElse(0);
         DesignerLayout.Widths widths = new DesignerLayout.Widths(sizeWidth, font.width(Labels.of("done")),
             font.width(Labels.of("cancel")), font.width(Labels.of("save")), named, tab, effect, fonts,
-            font.width(Labels.of("board")), font.width(Labels.of("frame")), mode, DayDialPart.widest(font));
+            Arrays.stream(Backing.values()).mapToInt(backing -> font.width(Labels.of("backing." + backing.name())))
+                .max().orElse(0), font.width(Labels.of("frame")), mode, DayDialPart.widest(font));
         List<Component> hints = HintLine.hints();
         return DesignerLayout.fit(width, height, widths,
             across -> hints.stream().mapToInt(hint -> font.split(hint, across).size()).max().orElse(1));

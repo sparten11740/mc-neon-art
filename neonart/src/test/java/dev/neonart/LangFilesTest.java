@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
+import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Speed;
 import dev.neonart.design.rules.Switching;
@@ -74,6 +75,10 @@ class LangFilesTest {
         Map.entry("SettingMenus.java: style.name().toLowerCase(Locale.ROOT)",
             () -> names(Style.values()).stream().map(name -> name.toLowerCase(Locale.ROOT)).toList()),
         Map.entry("SettingMenus.java: switching.name()", () -> names(Switching.values())),
+        Map.entry("SettingMenus.java: backing.name()", () -> names(Backing.values())),
+        Map.entry("DesignerScreen.java: backing.name()", () -> names(Backing.values())),
+        Map.entry("ToolbarPart.java: host.gestures().editor().design().backing().name()",
+            () -> names(Backing.values())),
         Map.entry("SettingWords.java: effect.name()", () -> names(Effect.values())),
         Map.entry("SettingWords.java: style.name()", () -> names(Style.values())),
         Map.entry("DesignerScreen.java: template.id()", () -> Templates.NAMED.stream().map(Template::id).toList()),
@@ -104,8 +109,8 @@ class LangFilesTest {
         Map.entry("ClipPart.java: clipping.clip().name().toLowerCase(Locale.ROOT) + counted",
             () -> Stream.of("copied", "cut", "floating", "pasted")
                 .flatMap(clip -> Stream.of(clip + ".one", clip + ".many")).toList()),
-        Map.entry("BillRow.java: reason(item.item())",
-            () -> List.of("copper", "glass", "concrete", "redstone", "dye")),
+        Map.entry("BillRow.java: item.why()",
+            () -> List.of("copper", "glass", "glass.acrylic", "concrete", "redstone", "dye")),
         Map.entry("DesignPackets.java: key", () -> List.of("edit_refused.gone", "edit_refused.changed",
             "edit_refused.too_far", "refused.not_allowed", "refused.chunk_full")),
         // The day's dial: its presets by name and what each does, and its arc's two ends.
@@ -168,7 +173,7 @@ class LangFilesTest {
         // Each way of naming a key, seen read: whole, through a helper, by an enum's constant or a range, with an end.
         assertTrue(named.containsAll(List.of("item.neonart.neon_sign.blank", "neonart.sign.copied",
             "neonart.designer.undo",
-            "neonart.sign.refused.no_wall", "neonart.designer.draw", "neonart.designer.board.off",
+            "neonart.sign.refused.no_wall", "neonart.designer.draw", "neonart.designer.backing.acrylic",
             "neonart.designer.effect.write_on.about", "neonart.designer.library.hint.asking",
             "neonart.designer.bill.dye", "neonart.designer.color.rose")), "keys read from the code: " + named);
         for (String locale : List.of("en_us", "de_de")) {

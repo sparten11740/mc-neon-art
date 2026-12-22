@@ -1,5 +1,6 @@
 package dev.neonart.designer.client;
 
+import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Switching;
 import dev.neonart.designer.rules.ChromeIcons;
@@ -7,14 +8,18 @@ import dev.neonart.designer.rules.Editor;
 import dev.neonart.lettering.rules.Lettering;
 import dev.neonart.lettering.rules.Lettering.Line;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.gui.components.Button;
 
 /**
- * The settings the designer's buttons open as menus: the next tube's effect, the text tool's font, and how the design
- * answers redstone, the one in force marked; a pick sets it, and the selected tube's while editing.
+ * The settings the designer's buttons open as menus: the next tube's effect, the text tool's font, what stands behind
+ * the design's tubes and how it answers redstone, the one in force marked; a pick sets it, and the selected tube's
+ * while editing.
  */
 final class SettingMenus {
+    // The backings as the menu lists them: the board, which most signs take, first, none last.
+    private static final List<Backing> BACKINGS = List.of(Backing.BOARD, Backing.ACRYLIC, Backing.NONE);
     private final DesignerHost host;
     private final MenuPart menus;
 
@@ -60,6 +65,18 @@ final class SettingMenus {
         if (line.height() > line.asked()) {
             host.tell(Labels.said("font.raised", SettingWords.font(style), line.height()));
         }
+    }
+
+    /**
+     * The backings in a menu under the backing button, board first, the design's selected: a pick sets it
+     * (docs/backlog/28-acrylic-and-wire-frame.md).
+     */
+    void backing(Button from) {
+        menus.toggle(from, BACKINGS.stream().map(backing -> new MenuPart.Option(
+            Labels.of("backing." + backing.name()), Labels.of("backing." + backing.name()).getString(),
+            ChromeIcons.of(backing), Labels.of("backing." + backing.name() + ".about"),
+            () -> menus.picked(editor().backed(backing)), () -> editor().design().backing() == backing))
+            .toList(), true);
     }
 
     /** The ways of answering redstone in a menu under the redstone button, the design's selected: a pick sets it. */
