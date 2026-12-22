@@ -14,6 +14,10 @@ while powered, Closed dark while powered, the library hint naming the other), **
 (its stripes pulse upward in turn), **Music** and **Rocket**. Welcome was dropped: it fits eight blocks only at
 Script's smallest height, 24 px, where its l's loop closes up.
 
+**Cocktails** (22 Dec 2026), seventeen in all: a hurricane glass and a martini glass touching rims in a purple circle,
+COCKTAILS under them, 5 × 4. Its word is in capitals: in Script it needs eight blocks, and at 24 or 32 px Script's
+strokes fold back on themselves, which the templates' clash check refuses.
+
 Left for later, from the designers' review: thin rails beside the barber pole's stripes, first, as it is the one
 template without a closed outline; the rocket's lemon V taller and narrower, an inner flame rather than a letter;
 Music's dim note head nearly out at the bottom of its pulse; the rocket's porthole a circle, not a diamond. Identity

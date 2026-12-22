@@ -27,9 +27,10 @@ export function templateKey(name) {
 export const TEMPLATES = [["Open", 4, 2, "chase steady"], ["Open (Lever)", 6, 2, "chase steady"],
   ["Closed (Lever)", 6, 2, "steady"], ["Shop Frame", 4, 2, "steady"], ["Hello", 8, 3, "steady"],
   ["Arrow", 3, 1, "chase"], ["Barber Pole", 2, 4, "pulse steady"], ["Cocktail", 2, 2, "blink steady"],
-  ["Beer", 2, 2, "steady"], ["Coffee", 2, 2, "steady write_on"], ["Pizza", 2, 2, "blink steady"],
-  ["Heart", 2, 2, "pulse"], ["Music", 2, 2, "pulse steady"], ["Rocket", 2, 3, "chase flicker steady"],
-  ["Moon and Stars", 2, 2, "flicker steady"], ["Storm Cloud", 2, 2, "flicker steady"]];
+  ["Cocktails", 5, 4, "pulse steady"], ["Beer", 2, 2, "steady"], ["Coffee", 2, 2, "steady write_on"],
+  ["Pizza", 2, 2, "blink steady"], ["Heart", 2, 2, "pulse"], ["Music", 2, 2, "pulse steady"],
+  ["Rocket", 2, 3, "chase flicker steady"], ["Moon and Stars", 2, 2, "flicker steady"],
+  ["Storm Cloud", 2, 2, "flicker steady"]];
 
 /** The ten templates the mod first came with, by name, as the wall of signs whose cost is set against older builds. */
 export const FIRST_TEN = ["Open", "Shop Frame", "Arrow", "Cocktail", "Beer", "Coffee", "Pizza", "Heart",

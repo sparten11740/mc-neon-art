@@ -318,6 +318,7 @@ export function designerResources(out) {
     [`${key}.template.arrow`]: ["Arrow", "Pfeil"],
     [`${key}.template.barber_pole`]: ["Barber Pole", "Barbierstange"],
     [`${key}.template.cocktail`]: ["Cocktail", "Cocktail"],
+    [`${key}.template.cocktails`]: ["Cocktails", "Cocktails"],
     [`${key}.template.beer`]: ["Beer", "Bier"],
     [`${key}.template.coffee`]: ["Coffee", "Kaffee"],
     [`${key}.template.pizza`]: ["Pizza", "Pizza"],

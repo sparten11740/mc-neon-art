@@ -67,8 +67,8 @@ class FramedTemplatesTest {
         List<Framed> fitting = framed(design -> true).stream()
             .filter(each -> each.framing().fit(each.style(), each.look()) == Fit.SET).toList();
         fitting.forEach(each -> assertFinest(each.framing().framed(each.style(), each.look()), each.name()));
-        assertEquals(386, fitting.size(),
-            "of 768: none on the beer, cocktail and pizza signs, a few on the barber pole, coffee and heart");
+        assertEquals(392, fitting.size(), "of 816: none on the beer, cocktail and pizza signs, a few on the barber "
+            + "pole, coffee, heart and the Cocktails sign");
     }
 
     /**

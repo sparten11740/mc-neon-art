@@ -69,14 +69,15 @@ class DetailLevelsTest {
     }
 
     /**
-     * Every template's finest lights cross each of its lit cells, but Hello's: its Script leaves the o's tail to no
-     * light of the eight, so the light nearest it holds it in its box ({@link StandInShares#boxes}).
+     * Every template's finest lights cross each of its lit cells, but Hello's and Cocktails': Hello's Script leaves the
+     * o's tail to no light of the eight, and the cocktails sign's circle and glasses take all eight from its word's
+     * short strokes, so the light nearest a cell left out holds it in its box ({@link StandInShares#boxes}).
      */
     @Test
-    void theTemplatesFinestLightsCrossTheirLitCellsButHellos() {
+    void theTemplatesFinestLightsCrossTheirLitCellsButHellosAndCocktails() {
         List<String> boxed = Templates.NAMED.stream().filter(template -> DetailLevels.of(template.design()).boxed(8))
             .map(Templates.Template::id).toList();
-        assertEquals(List.of("hello"), boxed);
+        assertEquals(List.of("hello", "cocktails"), boxed);
     }
 
     /** Four lights, two by two at either end: each kept whole at 8 and 4, the near ones paired at 2, one at 1. */

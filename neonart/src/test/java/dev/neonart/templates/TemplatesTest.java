@@ -29,6 +29,10 @@ import org.junit.jupiter.api.Test;
  * designs like any other: saved, sent and within the bytes a design takes, and drawn in the palette's colors alone.
  */
 class TemplatesTest {
+    // The cocktails sign's circle and glasses, before its word: two arcs, seven tubes of the hurricane and five of the
+    // martini.
+    private static final int GLASSES = 14;
+
     @Test
     void eachIsDrawnInThePalettesColorsAlone() {
         for (Design template : Templates.ALL) {
@@ -58,8 +62,8 @@ class TemplatesTest {
         List<String> grids = Templates.NAMED.stream().map(template -> template.id() + " " + template.design().width()
             + "x" + template.design().height()).toList();
         assertEquals(List.of("open 4x2", "open_lever 6x2", "closed_lever 6x2", "shop_frame 4x2", "hello 8x3",
-            "arrow 3x1", "barber_pole 2x4", "cocktail 2x2", "beer 2x2", "coffee 2x2", "pizza 2x2", "heart 2x2",
-            "music 2x2", "rocket 2x3", "moon_and_stars 2x2", "storm_cloud 2x2"), grids);
+            "arrow 3x1", "barber_pole 2x4", "cocktail 2x2", "cocktails 5x4", "beer 2x2", "coffee 2x2", "pizza 2x2",
+            "heart 2x2", "music 2x2", "rocket 2x3", "moon_and_stars 2x2", "storm_cloud 2x2"), grids);
         assertEquals(Templates.ALL, Templates.NAMED.stream().map(Templates.Template::design).toList());
     }
 
@@ -69,8 +73,8 @@ class TemplatesTest {
         Map<Effect, Long> shownOn = Templates.ALL.stream().flatMap(design -> design.tubes().stream().map(Tube::effect)
             .distinct()).collect(Collectors.groupingBy(effect -> effect, () -> new EnumMap<>(Effect.class),
             Collectors.counting()));
-        assertEquals(Map.of(Effect.STEADY, 14L, Effect.CHASE, 4L, Effect.BLINK, 2L, Effect.FLICKER, 3L,
-            Effect.WRITE_ON, 1L, Effect.PULSE, 3L), shownOn);
+        assertEquals(Map.of(Effect.STEADY, 15L, Effect.CHASE, 4L, Effect.BLINK, 2L, Effect.FLICKER, 3L,
+            Effect.WRITE_ON, 1L, Effect.PULSE, 4L), shownOn);
         List<String> steady = Templates.NAMED.stream().filter(template -> template.design().tubes().stream()
             .allMatch(tube -> tube.effect() == Effect.STEADY)).map(Templates.Template::id).toList();
         assertEquals(List.of("closed_lever", "shop_frame", "hello", "beer"), steady,
@@ -220,6 +224,34 @@ class TemplatesTest {
                 assertTrue(point.x() >= 0 && point.x() <= 32 && point.y() >= 0 && point.y() <= 32, point::toString);
             }
         }
+    }
+
+    /**
+     * Cocktails: a purple circle, broken either side of its word, round a hurricane glass and a martini glass leaning
+     * in to touch, their cherries pulsing half a cycle apart, and COCKTAILS in pink capitals across the circle's foot,
+     * under the glasses and reaching past the circle either side.
+     */
+    @Test
+    void theCocktailsToastInACircleOverTheirWord() {
+        List<Tube> tubes = Templates.COCKTAILS.tubes();
+        assertEquals(List.of("B13CFF STEADY", "B13CFF STEADY", "2E6BFF STEADY", "2E6BFF STEADY", "FFE81A STEADY",
+            "1AFF5C STEADY", "FF3A1A PULSE", "FF2BD6 STEADY", "1FE6FF STEADY", "2E6BFF STEADY", "2E6BFF STEADY",
+            "A8FF1A STEADY", "FF3A1A STEADY", "FF3A1A PULSE"), looks(Templates.COCKTAILS).subList(0, GLASSES));
+        assertEquals(List.of(0, Timing.STEPS / 2), List.of(tubes.get(6).timing().delay(),
+            tubes.get(GLASSES - 1).timing().delay()), "the cherries in turn");
+        List<Tube> word = tubes.subList(GLASSES, tubes.size());
+        assertTrue(word.size() >= 9, "a stroke or more a letter");
+        word.forEach(letter -> assertEquals("FF5CB4 STEADY", Palette.hex(letter.color()).substring(1) + " "
+            + letter.effect()));
+        IntSummaryStatistics letters = word.stream().flatMap(tube -> tube.points().stream()).mapToInt(Point::x)
+            .summaryStatistics();
+        IntSummaryStatistics circle = tubes.get(0).points().stream().mapToInt(Point::x).summaryStatistics();
+        assertTrue(Math.abs(letters.getMin() + letters.getMax() - 80) <= 1, "the word in the middle across");
+        assertTrue(letters.getMin() < circle.getMin() && letters.getMax() > circle.getMax(), "past the circle");
+        int top = word.stream().flatMap(tube -> tube.points().stream()).mapToInt(Point::y).max().orElseThrow();
+        int glasses = tubes.subList(2, GLASSES).stream().flatMap(tube -> tube.points().stream()).mapToInt(Point::y)
+            .min().orElseThrow();
+        assertTrue(top < glasses, () -> "the word up to " + top + ", under the glasses from " + glasses);
     }
 
     /** The foam, steam and toppings are a shape's last strokes, each in its own color, lit their own way. */

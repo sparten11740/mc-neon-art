@@ -4,7 +4,7 @@
 </picture>
 
 Neon Art lets you draw, animate, and hang neon signs in Minecraft. Sketch a logo, write your shop's name in
-cursive, or start with one of 16 templates.
+cursive, or start with one of 17 templates.
 
 The tubes glow on their own. Add [Luminel](https://github.com/sparten11740/mc-luminel) and a pink heart will
 cast pink light on the wall behind it and the pavement below.

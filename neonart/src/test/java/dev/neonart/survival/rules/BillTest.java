@@ -70,15 +70,16 @@ class BillTest {
         }
         assertEquals(Map.ofEntries(Map.entry("open", 22), Map.entry("open_lever", 26), Map.entry("closed_lever", 30),
             Map.entry("shop_frame", 20), Map.entry("hello", 33), Map.entry("arrow", 4), Map.entry("barber_pole", 14),
-            Map.entry("cocktail", 7), Map.entry("beer", 9), Map.entry("coffee", 7), Map.entry("pizza", 10),
-            Map.entry("heart", 6), Map.entry("music", 6), Map.entry("rocket", 11), Map.entry("moon_and_stars", 8),
-            Map.entry("storm_cloud", 7)), panes);
+            Map.entry("cocktail", 7), Map.entry("cocktails", 36), Map.entry("beer", 9), Map.entry("coffee", 7),
+            Map.entry("pizza", 10), Map.entry("heart", 6), Map.entry("music", 6), Map.entry("rocket", 11),
+            Map.entry("moon_and_stars", 8), Map.entry("storm_cloud", 7)), panes);
         assertEquals(Map.ofEntries(Map.entry("open", 35191L), Map.entry("open_lever", 41591L),
             Map.entry("closed_lever", 47566L), Map.entry("shop_frame", 31389L), Map.entry("hello", 51355L),
             Map.entry("arrow", 5944L), Map.entry("barber_pole", 21662L), Map.entry("cocktail", 9717L),
-            Map.entry("beer", 13566L), Map.entry("coffee", 10808L), Map.entry("pizza", 15903L),
-            Map.entry("heart", 9039L), Map.entry("music", 9483L), Map.entry("rocket", 16544L),
-            Map.entry("moon_and_stars", 12549L), Map.entry("storm_cloud", 10252L)), hundredths);
+            Map.entry("cocktails", 56469L), Map.entry("beer", 13566L), Map.entry("coffee", 10808L),
+            Map.entry("pizza", 15903L), Map.entry("heart", 9039L), Map.entry("music", 9483L),
+            Map.entry("rocket", 16544L), Map.entry("moon_and_stars", 12549L), Map.entry("storm_cloud", 10252L)),
+            hundredths);
     }
 
     /** One of each dye the colors cost, two colors of one dye costing one: orange and amber both orange. */

@@ -17,19 +17,20 @@ export const plays = {
 };
 
 // The templates hung, by name, a row of them a line, top to bottom: the lever pair, a lever between them, beside the
-// greeting; the shop fronts and the tall ones; food, drink and decor.
-const ROWS = [["Open (Lever)", "Closed (Lever)", "Hello"], ["Open", "Shop Frame", "Arrow", "Barber Pole", "Rocket"],
+// greeting; the shop fronts, the tall ones and the cocktails bar sign; food, drink and decor.
+const ROWS = [["Open (Lever)", "Closed (Lever)", "Hello"],
+  ["Open", "Shop Frame", "Arrow", "Barber Pole", "Rocket", "Cocktails"],
   ["Cocktail", "Beer", "Coffee", "Pizza", "Heart", "Music", "Moon and Stars", "Storm Cloud"]];
 
-// The templates (docs/backlog/12-saved-designs.md, 22-more-templates.md). First the library's tabs, in English and
-// then German: Templates lists every template and hides the name and Save, Saved shows them, and the panel opens on
-// the tab last picked. Then, at midnight on a black wall, for each template a blank sign used in the air opens the
-// designer, the template clicked under Templates opens it with its effects, Done keeps it in the sign, and the sign is
-// hung, in three rows (ROWS), each the same as Done kept, lit with the same effects. Screenshotted together with the
-// ticks frozen, the cocktail's straw stepped on and then off, Open up close, for its letters' corners, closer still
-// inside its O and P, the heart's dip and the cocktail's V, where two parts' glows meet, Closed (Lever), Hello, the
-// barber pole, Music and the rocket up close, and the middle of the wall from eight blocks off, where a glow reads or
-// does not, the player flying. Then the lever between the lever pair is pulled and put back, Open lit and Closed out
+// The templates (docs/backlog/12-saved-designs.md, 22-more-templates.md). First the library's tabs, in English and then
+// German: Templates lists every template and hides the name and Save, Saved shows them, and the panel opens on the tab
+// last picked. Then, at midnight on a black wall, for each template a blank sign used in the air opens the designer,
+// the template clicked under Templates opens it with its effects, Done keeps it in the sign, and the sign is hung, in
+// three rows (ROWS), each the same as Done kept, lit with the same effects. Screenshotted together with the ticks
+// frozen, the cocktail's straw stepped on and then off, Open up close, for its letters' corners, closer still inside
+// its O and P, the heart's dip and the cocktail's V, where two parts' glows meet, Closed (Lever), Hello, the barber
+// pole, Music, the rocket and Cocktails up close, and the middle of the wall from eight blocks off, where a glow reads
+// or does not, the player flying. Then the lever between the lever pair is pulled and put back, Open lit and Closed out
 // while it is on, the other way while it is off, screenshotted both ways; then taken down.
 function checkTemplates(node) {
   const [x, y, z] = must(node, "status").pos.map(Math.floor);
@@ -85,7 +86,7 @@ function checkTemplates(node) {
       must(node, `camera at ${at},${front + 1.2} look ${at},${front}; wait 20t`);
       screenshot(node, `templates-${name}-close`);
     }
-    for (const name of ["Closed (Lever)", "Hello", "Barber Pole", "Music", "Rocket"]) {
+    for (const name of ["Closed (Lever)", "Hello", "Barber Pole", "Music", "Rocket", "Cocktails"]) {
       const [, across, up] = sizes[name];
       const [left, bottom, front] = signs[name];
       const at = `${left + across / 2},${bottom + up / 2}`;
