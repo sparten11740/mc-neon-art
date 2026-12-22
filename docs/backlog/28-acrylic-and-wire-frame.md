@@ -1,6 +1,6 @@
 # F28 Clear acrylic backer and wire frame
 
-Milestone: after v1 · Status: todo · Depends on: F15
+Milestone: after v1 · Status: done · Depends on: F15
 
 Free signs (bracket, chains, post and base) glitch where their metal meets the tubes or the board. Real neon is held
 in two ways, and players choose between them (Jan, 2026-12-22): glass neon in a thin black wire frame, clipped to the
@@ -32,16 +32,36 @@ The metal for every backing is fitted to the design's tubes, never through them.
 
 ## Acceptance criteria
 
-- [ ] Backing saved as `acrylic`. Existing designs load unchanged, and older Neon Art reads an acrylic design as
+- [x] Backing saved as `acrylic`. Existing designs load unchanged, and older Neon Art reads an acrylic design as
   having no backing.
-- [ ] No metal box crosses a tube, and no metal face lies level with a board's, for every template on every free
+- [x] No metal box crosses a tube, and no metal face lies level with a board's, for every template on every free
   mount and every backing (a unit test over the templates).
-- [ ] The acrylic panel follows the tubes' outline, drawn see-through with the glass, from both sides on a free mount.
+- [x] The acrylic panel follows the tubes' outline, drawn see-through with the glass, from both sides on a free mount.
   Its glow and Luminel light work as on a sign without a board.
-- [ ] The wire frame and its clips are drawn on free mounts without a backing. Nothing floats.
-- [ ] The backing menu, its hint and the bill (glass panes) in English and German.
-- [ ] Played on 1.21.1 Fabric and 26.3 NeoForge, with and without Luminel: each backing on each mount, shot from
+- [x] The wire frame and its clips are drawn on free mounts without a backing. Nothing floats.
+- [x] The backing menu, its hint and the bill (glass panes) in English and German.
+- [x] Played on 1.21.1 Fabric and 26.3 NeoForge, with and without Luminel: each backing on each mount, shot from
   front and back, and the frame cost of a wall of acrylic signs.
+
+## Decisions
+
+- The designer's menu lists Board, Clear acrylic and No backing. Acrylic is saved by name, so older versions read
+  it as no backing; a sign downgraded that way loses its panel, and the panes paid for it.
+- The tubes' footprint is every pixel within a tube's glass plus half a pixel's diagonal. The panel is that grown by
+  2 pixels with its holes filled. The bill counts the blocks the panel reaches into.
+- On a wall the panel stands 0.5 pixel off on steel stand-offs, so a bold tube still ends within a sign's 3-pixel
+  depth. Free, the panel lies in the blocks' middle; the tubes' far half is drawn mirrored behind their axis.
+- The wire frame runs a pixel clear of the tubes, each side the grid has room for. Each tube is clipped to the frame,
+  or to a tube clipped before it, so letters inside a border are held by the border.
+- Board signs lost their rails. Their plates, arms, chains, socket and plinth stand out of the board only where no
+  tube is, else sink into it, never level with its faces.
+- The metal is fitted off the render thread, once per design and mount, and the preview keeps its outline while the
+  aim stays the same.
+
+## Known
+
+- A free acrylic sign's glow reaches past the panel's cut into the air, as a free board's reaches past its edge.
+- Mirrored far halves bend the other way at crossings, on free signs with acrylic or no backing.
 
 ## Out of scope
 

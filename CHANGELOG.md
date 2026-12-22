@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Choose what holds a sign's tubes: a board, a clear acrylic panel cut to the design, or nothing. Free signs with no
+  backing hang in a thin black wire frame clipped to the tubes.
+- Brackets, chains, posts and bases now fit each design, so no metal runs through a tube.
+- Acrylic costs one glass pane per block it covers. An older Neon Art reads acrylic signs as having no backing.
+
 ## 1.0.0 (2026-12-19)
 
 Draw a neon sign for your shop, hang it above the door, and let it light up the street at night.
