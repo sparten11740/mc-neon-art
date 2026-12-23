@@ -320,7 +320,7 @@ public final class SignDrawing {
      * whether or not its glow is drawn over a light renderer's light, as it is the panel and no light, and whether or
      * not its glow is drawn as pictures; none where every tube is dark, as clear acrylic shows only by the light it
      * catches. Where the render type culls faces turned away and the sign is seen from both sides, each is drawn a
-     * second time wound the other way. Its edge is drawn with the glass ({@link #drawSeeThrough}).
+     * second time wound the other way. Its edge is drawn after ({@link #drawSeeThrough}).
      */
     public static void drawPanel(Textured to, Held held, TubeMesh mesh, Brightness lit, boolean culled) {
         TubeMesh.Picture panel = mesh.panel();

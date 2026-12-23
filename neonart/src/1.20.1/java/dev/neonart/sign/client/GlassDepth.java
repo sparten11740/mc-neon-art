@@ -21,7 +21,8 @@ import net.minecraft.client.renderer.RenderType;
  * faces turned away are drawn too, as the glass's color is; 1.21.11's water mask leaves them out, the glass facing out
  * (TubeMeshTest), so both write the nearest face's depth. Where another mod holds the game's drawing back till later,
  * as Iris does even with no shader pack, the glass is drawn after the halo, over it, and its depth is left out: drawn
- * before, it would hide the glass's far side. Render thread only.
+ * before, it would hide the glass's far side.
+ * An open sign's glass has written its depth already ({@link SignDrawing#drawOpenGlass}). Render thread only.
  */
 public abstract class GlassDepth extends RenderType {
     // The game's size for the buffers of render types drawn in passing.

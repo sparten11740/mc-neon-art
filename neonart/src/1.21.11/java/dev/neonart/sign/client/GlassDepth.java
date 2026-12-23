@@ -16,7 +16,8 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
  * later on some loaders; its faces turned away are left out, as the nearest face's depth is all it needs, the glass
  * facing out (TubeMeshTest). What the game draws after it, the translucent terrain such as water, particles and
  * weather, it hides where they lie behind the glass, as behind a pane at least 0xA0 opaque. From 26.1
- * the halo is drawn before the glass, and nothing is drawn here. Render thread only.
+ * the halo is drawn before the glass, and nothing is drawn here.
+ * An open sign's glass has written its depth already ({@link SignDrawing#drawOpenGlass}). Render thread only.
  */
 public final class GlassDepth {
     private GlassDepth() {
