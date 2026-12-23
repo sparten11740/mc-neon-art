@@ -25,9 +25,10 @@ const ROW = 1200;
 // before stained glass as it should; and how far the pixels so lit may fall short before stained glass. A build that
 // lets the glass show over the tubes loses half.
 const PLAIN = { lit: 225, short: 0.02 };
-// With Improved Transparency on: from 26.3 the game then weighs the see-through layers together, so a little of the
-// stained glass shows in the tubes' rims (docs/backlog/04-tubes-in-the-world.md).
-const TRANSPARENCY = { lit: 170, short: 0.15 };
+// The same from 26.3 with Improved Transparency on, where the game weighs the see-through layers together, so the
+// tubes' rims darken before stained glass and only their middles stay as red (docs/backlog/04-tubes-in-the-world.md):
+// counted with the panel's glow, which so darkens less.
+const WEIGHED = { lit: 170, short: 0.2 };
 
 // A pink arrow hanging with no backing and on acrylic, at midnight, before a wall of black concrete and then of black
 // stained glass, which the game draws after its signs, as it draws clouds and water: as much of the tubes lit. Again
@@ -42,13 +43,19 @@ function checkOpenGlass(node) {
   if (was.ok) {
     try {
       must(node, "option improvedTransparency on", OPTION_SECONDS);
-      hangBeforeWalls(node, [x, y, z - ROW - 60], "-transparency", TRANSPARENCY);
+      hangBeforeWalls(node, [x, y, z - ROW - 60], "-transparency", weighsLayers(node) ? WEIGHED : PLAIN);
     } finally {
       send(node, `?option improvedTransparency ${was.value}`, OPTION_SECONDS);
       send(node, `?option graphicsPreset ${preset.value}`, OPTION_SECONDS);
     }
   }
   must(node, "camera reset; server effect clear @p");
+}
+
+// Whether a node's game weighs see-through layers together with Improved Transparency on: from 26.3.
+function weighsLayers(node) {
+  const [year, drop] = node.split("-")[0].split(".").map(Number);
+  return year > 26 || (year === 26 && drop >= 3);
 }
 
 // The sign on each backing, hung and shot before each wall, the shots' names ended so.
