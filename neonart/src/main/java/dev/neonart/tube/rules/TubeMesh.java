@@ -23,6 +23,9 @@ import javax.annotation.Nullable;
  * Each quad knows its tube, and each corner how far along it it lies, so a frame can draw each tube as bright as its
  * effect has it then ({@link dev.neonart.effects.rules.Brightness}) without building it again.
  *
+ * <p>A free sign with no board shows its tubes' far half too, drawn mirrored through their axis: the same quads, but
+ * bent the other way where tubes cross ({@link #farHalf}), so mirrored they bend as the near half does.
+ *
  * <p>Each quad's corners wind counterclockwise seen from the side it faces, which is the side drawn.
  */
 public final class TubeMesh {
@@ -154,6 +157,11 @@ public final class TubeMesh {
         public int count() {
             return colors.length / 4;
         }
+
+        // These quads with their corners where others' are, all else held once.
+        private Quads placed(Quads others) {
+            return new Quads(others.corners(), colors, unlit, tubes, along);
+        }
     }
 
     /**
@@ -174,6 +182,8 @@ public final class TubeMesh {
     private final Quads solid;
     private final Quads glass;
     private final Quads glow;
+    private final Quads farSolid;
+    private final Quads farGlass;
     @Nullable
     private final Picture panel;
     private final Quads glowCells;
@@ -188,6 +198,8 @@ public final class TubeMesh {
         this.solid = layers[1];
         this.glass = layers[2];
         this.glow = layers[3];
+        this.farSolid = layers[4];
+        this.farGlass = layers[5];
         this.panel = panel;
         this.glowCells = glowCells;
         this.halo = halo;
@@ -237,27 +249,7 @@ public final class TubeMesh {
         if (design.backing() == Backing.BOARD) {
             board(board, design.width(), design.height());
         }
-        float[] lengths = new float[paths.length];
-        boolean[][] buried = BuriedEnds.of(design.tubes(), paths);
-        for (int i = 0; i < paths.length; i++) {
-            float[] along = TubePath.along(paths[i], design.tubes().get(i).closed());
-            lengths[i] = along[along.length - 1];
-            for (int sample = 0; sample < along.length; sample++) {
-                along[sample] /= lengths[i];
-            }
-            solid.tube(i);
-            glass.tube(i);
-            float[] axes = Crossovers.depths(paths[i], design.tubes().get(i).closed(), bends.get(i));
-            for (int sample = 0; sample < axes.length; sample++) {
-                axes[sample] += AXIS;
-            }
-            Line line = new Line(paths[i], along, axes);
-            if (detail == Detail.FINE) {
-                TubeQuads.tube(design.tubes().get(i), line, buried[i], solid, glass);
-            } else {
-                PlainQuads.tube(design.tubes().get(i), line, buried[i], solid);
-            }
-        }
+        float[] lengths = tubes(design, paths, bends, detail, solid, glass, 1);
         fit.glow().draw(glow, glowAt, true);
         HaloPictures halo = HaloPictures.of(fit.glow(), glowAt, design.tubes(), lengths);
         List<Picture> pictures = halo.framePictures();
@@ -266,10 +258,49 @@ public final class TubeMesh {
         if (!pictures.isEmpty()) {
             fit.glow().draw(glowCells, glowAt, false);
         }
-        return new TubeMesh(new Quads[] {board.build(design), solid.build(design), glass.build(design), glowQuads},
+        Quads near = solid.build(design);
+        Quads nearGlass = glass.build(design);
+        Quads[] far = {near, nearGlass};
+        // Bent as the near half is where no tube bends: the same quads, held once. A board hides the far half.
+        if (design.backing() != Backing.BOARD && bends.stream().anyMatch(each -> !each.isEmpty())) {
+            Builder farSolid = new Builder();
+            Builder farGlass = new Builder();
+            tubes(design, paths, bends, detail, farSolid, farGlass, -1);
+            far = new Quads[] {near.placed(farSolid.build(design)), nearGlass.placed(farGlass.build(design))};
+        }
+        return new TubeMesh(new Quads[] {board.build(design), near, nearGlass, glowQuads, far[0], far[1]},
             design.backing() == Backing.ACRYLIC ? AcrylicPanel.picture(design) : null,
             pictures.isEmpty() ? glowQuads : glowCells.build(design), halo,
             design.tubes().stream().map(Animation::of).toList(), lengths);
+    }
+
+    // Each tube's quads along its path, a core and its glass, or a flat band where plainer, its axis moved by its bends
+    // off the wall one way, or, for the far half drawn mirrored, the other; each tube's length, in pixels.
+    private static float[] tubes(Design design, float[][] paths, List<List<Crossovers.Bend>> bends, Detail detail,
+        Builder solid, Builder glass, int way) {
+        float[] lengths = new float[paths.length];
+        boolean[][] buried = BuriedEnds.of(design.tubes(), paths);
+        for (int i = 0; i < paths.length; i++) {
+            Tube tube = design.tubes().get(i);
+            float[] along = TubePath.along(paths[i], tube.closed());
+            lengths[i] = along[along.length - 1];
+            for (int sample = 0; sample < along.length; sample++) {
+                along[sample] /= lengths[i];
+            }
+            solid.tube(i);
+            glass.tube(i);
+            float[] axes = Crossovers.depths(paths[i], tube.closed(), bends.get(i));
+            for (int sample = 0; sample < axes.length; sample++) {
+                axes[sample] = AXIS + way * axes[sample];
+            }
+            Line line = new Line(paths[i], along, axes);
+            if (detail == Detail.FINE) {
+                TubeQuads.tube(tube, line, buried[i], solid, glass);
+            } else {
+                PlainQuads.tube(tube, line, buried[i], solid);
+            }
+        }
+        return lengths;
     }
 
     /**
@@ -312,6 +343,7 @@ public final class TubeMesh {
         return bytes(board) + bytes(solid) + bytes(glass) + bytes(glow)
             + (panel == null ? 0 : panel.alpha().length)
             + (glowCells == glow ? 0 : bytes(glowCells))
+            + (farSolid == solid ? 0 : Float.BYTES * (long) (farSolid.corners().length + farGlass.corners().length))
             + halo.bytes() + Float.BYTES * (long) lengths.length;
     }
 
@@ -328,6 +360,19 @@ public final class TubeMesh {
             case SOLID -> solid;
             case GLASS -> glass;
             case GLOW -> glow;
+        };
+    }
+
+    /**
+     * The quads of a layer of tubes as a frame mirrored through their axis draws them, for the far half of tubes with
+     * no board behind them: each the layer's own quad, bent the other way off the wall where tubes cross, so mirrored
+     * it lies behind the near half's. The layer itself where no tube bends, or on a board, which has no such frame.
+     */
+    public Quads farHalf(Layer layer) {
+        return switch (layer) {
+            case SOLID -> farSolid;
+            case GLASS -> farGlass;
+            default -> layer(layer);
         };
     }
 

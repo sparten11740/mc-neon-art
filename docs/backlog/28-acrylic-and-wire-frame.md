@@ -64,7 +64,6 @@ The metal for every backing is fitted to the design's tubes, never through them.
 
 - A free acrylic sign's glow reaches past the panel's cut into the air, as a free board's reaches past its edge.
 - The cut edge no longer picks up each tube's color: a picture has one color. The glow tints it near the tubes.
-- Mirrored far halves bend the other way at crossings, on free signs with acrylic or no backing.
 
 ## Out of scope
 

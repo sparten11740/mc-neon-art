@@ -1,5 +1,6 @@
 package dev.neonart.tube.rules;
 
+import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.tube.rules.Crossings.Crossing;
 import java.util.ArrayList;
@@ -12,7 +13,9 @@ import java.util.List;
  * {@link #RAMP}, and where the wall or board leaves too little room behind, the tube in front rises by the rest. Where
  * more than two pass through one place, as the strokes of an asterisk do, they stack: the earliest deepest, each clear
  * of the one in front of it. A bend lies where the crossing does, and along the tube as near as the tube's path as
- * drawn comes to how far along it was found, so a tube crossing itself bends each of its passes.
+ * drawn comes to how far along it was found, so a tube crossing itself bends each of its passes. With no board behind
+ * them the tubes may be seen from behind too, so there each clears the other from both sides, and on an acrylic panel
+ * none dips into the panel.
  */
 final class Crossovers {
     /** How far a bend eases in and out each side of its flat stretch, along its tube, in pixels. */
@@ -26,7 +29,7 @@ final class Crossovers {
     static final float MOST_OUT = 7F;
     // How far a tube's glass clears the other's beyond touching, in pixels.
     private static final float CLEAR = 0.05F;
-    // How near the wall or board's glow a tube's axis may come, in pixels, so its rims never sink into it.
+    // How near the wall or board's glow a tube's axis may come, in pixels, so its near half's rims never sink into it.
     private static final float ABOVE_GLOW = 0.1F;
     // The shallowest a bend's flat stretch is reckoned for: shallower crossings clash and are not drawn wider.
     private static final double SHALLOWEST = Math.toRadians(20);
@@ -58,7 +61,6 @@ final class Crossovers {
      * {@link TubeMesh#AXIS} off the wall and whose glow lies so far off it.
      */
     static List<List<Bend>> of(Design design, List<Crossing> crossings, float glowAt) {
-        float room = TubeMesh.AXIS - glowAt - ABOVE_GLOW;
         List<List<Bend>> bends = new ArrayList<>();
         for (int i = 0; i < design.tubes().size(); i++) {
             bends.add(new ArrayList<>());
@@ -66,7 +68,7 @@ final class Crossovers {
         boolean[] placed = new boolean[crossings.size()];
         for (int i = 0; i < crossings.size(); i++) {
             if (!placed[i]) {
-                stacked(design, together(crossings, i, placed), room, bends);
+                stacked(design, together(crossings, i, placed), glowAt, bends);
             }
         }
         return bends;
@@ -87,11 +89,11 @@ final class Crossovers {
     }
 
     // The tubes passing through one place where tubes cross, stacked: in the design's order, a tube crossing itself
-    // its earlier pass first, the first deepest, each back from the next by its own radius and a little, so its glass
-    // clears that one's, and the last where it was; where the wall or board leaves too little room behind the first,
-    // the whole stack rises by the rest, out to MOST_OUT, and is squeezed evenly to fit only past that. Each tube moved
+    // its earlier pass first, the first deepest, each back from the next so their glass clears (apart), and the last
+    // where it was; where what stands behind leaves too little room behind the first (room), the whole stack rises by
+    // the rest, out to MOST_OUT, and is squeezed evenly to fit only past that. Each tube moved
     // gets a bend there, flat as far as the widest crossing needs.
-    private static void stacked(Design design, List<Crossing> here, float room, List<List<Bend>> bends) {
+    private static void stacked(Design design, List<Crossing> here, float glowAt, List<List<Bend>> bends) {
         List<Pass> passes = new ArrayList<>();
         float half = 0;
         for (Crossing crossing : here) {
@@ -103,9 +105,10 @@ final class Crossovers {
         passes.sort(Comparator.comparingInt(Pass::tube).thenComparingDouble(Pass::along));
         float[] levels = new float[passes.size()];
         for (int k = passes.size() - 2; k >= 0; k--) {
-            levels[k] = levels[k + 1] - radius(design, passes.get(k).tube()) - CLEAR;
+            levels[k] = levels[k + 1] - apart(design, passes.get(k), passes.get(k + 1));
         }
         float span = -levels[0];
+        float room = room(design, passes.get(0).tube(), glowAt);
         float front = MOST_OUT - TubeMesh.AXIS - radius(design, passes.get(passes.size() - 1).tube());
         float squeeze = span > room + front ? (room + front) / span : 1;
         float rise = Math.max(0, span * squeeze - room);
@@ -117,6 +120,22 @@ final class Crossovers {
                 bends.get(pass.tube()).add(new Bend(at.x(), at.y(), pass.along(), half, depth));
             }
         }
+    }
+
+    // How far a tube's axis stands back from that of the one in front of it, in pixels: by its own radius and a little,
+    // so its near half clears that one; with no board, by the larger radius, so that one's far half clears it too.
+    private static float apart(Design design, Pass behind, Pass before) {
+        float own = radius(design, behind.tube());
+        return CLEAR + (design.backing() == Backing.BOARD ? own : Math.max(own, radius(design, before.tube())));
+    }
+
+    // How far back the deepest tube's axis may dip, in pixels: short of the glow behind it, or on an acrylic panel,
+    // seen from behind, only until its glass meets the panel's face.
+    private static float room(Design design, int deepest, float glowAt) {
+        if (design.backing() == Backing.ACRYLIC) {
+            return Math.max(0, TubeMesh.AXIS - TubeMesh.BOARD - radius(design, deepest));
+        }
+        return TubeMesh.AXIS - glowAt - ABOVE_GLOW;
     }
 
     // A pass put among the passes through a place, unless the same tube already passes there as near along it.

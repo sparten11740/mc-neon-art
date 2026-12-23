@@ -86,12 +86,11 @@ public final class GlassShell {
      * the other way in a frame that mirrors, as its color is drawn.
      */
     static GlassShell place(TubeMesh mesh, Held held) {
-        TubeMesh.Quads glass = mesh.layer(Layer.GLASS);
         List<Matrix4f> frames = SignDrawing.frames(new Matrix4f(), held);
-        float[] corners = new float[frames.size() * glass.count() * 12];
+        float[] corners = new float[frames.size() * mesh.layer(Layer.GLASS).count() * 12];
         int k = 0;
         for (Matrix4f frame : frames) {
-            k = place(glass, frame, corners, k);
+            k = place(SignDrawing.tubes(mesh, Layer.GLASS, frame), frame, corners, k);
         }
         return new GlassShell(corners);
     }

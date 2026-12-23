@@ -158,6 +158,46 @@ class SignDrawingTest {
     }
 
     /**
+     * Where two tubes cross on a free sign with no board, on acrylic or on none, the second frame draws the far half
+     * bent as the near half is: each quad behind its near one by a tube's width at most, not bent the other way.
+     */
+    @Test
+    void crossingTubesStayWholeOnAFreeSignWithNoBoard() {
+        Design crossed = Design.blank(2, 1).withTubes(List.of(
+            Tube.open(0xFF2D95, List.of(Point.sharp(4, 8), Point.sharp(28, 8))),
+            Tube.open(0xFFE81A, List.of(Point.sharp(16, 2), Point.sharp(16, 14)))));
+        float width = crossed.tubes().get(0).thickness().pixels() / 16;
+        for (Backing backing : List.of(Backing.ACRYLIC, Backing.NONE)) {
+            TubeMesh mesh = TubeMesh.of(crossed.withBacking(backing));
+            List<Matrix4f> frames = SignDrawing.frames(new Matrix4f(),
+                held(Lie.upright(Direction.SOUTH), Mount.HANGING, 2, 1, backing));
+            float[] near = tubeDepths(mesh, frames.get(0));
+            float[] far = tubeDepths(mesh, frames.get(1));
+            for (int quad = 0; quad < near.length; quad++) {
+                float apart = near[quad] - far[quad];
+                assertTrue(apart > -1e-5F && apart < width + 1e-5F, backing + ": far quad " + quad + " lies " + apart
+                    + " behind its near one, of a tube " + width + " wide");
+            }
+        }
+    }
+
+    // How far out the middle of each quad of a mesh's cores and then its glass lies, drawn in a frame, in blocks.
+    private static float[] tubeDepths(TubeMesh mesh, Matrix4f frame) {
+        List<Corner> drawn = new ArrayList<>();
+        SignDrawing.drawSolid(Corner.recording(drawn), frame, mesh, CellLights.all(1, 1, FULL_BRIGHT),
+            Brightness.STEADY);
+        SignDrawing.drawSeeThrough(Corner.recording(drawn), frame, mesh, true, Brightness.STEADY);
+        Matrix4f own = SignDrawing.frame(new Matrix4f(), Lie.upright(Direction.SOUTH));
+        float[] depths = new float[drawn.size() / 4];
+        for (int quad = 0; quad < depths.length; quad++) {
+            for (Vector3f corner : inOwn(own, drawn.subList(4 * quad, 4 * quad + 4))) {
+                depths[quad] += corner.z / 4;
+            }
+        }
+        return depths;
+    }
+
+    /**
      * An acrylic sign's panel stands off its wall on stand-offs; free, the panel lies in the blocks' middle, the first
      * frame drawing it, its tubes' near half and their glow on it, the second, mirrored through their axis, only their
      * far half.

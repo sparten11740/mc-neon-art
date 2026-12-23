@@ -411,6 +411,11 @@ public final class SignDrawing {
         }
     }
 
+    /** A layer of a mesh's tubes as a frame draws them: their far half ({@link TubeMesh#farHalf}) where it mirrors. */
+    static TubeMesh.Quads tubes(TubeMesh mesh, Layer layer, Matrix4f frame) {
+        return mirrors(frame) ? mesh.farHalf(layer) : mesh.layer(layer);
+    }
+
     /** Whether a frame mirrors, so quads wound to face out are drawn wound the other way, to face out still. */
     static boolean mirrors(Matrix4f frame) {
         return frame.determinant() < 0;
@@ -488,7 +493,8 @@ public final class SignDrawing {
             draw(board, quad, frame, mirrored, vertices(to, normal, lights.at(x, y)), Brightness.STEADY,
                 TubeLook::dimmed);
         }
-        draw(mesh.layer(Layer.SOLID), frame, vertices(to, normal, LightTexture.FULL_BRIGHT), lit, TubeLook::dimmed);
+        draw(tubes(mesh, Layer.SOLID, frame), frame, vertices(to, normal, LightTexture.FULL_BRIGHT), lit,
+            TubeLook::dimmed);
     }
 
     /**
@@ -513,7 +519,7 @@ public final class SignDrawing {
         if (!glassAlone && !lit.dark()) {
             draw(glowAsCells ? mesh.layer(Layer.GLOW) : mesh.glowCells(), frame, corners, lit, TubeLook::faded);
         }
-        draw(mesh.layer(Layer.GLASS), frame, corners, lit, TubeLook::dimmed);
+        draw(tubes(mesh, Layer.GLASS, frame), frame, corners, lit, TubeLook::dimmed);
     }
 
     /**
