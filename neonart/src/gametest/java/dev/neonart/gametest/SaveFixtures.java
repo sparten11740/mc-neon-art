@@ -66,13 +66,13 @@ import net.minecraft.world.level.block.state.properties.Property;
 
 /**
  * The save fixtures (F14): signs as a release saved them, which every later build must load as they were saved. The
- * test lays this build's signs, one on each mount, facing each way, in water, at the largest sizes, one at the
- * design limits using every effect, thickness and speed, and the switchings and lit hours, and beside them a chest of
- * signs as items, one renamed. It describes each, saves the box as a structure, places
- * it again on a cleared site and checks that each sign and item loaded as described; then it does the same for every
- * fixture frozen at a release by a Minecraft version no newer than this one, of either loader, upgraded as the game
- * upgrades old data. Its own recording goes into the node's build folder, where tools/fixtures.mjs freezes a
- * release's into src/test/resources/fixtures/&lt;version&gt;/&lt;node&gt;/.
+ * test lays this build's signs, one on each mount, facing each way, on each backing, in water, at the largest sizes,
+ * one at the design limits using every effect, thickness and speed, and the switchings and lit hours, and beside them a
+ * chest of signs as items, one renamed. It describes each, saves the box as a structure, places it again on a cleared
+ * site and checks that each sign and item loaded as described; then it does the same for every fixture frozen at a
+ * release by a Minecraft version no newer than this one, of either loader, upgraded as the game upgrades old data. Its
+ * own recording goes into the node's build folder, where tools/fixtures.mjs freezes a release's into
+ * src/test/resources/fixtures/&lt;version&gt;/&lt;node&gt;/.
  *
  * <p>This build's signs are loaded from the files it writes, as a frozen fixture is, and the files are kept for
  * freezing only once they load as saved. Designs are compared in their saved form, never as loaded, so a value a later
@@ -217,8 +217,8 @@ final class SaveFixtures {
                 new Mounting(Mount.WALL, Direction.SOUTH), atNight()),
             new Laying("facing east", new BlockPos(9, 1, 8), Direction.EAST, new Mounting(Mount.WALL, Direction.EAST),
                 Templates.COCKTAIL),
-            new Laying("facing west", new BlockPos(7, 1, 7), Direction.WEST, new Mounting(Mount.WALL, Direction.WEST),
-                Templates.BEER),
+            new Laying("facing west, on clear acrylic", new BlockPos(7, 1, 7), Direction.WEST,
+                new Mounting(Mount.WALL, Direction.WEST), Templates.BEER.withBacking(Backing.ACRYLIC)),
             new Laying("flat on the floor", new BlockPos(1, 1, 12), Direction.UP,
                 new Mounting(Mount.WALL, Direction.NORTH, Plane.FLOOR), Templates.COFFEE),
             new Laying("flat under a ceiling", new BlockPos(4, 3, 12), Direction.DOWN,
@@ -231,8 +231,8 @@ final class SaveFixtures {
                 Templates.MOON_AND_STARS, Blocks.STONE, false),
             new Laying("on a bracket, the wall at its left", new BlockPos(14, 1, 10), Direction.WEST,
                 new Mounting(Mount.BRACKET_LEFT, Direction.NORTH), Templates.STORM_CLOUD),
-            new Laying("on a bracket, the wall at its right", new BlockPos(10, 1, 10), Direction.EAST,
-                new Mounting(Mount.BRACKET_RIGHT, Direction.NORTH), Templates.COCKTAIL),
+            new Laying("on a bracket, the wall at its right, on clear acrylic", new BlockPos(10, 1, 10), Direction.EAST,
+                new Mounting(Mount.BRACKET_RIGHT, Direction.NORTH), Templates.COCKTAIL.withBacking(Backing.ACRYLIC)),
             new Laying("inside glass, red and clear", new BlockPos(3, 1, 15), Direction.NORTH,
                 new Mounting(Mount.GLASS, Direction.NORTH), Templates.HEART));
     }
