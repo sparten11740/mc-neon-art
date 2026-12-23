@@ -16,6 +16,9 @@ The [release guide](../release.md) covers version tags, release notes, save comp
 - [ ] Compare the glow rendered with textures and with individual cells using Iris and a popular shader pack.
   Capture a screenshot. If the pack's eyes shader blends textures differently, switch to cells when Iris reports
   an active pack through its public `isShaderPackInUse` API.
+- [ ] On 1.21.1 with Iris and no shader pack, shoot the `open-glass` play: Iris may draw an open sign's glass before its
+  acrylic panel and glow, which the glass then hides behind the rims. Not run yet: Iris and Sodium do not load whole
+  in the 1.21.1 dev clients.
 - [x] Add screenshots to the README showing a street at night with Luminel, the designer, shapes, and lettering.
   `playtest.mjs gallery-designer gallery-street gallery-rooms` with Luminel takes them again.
 
