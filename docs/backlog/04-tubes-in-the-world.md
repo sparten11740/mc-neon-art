@@ -61,6 +61,10 @@ the dark board behind them where the design has one.
   glass by its middle would turn the order with the view. The `glow-staggered` play shows the case; the reference is
   the glow drawn as cells on 26.3, in one batch with the glass sorted by distance. If the shots show the fringe losing
   glow, draw such a pair's nearer sign after the farther.
+- An open sign's glass, free of a wall with no board, is drawn in the plain translucent render type, which writes
+  depth: in the emissive one clouds, water and stained glass behind it, drawn later, showed over its rims (Jan, 23 Dec
+  2026). The `open-glass` play holds it. Known limits, accepted: with Improved Transparency on, from 26.3, a little of
+  what lies behind still shows in the rims; and before 1.21.11 a chest or a bed behind the rims, drawn later, is hidden.
 - Known limits, accepted: from 1.21.11 the eyes pipeline culls back faces, so a wall sign hung on glass and seen from
   behind, its board unseen too, shows its glow's cells but not its pictures. On 1.21.1 the eyes shader fades by fog
   at the distance along the ground, the emissive one by the straight distance, so near the render distance's fog a

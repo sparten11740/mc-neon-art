@@ -6,6 +6,7 @@
   backing hang in a thin black wire frame clipped to the tubes.
 - Brackets, chains, posts and bases now fit each design, so no metal runs through a tube.
 - Free signs without a board no longer show a gray patch where two tubes cross.
+- Clouds, water and stained glass behind a free sign without a board no longer show over its tubes.
 - Acrylic costs one glass pane per block it covers. An older Neon Art reads acrylic signs as having no backing.
 - New Cocktails template: two glasses clinking inside a purple circle, with COCKTAILS written below them.
 

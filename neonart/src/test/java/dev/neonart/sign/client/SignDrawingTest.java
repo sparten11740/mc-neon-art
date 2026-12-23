@@ -182,6 +182,39 @@ class SignDrawingTest {
         }
     }
 
+    /**
+     * An open sign's glass is drawn apart from its other see-through layers, both halves of each tube, for a render
+     * type that writes depth; one with a wall or a board behind it has its glass among them.
+     */
+    @Test
+    void anOpenSignsGlassIsDrawnApart() {
+        Lie lie = Lie.upright(Direction.SOUTH);
+        for (Backing backing : Backing.values()) {
+            Design design = Templates.ARROW.withBacking(backing);
+            TubeMesh mesh = TubeMesh.of(design);
+            int glass = mesh.layer(Layer.GLASS).count();
+            Held wall = held(lie, Mount.WALL, design.width(), design.height(), backing);
+            Held free = held(lie, Mount.HANGING, design.width(), design.height(), backing);
+            assertFalse(wall.open(), "its wall behind it");
+            assertEquals(backing != Backing.BOARD, free.open(), "open behind but on a board: " + backing);
+            int edge = mesh.panelEdge().count();
+            assertEquals(edge + glass, seeThrough(wall, mesh, Brightness.STEADY), "on a wall, " + backing);
+            assertEquals(edge + (free.open() ? 0 : 2 * glass), seeThrough(free, mesh, Brightness.STEADY),
+                "hanging, " + backing);
+            assertEquals(glass, seeThrough(wall, mesh, Brightness.DARK), "no panel's edge while dark, " + backing);
+            List<Corner> apart = new ArrayList<>();
+            SignDrawing.drawOpenGlass(Corner.recording(apart), new Matrix4f(), free, mesh, Brightness.STEADY);
+            assertEquals(2 * glass, apart.size() / 4, "both halves, " + backing);
+        }
+    }
+
+    // How many quads a sign's see-through layers are drawn with, its glow left out.
+    private static int seeThrough(Held held, TubeMesh mesh, Brightness lit) {
+        List<Corner> drawn = new ArrayList<>();
+        SignDrawing.drawSeeThrough(Corner.recording(drawn), new Matrix4f(), held, mesh, true, lit, false);
+        return drawn.size() / 4;
+    }
+
     // How far out the middle of each quad of a mesh's cores and then its glass lies, drawn in a frame, in blocks.
     private static float[] tubeDepths(TubeMesh mesh, Matrix4f frame) {
         List<Corner> drawn = new ArrayList<>();

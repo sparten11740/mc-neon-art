@@ -37,8 +37,10 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
     private static final int PICTURES_ORDER = 1;
     /** The order the see-through layer is submitted at, its glow's cells and its glass, over the pictures. */
     private static final int SEE_THROUGH_ORDER = 2;
+    /** The order an open sign's glass ({@link SignDrawing.Held#open}) is submitted at, after its other layers. */
+    private static final int OPEN_GLASS_ORDER = 3;
     /** The order the glass round a sign inside glass is submitted at: last, over the tubes and their glow. */
-    private static final int GLASS_ORDER = 3;
+    private static final int GLASS_ORDER = 4;
     /**
      * What a frame draws of a sign: its mesh, none where it carries no design or none is built yet, how it is held, the
      * light the world gives each of its cells, how bright its tubes are, whether its glow is drawn as cells alone
@@ -160,5 +162,11 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         collector.order(SEE_THROUGH_ORDER).submitCustomGeometry(pose,
             RenderTypes.entityTranslucentEmissive(SignDrawing.WHITE), (last, consumer) ->
                 SignDrawing.drawSeeThrough(consumer, last.pose(), held, mesh, glowOverLight, lit, glowAsCells));
+        // The plain translucent type writes depth, where the emissive one does not.
+        if (held.open()) {
+            collector.order(OPEN_GLASS_ORDER).submitCustomGeometry(pose,
+                RenderTypes.entityTranslucent(SignDrawing.WHITE), (last, consumer) ->
+                    SignDrawing.drawOpenGlass(consumer, last.pose(), held, mesh, lit));
+        }
     }
 }

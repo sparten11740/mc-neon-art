@@ -161,6 +161,15 @@ public final class SignDrawing {
         }
 
         /**
+         * Whether nothing solid stands behind its tubes' glass, free of a wall with no board: what the game draws after
+         * its signs, as clouds, water and stained glass, may lie behind the glass, which so is drawn into a render
+         * type of its own that writes depth ({@link #drawOpenGlass}).
+         */
+        public boolean open() {
+            return mount.twoSided() && !board();
+        }
+
+        /**
          * Whether its tubes glow in a frame of its ({@link #frames}): the first, and a board's back face's; not a free
          * acrylic sign's back, which draws its tubes' far half only, their glow on the panel seen through it.
          */
@@ -282,14 +291,28 @@ public final class SignDrawing {
     /**
      * Draws a whole sign's see-through layers, as it is held, in each of its frames ({@link #frames}): its glass alone
      * where its glow is drawn over a light renderer's light instead, or it has nothing to glow on ({@link Held#glows});
-     * its whole glow as cells where asked, for a renderer that draws no pictures.
+     * its whole glow as cells where asked, for a renderer that draws no pictures. An open sign's glass is left out, as
+     * it is drawn after ({@link #drawOpenGlass}).
      */
     public static void drawSeeThrough(VertexConsumer to, Matrix4f anchor, Held held, TubeMesh mesh,
         boolean glowOverLight, Brightness lit, boolean glowAsCells) {
         List<Matrix4f> frames = frames(anchor, held);
         for (int side = 0; side < frames.size(); side++) {
-            drawSeeThrough(to, frames.get(side), mesh, glowOverLight || !held.glowsIn(side), lit, glowAsCells);
+            boolean glassAlone = glowOverLight || !held.glowsIn(side);
+            drawGlowAndEdge(to, frames.get(side), mesh, glassAlone, lit, glowAsCells);
+            if (!held.open()) {
+                drawGlass(to, frames.get(side), mesh, lit);
+            }
         }
+    }
+
+    /**
+     * Draws the glass of an open sign ({@link Held#open}) in each of its frames ({@link #frames}), as bright as its
+     * tubes are, after its other see-through layers, for a see-through render type that writes depth, so what the game
+     * draws later behind it, as clouds, water and stained glass, does not show over its rims.
+     */
+    public static void drawOpenGlass(VertexConsumer to, Matrix4f anchor, Held held, TubeMesh mesh, Brightness lit) {
+        frames(anchor, held).forEach(frame -> drawGlass(to, frame, mesh, lit));
     }
 
     /**
@@ -522,14 +545,25 @@ public final class SignDrawing {
      */
     public static void drawSeeThrough(VertexConsumer to, Matrix4f frame, TubeMesh mesh, boolean glassAlone,
         Brightness lit, boolean glowAsCells) {
+        drawGlowAndEdge(to, frame, mesh, glassAlone, lit, glowAsCells);
+        drawGlass(to, frame, mesh, lit);
+    }
+
+    // The glow drawn as cells, where drawn, and an acrylic panel's edge, none while every tube is dark, as its faces.
+    private static void drawGlowAndEdge(VertexConsumer to, Matrix4f frame, TubeMesh mesh, boolean glassAlone,
+        Brightness lit, boolean glowAsCells) {
         Corners corners = vertices(to, Vertices.normal(TOWARD_LIGHT), LightTexture.FULL_BRIGHT);
         if (!glassAlone && !lit.dark()) {
             draw(glowAsCells ? mesh.layer(Layer.GLOW) : mesh.glowCells(), frame, corners, lit, TubeLook::faded);
         }
-        if (!mirrors(frame)) {
+        if (!mirrors(frame) && !lit.dark()) {
             draw(mesh.panelEdge(), frame, corners, lit, TubeLook::dimmed);
         }
-        draw(tubes(mesh, Layer.GLASS, frame), frame, corners, lit, TubeLook::dimmed);
+    }
+
+    private static void drawGlass(VertexConsumer to, Matrix4f frame, TubeMesh mesh, Brightness lit) {
+        draw(tubes(mesh, Layer.GLASS, frame), frame, vertices(to, Vertices.normal(TOWARD_LIGHT),
+            LightTexture.FULL_BRIGHT), lit, TubeLook::dimmed);
     }
 
     /**

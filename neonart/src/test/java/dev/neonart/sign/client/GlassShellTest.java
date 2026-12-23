@@ -67,6 +67,10 @@ class GlassShellTest {
         List<Corner> drawn = new ArrayList<>();
         SignDrawing.drawSeeThrough(Corner.recording(drawn), new Matrix4f().translation(DX, DY, DZ), held, mesh, true,
             Brightness.STEADY, false);
+        if (held.open()) {
+            SignDrawing.drawOpenGlass(Corner.recording(drawn), new Matrix4f().translation(DX, DY, DZ), held, mesh,
+                Brightness.STEADY);
+        }
         List<Corner> placed = new ArrayList<>();
         GlassShell.place(mesh, held).draw(Corner.recording(placed), DX, DY, DZ);
         assertEquals(drawn.size(), placed.size(), what);
