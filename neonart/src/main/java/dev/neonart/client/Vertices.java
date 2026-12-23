@@ -22,8 +22,8 @@ public final class Vertices {
     public static void entity(VertexConsumer to, float x, float y, float z, int argb, float u, float v, int light,
         Vector3fc normal) {
         //? if >=1.21.1 {
-        to.addVertex(x, y, z).setColor(argb).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
-            .setNormal(normal.x(), normal.y(), normal.z());
+        // In one call, which the game's buffers write straight to memory, not element by element.
+        to.addVertex(x, y, z, argb, u, v, OverlayTexture.NO_OVERLAY, light, normal.x(), normal.y(), normal.z());
         //?} else {
         /*to.vertex(x, y, z).color(argb).uv(u, v).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
             .normal(normal.x(), normal.y(), normal.z()).endVertex();

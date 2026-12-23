@@ -36,6 +36,10 @@ record Corner(float x, float y, float z, int light, int argb, float u, float v) 
             case "addVertex", "vertex" -> {
                 if (args.length == 3) {
                     corners.add(new Corner(number(args[0]), number(args[1]), number(args[2]), -1, 0, 0, 0));
+                } else if (args.length == 11) {
+                    // A whole vertex in one call, from 1.21.1 on: its place, color, texture, overlay, light and normal.
+                    corners.add(new Corner(number(args[0]), number(args[1]), number(args[2]), (Integer) args[7],
+                        (Integer) args[3], number(args[4]), number(args[5])));
                 }
             }
             case "setLight", "uv2" -> corners.set(last, corners.get(last).withLight((Integer) args[0]));
