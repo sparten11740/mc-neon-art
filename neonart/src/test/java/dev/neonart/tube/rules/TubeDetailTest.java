@@ -157,12 +157,12 @@ class TubeDetailTest {
     @Test
     void aPlainerGlowIsSpacedWider() {
         Design open = Templates.ALL.get(0);
-        assertCells(TubeMesh.of(open, TubeMesh.budget(open), Detail.PLAIN).glowCells(), 2);
-        assertCells(TubeMesh.of(open, TubeMesh.budget(open), Detail.FLAT).glowCells(), 4);
+        assertCells(TubeMesh.of(open, TubeMesh.budget(open), Detail.PLAIN).layer(Layer.GLOW), 2);
+        assertCells(TubeMesh.of(open, TubeMesh.budget(open), Detail.FLAT).layer(Layer.GLOW), 4);
     }
 
     /**
-     * The templates drawn plain take about a quarter of the quads they take fine, and flat about a sixteenth; the
+     * The templates drawn plain take about an eighth of the quads they take fine, and flat about an eleventh; the
      * fullest sign, its tubes sampled at their coarsest fine and its crossings bent as fine bends them, a half and a
      * quarter, as fewer faces as each line has.
      */
@@ -174,8 +174,8 @@ class TubeDetailTest {
                 templates[detail.ordinal()] += drawn(TubeMesh.of(design, TubeMesh.budget(design), detail));
             }
         }
-        assertTrue(templates[Detail.PLAIN.ordinal()] * 3 < templates[0], Arrays.toString(templates));
-        assertTrue(templates[Detail.FLAT.ordinal()] * 12 < templates[0], Arrays.toString(templates));
+        assertTrue(templates[Detail.PLAIN.ordinal()] * 7 < templates[0], Arrays.toString(templates));
+        assertTrue(templates[Detail.FLAT.ordinal()] * 10 < templates[0], Arrays.toString(templates));
         Design most = TubeBudgetTest.fullest();
         int fine = drawn(TubeMesh.of(most));
         int plain = drawn(TubeMesh.of(most, TubeMesh.budget(most), Detail.PLAIN));
@@ -184,10 +184,10 @@ class TubeDetailTest {
         assertTrue(flat * 4 < fine, flat + " of " + fine);
     }
 
-    // The quads the frame draws: the board, the tubes, and the glow's cells and pictures.
+    // The quads the frame draws: the board, the tubes, and the glow's pictures.
     private static int drawn(TubeMesh mesh) {
         return mesh.layer(Layer.BOARD).count() + mesh.layer(Layer.SOLID).count() + mesh.layer(Layer.GLASS).count()
-            + mesh.glowCells().count() + mesh.pictures().size();
+            + mesh.halo().pictures().size();
     }
 
     // How far across its tube a layer's quads reach, in blocks: the spread of their corners' y, the tube along x.

@@ -352,8 +352,8 @@ class SignDrawingTest {
             "the cores at full brightness");
         List<Corner> seeThrough = new ArrayList<>();
         SignDrawing.drawSeeThrough(Corner.recording(seeThrough), new Matrix4f(), mesh, false, Brightness.STEADY);
-        assertEquals(4 * (mesh.glowCells().count() + mesh.layer(Layer.GLASS).count()), seeThrough.size());
-        assertTrue(seeThrough.stream().allMatch(corner -> corner.light() == FULL_BRIGHT), "glow and glass");
+        assertEquals(4 * mesh.layer(Layer.GLASS).count(), seeThrough.size());
+        assertTrue(seeThrough.stream().allMatch(corner -> corner.light() == FULL_BRIGHT), "the glass");
     }
 
     /**
@@ -404,7 +404,6 @@ class SignDrawingTest {
         SignDrawing.drawSeeThrough(Corner.recording(unlit), new Matrix4f(), mesh, false, off);
         List<Integer> built = new ArrayList<>();
         List<Integer> dimmed = new ArrayList<>();
-        assertEquals(0, mesh.glowCells().count(), "both tubes lit alike, their glows pictures");
         for (Layer layer : List.of(Layer.SOLID, Layer.GLASS)) {
             Quads quads = mesh.layer(layer);
             for (int corner = 0; corner < 4 * quads.count(); corner++) {
@@ -446,7 +445,7 @@ class SignDrawingTest {
     void aPictureIsOneQuadOverItsGridOnItsTexelsMiddles() {
         TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8),
             Point.sharp(28, 8)))));
-        Picture picture = mesh.pictures().get(0);
+        Picture picture = mesh.halo().pictures().get(0);
         List<Corner> corners = new ArrayList<>();
         SignDrawing.drawPicture(Corner.recording(corners), new Matrix4f(), picture, 0.5F);
         float left = picture.left() / 16;
@@ -485,7 +484,6 @@ class SignDrawingTest {
             Point.sharp(28, 8)))).withTube(Tube.open(0x40E0FF, List.of(Point.sharp(4, 2), Point.sharp(28, 2)))
             .withEffect(Effect.CHASE)));
         Quads glow = mesh.layer(Layer.GLOW);
-        assertFalse(mesh.pictures().isEmpty(), "the steady tube's glow is a picture");
         Brightness lit = Brightness.at(mesh.animations(), mesh.lengths(), 1, 0, 0);
         List<Corner> asPictures = new ArrayList<>();
         SignDrawing.drawSeeThrough(Corner.recording(asPictures), new Matrix4f(), mesh, false, lit, false);
@@ -516,7 +514,7 @@ class SignDrawingTest {
     @Test
     void aPicturesRectangleOverTheLightIsAQuadOnItsTexture() {
         Picture picture = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8),
-            Point.sharp(28, 8))))).pictures().get(0);
+            Point.sharp(28, 8))))).halo().pictures().get(0);
         List<Corner> whole = new ArrayList<>();
         SignDrawing.drawPicture(Corner.recording(whole), new Matrix4f(), picture, 0.5F);
         List<float[]> over = new ArrayList<>();

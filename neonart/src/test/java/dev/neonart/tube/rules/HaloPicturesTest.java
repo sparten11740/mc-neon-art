@@ -7,7 +7,6 @@ import static dev.neonart.tube.rules.TubeMeshFixtures.corner;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.neonart.design.rules.Design;
@@ -55,12 +54,10 @@ class HaloPicturesTest {
     }
 
     @Test
-    void everyGroupsGlowIsAPictureTheFramesOwnAmongThem() {
+    void everyGroupsGlowIsAPicture() {
         TubeMesh mesh = fiveTubes();
         HaloPictures halo = mesh.halo();
         assertEquals(List.of(0, 2, 3, 4), halo.pictures().stream().map(Picture::tube).toList());
-        assertEquals(1, mesh.pictures().size(), "the frame's pass draws only the steady tube's as a picture");
-        assertSame(mesh.pictures().get(0), halo.pictures().get(0), "one picture for both");
         assertEquals(List.of(0, EffectSteps.CHASE_STEPS, 0, EffectSteps.count(Effect.WRITE_ON, 24)),
             List.of(halo.steps(0), halo.steps(1), halo.steps(2), halo.steps(3)), "chase and write-on in steps");
     }

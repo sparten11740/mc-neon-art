@@ -98,9 +98,8 @@ public final class TubeMesh {
         /** See-through, at full brightness: each tube's glass, over its core. */
         GLASS,
         /**
-         * See-through, at full brightness, on the wall or the board: each tube's glow, as cells. The frame's own pass
-         * draws only those of the tubes whose glow is no picture ({@link #glowCells}), the rest as {@link #pictures};
-         * a light renderer's light, which takes no textures, gets them all.
+         * See-through, at full brightness, on the wall or the board: each tube's glow, as cells: drawn only
+         * where a renderer draws no pictures, else as {@link #halo}'s pictures, whose cells they are.
          */
         GLOW
     }
@@ -187,14 +186,13 @@ public final class TubeMesh {
     @Nullable
     private final Picture panel;
     private final Quads panelEdge;
-    private final Quads glowCells;
     private final HaloPictures halo;
     private final List<Animation> animations;
     private final float[] lengths;
     private final boolean steady;
 
-    private TubeMesh(Quads[] layers, @Nullable Picture panel, Quads glowCells, HaloPictures halo,
-        List<Animation> animations, float[] lengths) {
+    private TubeMesh(Quads[] layers, @Nullable Picture panel, HaloPictures halo, List<Animation> animations,
+        float[] lengths) {
         this.board = layers[0];
         this.solid = layers[1];
         this.glass = layers[2];
@@ -203,7 +201,6 @@ public final class TubeMesh {
         this.farGlass = layers[5];
         this.panel = panel;
         this.panelEdge = layers[6];
-        this.glowCells = glowCells;
         this.halo = halo;
         this.animations = animations;
         this.lengths = lengths;
@@ -247,19 +244,12 @@ public final class TubeMesh {
         Builder solid = new Builder();
         Builder glass = new Builder();
         Builder glow = new Builder();
-        Builder glowCells = new Builder();
         if (design.backing() == Backing.BOARD) {
             board(board, design.width(), design.height());
         }
         float[] lengths = tubes(design, paths, bends, detail, solid, glass, 1);
-        fit.glow().draw(glow, glowAt, true);
+        fit.glow().draw(glow, glowAt);
         HaloPictures halo = HaloPictures.of(fit.glow(), glowAt, design.tubes(), lengths);
-        List<Picture> pictures = halo.framePictures();
-        Quads glowQuads = glow.build(design);
-        // Where no tube's glow is a picture its cells are all drawn as quads: the glow itself, held once.
-        if (!pictures.isEmpty()) {
-            fit.glow().draw(glowCells, glowAt, false);
-        }
         Quads near = solid.build(design);
         Quads nearGlass = glass.build(design);
         Quads[] far = {near, nearGlass};
@@ -274,10 +264,9 @@ public final class TubeMesh {
         if (design.backing() == Backing.ACRYLIC && !design.tubes().isEmpty()) {
             AcrylicPanel.edge(panelEdge, design, detail.share());
         }
-        return new TubeMesh(new Quads[] {board.build(design), near, nearGlass, glowQuads, far[0], far[1],
+        return new TubeMesh(new Quads[] {board.build(design), near, nearGlass, glow.build(design), far[0], far[1],
             panelEdge.build(design)},
-            design.backing() == Backing.ACRYLIC ? AcrylicPanel.picture(design) : null,
-            pictures.isEmpty() ? glowQuads : glowCells.build(design), halo,
+            design.backing() == Backing.ACRYLIC ? AcrylicPanel.picture(design) : null, halo,
             design.tubes().stream().map(Animation::of).toList(), lengths);
     }
 
@@ -351,7 +340,6 @@ public final class TubeMesh {
     public long bytes() {
         return bytes(board) + bytes(solid) + bytes(glass) + bytes(glow)
             + (panel == null ? 0 : panel.alpha().length) + bytes(panelEdge)
-            + (glowCells == glow ? 0 : bytes(glowCells))
             + (farSolid == solid ? 0 : Float.BYTES * (long) (farSolid.corners().length + farGlass.corners().length))
             + halo.bytes() + Float.BYTES * (long) lengths.length;
     }
@@ -399,17 +387,7 @@ public final class TubeMesh {
         return panelEdge;
     }
 
-    /** The glow's cells the frame's own pass draws as quads: those of the tubes whose glow is no picture. */
-    public Quads glowCells() {
-        return glowCells;
-    }
-
-    /** The glow of each group of tubes lit alike in one color, as a picture, in the design's order of their first. */
-    public List<Picture> pictures() {
-        return halo.framePictures();
-    }
-
-    /** The glow as pictures for its halo drawn over a light renderer's light: every group's. */
+    /** The glow as pictures, one for each group of tubes glowing as one. */
     public HaloPictures halo() {
         return halo;
     }

@@ -24,7 +24,7 @@ import java.util.stream.IntStream;
  * first of them) and its color; and how many cells between points any glow shows in, all grids' together.
  */
 record MeshGlow(List<Grid> grids, List<int[]> alphas, List<float[]> shares, int[] tubes, int[] colors,
-    boolean[] pictured, int cells) {
+    int cells) {
     /** A design's glow, summed along its tubes' paths sampled finest, at points a spacing apart. */
     static MeshGlow of(Design design, float spacing) {
         List<Tube> tubes = design.tubes();
@@ -51,13 +51,8 @@ record MeshGlow(List<Grid> grids, List<int[]> alphas, List<float[]> shares, int[
                 .filter(cell -> shows(alpha, grid, cell % (grid.across() - 1), cell / (grid.across() - 1)))
                 .count();
         }
-        boolean[] pictured = new boolean[groups.size()];
-        for (int g = 0; g < pictured.length; g++) {
-            pictured[g] = Effects.uniform(tubes.get(groups.get(g).get(0)).effect());
-        }
         return new MeshGlow(grids, alphas, shares, groups.stream().mapToInt(group -> group.get(0)).toArray(),
-            groups.stream().mapToInt(group -> tubes.get(group.get(0)).color() & 0xFFFFFF).toArray(), pictured,
-            cells);
+            groups.stream().mapToInt(group -> tubes.get(group.get(0)).color() & 0xFFFFFF).toArray(), cells);
     }
 
     // The design's tubes in groups glowing as one: those lit alike in each color and effect with its timing, and
@@ -107,16 +102,11 @@ record MeshGlow(List<Grid> grids, List<int[]> alphas, List<float[]> shares, int[
         return (alpha[at] | alpha[at + 1] | alpha[at + grid.across()] | alpha[at + grid.across() + 1]) != 0;
     }
 
-    /**
-     * Draws each grid's cells any glow shows in, on the wall or the board, a quad each: every grid's, or only those
-     * of groups drawn as no picture.
-     */
-    void draw(Builder to, float at, boolean all) {
+    /** Draws each grid's cells any glow shows in, on the wall or the board, a quad each. */
+    void draw(Builder to, float at) {
         for (int g = 0; g < grids.size(); g++) {
             to.tube(tubes[g]);
-            if (all || !pictured[g]) {
-                drawGrid(to, g, at);
-            }
+            drawGrid(to, g, at);
         }
     }
 
@@ -127,11 +117,6 @@ record MeshGlow(List<Grid> grids, List<int[]> alphas, List<float[]> shares, int[
             pictures.add(picture(g, at));
         }
         return List.copyOf(pictures);
-    }
-
-    /** Whether a group's glow is a picture in the frame's own pass, its tubes lit alike: by its place in the groups. */
-    boolean pictured(int g) {
-        return pictured[g];
     }
 
     /** How far along its tube the nearest part of it lies at each point of a group's grid, by its place, as shares. */

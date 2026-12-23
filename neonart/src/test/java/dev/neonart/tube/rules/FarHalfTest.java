@@ -93,8 +93,8 @@ class FarHalfTest {
         }
         TubeMesh mesh = TubeMesh.of(crossed(Backing.NONE, Thickness.REGULAR, Thickness.REGULAR));
         int tubes = mesh.layer(Layer.SOLID).count() + mesh.layer(Layer.GLASS).count();
-        int pictures = mesh.pictures().stream().mapToInt((Picture each) -> each.across() * each.up()).sum();
-        assertEquals((mesh.quads() + mesh.glowCells().count()) * 84L + mesh.layer(Layer.GLASS).count() * 16L
+        int pictures = mesh.halo().pictures().stream().mapToInt((Picture each) -> each.across() * each.up()).sum();
+        assertEquals(mesh.quads() * 84L + mesh.layer(Layer.GLASS).count() * 16L
             + 2 * 4 + pictures + tubes * 48L, mesh.bytes(), "the far half's corners counted");
     }
 

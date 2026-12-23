@@ -109,18 +109,17 @@ class TubeBudgetTest {
 
     /**
      * A mesh's bytes are its quads' as held, each quad's four corners and how far along its tube each lies, their
-     * colors and its tube, 84 bytes, the glow's cells drawn as quads among them, with each tube's length, a byte for
-     * each point of each glow picture, the halo's too, and for one drawn in steps a byte for each point of each step
-     * and a float for each point, how far along its tube it lies.
+     * colors and its tube, 84 bytes, with each tube's length, a byte for each point of each glow picture, and for
+     * one drawn in steps a float for each point, how far along its tube it lies.
      */
     @Test
     void aMeshsBytesAreItsQuadsAsHeld() {
         TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),
             Point.sharp(28, 8)))).withTube(Tube.open(BLUE, List.of(Point.sharp(4, 4), Point.sharp(28, 4)))
             .withEffect(Effect.CHASE)));
-        Picture picture = mesh.pictures().get(0);
+        Picture picture = mesh.halo().pictures().get(0);
         Picture chasing = mesh.halo().pictures().get(1);
-        assertEquals((mesh.quads() + mesh.glowCells().count()) * 84L + mesh.layer(Layer.GLASS).count() * 4L
+        assertEquals(mesh.quads() * 84L + mesh.layer(Layer.GLASS).count() * 4L
             * Integer.BYTES + 2 * 4 + picture.across() * picture.up() + chasing.across() * chasing.up() * (1
             + Float.BYTES), mesh.bytes(), "its glass's unlit colors too, and none of its halo's steps");
     }

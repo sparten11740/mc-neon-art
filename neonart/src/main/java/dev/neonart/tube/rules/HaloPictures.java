@@ -4,20 +4,19 @@ import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.effects.rules.EffectSteps;
 import dev.neonart.tube.rules.TubeMesh.Picture;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.OptionalInt;
 
 /**
- * A design's glow as pictures for its halo drawn over a light renderer's light, every group's glow one, so the halo
- * takes a quad for each rectangle of a picture rather than one for each cell of its grid: the pictures of the tubes lit
- * alike, which the frame's own pass draws too ({@link #framePictures}), and one for each other tube, drawn at its
- * brightness where its effect is alike all along it (flicker), else in steps of its cycle (chase, write-on:
- * {@link EffectSteps}), each step's alpha its glow point by point as bright as its tube is there at that step. The
- * steps are worked out as they are asked for, kept by whatever draws them (the textures their glow is drawn on), not
- * here, so a mesh weighs only its pictures and how far along its tube each stepped picture's points lie.
+ * A design's glow as pictures, every group's glow one, for the frame's own pass and for its halo drawn over a light
+ * renderer's light, so it takes a quad for each picture, or each rectangle of one, rather than one for each cell of
+ * its grid: one for the tubes lit alike in each color, and one for each other tube, drawn at its brightness where
+ * its effect is alike all along it (flicker), else in steps of its cycle (chase, write-on: {@link EffectSteps}),
+ * each step's alpha its glow point by point as bright as its tube is there at that step. The steps are worked out as
+ * they are asked for, kept by whatever draws them (the textures their glow is drawn on), not here, so a mesh weighs
+ * only its pictures and how far along its tube each stepped picture's points lie.
  */
 public final class HaloPictures {
     /**
@@ -45,7 +44,6 @@ public final class HaloPictures {
     }
 
     private final List<Picture> pictures;
-    private final List<Picture> framePictures;
     // Each picture's tube's effect and length in pixels, how far along it each point's nearest part lies, as shares,
     // and how many steps it is drawn in: none for a picture drawn whole.
     private final Effect[] effects;
@@ -53,10 +51,8 @@ public final class HaloPictures {
     private final float[][] shares;
     private final int[] steps;
 
-    private HaloPictures(List<Picture> pictures, List<Picture> framePictures, Effect[] effects, float[] lengths,
-        float[][] shares) {
+    private HaloPictures(List<Picture> pictures, Effect[] effects, float[] lengths, float[][] shares) {
         this.pictures = pictures;
-        this.framePictures = framePictures;
         this.effects = effects;
         this.lengths = lengths;
         this.shares = shares;
@@ -72,7 +68,6 @@ public final class HaloPictures {
      */
     static HaloPictures of(MeshGlow glow, float at, List<Tube> tubes, float[] lengths) {
         List<Picture> pictures = glow.pictures(at);
-        List<Picture> frame = new ArrayList<>();
         Effect[] effects = new Effect[pictures.size()];
         float[] pictureLengths = new float[pictures.size()];
         float[][] shares = new float[pictures.size()][];
@@ -81,21 +76,13 @@ public final class HaloPictures {
             effects[p] = tubes.get(tube).effect();
             pictureLengths[p] = lengths[tube];
             shares[p] = EffectSteps.count(effects[p], lengths[tube]) > 0 ? glow.shares(p) : null;
-            if (glow.pictured(p)) {
-                frame.add(pictures.get(p));
-            }
         }
-        return new HaloPictures(pictures, List.copyOf(frame), effects, pictureLengths, shares);
+        return new HaloPictures(pictures, effects, pictureLengths, shares);
     }
 
     /** Every group's picture, in the design's order of their first tube. */
     public List<Picture> pictures() {
         return pictures;
-    }
-
-    /** The pictures the frame's own pass draws: those of the tubes lit alike, in the design's order of their first. */
-    List<Picture> framePictures() {
-        return framePictures;
     }
 
     /** How many steps a picture, by its place among them, is drawn in: none for one drawn whole. */
@@ -141,7 +128,7 @@ public final class HaloPictures {
     }
 
     /**
-     * The bytes it holds: its pictures' alpha, the frame's included, and for one drawn in steps how far along its tube
+     * The bytes it holds: its pictures' alpha, and for one drawn in steps how far along its tube
      * each point lies; its steps' alpha is held by what draws them, as they are drawn.
      */
     long bytes() {

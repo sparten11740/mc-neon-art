@@ -553,10 +553,9 @@ public final class SignDrawing {
     }
 
     /**
-     * Draws a sign's see-through layers, placed by its frame, into a see-through render type's: the glow drawn as
-     * cells ({@link TubeMesh#glowCells}), then glass, each as bright as its tube is; the glass alone where asked, as
-     * where the glow is drawn over a light renderer's light instead ({@link SignHalos}), or where every tube is dark,
-     * glowing not at all. The rest of the glow is drawn first, as pictures ({@link #drawPictures}).
+     * Draws a sign's see-through layers, placed by its frame, into a see-through render type's: an acrylic
+     * panel's edge, then glass, each tube's as bright as it is. The glow is drawn first, as pictures ({@link
+     * #drawPictures}), or over a light renderer's light instead ({@link SignHalos}).
      */
     public static void drawSeeThrough(VertexConsumer to, Matrix4f frame, TubeMesh mesh, boolean glassAlone,
         Brightness lit) {
