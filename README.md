@@ -6,8 +6,10 @@
 Neon Art lets you draw, animate, and hang neon signs in Minecraft. Sketch a logo, write your shop's name in
 cursive, or start with one of 17 templates.
 
+![A street at night lit by neon signs, with a Cocktails bar at the far end](docs/images/street.webp)
+
 The tubes glow on their own. Add [Luminel](https://github.com/sparten11740/mc-luminel) and a pink heart will
-cast pink light on the wall behind it and the pavement below.
+cast pink light on the wall behind it and the pavement below, as in the screenshots here.
 
 Supports select **Minecraft Java Edition** versions from **1.20.1 to 26.4.1** on Fabric, NeoForge,
 and Forge (1.20.1 only).
@@ -29,17 +31,25 @@ from left to right.
 To edit it later, empty both hands, sneak, and right-click the sign. You can change everything except its size
 while it's hanging. Take it down to resize it.
 
+![All 17 templates lit on one wall](docs/images/templates.webp)
+
 ## Design your own
 
 Start with a blank grid or customize a template. A sign can cover up to 24 blocks, so you have room for a
 6 × 4 billboard or an 8 × 3 storefront sign.
+
+![The designer with ARCADE typed inside a cyan frame](docs/images/designer.webp)
 
 - **Draw** a tube by clicking to add points. Hold Shift to place them one pixel at a time. Right-click or
   press Enter to finish. In **Edit**, double-click a point to switch between a curve and a sharp corner.
 - **Add lettering** with the **Text** tool. Click the grid and type in Capitals or Script. Add a frame or
   drag a shape onto the grid to turn it into editable tubes.
 - **Animate** a border with **Chase**, make a letter flicker, or trace a word with **Write-on**.
+- **Pick a backing**: a dark board, clear acrylic cut to the shape of the tubes, or nothing. A free-standing sign
+  with no backing hangs in a thin black wire frame.
 - **Save** a copy to your library to reuse it in other worlds. **Done** applies the design to the sign itself.
+
+![The same cocktail glass on a black board, on clear acrylic, and in a wire frame](docs/images/backings.webp)
 
 ## Put your sign to work
 

@@ -16,6 +16,7 @@ The [release guide](../release.md) covers version tags, release notes, save comp
 - [ ] Compare the glow rendered with textures and with individual cells using Iris and a popular shader pack.
   Capture a screenshot. If the pack's eyes shader blends textures differently, switch to cells when Iris reports
   an active pack through its public `isShaderPackInUse` API.
-- [ ] Add screenshots to the README showing a street at night with Luminel, the designer, shapes, and lettering.
+- [x] Add screenshots to the README showing a street at night with Luminel, the designer, shapes, and lettering.
+  `playtest.mjs gallery-designer gallery-street gallery-rooms` with Luminel takes them again.
 
 The `glow-close` scenario checks Improved Transparency separately on the versions that support it.
