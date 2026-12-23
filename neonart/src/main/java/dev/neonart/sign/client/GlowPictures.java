@@ -182,17 +182,7 @@ public final class GlowPictures {
     }
 
     /**
-     * Where a halo's picture, by its place, is drawn at a step of its tube's cycle: on the texture of its steps, made
-     * the first time any step of a picture alike is asked for, in that step's tile; or, while there is no room for it
-     * in this tick or in the budget, on its own texture whole; marked drawn. None where that step is clear.
-     */
-    @Nullable
-    public static Tile step(HaloPictures halo, int p, int step) {
-        return GAME.stepOf(halo, p, step);
-    }
-
-    /**
-     * Whether a halo's picture, by its place, is drawn at a step of its tube's cycle ({@link #step}), as far as is
+     * Whether a halo's picture, by its place, is drawn at a step of its tube's cycle ({@link #shown}), as far as is
      * known without making anything: not where the texture of its steps is made and the step is clear.
      */
     public static boolean drawsStep(HaloPictures halo, int p, int step) {
@@ -271,6 +261,9 @@ public final class GlowPictures {
         return drawn.made.id;
     }
 
+    // Where a halo's picture, by its place, is drawn at a step of its tube's cycle: on the texture of its steps, made
+    // the first time any step of a picture alike is asked for, in that step's tile; or, while there is no room for it
+    // in this tick or in the budget, on its own texture whole; marked drawn. None where that step is clear.
     @Nullable
     Tile stepOf(HaloPictures halo, int p, int step) {
         Stepped[] each = stepped.computeIfAbsent(halo, asked -> new Stepped[asked.pictures().size()]);

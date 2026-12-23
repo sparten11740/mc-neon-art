@@ -1,7 +1,6 @@
 package dev.neonart.light.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import dev.neonart.design.rules.Effect;
 import dev.neonart.effects.rules.Brightness;
 import dev.neonart.light.SignLights;
 import dev.neonart.light.SignLights.Placed;
@@ -69,8 +68,6 @@ public final class SignHalos {
         .thenComparingInt(at -> at.getY()).thenComparingInt(at -> at.getZ());
     // How near KEEP a halo's strength counts as kept, past a float's rounding of 1 - (1 - KEEP).
     private static final float KEPT_WITHIN = 1e-4F;
-    // The places along a chasing tube its brightness on the whole is taken at.
-    private static final int ALONG_SAMPLES = 16;
     private static final Map<TubeMesh, Shares> SHARES = new WeakHashMap<>();
     // The signs drawn this frame while their halos are drawn over the light, and how bright their tubes are.
     private static final Map<SignBlockEntity, Brightness> DRAWN = new WeakHashMap<>();
@@ -266,38 +263,20 @@ public final class SignHalos {
         return sign;
     }
 
-    // Writes a sign's picture's rectangles drawn this frame, placed by a frame, each as strong as its light's halo, on
-    // the picture's texture as bright as its tubes, or on its step's tile, as bright as its tube at that step, where
-    // it is drawn in steps, or whole while there is no room for its steps yet (unstepped); none where it is drawn on
-    // none.
+    // Writes a sign's picture's rectangles drawn this frame, placed by a frame, each as strong as its light's halo,
+    // where and as bright as the picture is drawn now ({@link GlowPictures#shown}).
     private static void writePicture(Strengths strengths, int p, OverLight.Batch batch, Matrix4f frame) {
         List<HaloRegions.Region> drawn = strengths.drawn(p);
-        GlowPictures.Tile tile = drawn.isEmpty() ? null : strengths.onto(p);
-        if (tile == null) {
+        GlowPictures.Shown shown = drawn.isEmpty() ? null
+            : GlowPictures.game().shown(strengths.halo(), p, strengths.lit());
+        if (shown == null) {
             return;
         }
         TubeMesh.Picture picture = strengths.pictures().get(p);
-        Brightness lit = strengths.lit();
-        HaloPictures halo = strengths.halo();
-        boolean stepped = halo.steps(p) > 0;
-        float bright = lit.steady() || stepped && GlowPictures.onSteps(halo, p) ? 1
-            : stepped ? unstepped(lit, picture.tube(), halo.effect(p)) : lit.of(picture.tube(), 0);
         for (HaloRegions.Region region : drawn) {
-            SignDrawing.drawRegionFaded(batch, frame, picture, tile, region, strengths.light(region.light()) * bright);
+            SignDrawing.drawRegionFaded(batch, frame, picture, shown.tile(), region,
+                strengths.light(region.light()) * shown.strength());
         }
-    }
-
-    // How bright a picture drawn in steps is drawn whole while there is no room for its steps yet: write-on's once its
-    // tube is written, never ahead of its front; chase's, as bright as its tube is on the whole.
-    private static float unstepped(Brightness lit, int tube, Effect effect) {
-        if (effect == Effect.WRITE_ON) {
-            return lit.of(tube, 1);
-        }
-        float sum = 0;
-        for (int at = 0; at < ALONG_SAMPLES; at++) {
-            sum += lit.of(tube, (at + 0.5F) / ALONG_SAMPLES);
-        }
-        return sum / ALONG_SAMPLES;
     }
 
     /**
@@ -316,18 +295,6 @@ public final class SignHalos {
         // Every group's picture.
         List<TubeMesh.Picture> pictures() {
             return halo.pictures();
-        }
-
-        // Where a picture is drawn this frame: on its texture whole, or on its tube's step's tile, made as it is first
-        // asked for, whole while there is no room for it yet; none where it is drawn on none.
-        @Nullable
-        GlowPictures.Tile onto(int p) {
-            OptionalInt step = stepOf(p);
-            if (step.isEmpty()) {
-                return null;
-            }
-            return step.getAsInt() < 0 ? new GlowPictures.Tile(GlowPictures.texture(pictures().get(p)),
-                GlowPictures.Area.WHOLE) : GlowPictures.step(halo, p, step.getAsInt());
         }
 
         // Whether a picture is drawn this frame, as far as is known without making a texture, as the room is planned
