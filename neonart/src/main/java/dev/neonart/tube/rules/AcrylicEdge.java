@@ -1,6 +1,7 @@
 package dev.neonart.tube.rules;
 
 import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Tube;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -39,7 +40,7 @@ final class AcrylicEdge {
 
     /** Draws the walls round a design's panel cut so, from one depth off the wall to another, in pixels. */
     static void draw(TubeMesh.Builder walls, Design design, AcrylicCut cut, float back, float face, float coarser) {
-        List<float[]> paths = design.tubes().stream().map(tube -> TubePath.sample(tube, TOLERANCE)).toList();
+        List<Path> paths = design.tubes().stream().map(Path::of).toList();
         for (float[] loop : loops(cut, CLOSE * coarser)) {
             int count = loop.length / 2;
             for (int i = 0; i < count; i++) {
@@ -48,18 +49,44 @@ final class AcrylicEdge {
         }
     }
 
+    /**
+     * A tube's path to find the nearest place on: its samples, a closed one's first again at its end, and how far
+     * along it each lies, as a share of its length.
+     */
+    private record Path(float[] samples, float[] along) {
+        static Path of(Tube tube) {
+            float[] open = TubePath.sample(tube, TOLERANCE);
+            float[] along = TubePath.along(open, tube.closed());
+            float length = Math.max(1e-6F, along[along.length - 1]);
+            float[] samples = Arrays.copyOf(open, 2 * along.length);
+            if (tube.closed()) {
+                samples[open.length] = open[0];
+                samples[open.length + 1] = open[1];
+            }
+            for (int i = 0; i < along.length; i++) {
+                along[i] /= length;
+            }
+            return new Path(samples, along);
+        }
+    }
+
+    /** The place on a design's tubes nearest a point: its tube, how far along it, and how far off, squared. */
+    private record Place(int tube, float along, float off) {
+    }
+
     /** A side of a loop, from one of its corners to the next. */
     private record Side(float[] loop, int from, int to) {
     }
 
-    private static void wall(TubeMesh.Builder walls, Design design, List<float[]> paths, Side side, float back,
+    private static void wall(TubeMesh.Builder walls, Design design, List<Path> paths, Side side, float back,
         float face) {
         float[] loop = side.loop();
         float x1 = loop[2 * side.from()];
         float y1 = loop[2 * side.from() + 1];
         float x2 = loop[2 * side.to()];
         float y2 = loop[2 * side.to() + 1];
-        int tube = nearest(paths, (x1 + x2) / 2, (y1 + y2) / 2);
+        Place place = nearest(paths, (x1 + x2) / 2, (y1 + y2) / 2);
+        int tube = place.tube();
         int color = TubeLook.mixed(design.tubes().get(tube).color(), AcrylicPanel.COLOR, WHITENED) & 0xFFFFFF;
         int from = Math.round(SHINE * facing(loop, side.from()));
         int to = Math.round(SHINE * facing(loop, side.to()));
@@ -67,6 +94,7 @@ final class AcrylicEdge {
             FRONT + from << 24 | color};
         int dark = UNLIT << 24 | AcrylicPanel.COLOR;
         walls.tube(tube);
+        walls.at(place.along());
         walls.quad(TubeMesh.corners(TubeMesh.block(x1, y1, back), TubeMesh.block(x2, y2, back),
             TubeMesh.block(x2, y2, face), TubeMesh.block(x1, y1, face)), lit, new int[] {dark, dark, dark, dark});
     }
@@ -83,35 +111,43 @@ final class AcrylicEdge {
         return length == 0 ? 0 : Math.max(0, (dy * LIGHT_X - dx * LIGHT_Y) / length);
     }
 
-    // The tube whose path runs nearest a point.
-    private static int nearest(List<float[]> paths, float x, float y) {
-        int nearest = 0;
-        float best = Float.MAX_VALUE;
+    private static Place nearest(List<Path> paths, float x, float y) {
+        Place nearest = new Place(0, 0, Float.MAX_VALUE);
         for (int tube = 0; tube < paths.size(); tube++) {
-            float far = squaredTo(paths.get(tube), x, y);
-            if (far < best) {
-                best = far;
-                nearest = tube;
+            nearest = nearest(paths.get(tube), tube, new float[] {x, y}, nearest);
+        }
+        return nearest;
+    }
+
+    // The nearest place on a tube to a point, or one found before where that is nearer.
+    private static Place nearest(Path path, int tube, float[] point, Place before) {
+        Place nearest = before;
+        float[] at = path.samples();
+        for (int i = 0; i < path.along().length; i++) {
+            int j = Math.min(i + 1, path.along().length - 1);
+            float[] line = {at[2 * i], at[2 * i + 1], at[2 * j], at[2 * j + 1]};
+            float off = squared(point[0], point[1], line);
+            if (off < nearest.off()) {
+                float t = across(point[0], point[1], line);
+                nearest = new Place(tube, path.along()[i] + t * (path.along()[j] - path.along()[i]), off);
             }
         }
         return nearest;
     }
 
-    private static float squaredTo(float[] path, float x, float y) {
-        float best = Float.MAX_VALUE;
-        for (int i = 0; i < path.length; i += 2) {
-            int j = Math.min(i + 2, path.length - 2);
-            best = Math.min(best, squared(x, y, new float[] {path[i], path[i + 1], path[j], path[j + 1]}));
-        }
-        return best;
+    // How far along a line between two others a point lies nearest it, from 0 to 1.
+    private static float across(float x, float y, float[] line) {
+        float dx = line[2] - line[0];
+        float dy = line[3] - line[1];
+        float length = dx * dx + dy * dy;
+        return length == 0 ? 0 : Math.max(0, Math.min(1, ((x - line[0]) * dx + (y - line[1]) * dy) / length));
     }
 
     // How far a point lies from a line between two others, squared.
     private static float squared(float x, float y, float[] line) {
         float dx = line[2] - line[0];
         float dy = line[3] - line[1];
-        float length = dx * dx + dy * dy;
-        float t = length == 0 ? 0 : Math.max(0, Math.min(1, ((x - line[0]) * dx + (y - line[1]) * dy) / length));
+        float t = across(x, y, line);
         float ox = x - line[0] - t * dx;
         float oy = y - line[1] - t * dy;
         return ox * ox + oy * oy;

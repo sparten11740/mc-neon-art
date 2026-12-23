@@ -313,7 +313,8 @@ public final class TubeMesh {
     /**
      * The most quads a design is drawn with: its tubes' allowance ({@link #tubeAllowance}); for its glow a cell for
      * each pixel of it and round it as far as its glow reaches, so its glow is summed a pixel apart over the whole sign
-     * once, and {@value #FRAME_GLOW_PER_EDGE_PIXEL} for each pixel of its edge, for a frame's; and its board's.
+     * once, and {@value #FRAME_GLOW_PER_EDGE_PIXEL} for each pixel of its edge, for a frame's; and its board's; an
+     * acrylic panel's edge besides ({@link AcrylicEdge#MOST_WALLS}).
      */
     public static int budget(Design design) {
         int glow = (design.pixelsAcross() + 2 * GLOW_MARGIN) * (design.pixelsUp() + 2 * GLOW_MARGIN);
@@ -336,11 +337,12 @@ public final class TubeMesh {
         return 2 * (design.pixelsAcross() + design.pixelsUp());
     }
 
-    // The quads of a design's board, where it has one; an acrylic panel's two faces and the most its edge takes.
+    // The quads of a design's board, where it has one; an acrylic panel's two faces, its edge left out, as
+    // no coarser sampling thins it (AcrylicEdge.MOST_WALLS).
     private static int boardQuads(Design design) {
         return switch (design.backing()) {
             case BOARD -> boardQuads(design.width(), design.height());
-            case ACRYLIC -> 2 + AcrylicEdge.MOST_WALLS;
+            case ACRYLIC -> 2;
             case NONE -> 0;
         };
     }

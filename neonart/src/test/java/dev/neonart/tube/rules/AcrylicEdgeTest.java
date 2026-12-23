@@ -8,6 +8,7 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
 import dev.neonart.templates.rules.Templates;
+import dev.neonart.tube.rules.TubeMesh.Layer;
 import dev.neonart.tube.rules.TubeMesh.Quads;
 import java.util.ArrayList;
 import java.util.List;
@@ -77,6 +78,39 @@ class AcrylicEdgeTest {
             int green = edge.colors()[4 * wall] >> 8 & 0xFF;
             assertTrue(low ? red > green : green > red, "in its color");
         }
+    }
+
+    /** A closed border's last side, back to its first point, gives the walls beside it their light as its others do. */
+    @Test
+    void aBordersClosingSideLightsItsWalls() {
+        Tube border = Tube.loop(PINK, List.of(Point.sharp(6, 6), Point.sharp(42, 6), Point.sharp(42, 42),
+            Point.sharp(6, 42)));
+        Quads edge = edge(Design.blank(3, 3).withTube(border).withTube(across(CYAN, 12, 36, 24)));
+        for (int wall = 0; wall < edge.count(); wall++) {
+            assertEquals(0, edge.tubes()[wall], "the border's, all round");
+        }
+    }
+
+    /** Each wall lies as far along its tube as the place nearest it, so a chase runs along the edge too. */
+    @Test
+    void theWallsLieAlongTheirTube() {
+        Quads edge = edge(Design.blank(3, 2).withTube(across(PINK, 8, 40, 12)));
+        for (int wall = 0; wall < edge.count(); wall++) {
+            float middle = 8 * (edge.corners()[12 * wall] + edge.corners()[12 * wall + 3]);
+            float share = Math.max(0, Math.min(1, (middle - 8) / 32));
+            assertEquals(share, edge.along()[4 * wall], 0.02, "at " + middle);
+        }
+    }
+
+    /** A coarse mesh on acrylic samples its tubes as closely as one with no backing: the edge costs them nothing. */
+    @Test
+    void theEdgeTakesNothingFromACoarseMeshsTubes() {
+        Design design = Templates.HELLO.withBacking(Backing.NONE);
+        int budget = MeshBudget.coarseBudget(TubeMesh.budget(design), TubeMesh.of(design).quads());
+        int plain = TubeMesh.of(design, budget).layer(Layer.SOLID).count();
+        int acrylic = TubeMesh.of(design.withBacking(Backing.ACRYLIC), budget + 2).layer(Layer.SOLID).count();
+        // A few more or less, as crossing tubes bend otherwise in front of a panel.
+        assertEquals(plain, acrylic, 0.05 * plain, "about as many quads of its tubes");
     }
 
     /** However crowded a design, its panel's edge keeps within its walls, traced in good time. */
