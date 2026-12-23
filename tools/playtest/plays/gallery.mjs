@@ -342,9 +342,11 @@ function backings(node, x, y, row) {
   shoot(node, "backings", [x + 1, y + 3.4, row + 7.5], [x + 1, y + 3.8, row], 50);
   shoot(node, "backings-close", [x + 4.4, y + 4.4, row + 2.6], [x + 0.6, y + 4, row], 60);
   shoot(node, "backings-behind", [x + 1.6, y + 4.3, row - 2.8], [x + 0.9, y + 4.2, row], 65);
+  shoot(node, "backings-side", [x + 3, y + 4.2, row + 1.1], [x + 0.8, y + 3.9, row + 0.5], 55);
   flat(node, "Beer", hold(node, "Beer", "acrylic"), [x + 8, y + 2, row - 4], "south");
   must(node, "server clear @p");
   shoot(node, "acrylic", [x + 7, y + 3.5, row - 1], [x + 9, y + 3, row - 3], 55);
+  shoot(node, "acrylic-side", [x + 7.2, y + 3.6, row - 2.6], [x + 8.8, y + 3, row - 3], 55);
   shoot(node, "acrylic-front", [x + 9, y + 3, row - 0.2], [x + 9, y + 3, row - 3], 55);
 }
 

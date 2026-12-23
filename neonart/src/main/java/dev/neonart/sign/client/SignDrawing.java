@@ -251,7 +251,7 @@ public final class SignDrawing {
             return List.of(acrylic ? own.translate(0, 0, MountParts.STANDOFF / 16) : own);
         }
         if (acrylic) {
-            float back = MIDDLE - TubeMesh.BOARD / 32;
+            float back = MIDDLE - (TubeMesh.BOARD - AcrylicPanel.DEPTH / 2) / 16;
             float axis = back + TubeMesh.AXIS / 16;
             return List.of(new Matrix4f(own).translate(0, 0, back),
                 new Matrix4f(own).translate(0, 0, 2 * axis - back).scale(1, 1, -1));
@@ -293,18 +293,25 @@ public final class SignDrawing {
     }
 
     /**
-     * Draws a sign's acrylic panel, where it has one, as one picture in its first frame, before its glow's pictures,
+     * Draws a sign's acrylic panel's back and face, where it has one, in its first frame, before its glow's pictures,
      * whether or not its glow is drawn over a light renderer's light, as it is the panel and no light, and whether or
      * not its glow is drawn as pictures; none where every tube is dark, as clear acrylic shows only by the light it
-     * catches. Where the render type culls faces turned away and the sign is seen from both sides, it is drawn a
-     * second time wound the other way.
+     * catches. Where the render type culls faces turned away and the sign is seen from both sides, each is drawn a
+     * second time wound the other way. Its edge is drawn with the glass ({@link #drawSeeThrough}).
      */
     public static void drawPanel(Textured to, Held held, TubeMesh mesh, Brightness lit, boolean culled) {
         TubeMesh.Picture panel = mesh.panel();
         if (panel != null && !lit.dark()) {
-            to.draw(panel, (anchor, consumer) -> drawBothWays(consumer, frames(anchor, held).get(0), panel,
-                AcrylicPanel.STRENGTH, culled && held.mount().twoSided()));
+            boolean bothWays = culled && held.mount().twoSided();
+            to.draw(panel, (anchor, consumer) -> drawPanel(consumer, frames(anchor, held).get(0), panel, bothWays));
         }
+    }
+
+    // A panel's back and then its face, in a frame.
+    private static void drawPanel(VertexConsumer to, Matrix4f face, TubeMesh.Picture panel, boolean bothWays) {
+        Matrix4f back = new Matrix4f(face).translate(0, 0, -AcrylicPanel.DEPTH / Limits.PIXELS);
+        drawBothWays(to, back, panel, AcrylicPanel.BACK_STRENGTH, bothWays);
+        drawBothWays(to, face, panel, AcrylicPanel.STRENGTH, bothWays);
     }
 
     // A picture drawn in a frame, and again wound the other way, mirrored through its own plane, where asked.
@@ -518,6 +525,9 @@ public final class SignDrawing {
         Corners corners = vertices(to, Vertices.normal(TOWARD_LIGHT), LightTexture.FULL_BRIGHT);
         if (!glassAlone && !lit.dark()) {
             draw(glowAsCells ? mesh.layer(Layer.GLOW) : mesh.glowCells(), frame, corners, lit, TubeLook::faded);
+        }
+        if (!mirrors(frame)) {
+            draw(mesh.panelEdge(), frame, corners, lit, TubeLook::dimmed);
         }
         draw(tubes(mesh, Layer.GLASS, frame), frame, corners, lit, TubeLook::dimmed);
     }

@@ -25,6 +25,7 @@ import dev.neonart.mc.Mc;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.tube.rules.TubeLook;
 import dev.neonart.templates.rules.Templates;
+import dev.neonart.tube.rules.AcrylicPanel;
 import dev.neonart.tube.rules.TubeMesh;
 import dev.neonart.tube.rules.TubeMesh.Layer;
 import dev.neonart.tube.rules.TubeMesh.Picture;
@@ -186,7 +187,11 @@ class SignDrawingTest {
         List<Corner> drawn = new ArrayList<>();
         SignDrawing.drawSolid(Corner.recording(drawn), frame, mesh, CellLights.all(1, 1, FULL_BRIGHT),
             Brightness.STEADY);
-        SignDrawing.drawSeeThrough(Corner.recording(drawn), frame, mesh, true, Brightness.STEADY);
+        List<Corner> seeThrough = new ArrayList<>();
+        SignDrawing.drawSeeThrough(Corner.recording(seeThrough), frame, mesh, true, Brightness.STEADY);
+        // A panel's edge, drawn before the glass in the frame that draws the panel, left out.
+        int edge = SignDrawing.mirrors(frame) ? 0 : 4 * mesh.panelEdge().count();
+        drawn.addAll(seeThrough.subList(edge, seeThrough.size()));
         Matrix4f own = SignDrawing.frame(new Matrix4f(), Lie.upright(Direction.SOUTH));
         float[] depths = new float[drawn.size() / 4];
         for (int quad = 0; quad < depths.length; quad++) {
@@ -212,7 +217,7 @@ class SignDrawingTest {
             MountParts.STANDOFF / 16, "the panel's back on its stand-offs");
         Held free = held(lie, Mount.HANGING, 2, 1, Backing.ACRYLIC);
         List<Matrix4f> frames = SignDrawing.frames(new Matrix4f(), free);
-        float back = 0.5F - TubeMesh.BOARD / 32;
+        float back = 0.5F - (TubeMesh.BOARD - AcrylicPanel.DEPTH / 2) / 16;
         assertWhere(own, frames.get(0).transformPosition(new Vector3f(1, 0.5F, 0)), 1, 0.5F, back, "the panel");
         float axis = TubeMesh.AXIS / 16;
         assertWhere(own, frames.get(1).transformPosition(new Vector3f(1, 0.5F, axis)), 1, 0.5F, back + axis,
@@ -562,22 +567,25 @@ class SignDrawingTest {
     }
 
     /**
-     * An acrylic panel is one picture: drawn whatever its glow goes over, none while every tube is dark; on a wall
-     * once; free, once where the render type culls no face, and again wound the other way in the same plane where it
-     * does, so it shows from behind.
+     * An acrylic panel is one picture, on its back and on its face, its depth apart: drawn whatever its glow goes over,
+     * none while every tube is dark; on a wall once each; free, once each where the render type culls no face, and
+     * again wound the other way in the same plane where it does, so it shows from behind.
      */
     @Test
-    void anAcrylicPanelIsOnePictureShownFromWhereverItIsSeen() {
+    void anAcrylicPanelsBackAndFaceShowFromWhereverTheyAreSeen() {
         Design design = Templates.ARROW.withBacking(Backing.ACRYLIC);
         TubeMesh mesh = TubeMesh.of(design);
         Lie lie = Lie.upright(Direction.SOUTH);
         Held wall = held(lie, Mount.WALL, design.width(), design.height(), Backing.ACRYLIC);
         Held hanging = held(lie, Mount.HANGING, design.width(), design.height(), Backing.ACRYLIC);
-        assertEquals(1, panelsDrawn(wall, mesh, Brightness.STEADY, true).size() / 4, "once on a wall");
+        List<Corner> once = panelsDrawn(wall, mesh, Brightness.STEADY, true);
+        assertEquals(2, once.size() / 4, "once each on a wall");
+        assertEquals(AcrylicPanel.DEPTH / 16, once.get(4).z() - once.get(0).z(), 1e-6F, "the back its depth behind");
+        assertTrue(once.get(0).z() > 0, "clear of the wall");
         assertEquals(0, panelsDrawn(wall, mesh, Brightness.DARK, false).size(), "none while dark");
-        assertEquals(1, panelsDrawn(hanging, mesh, Brightness.STEADY, false).size() / 4, "once where nothing culls");
+        assertEquals(2, panelsDrawn(hanging, mesh, Brightness.STEADY, false).size() / 4, "once each, nothing culled");
         List<Corner> both = panelsDrawn(hanging, mesh, Brightness.STEADY, true);
-        assertEquals(2, both.size() / 4, "both ways where the render type culls");
+        assertEquals(4, both.size() / 4, "both ways where the render type culls");
         for (int corner = 0; corner < 4; corner++) {
             assertEquals(both.get(corner).z(), both.get(4 + corner).z(), 1e-6F, "in the same plane");
         }

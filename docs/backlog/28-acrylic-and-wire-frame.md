@@ -48,9 +48,10 @@ The metal for every backing is fitted to the design's tubes, never through them.
 - The designer's menu lists Board, Clear acrylic and No backing. Acrylic is saved by name, so older versions read
   it as no backing; a sign downgraded that way loses its panel, and the panes paid for it.
 - The panel is cut smooth 2 pixels out from the tubes' glass, holes closed, from a distance field sampled every
-  quarter pixel. It is drawn as one picture on one quad, with the glow's pictures: a nearly clear face and a polished
-  rim along the cut. The bill counts the blocks the panel reaches into. Metal reaches to where the cut runs, with a
-  small overlap, as a clamp holds an edge.
+  quarter pixel. It is a slab 0.9 pixels thick, as deep as fits a wall and the clamps: one picture on its face and
+  again on its back, nearly clear with a polished rim, and walls between them along the cut, 768 at most. The bill
+  counts the blocks the panel reaches into. Metal reaches to where the cut runs, with a small overlap, as a clamp
+  holds an edge.
 - On a wall the panel stands 0.5 pixel off on steel stand-offs, so a bold tube still ends within a sign's 3-pixel
   depth. Free, the panel lies in the blocks' middle; the tubes' far half is drawn mirrored behind their axis.
 - The wire frame runs a pixel clear of the tubes, each side the grid has room for. Each tube is clipped to the frame,
@@ -63,7 +64,7 @@ The metal for every backing is fitted to the design's tubes, never through them.
 ## Known
 
 - A free acrylic sign's glow reaches past the panel's cut into the air, as a free board's reaches past its edge.
-- The cut edge no longer picks up each tube's color: a picture has one color. The glow tints it near the tubes.
+- The rim on the face and back has one color, as a picture does. The walls between take the nearest tube's.
 
 ## Out of scope
 

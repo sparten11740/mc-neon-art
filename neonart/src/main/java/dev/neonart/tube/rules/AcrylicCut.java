@@ -80,6 +80,31 @@ final class AcrylicCut {
         return field[y * across + x];
     }
 
+    /**
+     * One of a cell's four sides, from the lower going round counterclockwise, by a number of its own: the same for the
+     * two cells it lies between.
+     */
+    int side(int x, int y, int side) {
+        return switch (side) {
+            case 0 -> 2 * (y * across + x);
+            case 1 -> 2 * (y * across + x + 1) + 1;
+            case 2 -> 2 * ((y + 1) * across + x);
+            default -> 2 * (y * across + x) + 1;
+        };
+    }
+
+    /** Where the cut crosses a cell's side ({@link #side}), x and y in pixels. */
+    float[] crossing(int side) {
+        int from = side / 2;
+        boolean upright = side % 2 == 1;
+        float before = field[from];
+        float after = field[upright ? from + across : from + 1];
+        float share = before / (before - after);
+        float x = from % across;
+        float y = from / across;
+        return new float[] {(upright ? x : x + share) * step, (upright ? y + share : y) * step};
+    }
+
     /** The pixels the panel reaches into at all, any of whose points within or round them it holds. */
     Footprint touched() {
         int across = pixelsAcross;

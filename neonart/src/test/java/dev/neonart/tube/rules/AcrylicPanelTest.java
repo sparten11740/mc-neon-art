@@ -44,7 +44,7 @@ class AcrylicPanelTest {
     }
 
     @Test
-    void anAcrylicMeshHasItsPanelAsOnePictureAndItsGlowOnThePanelsFace() {
+    void anAcrylicMeshHasItsPanelsFaceItsEdgeAndItsGlowOnThePanelsFace() {
         Design design = Design.blank(2, 1).withTube(across(4, 28, 8));
         TubeMesh none = TubeMesh.of(design);
         TubeMesh acrylic = TubeMesh.of(design.withBacking(Backing.ACRYLIC));
@@ -53,10 +53,13 @@ class AcrylicPanelTest {
         assertTrue(panel != null);
         assertEquals(0, acrylic.layer(Layer.BOARD).count(), "no board");
         assertEquals(32, (panel.across() - 1) * panel.step(), 1e-6, "over the whole sign");
-        assertTrue(panel.at() > 0 && panel.at() < TubeMesh.BOARD, "within the panel's depth: " + panel.at());
+        assertEquals(TubeMesh.BOARD, panel.at(), 1e-6, "on the panel's face, under the tubes");
         float glowAt = acrylic.layer(Layer.GLOW).corners()[2];
         assertTrue(glowAt > TubeMesh.BOARD / 16 && glowAt < TubeMesh.AXIS / 16, "the glow on the panel's face");
-        assertEquals(none.quads() + 1, acrylic.quads(), "one quad more than with no backing");
+        int walls = acrylic.panelEdge().count();
+        assertEquals(0, none.panelEdge().count(), "no edge without a panel");
+        assertTrue(walls > 8 && walls < 64, "a line's edge, its ends round, in few walls: " + walls);
+        assertEquals(none.quads() + 2 + walls, acrylic.quads(), "its face, its back and its edge more");
         assertTrue(acrylic.quads() <= TubeMesh.budget(design.withBacking(Backing.ACRYLIC)), "within its budget");
     }
 

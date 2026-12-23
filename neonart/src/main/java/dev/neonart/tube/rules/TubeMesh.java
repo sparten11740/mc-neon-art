@@ -186,6 +186,7 @@ public final class TubeMesh {
     private final Quads farGlass;
     @Nullable
     private final Picture panel;
+    private final Quads panelEdge;
     private final Quads glowCells;
     private final HaloPictures halo;
     private final List<Animation> animations;
@@ -201,6 +202,7 @@ public final class TubeMesh {
         this.farSolid = layers[4];
         this.farGlass = layers[5];
         this.panel = panel;
+        this.panelEdge = layers[6];
         this.glowCells = glowCells;
         this.halo = halo;
         this.animations = animations;
@@ -268,7 +270,12 @@ public final class TubeMesh {
             tubes(design, paths, bends, detail, farSolid, farGlass, -1);
             far = new Quads[] {near.placed(farSolid.build(design)), nearGlass.placed(farGlass.build(design))};
         }
-        return new TubeMesh(new Quads[] {board.build(design), near, nearGlass, glowQuads, far[0], far[1]},
+        Builder panelEdge = new Builder();
+        if (design.backing() == Backing.ACRYLIC && !design.tubes().isEmpty()) {
+            AcrylicPanel.edge(panelEdge, design, detail.share());
+        }
+        return new TubeMesh(new Quads[] {board.build(design), near, nearGlass, glowQuads, far[0], far[1],
+            panelEdge.build(design)},
             design.backing() == Backing.ACRYLIC ? AcrylicPanel.picture(design) : null,
             pictures.isEmpty() ? glowQuads : glowCells.build(design), halo,
             design.tubes().stream().map(Animation::of).toList(), lengths);
@@ -329,11 +336,11 @@ public final class TubeMesh {
         return 2 * (design.pixelsAcross() + design.pixelsUp());
     }
 
-    // The quads of a design's board, where it has one; an acrylic panel is a picture, one quad.
+    // The quads of a design's board, where it has one; an acrylic panel's two faces and the most its edge takes.
     private static int boardQuads(Design design) {
         return switch (design.backing()) {
             case BOARD -> boardQuads(design.width(), design.height());
-            case ACRYLIC -> 1;
+            case ACRYLIC -> 2 + AcrylicEdge.MOST_WALLS;
             case NONE -> 0;
         };
     }
@@ -341,7 +348,7 @@ public final class TubeMesh {
     /** The bytes its quads take as held: their arrays' contents. */
     public long bytes() {
         return bytes(board) + bytes(solid) + bytes(glass) + bytes(glow)
-            + (panel == null ? 0 : panel.alpha().length)
+            + (panel == null ? 0 : panel.alpha().length) + bytes(panelEdge)
             + (glowCells == glow ? 0 : bytes(glowCells))
             + (farSolid == solid ? 0 : Float.BYTES * (long) (farSolid.corners().length + farGlass.corners().length))
             + halo.bytes() + Float.BYTES * (long) lengths.length;
@@ -376,10 +383,18 @@ public final class TubeMesh {
         };
     }
 
-    /** A clear acrylic panel, as a picture drawn with the glow's ({@link AcrylicPanel#picture}); none without one. */
+    /**
+     * A clear acrylic panel, as a picture drawn with the glow's ({@link AcrylicPanel#picture}), on its face and back;
+     * none without one.
+     */
     @Nullable
     public Picture panel() {
         return panel;
+    }
+
+    /** The walls of a clear acrylic panel's cut edge ({@link AcrylicEdge}), see-through as glass; none without one. */
+    public Quads panelEdge() {
+        return panelEdge;
     }
 
     /** The glow's cells the frame's own pass draws as quads: those of the tubes whose glow is no picture. */
@@ -414,7 +429,8 @@ public final class TubeMesh {
 
     /** How many quads it is drawn with, in every layer together. */
     public int quads() {
-        return board.count() + solid.count() + glass.count() + glow.count() + (panel == null ? 0 : 1);
+        return board.count() + solid.count() + glass.count() + glow.count() + panelEdge.count()
+            + (panel == null ? 0 : 2);
     }
 
     /**

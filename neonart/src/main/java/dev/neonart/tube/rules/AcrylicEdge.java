@@ -1,0 +1,231 @@
+package dev.neonart.tube.rules;
+
+import dev.neonart.design.rules.Design;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The cut edge of a design's acrylic panel as it shows from the side: walls round the panel's smooth cut ({@link
+ * AcrylicCut}), from its back to its face, so it is a slab and no sheet. Clear acrylic carries the light it takes in to
+ * its cut edge, so each wall shows in the color of the tube nearest it, as bright as that tube is, whitened as polished
+ * acrylic is: brighter by the tubes, at its face, than at its back, and where it faces the light.
+ */
+final class AcrylicEdge {
+    /** The most walls a panel's edge is drawn with: past them its cut is followed less closely. */
+    static final int MOST_WALLS = 768;
+    // How far a wall may lie off the cut it follows, in pixels, close up, and how many times further each try after.
+    private static final float CLOSE = 0.08F;
+    private static final float WIDER = 1.6F;
+    // How finely the tubes' paths are followed, to find the nearest, in pixels.
+    private static final double TOLERANCE = 0.4;
+    // How far the tube's color lies toward the panel's own.
+    private static final float WHITENED = 0.2F;
+    // How opaque a wall is at the panel's face and at its back, of 255, where it faces away from the light, and how
+    // much more where it faces it.
+    private static final int FRONT = 0x98;
+    private static final int BACK = 0x50;
+    private static final int SHINE = 0x40;
+    // How opaque a wall is beside an unlit tube, of 255: clear acrylic, showing by what little it catches.
+    private static final int UNLIT = 0x28;
+    // The way to the light in the sign's plane, up and to the left, as the tubes' glass has it.
+    private static final float LIGHT_X = -0.496F;
+    private static final float LIGHT_Y = 0.868F;
+
+    private AcrylicEdge() {
+    }
+
+    /** Draws the walls round a design's panel cut so, from one depth off the wall to another, in pixels. */
+    static void draw(TubeMesh.Builder walls, Design design, AcrylicCut cut, float back, float face, float coarser) {
+        List<float[]> paths = design.tubes().stream().map(tube -> TubePath.sample(tube, TOLERANCE)).toList();
+        for (float[] loop : loops(cut, CLOSE * coarser)) {
+            int count = loop.length / 2;
+            for (int i = 0; i < count; i++) {
+                wall(walls, design, paths, new Side(loop, i, (i + 1) % count), back, face);
+            }
+        }
+    }
+
+    /** A side of a loop, from one of its corners to the next. */
+    private record Side(float[] loop, int from, int to) {
+    }
+
+    private static void wall(TubeMesh.Builder walls, Design design, List<float[]> paths, Side side, float back,
+        float face) {
+        float[] loop = side.loop();
+        float x1 = loop[2 * side.from()];
+        float y1 = loop[2 * side.from() + 1];
+        float x2 = loop[2 * side.to()];
+        float y2 = loop[2 * side.to() + 1];
+        int tube = nearest(paths, (x1 + x2) / 2, (y1 + y2) / 2);
+        int color = TubeLook.mixed(design.tubes().get(tube).color(), AcrylicPanel.COLOR, WHITENED) & 0xFFFFFF;
+        int from = Math.round(SHINE * facing(loop, side.from()));
+        int to = Math.round(SHINE * facing(loop, side.to()));
+        int[] lit = {BACK + from << 24 | color, BACK + to << 24 | color, FRONT + to << 24 | color,
+            FRONT + from << 24 | color};
+        int dark = UNLIT << 24 | AcrylicPanel.COLOR;
+        walls.tube(tube);
+        walls.quad(TubeMesh.corners(TubeMesh.block(x1, y1, back), TubeMesh.block(x2, y2, back),
+            TubeMesh.block(x2, y2, face), TubeMesh.block(x1, y1, face)), lit, new int[] {dark, dark, dark, dark});
+    }
+
+    // How squarely a loop faces the light at one of its corners, from 0 to 1, by the way out between its two sides.
+    private static float facing(float[] loop, int corner) {
+        int count = loop.length / 2;
+        int before = (corner + count - 1) % count;
+        int after = (corner + 1) % count;
+        float dx = loop[2 * after] - loop[2 * before];
+        float dy = loop[2 * after + 1] - loop[2 * before + 1];
+        float length = (float) Math.sqrt(dx * dx + dy * dy);
+        // The panel lies to the left of a loop's way round, so out is to its right.
+        return length == 0 ? 0 : Math.max(0, (dy * LIGHT_X - dx * LIGHT_Y) / length);
+    }
+
+    // The tube whose path runs nearest a point.
+    private static int nearest(List<float[]> paths, float x, float y) {
+        int nearest = 0;
+        float best = Float.MAX_VALUE;
+        for (int tube = 0; tube < paths.size(); tube++) {
+            float far = squaredTo(paths.get(tube), x, y);
+            if (far < best) {
+                best = far;
+                nearest = tube;
+            }
+        }
+        return nearest;
+    }
+
+    private static float squaredTo(float[] path, float x, float y) {
+        float best = Float.MAX_VALUE;
+        for (int i = 0; i < path.length; i += 2) {
+            int j = Math.min(i + 2, path.length - 2);
+            best = Math.min(best, squared(x, y, new float[] {path[i], path[i + 1], path[j], path[j + 1]}));
+        }
+        return best;
+    }
+
+    // How far a point lies from a line between two others, squared.
+    private static float squared(float x, float y, float[] line) {
+        float dx = line[2] - line[0];
+        float dy = line[3] - line[1];
+        float length = dx * dx + dy * dy;
+        float t = length == 0 ? 0 : Math.max(0, Math.min(1, ((x - line[0]) * dx + (y - line[1]) * dy) / length));
+        float ox = x - line[0] - t * dx;
+        float oy = y - line[1] - t * dy;
+        return ox * ox + oy * oy;
+    }
+
+    /**
+     * The loops a panel's cut runs in, each its corners' x and y in turn, in pixels, the panel to the left of its way
+     * round, no further off the cut than so many pixels, or than keeps them within {@link #MOST_WALLS} together.
+     */
+    static List<float[]> loops(AcrylicCut cut, float tolerance) {
+        List<float[]> traced = traced(cut);
+        List<float[]> loops;
+        float off = tolerance;
+        do {
+            float within = off;
+            loops = traced.stream().map(loop -> simplified(loop, within)).filter(loop -> loop.length >= 6).toList();
+            off *= WIDER;
+        } while (loops.stream().mapToInt(loop -> loop.length / 2).sum() > MOST_WALLS);
+        return loops;
+    }
+
+    // The cut's loops as it crosses the lines between the field's corners, a corner of the loop at each: every cell's
+    // stretch of the cut runs from one of its sides to another, which the next cell's starts at.
+    private static List<float[]> traced(AcrylicCut cut) {
+        Map<Integer, Integer> next = new HashMap<>();
+        for (int cell = 0; cell < cut.width() * cut.height(); cell++) {
+            stretches(cut, cell % cut.width(), cell / cut.width(), next);
+        }
+        List<float[]> loops = new ArrayList<>();
+        while (!next.isEmpty()) {
+            loops.add(loop(cut, next));
+        }
+        return loops;
+    }
+
+    private static float[] loop(AcrylicCut cut, Map<Integer, Integer> next) {
+        List<float[]> corners = new ArrayList<>();
+        Integer at = next.keySet().iterator().next();
+        for (Integer to = next.remove(at); to != null; to = next.remove(at)) {
+            corners.add(cut.crossing(at));
+            at = to;
+        }
+        float[] loop = new float[2 * corners.size()];
+        for (int i = 0; i < loop.length; i++) {
+            loop[i] = corners.get(i / 2)[i % 2];
+        }
+        return loop;
+    }
+
+    // A cell's stretches of the cut: going round the cell counterclockwise, one from each side the panel is left
+    // across to the next it is entered across, so the panel lies to its left.
+    private static void stretches(AcrylicCut cut, int x, int y, Map<Integer, Integer> next) {
+        boolean[] in = {cut.inside(x, y), cut.inside(x + 1, y), cut.inside(x + 1, y + 1), cut.inside(x, y + 1)};
+        for (int side = 0; side < 4; side++) {
+            if (in[side] && !in[(side + 1) % 4]) {
+                next.put(cut.side(x, y, side), cut.side(x, y, entered(in, side)));
+            }
+        }
+    }
+
+    // The next of a cell's sides after one, going round, that the panel is entered across.
+    private static int entered(boolean[] in, int side) {
+        int into = (side + 1) % 4;
+        while (in[into] || !in[(into + 1) % 4]) {
+            into = (into + 1) % 4;
+        }
+        return into;
+    }
+
+    // A loop with the corners left out that lie no further than so many pixels off the lines between those kept.
+    private static float[] simplified(float[] loop, float within) {
+        int count = loop.length / 2;
+        int far = 0;
+        float best = -1;
+        for (int i = 0; i < count; i++) {
+            float dx = loop[2 * i] - loop[0];
+            float dy = loop[2 * i + 1] - loop[1];
+            if (dx * dx + dy * dy > best) {
+                best = dx * dx + dy * dy;
+                far = i;
+            }
+        }
+        boolean[] kept = new boolean[count];
+        kept[0] = true;
+        kept[far] = true;
+        keep(loop, 0, far, within, kept);
+        keep(loop, far, count, within, kept);
+        float[] left = new float[loop.length];
+        int size = 0;
+        for (int i = 0; i < loop.length; i++) {
+            if (kept[i / 2]) {
+                left[size++] = loop[i];
+            }
+        }
+        return Arrays.copyOf(left, size);
+    }
+
+    // Keeps the corner furthest off the line between two kept, where further than allowed, and so on either side of it.
+    private static void keep(float[] loop, int from, int to, float within, boolean[] kept) {
+        int end = to % (loop.length / 2);
+        float[] line = {loop[2 * from], loop[2 * from + 1], loop[2 * end], loop[2 * end + 1]};
+        int furthest = -1;
+        float best = within * within;
+        for (int i = from + 1; i < to; i++) {
+            float off = squared(loop[2 * i], loop[2 * i + 1], line);
+            if (off > best) {
+                best = off;
+                furthest = i;
+            }
+        }
+        if (furthest >= 0) {
+            kept[furthest] = true;
+            keep(loop, from, furthest, within, kept);
+            keep(loop, furthest, to, within, kept);
+        }
+    }
+}

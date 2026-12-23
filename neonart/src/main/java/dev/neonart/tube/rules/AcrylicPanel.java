@@ -6,12 +6,18 @@ import javax.annotation.Nullable;
 /**
  * A design's clear acrylic panel (docs/backlog/28-acrylic-and-wire-frame.md): cut smooth round its tubes with a
  * margin ({@link AcrylicCut}), as custom neon is cut, any hole in it closed, lying where a board would, its tubes
- * standing on its face. Drawn as real acrylic looks, as one picture on one quad, with the glow's ({@link
- * TubeMesh.Picture}): its face all but clear, a polished rim along its cut catching the light.
+ * standing on its face. Drawn as real acrylic looks: one picture on its face and again on its back, with the glow's
+ * ({@link TubeMesh.Picture}), all but clear, a polished rim along its cut catching the light; and between them the
+ * walls of its cut edge ({@link AcrylicEdge}), so it shows as thick as it is from the side.
  */
 public final class AcrylicPanel {
     /** How far the panel reaches past the tubes' glass, in pixels. */
     public static final float MARGIN = 2;
+    /**
+     * How thick the panel is, in pixels, back from its face, which lies where a board's does: as thick as leaves it
+     * just clear of a wall it stands off, and within the metal that holds its edge.
+     */
+    public static final float DEPTH = 0.9F;
     /** The panel's color, as RGB: a cool white. */
     static final int COLOR = 0xF2F8FF;
     /**
@@ -19,8 +25,12 @@ public final class AcrylicPanel {
      * rim's at least, as from 26.4 a picture's texels less than a tenth opaque are dropped.
      */
     static final int FACE = 26;
-    /** How strongly its picture is drawn, 0 to 1: its rim along the cut, as a polished edge catches the light. */
-    public static final float STRENGTH = 0.38F;
+    /**
+     * How strongly its picture is drawn on its face, 0 to 1, its rim along the cut as a polished edge catches the
+     * light; and on its back, fainter, seen through the panel.
+     */
+    public static final float STRENGTH = 0.34F;
+    public static final float BACK_STRENGTH = 0.2F;
     // How far apart the picture's points lie, in pixels: fine enough that its rim and cut show smooth.
     static final float STEP = 0.25F;
     // How far in from the cut the rim is brightest, and how far either side of that it fades out, in pixels: wider
@@ -97,10 +107,9 @@ public final class AcrylicPanel {
     }
 
     /**
-     * A design's panel as a picture over its whole sign, of no tube, halfway through its depth, so it shows alike from
-     * either side, the glow in front of it on its face and the tubes on that: each point as strong as the face where
-     * inside the cut, at its strongest along the rim just in from it, fading to nothing across it; drawn at {@link
-     * #STRENGTH}.
+     * A design's panel as a picture over its whole sign, of no tube, on its face, the glow in front of it and the tubes
+     * on that: each point as strong as the face where inside the cut, at its strongest along the rim just in from it,
+     * fading to nothing across it; drawn at {@link #STRENGTH}, and again on its back at {@link #BACK_STRENGTH}.
      */
     static TubeMesh.Picture picture(Design design) {
         AcrylicCut cut = cut(design).pixels();
@@ -110,7 +119,12 @@ public final class AcrylicPanel {
         for (int i = 0; i < alpha.length; i++) {
             alpha[i] = (byte) strength(cut.at(i % across, i / across));
         }
-        return new TubeMesh.Picture(-1, COLOR, 0, 0, STEP, across, up, alpha, TubeMesh.BOARD / 2);
+        return new TubeMesh.Picture(-1, COLOR, 0, 0, STEP, across, up, alpha, TubeMesh.BOARD);
+    }
+
+    /** Draws the walls of a design's panel's cut edge, followed so many times less closely than close up. */
+    static void edge(TubeMesh.Builder walls, Design design, float coarser) {
+        AcrylicEdge.draw(walls, design, cut(design).pixels(), TubeMesh.BOARD - DEPTH, TubeMesh.BOARD, coarser);
     }
 
     /** How strongly the panel shows, 0 to 255, at a point so far past its cut, in pixels, less than nought inside. */
