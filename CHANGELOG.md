@@ -1,14 +1,20 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-12-23)
 
-- Choose what holds a sign's tubes: a board, a clear acrylic panel cut to the design, or nothing. Free signs with no
-  backing hang in a thin black wire frame clipped to the tubes.
+Hang your neon on clear acrylic, as real signs are, or with nothing behind the tubes at all.
+
+- Choose what holds a sign's tubes: a board, a clear acrylic panel cut to the design, or nothing. The acrylic is a solid
+  slab whose edge glows in the colors of the tubes beside it. Free signs with no backing hang in a thin black wire frame
+  clipped to the tubes.
+- New Cocktails template: two glasses clinking inside a purple circle, with COCKTAILS written below them.
 - Brackets, chains, posts and bases now fit each design, so no metal runs through a tube.
 - Free signs without a board no longer show a gray patch where two tubes cross.
 - Clouds, water and stained glass behind a free sign without a board no longer show over its tubes.
-- Acrylic costs one glass pane per block it covers. An older Neon Art reads acrylic signs as having no backing.
-- New Cocktails template: two glasses clinking inside a purple circle, with COCKTAILS written below them.
+
+Acrylic costs one glass pane per block it covers. An older Neon Art reads acrylic signs as having no backing.
+
+On Minecraft 26.4 and 26.4.1, use Luminel 1.2.6 or newer. Older versions can crash with Improved Transparency on.
 
 ## 1.0.0 (2026-12-19)
 
