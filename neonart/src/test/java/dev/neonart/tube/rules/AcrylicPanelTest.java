@@ -148,26 +148,25 @@ class AcrylicPanelTest {
             tubes.add(Tube.open(PINK, points));
         }
         Design most = Design.blank(8, 3).withTubes(tubes);
-        AcrylicCut.of(most, AcrylicPanel.MARGIN, AcrylicPanel.STEP);
-        long start = System.nanoTime();
-        AcrylicCut.of(most, AcrylicPanel.MARGIN, AcrylicPanel.STEP);
-        long micros = (System.nanoTime() - start) / 1000;
-        AcrylicCut.of(most, AcrylicPanel.MARGIN, 1);
-        start = System.nanoTime();
-        AcrylicCut.of(most, AcrylicPanel.MARGIN, 1);
-        long quick = (System.nanoTime() - start) / 1000;
+        long micros = timed(most, AcrylicPanel.STEP);
+        long quick = timed(most, 1);
         System.out.println("cut the fullest panel in " + micros + " µs finely, " + quick + " µs a pixel at a time; "
-            + "Hello's finely in " + timed(Templates.HELLO) + " µs");
+            + "Hello's finely in " + timed(Templates.HELLO, AcrylicPanel.STEP) + " µs");
         // Bounds far past what an idle machine takes (46 ms and 5 ms), as the gate tests every node at once: they
         // catch a cut gone many times slower, not a busy machine.
         assertTrue(micros < 1_000_000, micros + " µs");
         assertTrue(quick < 200_000, "quick enough for each edit: " + quick + " µs");
     }
 
-    private static long timed(Design design) {
-        AcrylicCut.of(design, AcrylicPanel.MARGIN, AcrylicPanel.STEP);
-        long start = System.nanoTime();
-        AcrylicCut.of(design, AcrylicPanel.MARGIN, AcrylicPanel.STEP);
-        return (System.nanoTime() - start) / 1000;
+    // How many microseconds a design's panel takes to cut at a step: the quickest of five cuts, so another program
+    // taking the processor from one of them, as on a small machine building every node at once, does not count.
+    private static long timed(Design design, float step) {
+        long quickest = Long.MAX_VALUE;
+        for (int cut = 0; cut < 5; cut++) {
+            long start = System.nanoTime();
+            AcrylicCut.of(design, AcrylicPanel.MARGIN, step);
+            quickest = Math.min(quickest, System.nanoTime() - start);
+        }
+        return quickest / 1000;
     }
 }
