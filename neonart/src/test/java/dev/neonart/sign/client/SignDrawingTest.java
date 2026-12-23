@@ -37,6 +37,7 @@ import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
@@ -476,7 +477,7 @@ class SignDrawingTest {
     /**
      * Where a renderer draws no pictures, as from 26.3 while the game's Improved Transparency is on, the see-through
      * layer draws the whole glow as cells, its pictured cells too, at full brightness, a steady tube's as built; else
-     * only the cells no picture draws; the glass alone where the glow goes over a light renderer's light.
+     * none, a chasing tube's glow a picture too; the glass alone where the glow goes over a light renderer's light.
      */
     @Test
     void aRendererThatDrawsNoPicturesDrawsTheWholeGlowAsCells() {
@@ -485,12 +486,12 @@ class SignDrawingTest {
             .withEffect(Effect.CHASE)));
         Quads glow = mesh.layer(Layer.GLOW);
         assertFalse(mesh.pictures().isEmpty(), "the steady tube's glow is a picture");
-        assertTrue(mesh.glowCells().count() > 0 && mesh.glowCells().count() < glow.count(),
-            "the chasing tube's glow cells, and not the picture's");
         Brightness lit = Brightness.at(mesh.animations(), mesh.lengths(), 1, 0, 0);
         List<Corner> asPictures = new ArrayList<>();
         SignDrawing.drawSeeThrough(Corner.recording(asPictures), new Matrix4f(), mesh, false, lit, false);
-        assertEquals(4 * (mesh.glowCells().count() + mesh.layer(Layer.GLASS).count()), asPictures.size());
+        assertEquals(4 * mesh.layer(Layer.GLASS).count(), asPictures.size(), "the glass alone, the glow pictures");
+        Held wall = held(Lie.upright(Direction.SOUTH), Mount.WALL, 2, 1, Backing.NONE);
+        assertEquals(2, picturesDrawn(wall, mesh, lit).size(), "a picture for the steady tube and one for the chase");
         List<Corner> asCells = new ArrayList<>();
         SignDrawing.drawSeeThrough(Corner.recording(asCells), new Matrix4f(), mesh, false, lit, true);
         assertEquals(4 * (glow.count() + mesh.layer(Layer.GLASS).count()), asCells.size(), "every glow cell");
@@ -567,6 +568,19 @@ class SignDrawingTest {
             new HaloRegions.Region(2, 1, 5, 3, 0), 1), "no room");
     }
 
+    // Textures made nowhere, with room for every step.
+    private static GlowPictures textures() {
+        return new GlowPictures(new GlowPictures.Textures() {
+            @Override
+            public void make(ResourceLocation id, int width, int height, byte[] alpha) {
+            }
+
+            @Override
+            public void release(ResourceLocation id) {
+            }
+        }, Long.MAX_VALUE, Long.MAX_VALUE);
+    }
+
     // The colors a sign's pictures are drawn in, a picture a quad, on whatever texture.
     private static List<Integer> picturesDrawn(Held held, TubeMesh mesh, Brightness lit) {
         return picturesDrawn(held, mesh, lit, false);
@@ -574,8 +588,8 @@ class SignDrawingTest {
 
     private static List<Integer> picturesDrawn(Held held, TubeMesh mesh, Brightness lit, boolean glowOverLight) {
         List<Corner> corners = new ArrayList<>();
-        SignDrawing.drawPictures((picture, writing) -> writing.write(new Matrix4f(), Corner.recording(corners)), held,
-            mesh, glowOverLight, lit, false);
+        SignDrawing.drawPictures((texture, writing) -> writing.write(new Matrix4f(), Corner.recording(corners)), held,
+            mesh, glowOverLight, lit, false, textures());
         return IntStream.range(0, corners.size() / 4).mapToObj(quad -> corners.get(4 * quad).argb()).toList();
     }
 
@@ -629,8 +643,8 @@ class SignDrawingTest {
     // The corners of a sign's acrylic panel as drawn, a picture a quad.
     private static List<Corner> panelsDrawn(Held held, TubeMesh mesh, Brightness lit, boolean culled) {
         List<Corner> corners = new ArrayList<>();
-        SignDrawing.drawPanel((picture, writing) -> writing.write(new Matrix4f(), Corner.recording(corners)), held,
-            mesh, lit, culled);
+        SignDrawing.drawPanel((texture, writing) -> writing.write(new Matrix4f(), Corner.recording(corners)), held,
+            mesh, lit, culled, textures());
         return corners;
     }
 

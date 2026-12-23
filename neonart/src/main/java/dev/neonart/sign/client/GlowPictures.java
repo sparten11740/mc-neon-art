@@ -1,6 +1,8 @@
 package dev.neonart.sign.client;
 
 import dev.neonart.client.PaintedTexture;
+import dev.neonart.design.rules.Effect;
+import dev.neonart.effects.rules.Brightness;
 import dev.neonart.mc.Mc;
 import dev.neonart.tube.rules.HaloPictures;
 import dev.neonart.tube.rules.TubeMesh;
@@ -10,6 +12,7 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.OptionalInt;
 import javax.annotation.Nullable;
 import net.minecraft.resources.ResourceLocation;
 
@@ -35,12 +38,14 @@ public final class GlowPictures {
     // tick, past the first texture made in it.
     private static final long MOST_STEP_BYTES = 48L << 20;
     private static final long STEP_TEXELS_A_TICK = 256L << 10;
+    // How many places along a tube its brightness on the whole is taken at.
+    private static final int ALONG_SAMPLES = 16;
     private static final GlowPictures GAME = new GlowPictures(new GameTextures(), MOST_STEP_BYTES, STEP_TEXELS_A_TICK);
     private final Textures textures;
     private final long mostStepBytes;
     private final long stepTexelsATick;
     // Each picture drawn lately, by itself, with its texture; each texture, by the alpha it holds; the names in use.
-    private final Map<TubeMesh.Picture, Shown> shown = new IdentityHashMap<>();
+    private final Map<TubeMesh.Picture, Lately> shown = new IdentityHashMap<>();
     private final Map<Alpha, Made> made = new HashMap<>();
     private final BitSet named = new BitSet();
     // Each halo's pictures drawn in steps lately, by its pictures' places; each texture of steps, by what its steps are
@@ -67,6 +72,10 @@ public final class GlowPictures {
 
     /** A texture a picture is drawn on, by its name, and the area of it holding the picture's texels. */
     public record Tile(ResourceLocation id, Area area) {
+    }
+
+    /** Where a picture is drawn now, and how bright there, from 0 to 1. */
+    public record Shown(Tile tile, float strength) {
     }
 
     /** A picture's alpha, so many points across and up, equal to another's point for point. */
@@ -103,11 +112,11 @@ public final class GlowPictures {
     }
 
     /** A picture drawn lately: the texture it shows on, and the tick it was last drawn in. */
-    private static final class Shown {
+    private static final class Lately {
         private final Made made;
         private long drawnAt;
 
-        Shown(Made made) {
+        Lately(Made made) {
             this.made = made;
         }
     }
@@ -162,6 +171,11 @@ public final class GlowPictures {
         this.stepTexelsATick = stepTexelsATick;
     }
 
+    /** The textures the game draws the glow on. */
+    public static GlowPictures game() {
+        return GAME;
+    }
+
     /** The texture a picture is drawn on, made and uploaded the first time any picture alike is drawn; marked drawn. */
     public static ResourceLocation texture(TubeMesh.Picture picture) {
         return GAME.of(picture);
@@ -212,12 +226,45 @@ public final class GlowPictures {
         return new int[] {i + 1, up - j};
     }
 
+    /**
+     * Where and how bright a halo's picture, by its place, is drawn with its tubes so bright: whole, as bright as its
+     * tubes; or on its tube's step's tile, its brightness there in the tile; or whole while there is no room for its
+     * steps yet ({@link #unstepped}); or not at all, where it is dark or that step is clear.
+     */
+    @Nullable
+    public Shown shown(HaloPictures halo, int p, Brightness lit) {
+        int tube = halo.pictures().get(p).tube();
+        boolean stepped = halo.steps(p) > 0;
+        OptionalInt step = halo.drawnAt(p, stepped ? lit.step(tube) : -1);
+        if (lit.dark() || step.isEmpty()) {
+            return null;
+        }
+        Tile tile = stepped ? stepOf(halo, p, step.getAsInt())
+            : new Tile(of(halo.pictures().get(p)), Area.WHOLE);
+        float strength = lit.steady() || stepped && onStepsOf(halo, p) ? 1
+            : stepped ? unstepped(lit, tube, halo.effect(p)) : lit.of(tube, 0);
+        return tile == null || strength <= 0 ? null : new Shown(tile, strength);
+    }
+
+    // How bright a picture drawn in steps is drawn whole while there is no room for its steps yet: write-on's once its
+    // tube is written, never ahead of its front; chase's, as bright as its tube is on the whole.
+    private static float unstepped(Brightness lit, int tube, Effect effect) {
+        if (effect == Effect.WRITE_ON) {
+            return lit.of(tube, 1);
+        }
+        float sum = 0;
+        for (int at = 0; at < ALONG_SAMPLES; at++) {
+            sum += lit.of(tube, (at + 0.5F) / ALONG_SAMPLES);
+        }
+        return sum / ALONG_SAMPLES;
+    }
+
     ResourceLocation of(TubeMesh.Picture picture) {
-        Shown drawn = shown.get(picture);
+        Lately drawn = shown.get(picture);
         if (drawn == null) {
             Made texture = made.computeIfAbsent(Alpha.of(picture), this::made);
             texture.pictures++;
-            drawn = new Shown(texture);
+            drawn = new Lately(texture);
             shown.put(picture, drawn);
         }
         drawn.drawnAt = ticks;
@@ -271,8 +318,8 @@ public final class GlowPictures {
         if (ticks % SWEEP_EVERY != 0) {
             return;
         }
-        for (Iterator<Shown> each = shown.values().iterator(); each.hasNext();) {
-            Shown drawn = each.next();
+        for (Iterator<Lately> each = shown.values().iterator(); each.hasNext();) {
+            Lately drawn = each.next();
             if (ticks - drawn.drawnAt > HELD_UNDRAWN) {
                 each.remove();
                 released(drawn.made);

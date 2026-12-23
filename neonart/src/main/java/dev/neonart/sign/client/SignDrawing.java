@@ -70,14 +70,14 @@ public final class SignDrawing {
     }
 
     /**
-     * Where a glow picture goes, as the frame's pass draws it: given the picture, has what writes its quads write them
-     * into a see-through render type's consumer on its texture ({@link GlowPictures#texture}), placed by the pose of
+     * Where a glow picture goes, as the frame's pass draws it: given its texture ({@link GlowPictures}), has what
+     * writes its quads write them into a see-through render type's consumer on that texture, placed by the pose of
      * the sign's anchor's block that the pass gives then. The render type must keep the faintest texels: one that
      * drops texels by their alpha, as the game's emissive translucent one does, cuts the glow off where it fades.
      */
     @FunctionalInterface
     public interface Textured {
-        void draw(TubeMesh.Picture picture, Writing writing);
+        void draw(ResourceLocation texture, Writing writing);
     }
 
     /** What writes quads into a consumer, placed by the pose of a sign's anchor's block. */
@@ -323,27 +323,34 @@ public final class SignDrawing {
      * second time wound the other way. Its edge is drawn after ({@link #drawSeeThrough}).
      */
     public static void drawPanel(Textured to, Held held, TubeMesh mesh, Brightness lit, boolean culled) {
+        drawPanel(to, held, mesh, lit, culled, GlowPictures.game());
+    }
+
+    static void drawPanel(Textured to, Held held, TubeMesh mesh, Brightness lit, boolean culled, GlowPictures from) {
         TubeMesh.Picture panel = mesh.panel();
         if (panel != null && !lit.dark()) {
             boolean bothWays = culled && held.mount().twoSided();
-            to.draw(panel, (anchor, consumer) -> drawPanel(consumer, frames(anchor, held).get(0), panel, bothWays));
+            ResourceLocation texture = from.of(panel);
+            to.draw(texture, (anchor, consumer) -> drawPanel(consumer,
+                frames(anchor, held).get(0), panel, texture, bothWays));
         }
     }
 
     // A panel's back and then its face, in a frame.
-    private static void drawPanel(VertexConsumer to, Matrix4f face, TubeMesh.Picture panel, boolean bothWays) {
+    private static void drawPanel(VertexConsumer to, Matrix4f face, TubeMesh.Picture panel, ResourceLocation texture,
+        boolean bothWays) {
         Matrix4f back = new Matrix4f(face).translate(0, 0, -AcrylicPanel.DEPTH / Limits.PIXELS);
-        drawBothWays(to, back, panel, AcrylicPanel.BACK_STRENGTH, bothWays);
-        drawBothWays(to, face, panel, AcrylicPanel.STRENGTH, bothWays);
+        drawBothWays(to, back, panel, whole(texture, AcrylicPanel.BACK_STRENGTH), bothWays);
+        drawBothWays(to, face, panel, whole(texture, AcrylicPanel.STRENGTH), bothWays);
     }
 
     // A picture drawn in a frame, and again wound the other way, mirrored through its own plane, where asked.
-    private static void drawBothWays(VertexConsumer to, Matrix4f frame, TubeMesh.Picture picture, float strength,
-        boolean bothWays) {
-        drawPicture(to, frame, picture, strength);
+    private static void drawBothWays(VertexConsumer to, Matrix4f frame, TubeMesh.Picture picture,
+        GlowPictures.Shown shown, boolean bothWays) {
+        drawPicture(to, frame, picture, shown);
         if (bothWays) {
             float at = 2 * picture.at() / Limits.PIXELS;
-            drawPicture(to, new Matrix4f(frame).translate(0, 0, at).scale(1, 1, -1), picture, strength);
+            drawPicture(to, new Matrix4f(frame).translate(0, 0, at).scale(1, 1, -1), picture, shown);
         }
     }
 
@@ -356,25 +363,33 @@ public final class SignDrawing {
      */
     public static void drawPictures(Textured to, Held held, TubeMesh mesh, boolean glowOverLight, Brightness lit,
         boolean culled) {
+        drawPictures(to, held, mesh, glowOverLight, lit, culled, GlowPictures.game());
+    }
+
+    static void drawPictures(Textured to, Held held, TubeMesh mesh, boolean glowOverLight, Brightness lit,
+        boolean culled, GlowPictures from) {
         if (glowOverLight || !held.glows() || lit.dark()) {
             return;
         }
-        for (TubeMesh.Picture picture : mesh.pictures()) {
-            float strength = lit.steady() ? 1 : lit.of(picture.tube(), 0);
-            if (strength > 0) {
-                to.draw(picture, (anchor, consumer) -> drawPicture(consumer, anchor, held, picture, strength, culled));
+        List<TubeMesh.Picture> pictures = mesh.halo().pictures();
+        for (int p = 0; p < pictures.size(); p++) {
+            TubeMesh.Picture picture = pictures.get(p);
+            GlowPictures.Shown shown = from.shown(mesh.halo(), p, lit);
+            if (shown != null) {
+                to.draw(shown.tile().id(), (anchor, consumer) ->
+                    drawPicture(consumer, anchor, held, picture, shown, culled));
             }
         }
     }
 
     // A picture drawn in each of a sign's frames, from the pose of its anchor's block.
     private static void drawPicture(VertexConsumer to, Matrix4f anchor, Held held, TubeMesh.Picture picture,
-        float strength, boolean culled) {
+        GlowPictures.Shown shown, boolean culled) {
         List<Matrix4f> frames = frames(anchor, held);
         boolean bothWays = culled && held.mount().twoSided() && !held.glowsIn(1);
         for (int side = 0; side < frames.size(); side++) {
             if (held.glowsIn(side)) {
-                drawBothWays(to, frames.get(side), picture, strength, bothWays);
+                drawBothWays(to, frames.get(side), picture, shown, bothWays);
             }
         }
     }
@@ -386,11 +401,21 @@ public final class SignDrawing {
      * wound the other way where the frame mirrors.
      */
     public static void drawPicture(VertexConsumer to, Matrix4f frame, TubeMesh.Picture picture, float strength) {
+        drawPicture(to, frame, picture, whole(WHITE, strength));
+    }
+
+    // A picture whole on a texture of its own, as bright as a strength.
+    private static GlowPictures.Shown whole(ResourceLocation texture, float strength) {
+        return new GlowPictures.Shown(new GlowPictures.Tile(texture, GlowPictures.Area.WHOLE), strength);
+    }
+
+    private static void drawPicture(VertexConsumer to, Matrix4f frame, TubeMesh.Picture picture,
+        GlowPictures.Shown shown) {
         quadsDrawn++;
-        int argb = TubeLook.faded(0xFF000000 | picture.color(), strength);
+        int argb = TubeLook.faded(0xFF000000 | picture.color(), shown.strength());
         int[] whole = {0, 0, picture.across() - 1, picture.up() - 1};
         Vector3fc normal = Vertices.normal(TOWARD_LIGHT);
-        pictureQuad(frame, picture, whole, GlowPictures.Area.WHOLE, (x, y, z, u, v) ->
+        pictureQuad(frame, picture, whole, shown.tile().area(), (x, y, z, u, v) ->
             Vertices.entity(to, x, y, z, argb, u, v, LightTexture.FULL_BRIGHT, normal));
     }
 
@@ -553,8 +578,8 @@ public final class SignDrawing {
     private static void drawGlowAndEdge(VertexConsumer to, Matrix4f frame, TubeMesh mesh, boolean glassAlone,
         Brightness lit, boolean glowAsCells) {
         Corners corners = vertices(to, Vertices.normal(TOWARD_LIGHT), LightTexture.FULL_BRIGHT);
-        if (!glassAlone && !lit.dark()) {
-            draw(glowAsCells ? mesh.layer(Layer.GLOW) : mesh.glowCells(), frame, corners, lit, TubeLook::faded);
+        if (glowAsCells && !glassAlone && !lit.dark()) {
+            draw(mesh.layer(Layer.GLOW), frame, corners, lit, TubeLook::faded);
         }
         if (!mirrors(frame) && !lit.dark()) {
             draw(mesh.panelEdge(), frame, corners, lit, TubeLook::dimmed);

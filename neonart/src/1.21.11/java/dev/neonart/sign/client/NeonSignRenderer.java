@@ -152,8 +152,8 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         // None while the eyes render type cuts them too (glowAsCells), the whole glow drawn as cells instead.
         // The eyes render type culls faces turned away, so a picture to be seen from both sides is drawn both ways. The
         // acrylic panel is drawn either way, its faintest texels a tenth opaque, which the cutout keeps.
-        SignDrawing.Textured pictures = (picture, writing) -> collector.order(PICTURES_ORDER).submitCustomGeometry(
-            pose, RenderTypes.eyes(GlowPictures.texture(picture)), (last, consumer) ->
+        SignDrawing.Textured pictures = (texture, writing) -> collector.order(PICTURES_ORDER).submitCustomGeometry(
+            pose, RenderTypes.eyes(texture), (last, consumer) ->
                 writing.write(last.pose(), consumer));
         SignDrawing.drawPanel(pictures, held, mesh, lit, true);
         if (!glowAsCells) {
