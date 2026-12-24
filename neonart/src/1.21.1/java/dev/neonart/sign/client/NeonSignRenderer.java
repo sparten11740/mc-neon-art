@@ -42,8 +42,8 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
             SignGlassDrawing.faces(sign, camera, NeonSignRenderer::uv));
     }
 
-    // The sign's board and cores, its glow's pictures, each on its texture, then the rest of its glow and its glass:
-    // asking for each texture's buffer ends the one before, so each is drawn in that order.
+    // The sign's board and cores, its glow's pictures, each on its texture, then its glass: asking for each
+    // texture's buffer ends the one before, so each is drawn in that order.
     private static void drawTubes(NeonSignBlockEntity sign, float partialTick, MultiBufferSource buffers,
         Matrix4f anchor, TubeMesh mesh) {
         SignDrawing.Held held = SignDrawing.Held.of(sign);

@@ -355,11 +355,11 @@ public final class SignDrawing {
     }
 
     /**
-     * Draws the glow of a sign's tubes lit alike, as it is held, each group's picture on its texture, in each of its
-     * frames, as bright as the group's first tube is: before its glass and the rest of its glow, which are drawn over
-     * it; none where its glow is drawn over a light renderer's light instead, it has nothing to glow on ({@link
-     * Held#glows}), or every tube is dark. On acrylic, glowing in its first frame only, drawn there a second time
-     * wound the other way where the render type culls faces turned away and the sign is seen from both sides.
+     * Draws a sign's glow, as it is held, each group's picture where and as bright as it is drawn now ({@link
+     * GlowPictures#shown}), in each of its frames: before its glass, which is drawn over it; none where its glow is
+     * drawn over a light renderer's light instead, it has nothing to glow on ({@link Held#glows}), or every tube is
+     * dark. On acrylic, glowing in its first frame only, drawn there a second time wound the other way where the
+     * render type culls faces turned away and the sign is seen from both sides.
      */
     public static void drawPictures(Textured to, Held held, TubeMesh mesh, boolean glowOverLight, Brightness lit,
         boolean culled) {
@@ -400,7 +400,7 @@ public final class SignDrawing {
      * between points as a cell of the grid did; in its color as bright as a strength from 0 to 1, at full brightness,
      * wound the other way where the frame mirrors.
      */
-    public static void drawPicture(VertexConsumer to, Matrix4f frame, TubeMesh.Picture picture, float strength) {
+    static void drawPicture(VertexConsumer to, Matrix4f frame, TubeMesh.Picture picture, float strength) {
         drawPicture(to, frame, picture, whole(WHITE, strength));
     }
 

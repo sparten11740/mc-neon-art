@@ -54,9 +54,9 @@ the dark board behind them where the design has one.
   and an enchanted item's shimmer just behind a tube's glass are hidden, as behind the game's translucent entities,
   and on NeoForge the outline of the block looked at; a sign whose own halo is not drawn over the light writes no
   depth, so another's halo behind it may wash its glass.
-- Known limit, accepted: from 1.21.11 the glow pictures of all signs are drawn before the glass and chase cells of all
+- Known limit, accepted: from 1.21.11 the glow pictures of all signs are drawn before the glass of all
   signs (render orders, a render type per picture's texture). So where a nearer sign's glow reaches past its board over
-  open air in front of a farther sign, the farther sign's glass and chase cells are drawn over that fringe. A sign's
+  open air in front of a farther sign, the farther sign's glass is drawn over that fringe. A sign's
   own glass over its own glow is what every player sees. Sorting a picture that covers its whole sign against that
   glass by its middle would turn the order with the view. The `glow-staggered` play shows the case; the reference is
   the glow drawn as cells on 26.3, in one batch with the glass sorted by distance. If the shots show the fringe losing
@@ -68,9 +68,12 @@ the dark board behind them where the design has one.
   depth, so clouds, water and stained glass behind show over them; and before 1.21.11 a chest, a bed or another sign
   behind the rims, drawn later, is hidden.
 - Known limits, accepted: from 1.21.11 the eyes pipeline culls back faces, so a wall sign hung on glass and seen from
-  behind, its board unseen too, shows its glow's cells but not its pictures. On 1.21.1 the eyes shader fades by fog
-  at the distance along the ground, the emissive one by the straight distance, so near the render distance's fog a
-  sign's pictures fade a little apart from its tubes and cells.
+  behind, its board unseen too, shows no glow, save where it is drawn as cells (26.4; 26.3 with Improved Transparency).
+  On 1.21.1 the eyes shader fades by fog at the distance along the ground, the emissive one by the straight distance,
+  so near the render distance's fog a sign's pictures fade a little apart from its tubes. A chasing or writing tube's
+  glow is drawn from pictures of its steps, 48 MB of them at most, about 15 to 40 different animated tubes spanning a
+  sign of the largest size: past that a chase's glow stands still and a write-on's shows once written, until others go
+  undrawn for 10 seconds.
 
 ## Tests
 

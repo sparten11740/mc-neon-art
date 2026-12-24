@@ -10,7 +10,9 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Point;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.effects.rules.Brightness;
 import dev.neonart.effects.rules.EffectSteps;
+import dev.neonart.effects.rules.Effects;
 import dev.neonart.tube.rules.HaloPictures;
 import dev.neonart.tube.rules.TubeMesh;
 import dev.neonart.tube.rules.TubeMesh.Picture;
@@ -216,6 +218,49 @@ class GlowPicturesTest {
         assertEquals("glow/1", made.get(made.size() - 1), "on the first name let go");
     }
 
+    /**
+     * A steady tube's picture is drawn whole at full strength, a pulsing one's whole as bright as its tube, a chasing
+     * one's on its step's tile, bright as the tile has it; none where the sign is dark, or a writing tube's at its
+     * start; and whole at full strength where every tube is lit whole, whatever its effect.
+     */
+    @Test
+    void aPictureIsShownWhereAndAsBrightAsItsTubeIs() {
+        for (Effect whole : List.of(Effect.STEADY, Effect.PULSE)) {
+            GlowPictures.Shown shown = pictures.shown(moving(whole, 28), 0, lit(whole, 28, 17));
+            assertEquals(GlowPictures.Area.WHOLE, shown.tile().area(), whole + "");
+            assertEquals(lit(whole, 28, 17).of(0, 0), shown.strength(), whole + "");
+        }
+        HaloPictures chase = moving(Effect.CHASE, 28);
+        GlowPictures.Shown shown = pictures.shown(chase, 0, lit(Effect.CHASE, 28, 3));
+        assertEquals(pictures.stepOf(chase, 0, lit(Effect.CHASE, 28, 3).step(0)), shown.tile());
+        assertEquals(1, shown.strength());
+        assertNull(pictures.shown(chase, 0, Brightness.DARK));
+        assertNull(pictures.shown(moving(Effect.WRITE_ON, 28), 0, lit(Effect.WRITE_ON, 28, 0)), "nothing written");
+        assertEquals(new GlowPictures.Shown(new GlowPictures.Tile(pictures.of(chase.pictures().get(0)),
+            GlowPictures.Area.WHOLE), 1), pictures.shown(chase, 0, Brightness.STEADY), "lit whole");
+    }
+
+    /**
+     * With no room for its steps a chasing tube's picture is drawn whole, between its dimmest and its brightest, and a
+     * writing one's not until it is written.
+     */
+    @Test
+    void aPictureWithoutRoomForItsStepsIsShownWhole() {
+        GlowPictures full = new GlowPictures(recorded, 0, Long.MAX_VALUE);
+        GlowPictures.Shown chase = full.shown(moving(Effect.CHASE, 28), 0, lit(Effect.CHASE, 28, 3));
+        assertEquals(GlowPictures.Area.WHOLE, chase.tile().area());
+        assertTrue(chase.strength() > Effects.CHASE_LOW && chase.strength() < 1, "as bright as on the whole");
+        HaloPictures writing = moving(Effect.WRITE_ON, 28);
+        assertNull(full.shown(writing, 0, lit(Effect.WRITE_ON, 28, Effects.WRITING / 2)), "half written");
+        assertEquals(1, full.shown(writing, 0, lit(Effect.WRITE_ON, 28, Effects.WRITING + 1)).strength(), "written");
+    }
+
+    // How bright a short bar with an effect is at a tick.
+    private static Brightness lit(Effect effect, int length, long tick) {
+        TubeMesh mesh = mesh(effect, length);
+        return Brightness.at(mesh.animations(), mesh.lengths(), tick, 0, 0);
+    }
+
     // A fresh picture of a short pink bar so many points long, from its own mesh.
     private static Picture bar(int length) {
         return TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8),
@@ -224,7 +269,11 @@ class GlowPicturesTest {
 
     // The halo pictures of a short pink bar so many points long with an effect, from its own mesh.
     private static HaloPictures moving(Effect effect, int length) {
+        return mesh(effect, length).halo();
+    }
+
+    private static TubeMesh mesh(Effect effect, int length) {
         return TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8),
-            Point.sharp(4 + length, 8))).withEffect(effect))).halo();
+            Point.sharp(4 + length, 8))).withEffect(effect)));
     }
 }

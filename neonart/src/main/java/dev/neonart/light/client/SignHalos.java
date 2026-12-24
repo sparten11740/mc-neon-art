@@ -319,7 +319,7 @@ public final class SignHalos {
 
         // The step a picture is drawn at this frame, -1 for whole, none for none ({@link HaloPictures#drawnAt}).
         private OptionalInt stepOf(int p) {
-            return halo.drawnAt(p, halo.steps(p) > 0 ? lit.step(pictures().get(p).tube()) : -1);
+            return halo.drawnAt(p, lit);
         }
 
         // The strength a cell is drawn at as a cell: none where a picture draws it.

@@ -19,7 +19,7 @@ import net.minecraft.resources.ResourceLocation;
 /**
  * The textures the glow's pictures are drawn on ({@link TubeMesh.Picture}): one made as a picture is first drawn,
  * shared by every picture alike, as signs of one design glow alike; and for a picture drawn in steps of its tube's
- * cycle where its halo is drawn over a light renderer's light ({@link HaloPictures}), one holding every step, side by
+ * cycle ({@link HaloPictures}), one holding every step, side by
  * side, made as any step of it is first drawn, shared by every picture whose steps are alike, within a budget of
  * texels made a tick and of bytes held at once, the picture drawn whole on its own texture until there is room. Each
  * is let go once nothing drawn in the last 10 seconds shows on it, past the slowest cycle of write-on, its name then
@@ -176,11 +176,6 @@ public final class GlowPictures {
         return GAME;
     }
 
-    /** The texture a picture is drawn on, made and uploaded the first time any picture alike is drawn; marked drawn. */
-    public static ResourceLocation texture(TubeMesh.Picture picture) {
-        return GAME.of(picture);
-    }
-
     /**
      * Whether a halo's picture, by its place, is drawn at a step of its tube's cycle ({@link #shown}), as far as is
      * known without making anything: not where the texture of its steps is made and the step is clear.
@@ -224,14 +219,14 @@ public final class GlowPictures {
     @Nullable
     public Shown shown(HaloPictures halo, int p, Brightness lit) {
         int tube = halo.pictures().get(p).tube();
-        boolean stepped = halo.steps(p) > 0;
-        OptionalInt step = halo.drawnAt(p, stepped ? lit.step(tube) : -1);
+        OptionalInt step = halo.drawnAt(p, lit);
         if (lit.dark() || step.isEmpty()) {
             return null;
         }
+        boolean stepped = step.getAsInt() >= 0;
         Tile tile = stepped ? stepOf(halo, p, step.getAsInt())
             : new Tile(of(halo.pictures().get(p)), Area.WHOLE);
-        float strength = lit.steady() || stepped && onStepsOf(halo, p) ? 1
+        float strength = stepped && onStepsOf(halo, p) ? 1
             : stepped ? unstepped(lit, tube, halo.effect(p)) : lit.of(tube, 0);
         return tile == null || strength <= 0 ? null : new Shown(tile, strength);
     }
@@ -249,6 +244,7 @@ public final class GlowPictures {
         return sum / ALONG_SAMPLES;
     }
 
+    /** The texture a picture is drawn on, made and uploaded the first time any picture alike is drawn; marked drawn. */
     ResourceLocation of(TubeMesh.Picture picture) {
         Lately drawn = shown.get(picture);
         if (drawn == null) {

@@ -35,7 +35,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
      * might be drawn over the glass.
      */
     private static final int PICTURES_ORDER = 1;
-    /** The order the see-through layer is submitted at, its glow's cells and its glass, over the pictures. */
+    /** The order the see-through layer is submitted at, its glass, over the pictures, or its glow's cells and glass. */
     private static final int SEE_THROUGH_ORDER = 2;
     /** The order an open sign's glass ({@link SignDrawing.Held#open}) is submitted at, after its other layers. */
     private static final int OPEN_GLASS_ORDER = 3;

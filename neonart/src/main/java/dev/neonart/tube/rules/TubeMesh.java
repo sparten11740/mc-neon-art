@@ -109,8 +109,8 @@ public final class TubeMesh {
      * shows on the screen (the sign's MeshDetail): fine, as up close, round glass over a core; plainer, each line of a
      * tube one flat band as wide as its glass, in the mean of what fine shows across it ({@link PlainQuads}), its ends
      * cut flat: plain, its glow two pixels apart and its paths sampled to 0.4 of a pixel at finest; flat, its glow
-     * four pixels apart and its paths sampled at their coarsest. Each about as many times fewer quads as its share, its
-     * tubes' allowance as many times fewer.
+     * four pixels apart and its paths sampled at their coarsest. Its tubes' allowance is as many times
+     * less than fine's as its share, and its glow's cells are about as many times fewer.
      */
     public enum Detail {
         FINE(1, 0, 0),
@@ -128,7 +128,7 @@ public final class TubeMesh {
             this.tolerance = tolerance;
         }
 
-        /** About how many times fewer quads than fine it draws with. */
+        /** How many times less than fine's its tubes' allowance is, and about how many times fewer its glow's cells. */
         public int share() {
             return share;
         }

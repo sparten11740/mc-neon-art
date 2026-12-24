@@ -2,6 +2,7 @@ package dev.neonart.tube.rules;
 
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Tube;
+import dev.neonart.effects.rules.Brightness;
 import dev.neonart.effects.rules.EffectSteps;
 import dev.neonart.tube.rules.TubeMesh.Picture;
 import java.util.Arrays;
@@ -22,9 +23,16 @@ public final class HaloPictures {
     /**
      * What a picture's steps are worked out from: its alpha so many points across and up, its tube's effect and length
      * in pixels, and how far along it each point lies; equal for pictures whose steps are equal, as the pictures of
-     * signs of one design are, so they may share what their steps are drawn on.
+     * signs of one design are, so they may share what their steps are drawn on. Its hash is worked out once, as a
+     * picture waiting for room asks by it each frame.
      */
-    public record StepsKey(int across, int up, byte[] alpha, Effect effect, float length, float[] shares) {
+    public record StepsKey(int across, int up, byte[] alpha, Effect effect, float length, float[] shares, int hash) {
+        private static StepsKey of(Picture picture, Effect effect, float length, float[] shares) {
+            return new StepsKey(picture.across(), picture.up(), picture.alpha(), effect, length, shares,
+                Objects.hash(picture.across(), picture.up(), effect, length, Arrays.hashCode(picture.alpha()),
+                    Arrays.hashCode(shares)));
+        }
+
         @Override
         public boolean equals(Object other) {
             return other instanceof StepsKey that && across == that.across && up == that.up && effect == that.effect
@@ -34,7 +42,7 @@ public final class HaloPictures {
 
         @Override
         public int hashCode() {
-            return Objects.hash(across, up, effect, length, Arrays.hashCode(alpha), Arrays.hashCode(shares));
+            return hash;
         }
 
         @Override
@@ -106,8 +114,7 @@ public final class HaloPictures {
 
     /** What a picture drawn in steps, by its place, has its steps worked out from. */
     public StepsKey stepsKey(int p) {
-        Picture picture = pictures.get(p);
-        return new StepsKey(picture.across(), picture.up(), picture.alpha(), effects[p], lengths[p], shares[p]);
+        return StepsKey.of(pictures.get(p), effects[p], lengths[p], shares[p]);
     }
 
     /** The effect of a picture's tube, by the picture's place. */
@@ -120,11 +127,19 @@ public final class HaloPictures {
      * drawn whole; else that step; none at no step, or at one past its steps, as a step worked out for an older mesh
      * of the sign's may be.
      */
-    public OptionalInt drawnAt(int p, int step) {
+    OptionalInt drawnAt(int p, int step) {
         if (steps[p] == 0) {
             return OptionalInt.of(-1);
         }
         return step < 0 || step >= steps[p] ? OptionalInt.empty() : OptionalInt.of(step);
+    }
+
+    /**
+     * The step a picture, by its place, is drawn at with its tubes so bright: -1 where it is drawn whole, as every one
+     * is where every tube is lit whole; none at no step of its tube's cycle.
+     */
+    public OptionalInt drawnAt(int p, Brightness lit) {
+        return lit.steady() ? OptionalInt.of(-1) : drawnAt(p, lit.step(pictures.get(p).tube()));
     }
 
     /**
