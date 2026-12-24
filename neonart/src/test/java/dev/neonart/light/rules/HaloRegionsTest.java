@@ -45,7 +45,7 @@ class HaloRegionsTest {
 
     /**
      * Every template, and a design mixing colors, effects and a chasing tube: each cell drawn of a picture lies in
-     * exactly one of its rectangles, standing in for its quad's light; a chasing tube's cells are drawn as cells.
+     * exactly one of its rectangles, standing in for its quad's light.
      */
     @Test
     void everyCellOfAPictureLiesInOneRectangleStandingInForItsLight() {
@@ -118,11 +118,8 @@ class HaloRegionsTest {
         for (int quad = 0; quad < glow.count(); quad++) {
             int tube = glow.tubes()[quad];
             int p = IntStream.range(0, pictures.size()).filter(each -> pictures.get(each).tube() == tube).findFirst()
-                .orElse(-1);
-            assertEquals(p, cut.pictureOf()[quad], "quad " + quad + " drawn by its tube's picture, where it has one");
-            if (p < 0) {
-                continue;
-            }
+                .orElseThrow();
+            assertEquals(p, cut.pictureOf()[quad], "quad " + quad + " drawn by its tube's picture");
             Picture picture = pictures.get(p);
             int i = (int) Math.floor((mean(glow, quad, 0) * 16 - picture.left()) / picture.step());
             int j = (int) Math.floor((mean(glow, quad, 1) * 16 - picture.bottom()) / picture.step());

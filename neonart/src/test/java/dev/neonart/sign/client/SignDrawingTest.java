@@ -308,26 +308,6 @@ class SignDrawingTest {
         assertEquals(z, turned.z, 1e-5, what);
     }
     /**
-     * A layer written over a light renderer's light: each quad at its strength, its alpha scaled by it, those at none
-     * left out, and none begun once the batch has no room.
-     */
-    @Test
-    void aHaloIsWrittenAtEachQuadsStrengthWhileThereIsRoom() {
-        Quads glow = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8),
-            Point.sharp(28, 8))))).layer(Layer.GLOW);
-        List<Integer> written = new ArrayList<>();
-        assertTrue(SignDrawing.drawFaded(batch(Integer.MAX_VALUE, written), new Matrix4f(), glow,
-            quad -> quad % 2 == 0 ? 0 : 0.5F, Brightness.STEADY), "room for all of it");
-        assertEquals(4 * (glow.count() / 2), written.size(), "the odd quads only, four corners each");
-        assertEquals(TubeLook.faded(glow.colors()[4], 0.5F), written.get(0), "the second quad's first corner");
-        assertEquals(0x24FF2D95, TubeLook.faded(0x48FF2D95, 0.5F), "its alpha halved");
-        written.clear();
-        assertFalse(SignDrawing.drawFaded(batch(2, written), new Matrix4f(), glow, quad -> 1, Brightness.STEADY),
-            "out of room");
-        assertEquals(4 * 2, written.size(), "two whole quads, then none begun");
-    }
-
-    /**
      * A sign's board drawn cell by cell, each quad at the light the world gives the cell it lies in; its cores, glow
      * and glass at full brightness, whatever the world's light.
      */
@@ -387,7 +367,7 @@ class SignDrawingTest {
 
     /**
      * A blinking tube drawn as built while it is on, and while it is off, its core dulled and its glass turned to its
-     * unlit look and dulled, its glow gone, its halo too; its steady neighbor as built throughout.
+     * unlit look and dulled, its glow gone; its steady neighbor as built throughout.
      */
     @Test
     void aTubeIsDrawnAsBrightAsItsEffectHasIt() {
@@ -427,13 +407,6 @@ class SignDrawingTest {
             mesh, on, false), "hung free on acrylic: once, on the panel, seen through it from behind");
         assertEquals(List.of(), picturesDrawn(held, mesh, on, true), "drawn over a light renderer's light instead");
         assertEquals(0xFF4D0E2D, TubeLook.dimmed(0xFFFF2D95, 0), "unlit glass: three tenths of its color");
-        List<Integer> halo = new ArrayList<>();
-        SignDrawing.drawFaded(batch(Integer.MAX_VALUE, halo), new Matrix4f(), mesh.layer(Layer.GLOW), quad -> 1, off);
-        Quads glow = mesh.layer(Layer.GLOW);
-        for (int corner = 0; corner < halo.size(); corner++) {
-            boolean blinking = glow.tubes()[corner / 4] == 0;
-            assertEquals(blinking ? 0 : glow.colors()[corner] >>> 24, halo.get(corner) >>> 24, "halo corner " + corner);
-        }
     }
 
     /**
@@ -526,11 +499,6 @@ class SignDrawingTest {
             }
 
             @Override
-            public void corner(float dx, float dy, float dz, int argb) {
-                throw new AssertionError("a picture's quad is on its texture");
-            }
-
-            @Override
             public OverLight.Textured on(String texture) {
                 textures.add(texture);
                 return (dx, dy, dz, u, v, argb) -> over.add(new float[] {dx, dy, dz, u, v, argb});
@@ -597,11 +565,6 @@ class SignDrawingTest {
             @Override
             public boolean room(int quads) {
                 return written.size() / 4 + quads <= room;
-            }
-
-            @Override
-            public void corner(float dx, float dy, float dz, int argb) {
-                written.add(argb);
             }
 
             @Override

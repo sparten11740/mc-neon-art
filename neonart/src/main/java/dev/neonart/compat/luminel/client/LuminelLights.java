@@ -148,19 +148,14 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
     }
 
     /**
-     * A frame's quads Luminel blends over its light, taking corners from the camera, on its white texture or on one
-     * named by its id, a quad dropped past its room.
+     * A frame's quads Luminel blends over its light, taking corners from the camera, on a texture named by its id,
+     * a quad dropped past its room.
      */
     static OverLight.Batch blended(LitQuads quads) {
         return new OverLight.Batch() {
             @Override
             public boolean room(int more) {
                 return quads.room(more);
-            }
-
-            @Override
-            public void corner(float dx, float dy, float dz, int argb) {
-                quads.cornerFromCamera(dx, dy, dz, argb);
             }
 
             @Override

@@ -53,7 +53,7 @@ public final class SignHalos {
 
     /**
      * What the last frame wrote over the light: the signs drawn with their glow left out, the cells of the glow their
-     * halos hold whole, the cells written, as cells or in pictures, those of them written at {@link HaloShares#KEEP}
+     * halos hold whole, the cells written in their pictures, those of them written at {@link HaloShares#KEEP}
      * as their light shows whole, the signs whose halos found no room, those over the light whose halos gave way
      * whole, finding no room to keep part of them ({@link HaloRoom}), and the quads written on a step's picture, of
      * chasing or writing tubes, on each side; and where the signs giving way whole stand, west to east, then down to
@@ -179,17 +179,14 @@ public final class SignHalos {
             return 0;
         }
         int quads = 0;
-        for (int quad = 0; quad < strengths.glow().count(); quad++) {
-            quads += strengths.of(quad) > 0 ? 1 : 0;
-        }
         for (int p = 0; p < strengths.pictures().size(); p++) {
             quads += strengths.shows(p) ? strengths.drawn(p).size() : 0;
         }
         return quads * strengths.sides();
     }
 
-    // The cells of a sign's glow its halo draws at any strength this frame, as cells or in its pictures shown, on each
-    // side it is drawn: every cell but those of a light shown whole whose halo gives way, as a sign's without room to
+    // The cells of a sign's glow its halo draws at any strength this frame, in its pictures shown, on each side it is
+    // drawn: every cell but those of a light shown whole whose halo gives way, as a sign's without room to
     // keep does, and those of a picture drawn on nothing this frame, as a writing tube's in its dark is.
     private static int cells(@Nullable Strengths strengths) {
         if (strengths == null) {
@@ -204,8 +201,8 @@ public final class SignHalos {
     }
 
     // The cells of a sign's glow its halo draws at KEEP this frame, on each side it is drawn: those standing in for a
-    // light shown whole, by their strength, so glow drawn at KEEP where it should be whole counts too, in a picture
-    // only where it is shown.
+    // light shown whole, by their strength, so glow drawn at KEEP where it should be whole counts too, only where its
+    // picture is shown.
     private static int kept(@Nullable Strengths strengths) {
         if (strengths == null) {
             return 0;
@@ -255,7 +252,6 @@ public final class SignHalos {
                 continue;
             }
             Matrix4f frame = frames.get(side);
-            SignDrawing.drawFaded(batch, frame, strengths.glow(), strengths, strengths.lit());
             for (int p = 0; p < strengths.pictures().size(); p++) {
                 writePicture(strengths, p, batch, frame);
             }
@@ -280,13 +276,12 @@ public final class SignHalos {
     }
 
     /**
-     * A sign's glow as cells, the light each stands in for and whether a picture draws it, its pictures and their
+     * A sign's glow as cells, the light each stands in for and the picture drawing it, its pictures and their
      * rectangles, the strength each light's halo is drawn at this frame, how bright its tubes are, and on how many
      * sides it is drawn: two for a free sign.
      */
     private record Strengths(TubeMesh.Quads glow, int[] lightOf, int[] pictureOf, HaloPictures halo,
-        List<List<HaloRegions.Region>> regions, float[] strength, Brightness lit, int sides)
-        implements SignDrawing.Strength {
+        List<List<HaloRegions.Region>> regions, float[] strength, Brightness lit, int sides) {
         // The same glow at other strengths.
         Strengths at(float[] others) {
             return new Strengths(glow, lightOf, pictureOf, halo, regions, others, lit, sides);
@@ -300,11 +295,11 @@ public final class SignHalos {
         // Whether a picture is drawn this frame, as far as is known without making a texture, as the room is planned
         // before any is written.
         boolean shows(int p) {
-            OptionalInt step = stepOf(p);
+            OptionalInt step = halo.drawnAt(p, lit);
             return step.isPresent() && (step.getAsInt() < 0 || GlowPictures.drawsStep(halo, p, step.getAsInt()));
         }
 
-        // Whether each quad of the glow is drawn this frame where a picture draws it: whether that picture shows.
+        // Whether each quad of the glow is drawn this frame: whether its picture shows.
         boolean[] shown() {
             boolean[] shows = new boolean[pictures().size()];
             for (int p = 0; p < shows.length; p++) {
@@ -312,20 +307,9 @@ public final class SignHalos {
             }
             boolean[] shown = new boolean[glow.count()];
             for (int quad = 0; quad < shown.length; quad++) {
-                shown[quad] = pictureOf[quad] < 0 || shows[pictureOf[quad]];
+                shown[quad] = shows[pictureOf[quad]];
             }
             return shown;
-        }
-
-        // The step a picture is drawn at this frame, -1 for whole, none for none ({@link HaloPictures#drawnAt}).
-        private OptionalInt stepOf(int p) {
-            return halo.drawnAt(p, lit);
-        }
-
-        // The strength a cell is drawn at as a cell: none where a picture draws it.
-        @Override
-        public float of(int quad) {
-            return pictureOf[quad] >= 0 ? 0 : light(lightOf[quad]);
         }
 
         // The strength the halo standing in for a light is drawn at: whole for none.

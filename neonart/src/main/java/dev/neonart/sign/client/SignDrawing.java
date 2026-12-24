@@ -598,40 +598,6 @@ public final class SignDrawing {
         return quadsDrawn;
     }
 
-    /** What gives each quad of a layer the strength it is drawn at, from 0 to 1. */
-    @FunctionalInterface
-    public interface Strength {
-        float of(int quad);
-    }
-
-    /**
-     * Writes a layer's quads into a batch drawn over a light renderer's light, placed by a pose from the camera, each
-     * at its strength, its corners' alpha scaled by it and by how bright its tube is there, those at none left out;
-     * whether the batch had room for all.
-     */
-    public static boolean drawFaded(OverLight.Batch to, Matrix4f pose, TubeMesh.Quads quads, Strength strength,
-        Brightness lit) {
-        float[] corners = quads.corners();
-        int[] colors = quads.colors();
-        Vector3f at = new Vector3f();
-        boolean mirrored = mirrors(pose);
-        for (int quad = 0; quad < quads.count(); quad++) {
-            float shown = Math.min(1, strength.of(quad));
-            if (shown <= 0) {
-                continue;
-            }
-            if (!to.room(1)) {
-                return false;
-            }
-            for (int turn = 0; turn < 4; turn++) {
-                int i = corner(quad, turn, mirrored);
-                pose.transformPosition(corners[3 * i], corners[3 * i + 1], corners[3 * i + 2], at);
-                to.corner(at.x, at.y, at.z, TubeLook.faded(colors[i], shown * brightness(quads, quad, i, lit)));
-            }
-        }
-        return true;
-    }
-
     /**
      * Corners written into a consumer as vertices on the white texture, in a light packed as the game packs it, their
      * normal ({@link #TOWARD_LIGHT}) toward the game's first light, as it lights the world, unturned by the pose:

@@ -245,20 +245,6 @@ class LuminelLightsTest {
         assertFalse(lights.drawsOverLight(), "where it lays none");
     }
 
-    /** What a halo writes goes into the quads Luminel blends over its light, from the frame's camera, as given. */
-    @Test
-    void aHaloIsBlendedOverTheLightFromTheCamera() {
-        lights.drawingOverLight(LuminelLightsTest::writeAQuad);
-        LitFrame frame = TestLuminel.newFrame(new Matrix4f(), 1000.5, 70.25, -2000.75, 0);
-        luminel.callAfterLights(frame);
-        List<Corner> corners = TestLuminel.cornersBeforeTranslucents(frame);
-        assertEquals(4, corners.size(), "one quad");
-        assertEquals(1001.5, corners.get(0).x(), 1e-3, "from the camera");
-        assertEquals(72.25, corners.get(0).y(), 1e-3);
-        assertEquals(-1997.75, corners.get(0).z(), 1e-3);
-        assertEquals(Corner.blended(HALO), corners.get(0).argb(), "blended, as the halo of a light standing in");
-    }
-
     /**
      * A halo's quad on a glow picture's texture goes into the same quads, on that texture by its id, each corner where
      * on it as given, blended alike.
@@ -274,7 +260,9 @@ class LuminelLightsTest {
         assertEquals(0.75F, corners.get(3).u(), 1e-6F, "where on it, as given");
         assertEquals(0.5F, corners.get(3).v(), 1e-6F);
         assertEquals(1004.5, corners.get(3).x(), 1e-3, "from the camera");
-        assertEquals(Corner.blended(HALO), corners.get(0).argb(), "blended, as the halo's cells are");
+        assertEquals(72.25, corners.get(3).y(), 1e-3);
+        assertEquals(-1997.75, corners.get(3).z(), 1e-3);
+        assertEquals(Corner.blended(HALO), corners.get(0).argb(), "blended, as the halo of a light standing in");
     }
 
     @Test
@@ -288,19 +276,11 @@ class LuminelLightsTest {
 
     // Writes one quad of a halo's picture from the camera on its texture, as SignHalos does.
     private static void writeAPictureQuad(OverLight.Batch batch, Vec3 camera) {
+        assertEquals(new Vec3(1000.5, 70.25, -2000.75), camera, "told where the frame's camera is");
         assertTrue(batch.room(1), "room for a quad");
         OverLight.Textured on = batch.on("neonart:glow/7");
         for (int corner = 0; corner < 4; corner++) {
             on.corner(1 + corner, 2, 3, corner / 4F, 0.5F, HALO);
-        }
-    }
-
-    // Writes one quad of a halo from the camera, as SignHalos does, where the frame says it is.
-    private static void writeAQuad(OverLight.Batch batch, Vec3 camera) {
-        assertEquals(new Vec3(1000.5, 70.25, -2000.75), camera, "told where the frame's camera is");
-        assertTrue(batch.room(1), "room for a quad");
-        for (int corner = 0; corner < 4; corner++) {
-            batch.corner(1 + corner, 2, 3, HALO);
         }
     }
 

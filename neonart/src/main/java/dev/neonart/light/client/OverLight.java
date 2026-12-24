@@ -18,16 +18,12 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class OverLight {
     /**
-     * A frame's batch of quads a light renderer blends over its light, each by its alpha, as the frame's pass blends a
-     * glow: the corners of quads, four to a quad in order round it, each in blocks from the camera along the world's
-     * axes, in a color as ARGB.
+     * A frame's batch of quads a light renderer blends over its light, each on a texture by its alpha, as the frame's
+     * pass blends a glow.
      */
     public interface Batch {
         /** Whether that many more whole quads fit in the frame: asked before a quad, which is written whole or not. */
         boolean room(int quads);
-
-        /** The next corner of a quad. */
-        void corner(float dx, float dy, float dz, int argb);
 
         /**
          * The batch's quads on a texture, by its id, as "namespace:path": the next quads written there are on it, each
@@ -36,7 +32,10 @@ public final class OverLight {
         Textured on(String texture);
     }
 
-    /** Quads of a batch on a texture: each corner where it lies and where on the texture, as a {@link Batch}'s. */
+    /**
+     * Quads of a {@link Batch} on a texture, four corners to a quad in order round it, each in blocks from the camera
+     * along the world's axes, in a color as ARGB.
+     */
     @FunctionalInterface
     public interface Textured {
         /** The next corner of a quad, u and v from the texture's upper left, 0 to 1 each way. */

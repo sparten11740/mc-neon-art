@@ -48,10 +48,6 @@ class OverLightTest {
         }
 
         @Override
-        public void corner(float dx, float dy, float dz, int argb) {
-        }
-
-        @Override
         public OverLight.Textured on(String texture) {
             return (dx, dy, dz, u, v, argb) -> { };
         }

@@ -103,7 +103,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .help("what the last frame wrote of the signs' halos over a light renderer's light")
             .field("drawn", "signs drawn with their glow left out of the frame's pass, for their halo over the light")
             .field("whole", "the cells of the glow those halos hold, whole")
-            .field("written", "the cells written, at any strength, as cells or in pictures drawn that frame")
+            .field("written", "the cells written, at any strength, in the pictures drawn that frame")
             .field("kept", "the cells of those written at the strength a light keeps its halo at once it shows whole "
                 + "(KEEP): glow standing in for a light shown whole, of signs with room to keep it; never a sign "
                 + "giving way for want of room")
