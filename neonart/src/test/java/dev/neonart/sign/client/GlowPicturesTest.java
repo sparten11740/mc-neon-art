@@ -122,7 +122,7 @@ class GlowPicturesTest {
             byte[] alpha = halo.stepAlpha(0, step);
             for (int j = 0; j < bar.up(); j++) {
                 for (int i = 0; i < bar.across(); i++) {
-                    int[] at = GlowPictures.texel(bar.across(), bar.up(), i, j);
+                    int[] at = GlowPictures.texel(bar.up(), i, j);
                     assertEquals(alpha[j * bar.across() + i], texels.get("glow/0")[(top + at[1]) * size[0] + left
                         + at[0]], "step " + step + ", point " + i + "," + j);
                 }
@@ -178,7 +178,7 @@ class GlowPicturesTest {
         GlowPictures.Tile taken = pictures.stepOf(waiting, 0, 1);
         assertEquals(made, taken);
         assertNotEquals(GlowPictures.Area.WHOLE, taken.area());
-        assertTrue(pictures.onStepsOf(waiting, 0));
+        assertTrue(pictures.onSteps(waiting, 0));
     }
 
     /**

@@ -289,17 +289,18 @@ public final class SignDrawing {
     }
 
     /**
-     * Draws a whole sign's see-through layers, as it is held, in each of its frames ({@link #frames}): its glass alone
-     * where its glow is drawn over a light renderer's light instead, or it has nothing to glow on ({@link Held#glows});
-     * its whole glow as cells where asked, for a renderer that draws no pictures. An open sign's glass is left out, as
-     * it is drawn after ({@link #drawOpenGlass}).
+     * Draws a whole sign's see-through layers, as it is held, in each of its frames ({@link #frames}): an acrylic
+     * panel's edge, then its glass, each tube's as bright as it is. Its glow is drawn before, as pictures ({@link
+     * #drawPictures}), or over a light renderer's light ({@link SignHalos}); or here, the whole of it as cells ({@link
+     * Layer#GLOW}), where asked and it has something to glow on ({@link Held#glows}), for a renderer that draws no
+     * pictures, as the game would cut off their faint texels. An open sign's glass is left out, as it is drawn after
+     * ({@link #drawOpenGlass}).
      */
-    public static void drawSeeThrough(VertexConsumer to, Matrix4f anchor, Held held, TubeMesh mesh,
-        boolean glowOverLight, Brightness lit, boolean glowAsCells) {
+    public static void drawSeeThrough(VertexConsumer to, Matrix4f anchor, Held held, TubeMesh mesh, Brightness lit,
+        boolean glowAsCells) {
         List<Matrix4f> frames = frames(anchor, held);
         for (int side = 0; side < frames.size(); side++) {
-            boolean glassAlone = glowOverLight || !held.glowsIn(side);
-            drawGlowAndEdge(to, frames.get(side), mesh, glassAlone, lit, glowAsCells);
+            drawGlowAndEdge(to, frames.get(side), mesh, lit, glowAsCells && held.glowsIn(side));
             if (!held.open()) {
                 drawGlass(to, frames.get(side), mesh, lit);
             }
@@ -397,26 +398,21 @@ public final class SignDrawing {
     /**
      * Writes a picture as one quad placed by a frame, from its grid's first point to its last, each corner on its
      * texture at the middle of the texel holding that point, inside the clear texel round them, so the texture smooths
-     * between points as a cell of the grid did; in its color as bright as a strength from 0 to 1, at full brightness,
-     * wound the other way where the frame mirrors.
+     * between points as a cell of the grid did; in its color as bright as it is shown, at full brightness, wound
+     * the other way where the frame mirrors.
      */
-    static void drawPicture(VertexConsumer to, Matrix4f frame, TubeMesh.Picture picture, float strength) {
-        drawPicture(to, frame, picture, whole(WHITE, strength));
-    }
-
-    // A picture whole on a texture of its own, as bright as a strength.
-    private static GlowPictures.Shown whole(ResourceLocation texture, float strength) {
-        return new GlowPictures.Shown(new GlowPictures.Tile(texture, GlowPictures.Area.WHOLE), strength);
-    }
-
-    private static void drawPicture(VertexConsumer to, Matrix4f frame, TubeMesh.Picture picture,
-        GlowPictures.Shown shown) {
+    static void drawPicture(VertexConsumer to, Matrix4f frame, TubeMesh.Picture picture, GlowPictures.Shown shown) {
         quadsDrawn++;
         int argb = TubeLook.faded(0xFF000000 | picture.color(), shown.strength());
         int[] whole = {0, 0, picture.across() - 1, picture.up() - 1};
         Vector3fc normal = Vertices.normal(TOWARD_LIGHT);
         pictureQuad(frame, picture, whole, shown.tile().area(), (x, y, z, u, v) ->
             Vertices.entity(to, x, y, z, argb, u, v, LightTexture.FULL_BRIGHT, normal));
+    }
+
+    // A picture whole on a texture of its own, as bright as a strength.
+    private static GlowPictures.Shown whole(ResourceLocation texture, float strength) {
+        return new GlowPictures.Shown(new GlowPictures.Tile(texture, GlowPictures.Area.WHOLE), strength);
     }
 
     /**
@@ -460,7 +456,7 @@ public final class SignDrawing {
             int j = up[corner[1]];
             frame.transformPosition((picture.left() + i * picture.step()) / Limits.PIXELS,
                 (picture.bottom() + j * picture.step()) / Limits.PIXELS, picture.at() / Limits.PIXELS, at);
-            int[] texel = GlowPictures.texel(picture.across(), picture.up(), i, j);
+            int[] texel = GlowPictures.texel(picture.up(), i, j);
             to.corner(at.x, at.y, at.z, area.left() + area.width() * (texel[0] + 0.5F) / (picture.across() + 2),
                 area.top() + area.height() * (texel[1] + 0.5F) / (picture.up() + 2));
         }
@@ -552,32 +548,11 @@ public final class SignDrawing {
             TubeLook::dimmed);
     }
 
-    /**
-     * Draws a sign's see-through layers, placed by its frame, into a see-through render type's: an acrylic
-     * panel's edge, then glass, each tube's as bright as it is. The glow is drawn first, as pictures ({@link
-     * #drawPictures}), or over a light renderer's light instead ({@link SignHalos}).
-     */
-    public static void drawSeeThrough(VertexConsumer to, Matrix4f frame, TubeMesh mesh, boolean glassAlone,
-        Brightness lit) {
-        drawSeeThrough(to, frame, mesh, glassAlone, lit, false);
-    }
-
-    /**
-     * Draws a sign's see-through layers as {@link #drawSeeThrough(VertexConsumer, Matrix4f, TubeMesh, boolean,
-     * Brightness)} does, the whole glow as cells where asked ({@link Layer#GLOW}), pictured or not, for a renderer that
-     * draws no pictures: one whose pictures' faint texels the game would cut off.
-     */
-    public static void drawSeeThrough(VertexConsumer to, Matrix4f frame, TubeMesh mesh, boolean glassAlone,
-        Brightness lit, boolean glowAsCells) {
-        drawGlowAndEdge(to, frame, mesh, glassAlone, lit, glowAsCells);
-        drawGlass(to, frame, mesh, lit);
-    }
-
     // The glow drawn as cells, where drawn, and an acrylic panel's edge, none while every tube is dark, as its faces.
-    private static void drawGlowAndEdge(VertexConsumer to, Matrix4f frame, TubeMesh mesh, boolean glassAlone,
-        Brightness lit, boolean glowAsCells) {
+    private static void drawGlowAndEdge(VertexConsumer to, Matrix4f frame, TubeMesh mesh, Brightness lit,
+        boolean glowAsCells) {
         Corners corners = vertices(to, Vertices.normal(TOWARD_LIGHT), LightTexture.FULL_BRIGHT);
-        if (glowAsCells && !glassAlone && !lit.dark()) {
+        if (glowAsCells && !lit.dark()) {
             draw(mesh.layer(Layer.GLOW), frame, corners, lit, TubeLook::faded);
         }
         if (!mirrors(frame) && !lit.dark()) {
@@ -585,7 +560,7 @@ public final class SignDrawing {
         }
     }
 
-    private static void drawGlass(VertexConsumer to, Matrix4f frame, TubeMesh mesh, Brightness lit) {
+    static void drawGlass(VertexConsumer to, Matrix4f frame, TubeMesh mesh, Brightness lit) {
         draw(tubes(mesh, Layer.GLASS, frame), frame, vertices(to, Vertices.normal(TOWARD_LIGHT),
             LightTexture.FULL_BRIGHT), lit, TubeLook::dimmed);
     }

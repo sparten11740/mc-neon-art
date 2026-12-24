@@ -166,7 +166,7 @@ public final class SignHalos {
         int quads = 0;
         for (int p = 0; p < strengths.pictures().size(); p++) {
             boolean onStep = strengths.halo().steps(p) > 0 && strengths.shows(p)
-                && GlowPictures.onSteps(strengths.halo(), p);
+                && GlowPictures.game().onSteps(strengths.halo(), p);
             quads += onStep ? strengths.drawn(p).size() : 0;
         }
         return quads * strengths.sides();
@@ -296,7 +296,8 @@ public final class SignHalos {
         // before any is written.
         boolean shows(int p) {
             OptionalInt step = halo.drawnAt(p, lit);
-            return step.isPresent() && (step.getAsInt() < 0 || GlowPictures.drawsStep(halo, p, step.getAsInt()));
+            return step.isPresent() && (step.getAsInt() < 0
+                || GlowPictures.game().drawsStep(halo, p, step.getAsInt()));
         }
 
         // Whether each quad of the glow is drawn this frame: whether its picture shows.

@@ -65,7 +65,7 @@ class GlassShellTest {
     // Asserts a mesh's glass held so, placed once, writes the corners its glass alone is drawn at, in the same order.
     private static void assertPlacedWhereDrawn(TubeMesh mesh, Held held, String what) {
         List<Corner> drawn = new ArrayList<>();
-        SignDrawing.drawSeeThrough(Corner.recording(drawn), new Matrix4f().translation(DX, DY, DZ), held, mesh, true,
+        SignDrawing.drawSeeThrough(Corner.recording(drawn), new Matrix4f().translation(DX, DY, DZ), held, mesh,
             Brightness.STEADY, false);
         if (held.open()) {
             SignDrawing.drawOpenGlass(Corner.recording(drawn), new Matrix4f().translation(DX, DY, DZ), held, mesh,

@@ -99,7 +99,8 @@ public final class TubeMesh {
         GLASS,
         /**
          * See-through, at full brightness, on the wall or the board: each tube's glow, as cells: drawn only
-         * where a renderer draws no pictures, else as {@link #halo}'s pictures, whose cells they are.
+         * where a renderer draws no pictures, else as {@link #halo}'s pictures, whose cells they are, and by which a
+         * halo's parts are shared among the lights they stand in for.
          */
         GLOW
     }

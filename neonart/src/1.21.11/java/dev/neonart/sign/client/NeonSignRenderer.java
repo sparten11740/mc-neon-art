@@ -161,7 +161,8 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         }
         collector.order(SEE_THROUGH_ORDER).submitCustomGeometry(pose,
             RenderTypes.entityTranslucentEmissive(SignDrawing.WHITE), (last, consumer) ->
-                SignDrawing.drawSeeThrough(consumer, last.pose(), held, mesh, glowOverLight, lit, glowAsCells));
+                SignDrawing.drawSeeThrough(consumer, last.pose(), held, mesh, lit,
+                    glowAsCells && !glowOverLight));
         // The plain translucent type writes depth, where the emissive one does not.
         if (held.open()) {
             collector.order(OPEN_GLASS_ORDER).submitCustomGeometry(pose,

@@ -48,6 +48,9 @@ import org.junit.jupiter.api.Test;
  * so the solid layer's quads, which the game culls by their winding, still face out.
  */
 class SignDrawingTest {
+    // A picture whole on a texture of its own, half as bright as it is.
+    private static final GlowPictures.Shown HALF = new GlowPictures.Shown(new GlowPictures.Tile(SignDrawing.WHITE,
+        GlowPictures.Area.WHOLE), 0.5F);
     /** Full brightness as a vertex's light: block and sky light both 15. */
     private static final int FULL_BRIGHT = 0xF000F0;
 
@@ -212,8 +215,16 @@ class SignDrawingTest {
     // How many quads a sign's see-through layers are drawn with, its glow left out.
     private static int seeThrough(Held held, TubeMesh mesh, Brightness lit) {
         List<Corner> drawn = new ArrayList<>();
-        SignDrawing.drawSeeThrough(Corner.recording(drawn), new Matrix4f(), held, mesh, true, lit, false);
+        SignDrawing.drawSeeThrough(Corner.recording(drawn), new Matrix4f(), held, mesh, lit, false);
         return drawn.size() / 4;
+    }
+
+    // The corners a sign on a wall, without a board, has its see-through layers drawn with.
+    private static List<Corner> seeThrough(TubeMesh mesh, Brightness lit, boolean glowAsCells) {
+        List<Corner> drawn = new ArrayList<>();
+        SignDrawing.drawSeeThrough(Corner.recording(drawn), new Matrix4f(), held(Lie.upright(Direction.SOUTH),
+            Mount.WALL, 2, 1, Backing.NONE), mesh, lit, glowAsCells);
+        return drawn;
     }
 
     // How far out the middle of each quad of a mesh's cores and then its glass lies, drawn in a frame, in blocks.
@@ -221,11 +232,7 @@ class SignDrawingTest {
         List<Corner> drawn = new ArrayList<>();
         SignDrawing.drawSolid(Corner.recording(drawn), frame, mesh, CellLights.all(1, 1, FULL_BRIGHT),
             Brightness.STEADY);
-        List<Corner> seeThrough = new ArrayList<>();
-        SignDrawing.drawSeeThrough(Corner.recording(seeThrough), frame, mesh, true, Brightness.STEADY);
-        // A panel's edge, drawn before the glass in the frame that draws the panel, left out.
-        int edge = SignDrawing.mirrors(frame) ? 0 : 4 * mesh.panelEdge().count();
-        drawn.addAll(seeThrough.subList(edge, seeThrough.size()));
+        SignDrawing.drawGlass(Corner.recording(drawn), frame, mesh, Brightness.STEADY);
         Matrix4f own = SignDrawing.frame(new Matrix4f(), Lie.upright(Direction.SOUTH));
         float[] depths = new float[drawn.size() / 4];
         for (int quad = 0; quad < depths.length; quad++) {
@@ -330,8 +337,7 @@ class SignDrawingTest {
         }
         assertTrue(solid.subList(4 * board, solid.size()).stream().allMatch(corner -> corner.light() == FULL_BRIGHT),
             "the cores at full brightness");
-        List<Corner> seeThrough = new ArrayList<>();
-        SignDrawing.drawSeeThrough(Corner.recording(seeThrough), new Matrix4f(), mesh, false, Brightness.STEADY);
+        List<Corner> seeThrough = seeThrough(mesh, Brightness.STEADY, false);
         assertEquals(4 * mesh.layer(Layer.GLASS).count(), seeThrough.size());
         assertTrue(seeThrough.stream().allMatch(corner -> corner.light() == FULL_BRIGHT), "the glass");
     }
@@ -345,10 +351,9 @@ class SignDrawingTest {
         TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withBacking(Backing.BOARD).withTube(Tube.open(0xFF2D95,
             List.of(Point.sharp(4, 4), Point.sharp(28, 4))).withEffect(Effect.PULSE)));
         List<Corner> solid = new ArrayList<>();
-        List<Corner> seeThrough = new ArrayList<>();
         SignDrawing.drawSolid(Corner.recording(solid), new Matrix4f(), mesh, CellLights.all(2, 1, FULL_BRIGHT),
             Brightness.DARK);
-        SignDrawing.drawSeeThrough(Corner.recording(seeThrough), new Matrix4f(), mesh, false, Brightness.DARK);
+        List<Corner> seeThrough = seeThrough(mesh, Brightness.DARK, false);
         List<Integer> expected = new ArrayList<>();
         for (Layer layer : List.of(Layer.BOARD, Layer.SOLID)) {
             Quads quads = mesh.layer(layer);
@@ -379,9 +384,9 @@ class SignDrawingTest {
         List<Corner> lit = new ArrayList<>();
         List<Corner> unlit = new ArrayList<>();
         SignDrawing.drawSolid(Corner.recording(lit), new Matrix4f(), mesh, CellLights.all(2, 1, FULL_BRIGHT), on);
-        SignDrawing.drawSeeThrough(Corner.recording(lit), new Matrix4f(), mesh, false, on);
+        lit.addAll(seeThrough(mesh, on, false));
         SignDrawing.drawSolid(Corner.recording(unlit), new Matrix4f(), mesh, CellLights.all(2, 1, FULL_BRIGHT), off);
-        SignDrawing.drawSeeThrough(Corner.recording(unlit), new Matrix4f(), mesh, false, off);
+        unlit.addAll(seeThrough(mesh, off, false));
         List<Integer> built = new ArrayList<>();
         List<Integer> dimmed = new ArrayList<>();
         for (Layer layer : List.of(Layer.SOLID, Layer.GLASS)) {
@@ -395,6 +400,13 @@ class SignDrawingTest {
         }
         assertEquals(built, lit.stream().map(Corner::argb).toList(), "on: as built");
         assertEquals(dimmed, unlit.stream().map(Corner::argb).toList(), "off: dulled");
+        Quads glow = mesh.layer(Layer.GLOW);
+        List<Corner> cells = seeThrough(mesh, off, true);
+        for (int corner = 0; corner < 4 * glow.count(); corner++) {
+            boolean blinking = glow.tubes()[corner / 4] == 0;
+            assertEquals(blinking ? 0 : glow.colors()[corner] >>> 24, cells.get(corner).argb() >>> 24,
+                "off, the glow drawn as cells: corner " + corner);
+        }
         Held held = held(Lie.upright(Direction.SOUTH), Mount.WALL, 2, 1, Backing.NONE);
         assertEquals(List.of(0xFFFF2D95, 0xFF40E0FF), picturesDrawn(held, mesh, on), "on: both glows, whole");
         assertEquals(List.of(0xFF40E0FF), picturesDrawn(held, mesh, off), "off: the blinking glow gone");
@@ -420,7 +432,7 @@ class SignDrawingTest {
             Point.sharp(28, 8)))));
         Picture picture = mesh.halo().pictures().get(0);
         List<Corner> corners = new ArrayList<>();
-        SignDrawing.drawPicture(Corner.recording(corners), new Matrix4f(), picture, 0.5F);
+        SignDrawing.drawPicture(Corner.recording(corners), new Matrix4f(), picture, HALF);
         float left = picture.left() / 16;
         float right = (picture.left() + (picture.across() - 1) * picture.step()) / 16;
         float bottom = picture.bottom() / 16;
@@ -432,14 +444,14 @@ class SignDrawingTest {
             new Corner(right, top, picture.at() / 16, FULL_BRIGHT, 0x80FF2D95, u[1], v[1]),
             new Corner(left, top, picture.at() / 16, FULL_BRIGHT, 0x80FF2D95, u[0], v[1]));
         assertEquals(expected, corners);
-        int[] first = GlowPictures.texel(picture.across(), picture.up(), 0, 0);
-        int[] last = GlowPictures.texel(picture.across(), picture.up(), picture.across() - 1, picture.up() - 1);
+        int[] first = GlowPictures.texel(picture.up(), 0, 0);
+        int[] last = GlowPictures.texel(picture.up(), picture.across() - 1, picture.up() - 1);
         assertEquals(first[0] + 0.5F, u[0] * (picture.across() + 2), 1e-4F, "the first point's texel's middle");
         assertEquals(first[1] + 0.5F, v[0] * (picture.up() + 2), 1e-4F);
         assertEquals(last[0] + 0.5F, u[1] * (picture.across() + 2), 1e-4F, "the last point's");
         assertEquals(last[1] + 0.5F, v[1] * (picture.up() + 2), 1e-4F);
         List<Corner> mirrored = new ArrayList<>();
-        SignDrawing.drawPicture(Corner.recording(mirrored), new Matrix4f().scale(1, 1, -1), picture, 0.5F);
+        SignDrawing.drawPicture(Corner.recording(mirrored), new Matrix4f().scale(1, 1, -1), picture, HALF);
         assertEquals(List.of(expected.get(0).u(), expected.get(3).u(), expected.get(2).u(), expected.get(1).u()),
             mirrored.stream().map(Corner::u).toList(), "mirrored, wound the other way");
         assertEquals(List.of(expected.get(0).v(), expected.get(3).v(), expected.get(2).v(), expected.get(1).v()),
@@ -449,7 +461,7 @@ class SignDrawingTest {
     /**
      * Where a renderer draws no pictures, as from 26.3 while the game's Improved Transparency is on, the see-through
      * layer draws the whole glow as cells, its pictured cells too, at full brightness, a steady tube's as built; else
-     * none, a chasing tube's glow a picture too; the glass alone where the glow goes over a light renderer's light.
+     * none, a chasing tube's glow a picture too; and none where the sign has nothing to glow on.
      */
     @Test
     void aRendererThatDrawsNoPicturesDrawsTheWholeGlowAsCells() {
@@ -458,13 +470,11 @@ class SignDrawingTest {
             .withEffect(Effect.CHASE)));
         Quads glow = mesh.layer(Layer.GLOW);
         Brightness lit = Brightness.at(mesh.animations(), mesh.lengths(), 1, 0, 0);
-        List<Corner> asPictures = new ArrayList<>();
-        SignDrawing.drawSeeThrough(Corner.recording(asPictures), new Matrix4f(), mesh, false, lit, false);
+        List<Corner> asPictures = seeThrough(mesh, lit, false);
         assertEquals(4 * mesh.layer(Layer.GLASS).count(), asPictures.size(), "the glass alone, the glow pictures");
         Held wall = held(Lie.upright(Direction.SOUTH), Mount.WALL, 2, 1, Backing.NONE);
         assertEquals(2, picturesDrawn(wall, mesh, lit).size(), "a picture for the steady tube and one for the chase");
-        List<Corner> asCells = new ArrayList<>();
-        SignDrawing.drawSeeThrough(Corner.recording(asCells), new Matrix4f(), mesh, false, lit, true);
+        List<Corner> asCells = seeThrough(mesh, lit, true);
         assertEquals(4 * (glow.count() + mesh.layer(Layer.GLASS).count()), asCells.size(), "every glow cell");
         assertTrue(asCells.stream().allMatch(corner -> corner.light() == FULL_BRIGHT));
         long steady = IntStream.range(0, glow.count()).filter(quad -> glow.tubes()[quad] == 0).count();
@@ -474,9 +484,10 @@ class SignDrawingTest {
                 assertEquals(glow.colors()[corner], asCells.get(corner).argb(), "the steady tube's glow, as built");
             }
         }
-        List<Corner> glassAlone = new ArrayList<>();
-        SignDrawing.drawSeeThrough(Corner.recording(glassAlone), new Matrix4f(), mesh, true, lit, true);
-        assertEquals(4 * mesh.layer(Layer.GLASS).count(), glassAlone.size(), "the glass alone over the light");
+        List<Corner> onNothing = new ArrayList<>();
+        SignDrawing.drawSeeThrough(Corner.recording(onNothing), new Matrix4f(), held(Lie.upright(Direction.SOUTH),
+            Mount.HANGING, 2, 1, Backing.NONE), mesh, lit, true);
+        assertEquals(List.of(), onNothing, "hung free without a board: nothing to glow on, its glass drawn after");
     }
 
     /**
@@ -489,7 +500,7 @@ class SignDrawingTest {
         Picture picture = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8),
             Point.sharp(28, 8))))).halo().pictures().get(0);
         List<Corner> whole = new ArrayList<>();
-        SignDrawing.drawPicture(Corner.recording(whole), new Matrix4f(), picture, 0.5F);
+        SignDrawing.drawPicture(Corner.recording(whole), new Matrix4f(), picture, HALF);
         List<float[]> over = new ArrayList<>();
         List<String> textures = new ArrayList<>();
         OverLight.Batch batch = new OverLight.Batch() {

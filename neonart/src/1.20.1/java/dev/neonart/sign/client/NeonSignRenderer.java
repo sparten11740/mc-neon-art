@@ -57,7 +57,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         SignDrawing.drawPanel(pictures, held, mesh, lit, false);
         SignDrawing.drawPictures(pictures, held, mesh, glowOverLight, lit, false);
         SignDrawing.drawSeeThrough(buffers.getBuffer(RenderType.entityTranslucentEmissive(SignDrawing.WHITE)), anchor,
-            held, mesh, glowOverLight, lit, false);
+            held, mesh, lit, false);
         // The plain translucent type writes depth, where the emissive one does not.
         if (held.open()) {
             SignDrawing.drawOpenGlass(buffers.getBuffer(RenderType.entityTranslucent(SignDrawing.WHITE)), anchor, held,

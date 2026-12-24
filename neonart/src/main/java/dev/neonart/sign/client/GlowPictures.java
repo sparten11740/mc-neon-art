@@ -45,7 +45,7 @@ public final class GlowPictures {
     private final long mostStepBytes;
     private final long stepTexelsATick;
     // Each picture drawn lately, by itself, with its texture; each texture, by the alpha it holds; the names in use.
-    private final Map<TubeMesh.Picture, Lately> shown = new IdentityHashMap<>();
+    private final Map<TubeMesh.Picture, Lately> lately = new IdentityHashMap<>();
     private final Map<Alpha, Made> made = new HashMap<>();
     private final BitSet named = new BitSet();
     // Each halo's pictures drawn in steps lately, by its pictures' places; each texture of steps, by what its steps are
@@ -176,38 +176,17 @@ public final class GlowPictures {
         return GAME;
     }
 
-    /**
-     * Whether a halo's picture, by its place, is drawn at a step of its tube's cycle ({@link #shown}), as far as is
-     * known without making anything: not where the texture of its steps is made and the step is clear.
-     */
-    public static boolean drawsStep(HaloPictures halo, int p, int step) {
-        return GAME.drawsStepOf(halo, p, step);
-    }
-
-    /**
-     * Whether a halo's picture, by its place, is drawn on the texture of its steps, now made; not where it is drawn
-     * whole on its own texture till there is room for it.
-     */
-    public static boolean onSteps(HaloPictures halo, int p) {
-        return GAME.onStepsOf(halo, p);
-    }
-
     /** After each client tick: once a second, the textures let go that nothing drawn in 10 seconds shows on. */
     public static void clientTick() {
         GAME.tick();
     }
 
-    /** How many textures are made and not yet let go, for the play tests. */
-    public static int live() {
-        return GAME.held();
-    }
-
     /**
-     * Where a point of a picture so many points across and up lies on its texture, by how far across and up the grid
+     * Where a point of a picture so many points up lies on its texture, by how far across and up the grid
      * it lies: x and y in texels from the texture's upper left, inside the clear texel round them, its first row
      * lowest.
      */
-    static int[] texel(int across, int up, int i, int j) {
+    static int[] texel(int up, int i, int j) {
         return new int[] {i + 1, up - j};
     }
 
@@ -223,11 +202,16 @@ public final class GlowPictures {
         if (lit.dark() || step.isEmpty()) {
             return null;
         }
-        boolean stepped = step.getAsInt() >= 0;
-        Tile tile = stepped ? stepOf(halo, p, step.getAsInt())
-            : new Tile(of(halo.pictures().get(p)), Area.WHOLE);
-        float strength = stepped && onStepsOf(halo, p) ? 1
-            : stepped ? unstepped(lit, tube, halo.effect(p)) : lit.of(tube, 0);
+        if (step.getAsInt() < 0) {
+            return shown(new Tile(of(halo.pictures().get(p)), Area.WHOLE), lit.of(tube, 0));
+        }
+        Tile tile = stepOf(halo, p, step.getAsInt());
+        return shown(tile, onSteps(halo, p) ? 1 : unstepped(lit, tube, halo.effect(p)));
+    }
+
+    // A picture on a tile so bright; none without a tile or at no strength.
+    @Nullable
+    private static Shown shown(@Nullable Tile tile, float strength) {
         return tile == null || strength <= 0 ? null : new Shown(tile, strength);
     }
 
@@ -246,12 +230,12 @@ public final class GlowPictures {
 
     /** The texture a picture is drawn on, made and uploaded the first time any picture alike is drawn; marked drawn. */
     ResourceLocation of(TubeMesh.Picture picture) {
-        Lately drawn = shown.get(picture);
+        Lately drawn = lately.get(picture);
         if (drawn == null) {
             Made texture = made.computeIfAbsent(Alpha.of(picture), this::made);
             texture.pictures++;
             drawn = new Lately(texture);
-            shown.put(picture, drawn);
+            lately.put(picture, drawn);
         }
         drawn.drawnAt = ticks;
         return drawn.made.id;
@@ -285,12 +269,20 @@ public final class GlowPictures {
         return new Tile(on.id, new Area(step % on.columns * width, step / on.columns * height, width, height));
     }
 
-    boolean drawsStepOf(HaloPictures halo, int p, int step) {
+    /**
+     * Whether a halo's picture, by its place, is drawn at a step of its tube's cycle ({@link #shown}), as far as is
+     * known without making anything: not where the texture of its steps is made and the step is clear.
+     */
+    public boolean drawsStep(HaloPictures halo, int p, int step) {
         Steps on = stepsOf(halo, p);
         return on == null || !on.clear[step];
     }
 
-    boolean onStepsOf(HaloPictures halo, int p) {
+    /**
+     * Whether a halo's picture, by its place, is drawn on the texture of its steps, now made; not where it is drawn
+     * whole on its own texture till there is room for it.
+     */
+    public boolean onSteps(HaloPictures halo, int p) {
         return stepsOf(halo, p) != null;
     }
 
@@ -307,7 +299,7 @@ public final class GlowPictures {
         if (ticks % SWEEP_EVERY != 0) {
             return;
         }
-        for (Iterator<Lately> each = shown.values().iterator(); each.hasNext();) {
+        for (Iterator<Lately> each = lately.values().iterator(); each.hasNext();) {
             Lately drawn = each.next();
             if (ticks - drawn.drawnAt > HELD_UNDRAWN) {
                 each.remove();
@@ -422,7 +414,7 @@ public final class GlowPictures {
     private static void tile(byte[] texels, int width, int left, int top, int across, int up, byte[] alpha) {
         for (int j = 0; j < up; j++) {
             for (int i = 0; i < across; i++) {
-                int[] texel = texel(across, up, i, j);
+                int[] texel = texel(up, i, j);
                 texels[(top + texel[1]) * width + left + texel[0]] = alpha[j * across + i];
             }
         }
