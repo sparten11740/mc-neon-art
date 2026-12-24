@@ -19,7 +19,7 @@ import java.util.OptionalInt;
  * they are asked for, kept by whatever draws them (the textures their glow is drawn on), not here, so a mesh weighs
  * only its pictures and how far along its tube each stepped picture's points lie.
  */
-public final class HaloPictures {
+public final class PicturedGlow {
     /**
      * What a picture's steps are worked out from: its alpha so many points across and up, its tube's effect and length
      * in pixels, and how far along it each point lies; equal for pictures whose steps are equal, as the pictures of
@@ -59,7 +59,7 @@ public final class HaloPictures {
     private final float[][] shares;
     private final int[] steps;
 
-    private HaloPictures(List<Picture> pictures, Effect[] effects, float[] lengths, float[][] shares) {
+    private PicturedGlow(List<Picture> pictures, Effect[] effects, float[] lengths, float[][] shares) {
         this.pictures = pictures;
         this.effects = effects;
         this.lengths = lengths;
@@ -74,7 +74,7 @@ public final class HaloPictures {
      * A design's glow's pictures at a depth: each group's, by its first tube's effect and length in pixels, those of
      * the design's tubes in its order.
      */
-    static HaloPictures of(MeshGlow glow, float at, List<Tube> tubes, float[] lengths) {
+    static PicturedGlow of(MeshGlow glow, float at, List<Tube> tubes, float[] lengths) {
         List<Picture> pictures = glow.pictures(at);
         Effect[] effects = new Effect[pictures.size()];
         float[] pictureLengths = new float[pictures.size()];
@@ -85,7 +85,7 @@ public final class HaloPictures {
             pictureLengths[p] = lengths[tube];
             shares[p] = EffectSteps.count(effects[p], lengths[tube]) > 0 ? glow.shares(p) : null;
         }
-        return new HaloPictures(pictures, effects, pictureLengths, shares);
+        return new PicturedGlow(pictures, effects, pictureLengths, shares);
     }
 
     /** Every group's picture, in the design's order of their first tube. */

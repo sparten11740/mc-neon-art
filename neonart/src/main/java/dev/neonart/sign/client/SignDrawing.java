@@ -372,10 +372,10 @@ public final class SignDrawing {
         if (glowOverLight || !held.glows() || lit.dark()) {
             return;
         }
-        List<TubeMesh.Picture> pictures = mesh.halo().pictures();
+        List<TubeMesh.Picture> pictures = mesh.picturedGlow().pictures();
         for (int p = 0; p < pictures.size(); p++) {
             TubeMesh.Picture picture = pictures.get(p);
-            GlowPictures.Shown shown = from.shown(mesh.halo(), p, lit);
+            GlowPictures.Shown shown = from.shown(mesh.picturedGlow(), p, lit);
             if (shown != null) {
                 to.draw(shown.tile().id(), (anchor, consumer) ->
                     drawPicture(consumer, anchor, held, picture, shown, culled));

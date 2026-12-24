@@ -69,11 +69,11 @@ class HaloRegionsTest {
         Design edge = Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(1, 1), Point.sharp(30, 1),
             Point.sharp(30, 14))));
         int budget = TubeMesh.budget(edge);
-        while (TubeMesh.of(edge, budget).halo().pictures().get(0).step() < 4) {
+        while (TubeMesh.of(edge, budget).picturedGlow().pictures().get(0).step() < 4) {
             budget = budget * 3 / 4;
         }
         TubeMesh coarse = TubeMesh.of(edge, budget);
-        Picture picture = coarse.halo().pictures().get(0);
+        Picture picture = coarse.picturedGlow().pictures().get(0);
         assertEquals(4, picture.step(), "points 4 pixels apart");
         assertTrue(picture.left() < -TubeMesh.REACH * 16, "its grid reaching past where the quads are held");
         assertCutMatchesCells(coarse, LightFit.fit(edge));
@@ -102,7 +102,8 @@ class HaloRegionsTest {
         TubeMesh mesh = TubeMesh.of(design);
         Quads glow = mesh.layer(Layer.GLOW);
         List<LightFit.Segment> lights = LightFit.fit(design);
-        return HaloRegions.of(glow, HaloShares.of(glow, lights, lights, mesh.animations()), mesh.halo().pictures());
+        return HaloRegions.of(glow, HaloShares.of(glow, lights, lights, mesh.animations()),
+            mesh.picturedGlow().pictures());
     }
 
     private static void assertCutMatchesCells(Design design) {
@@ -112,8 +113,8 @@ class HaloRegionsTest {
     private static void assertCutMatchesCells(TubeMesh mesh, List<LightFit.Segment> lights) {
         Quads glow = mesh.layer(Layer.GLOW);
         int[] lightOf = HaloShares.of(glow, lights, lights, mesh.animations());
-        Cut cut = HaloRegions.of(glow, lightOf, mesh.halo().pictures());
-        List<Picture> pictures = mesh.halo().pictures();
+        Cut cut = HaloRegions.of(glow, lightOf, mesh.picturedGlow().pictures());
+        List<Picture> pictures = mesh.picturedGlow().pictures();
         Set<String> taken = new HashSet<>();
         for (int quad = 0; quad < glow.count(); quad++) {
             int tube = glow.tubes()[quad];

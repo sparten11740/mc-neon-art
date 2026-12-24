@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test;
  * and a chasing or writing tube's in steps, each step's its cells as bright as the tube is at that step, worked out as
  * asked and not weighed with the mesh, none drawn at a step it does not have.
  */
-class HaloPicturesTest {
+class PicturedGlowTest {
     private static final int GREEN = 0x2DFF6B;
 
     // Five tubes 5 pixels apart: two steady pink, one group, then chasing blue, flickering green and writing pink, each
@@ -56,7 +56,7 @@ class HaloPicturesTest {
     @Test
     void everyGroupsGlowIsAPicture() {
         TubeMesh mesh = fiveTubes();
-        HaloPictures halo = mesh.halo();
+        PicturedGlow halo = mesh.picturedGlow();
         assertEquals(List.of(0, 2, 3, 4), halo.pictures().stream().map(Picture::tube).toList());
         assertEquals(List.of(0, EffectSteps.CHASE_STEPS, 0, EffectSteps.count(Effect.WRITE_ON, 24)),
             List.of(halo.steps(0), halo.steps(1), halo.steps(2), halo.steps(3)), "chase and write-on in steps");
@@ -68,7 +68,7 @@ class HaloPicturesTest {
         Quads glow = mesh.layer(Layer.GLOW);
         float length = mesh.lengths()[2];
         for (int step = 0; step < EffectSteps.CHASE_STEPS; step++) {
-            Picture stepped = stepped(mesh.halo(), 1, step);
+            Picture stepped = stepped(mesh.picturedGlow(), 1, step);
             int matched = 0;
             for (int quad = 0; quad < glow.count(); quad++) {
                 matched += glow.tubes()[quad] == 2 ? assertCellOnStep(glow, quad, stepped, step, length) : 0;
@@ -83,7 +83,7 @@ class HaloPicturesTest {
      */
     @Test
     void aMeshWeighsItsPicturesNotTheirSteps() {
-        HaloPictures halo = fiveTubes().halo();
+        PicturedGlow halo = fiveTubes().picturedGlow();
         long points = 0;
         long along = 0;
         for (int p = 0; p < halo.pictures().size(); p++) {
@@ -102,14 +102,15 @@ class HaloPicturesTest {
      */
     @Test
     void picturesOfOneDesignHaveEqualStepsKeys() {
-        HaloPictures one = fiveTubes().halo();
-        HaloPictures another = fiveTubes().halo();
+        PicturedGlow one = fiveTubes().picturedGlow();
+        PicturedGlow another = fiveTubes().picturedGlow();
         assertEquals(one.stepsKey(1), another.stepsKey(1));
         assertEquals(one.stepsKey(1).hashCode(), another.stepsKey(1).hashCode());
         assertNotEquals(one.stepsKey(1), one.stepsKey(3), "chase and write-on");
-        HaloPictures bothWays = TubeMesh.of(Design.blank(2, 1)
+        PicturedGlow bothWays = TubeMesh.of(Design.blank(2, 1)
             .withTube(Tube.open(BLUE, List.of(Point.sharp(4, 8), Point.sharp(28, 8))).withEffect(Effect.CHASE))
-            .withTube(Tube.open(BLUE, List.of(Point.sharp(28, 8), Point.sharp(4, 8))).withEffect(Effect.CHASE))).halo();
+            .withTube(Tube.open(BLUE, List.of(Point.sharp(28, 8), Point.sharp(4, 8))).withEffect(Effect.CHASE)))
+            .picturedGlow();
         assertArrayEquals(bothWays.stepsKey(0).alpha(), bothWays.stepsKey(1).alpha(), "one glow");
         assertEquals(bothWays.stepsKey(0).length(), bothWays.stepsKey(1).length());
         assertNotEquals(bothWays.stepsKey(0), bothWays.stepsKey(1), "a tube and its copy run the other way");
@@ -117,7 +118,7 @@ class HaloPicturesTest {
 
     @Test
     void aPictureIsDrawnWholeAtItsStepOrAtNone() {
-        HaloPictures halo = fiveTubes().halo();
+        PicturedGlow halo = fiveTubes().picturedGlow();
         assertEquals(OptionalInt.of(-1), halo.drawnAt(0, -1), "the steady pair's, whole");
         assertEquals(OptionalInt.of(-1), halo.drawnAt(2, 7), "the flickering tube's, whole, whatever its step");
         assertEquals(OptionalInt.of(5), halo.drawnAt(1, 5), "the chasing tube's at its step");
@@ -127,7 +128,7 @@ class HaloPicturesTest {
     }
 
     // A picture at a step: its grid with its alpha at that step.
-    private static Picture stepped(HaloPictures halo, int p, int step) {
+    private static Picture stepped(PicturedGlow halo, int p, int step) {
         Picture whole = halo.pictures().get(p);
         return new Picture(whole.tube(), whole.color(), whole.left(), whole.bottom(), whole.step(), whole.across(),
             whole.up(), halo.stepAlpha(p, step), whole.at());
@@ -136,10 +137,10 @@ class HaloPicturesTest {
     @Test
     void writeOnsLastStepIsItsWholeGlow() {
         TubeMesh mesh = fiveTubes();
-        Picture whole = mesh.halo().pictures().get(3);
-        assertArrayEquals(whole.alpha(), mesh.halo().stepAlpha(3, mesh.halo().steps(3) - 1));
+        Picture whole = mesh.picturedGlow().pictures().get(3);
+        assertArrayEquals(whole.alpha(), mesh.picturedGlow().stepAlpha(3, mesh.picturedGlow().steps(3) - 1));
         int lit = 0;
-        for (byte alpha : mesh.halo().stepAlpha(3, 0)) {
+        for (byte alpha : mesh.picturedGlow().stepAlpha(3, 0)) {
             lit += alpha != 0 ? 1 : 0;
         }
         assertTrue(lit < whole.alpha().length / 8, "only its start glows as it begins: " + lit);

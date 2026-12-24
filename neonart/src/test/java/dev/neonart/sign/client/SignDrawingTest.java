@@ -430,7 +430,7 @@ class SignDrawingTest {
     void aPictureIsOneQuadOverItsGridOnItsTexelsMiddles() {
         TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8),
             Point.sharp(28, 8)))));
-        Picture picture = mesh.halo().pictures().get(0);
+        Picture picture = mesh.picturedGlow().pictures().get(0);
         List<Corner> corners = new ArrayList<>();
         SignDrawing.drawPicture(Corner.recording(corners), new Matrix4f(), picture, HALF);
         float left = picture.left() / 16;
@@ -498,7 +498,7 @@ class SignDrawingTest {
     @Test
     void aPicturesRectangleOverTheLightIsAQuadOnItsTexture() {
         Picture picture = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8),
-            Point.sharp(28, 8))))).halo().pictures().get(0);
+            Point.sharp(28, 8))))).picturedGlow().pictures().get(0);
         List<Corner> whole = new ArrayList<>();
         SignDrawing.drawPicture(Corner.recording(whole), new Matrix4f(), picture, HALF);
         List<float[]> over = new ArrayList<>();

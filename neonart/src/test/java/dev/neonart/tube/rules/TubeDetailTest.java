@@ -187,7 +187,7 @@ class TubeDetailTest {
     // The quads the frame draws: the board, the tubes, and the glow's pictures.
     private static int drawn(TubeMesh mesh) {
         return mesh.layer(Layer.BOARD).count() + mesh.layer(Layer.SOLID).count() + mesh.layer(Layer.GLASS).count()
-            + mesh.halo().pictures().size();
+            + mesh.picturedGlow().pictures().size();
     }
 
     // How far across its tube a layer's quads reach, in blocks: the spread of their corners' y, the tube along x.

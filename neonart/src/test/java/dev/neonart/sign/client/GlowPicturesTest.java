@@ -13,7 +13,7 @@ import dev.neonart.design.rules.Tube;
 import dev.neonart.effects.rules.Brightness;
 import dev.neonart.effects.rules.EffectSteps;
 import dev.neonart.effects.rules.Effects;
-import dev.neonart.tube.rules.HaloPictures;
+import dev.neonart.tube.rules.PicturedGlow;
 import dev.neonart.tube.rules.TubeMesh;
 import dev.neonart.tube.rules.TubeMesh.Picture;
 import java.util.ArrayList;
@@ -102,7 +102,7 @@ class GlowPicturesTest {
      */
     @Test
     void aPicturesStepsShareOneTextureATileAStep() {
-        HaloPictures halo = moving(Effect.CHASE, 28);
+        PicturedGlow halo = moving(Effect.CHASE, 28);
         Picture bar = halo.pictures().get(0);
         GlowPictures.Tile first = pictures.stepOf(halo, 0, 0);
         GlowPictures.Tile fifth = pictures.stepOf(halo, 0, 5);
@@ -134,7 +134,7 @@ class GlowPicturesTest {
     /** A step no point of which glows, as write-on's first, is drawn on nothing; its last, written, on its tile. */
     @Test
     void aClearStepIsDrawnOnNothing() {
-        HaloPictures halo = moving(Effect.WRITE_ON, 28);
+        PicturedGlow halo = moving(Effect.WRITE_ON, 28);
         assertNull(pictures.stepOf(halo, 0, 0));
         assertNotNull(pictures.stepOf(halo, 0, halo.steps(0) - 1));
     }
@@ -145,8 +145,8 @@ class GlowPicturesTest {
      */
     @Test
     void picturesWithStepsAlikeShareOneTexture() {
-        HaloPictures one = moving(Effect.CHASE, 28);
-        HaloPictures another = moving(Effect.CHASE, 28);
+        PicturedGlow one = moving(Effect.CHASE, 28);
+        PicturedGlow another = moving(Effect.CHASE, 28);
         assertEquals(pictures.stepOf(one, 0, 3).id(), pictures.stepOf(another, 0, 5).id());
         assertEquals(List.of("glow/0"), made);
         for (int tick = 0; tick < 220; tick++) {
@@ -167,9 +167,9 @@ class GlowPicturesTest {
      */
     @Test
     void aPictureDrawnWholeTakesTheTextureOfItsStepsOnceMade() {
-        HaloPictures first = moving(Effect.CHASE, 28);
-        HaloPictures waiting = moving(Effect.CHASE, 27);
-        HaloPictures maker = moving(Effect.CHASE, 27);
+        PicturedGlow first = moving(Effect.CHASE, 28);
+        PicturedGlow waiting = moving(Effect.CHASE, 27);
+        PicturedGlow maker = moving(Effect.CHASE, 27);
         GlowPictures pictures = new GlowPictures(recorded, Long.MAX_VALUE, 1);
         pictures.stepOf(first, 0, 1);
         assertEquals(GlowPictures.Area.WHOLE, pictures.stepOf(waiting, 0, 1).area(), "no room left this tick");
@@ -188,7 +188,7 @@ class GlowPicturesTest {
      */
     @Test
     void texturesOfStepsAreMadeWithinTheirBudget() {
-        List<HaloPictures> halos = Stream.of(28, 27, 26, 25, 24).map(length -> moving(Effect.CHASE, length)).toList();
+        List<PicturedGlow> halos = Stream.of(28, 27, 26, 25, 24).map(length -> moving(Effect.CHASE, length)).toList();
         long[] texels = new long[halos.size()];
         GlowPictures probe = new GlowPictures(recorded, Long.MAX_VALUE, Long.MAX_VALUE);
         for (int each = 0; each < texels.length; each++) {
@@ -230,7 +230,7 @@ class GlowPicturesTest {
             assertEquals(GlowPictures.Area.WHOLE, shown.tile().area(), whole + "");
             assertEquals(lit(whole, 28, 17).of(0, 0), shown.strength(), whole + "");
         }
-        HaloPictures chase = moving(Effect.CHASE, 28);
+        PicturedGlow chase = moving(Effect.CHASE, 28);
         GlowPictures.Shown shown = pictures.shown(chase, 0, lit(Effect.CHASE, 28, 3));
         assertEquals(pictures.stepOf(chase, 0, lit(Effect.CHASE, 28, 3).step(0)), shown.tile());
         assertEquals(1, shown.strength());
@@ -250,7 +250,7 @@ class GlowPicturesTest {
         GlowPictures.Shown chase = full.shown(moving(Effect.CHASE, 28), 0, lit(Effect.CHASE, 28, 3));
         assertEquals(GlowPictures.Area.WHOLE, chase.tile().area());
         assertTrue(chase.strength() > Effects.CHASE_LOW && chase.strength() < 1, "as bright as on the whole");
-        HaloPictures writing = moving(Effect.WRITE_ON, 28);
+        PicturedGlow writing = moving(Effect.WRITE_ON, 28);
         assertNull(full.shown(writing, 0, lit(Effect.WRITE_ON, 28, Effects.WRITING / 2)), "half written");
         assertEquals(1, full.shown(writing, 0, lit(Effect.WRITE_ON, 28, Effects.WRITING + 1)).strength(), "written");
     }
@@ -264,12 +264,12 @@ class GlowPicturesTest {
     // A fresh picture of a short pink bar so many points long, from its own mesh.
     private static Picture bar(int length) {
         return TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8),
-            Point.sharp(4 + length, 8))))).halo().pictures().get(0);
+            Point.sharp(4 + length, 8))))).picturedGlow().pictures().get(0);
     }
 
     // The halo pictures of a short pink bar so many points long with an effect, from its own mesh.
-    private static HaloPictures moving(Effect effect, int length) {
-        return mesh(effect, length).halo();
+    private static PicturedGlow moving(Effect effect, int length) {
+        return mesh(effect, length).picturedGlow();
     }
 
     private static TubeMesh mesh(Effect effect, int length) {

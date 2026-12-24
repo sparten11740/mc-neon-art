@@ -99,8 +99,8 @@ public final class TubeMesh {
         GLASS,
         /**
          * See-through, at full brightness, on the wall or the board: each tube's glow, as cells: drawn only
-         * where a renderer draws no pictures, else as {@link #halo}'s pictures, whose cells they are, and by which a
-         * halo's parts are shared among the lights they stand in for.
+         * where a renderer draws no pictures, else as {@link #picturedGlow}'s pictures, whose cells they are,
+         * and by which a halo's parts are shared among the lights they stand in for.
          */
         GLOW
     }
@@ -187,12 +187,12 @@ public final class TubeMesh {
     @Nullable
     private final Picture panel;
     private final Quads panelEdge;
-    private final HaloPictures halo;
+    private final PicturedGlow pictured;
     private final List<Animation> animations;
     private final float[] lengths;
     private final boolean steady;
 
-    private TubeMesh(Quads[] layers, @Nullable Picture panel, HaloPictures halo, List<Animation> animations,
+    private TubeMesh(Quads[] layers, @Nullable Picture panel, PicturedGlow pictured, List<Animation> animations,
         float[] lengths) {
         this.board = layers[0];
         this.solid = layers[1];
@@ -202,7 +202,7 @@ public final class TubeMesh {
         this.farGlass = layers[5];
         this.panel = panel;
         this.panelEdge = layers[6];
-        this.halo = halo;
+        this.pictured = pictured;
         this.animations = animations;
         this.lengths = lengths;
         this.steady = animations.stream().allMatch(animation -> animation.effect() == Effect.STEADY);
@@ -250,7 +250,7 @@ public final class TubeMesh {
         }
         float[] lengths = tubes(design, paths, bends, detail, solid, glass, 1);
         fit.glow().draw(glow, glowAt);
-        HaloPictures halo = HaloPictures.of(fit.glow(), glowAt, design.tubes(), lengths);
+        PicturedGlow pictured = PicturedGlow.of(fit.glow(), glowAt, design.tubes(), lengths);
         Quads near = solid.build(design);
         Quads nearGlass = glass.build(design);
         Quads[] far = {near, nearGlass};
@@ -267,7 +267,7 @@ public final class TubeMesh {
         }
         return new TubeMesh(new Quads[] {board.build(design), near, nearGlass, glow.build(design), far[0], far[1],
             panelEdge.build(design)},
-            design.backing() == Backing.ACRYLIC ? AcrylicPanel.picture(design) : null, halo,
+            design.backing() == Backing.ACRYLIC ? AcrylicPanel.picture(design) : null, pictured,
             design.tubes().stream().map(Animation::of).toList(), lengths);
     }
 
@@ -342,7 +342,7 @@ public final class TubeMesh {
         return bytes(board) + bytes(solid) + bytes(glass) + bytes(glow)
             + (panel == null ? 0 : panel.alpha().length) + bytes(panelEdge)
             + (farSolid == solid ? 0 : Float.BYTES * (long) (farSolid.corners().length + farGlass.corners().length))
-            + halo.bytes() + Float.BYTES * (long) lengths.length;
+            + pictured.bytes() + Float.BYTES * (long) lengths.length;
     }
 
     private static long bytes(Quads quads) {
@@ -389,8 +389,8 @@ public final class TubeMesh {
     }
 
     /** The glow as pictures, one for each group of tubes glowing as one. */
-    public HaloPictures halo() {
-        return halo;
+    public PicturedGlow picturedGlow() {
+        return pictured;
     }
 
     /** Each tube's effect with its timing, in the design's order. */

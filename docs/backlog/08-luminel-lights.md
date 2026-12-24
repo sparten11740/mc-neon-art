@@ -37,7 +37,7 @@ corner test, `HaloShares.KEEP = 0.9` was the lowest tested value that kept the f
 10 brightness levels of the reference without Luminel. The maximum differences were 9 on Fabric 1.21.1 and
 10 on NeoForge 26.3. At 0.6 the difference reached 45.
 
-`HaloPictures` draws each rectangular region as one quad. Steady, blink, pulse, and flicker can vary the brightness
+`PicturedGlow` draws each rectangular region as one quad. Steady, blink, pulse, and flicker can vary the brightness
 of a whole region at once. `EffectSteps` uses 16 frames for Chase and 20–40 for Write-on. A long Write-on halo
 advances in steps of 1/40 of the tube while the glass animation moves smoothly. On the 6 × 4 Chase board this
 reduced the halo from 15,328 quads to eight, within Luminel's shared allowance of 8,192 per frame.

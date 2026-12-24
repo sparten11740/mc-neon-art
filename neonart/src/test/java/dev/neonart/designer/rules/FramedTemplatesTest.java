@@ -127,7 +127,7 @@ class FramedTemplatesTest {
         TubeMesh mesh = TubeMesh.of(framed);
         TubeMesh free = TubeMesh.of(framed, Integer.MAX_VALUE);
         assertEquals(quads(free), quads(mesh), name + ": its tubes sampled at the finest");
-        assertTrue(mesh.halo().pictures().stream().allMatch(picture -> picture.step() == 1),
+        assertTrue(mesh.picturedGlow().pictures().stream().allMatch(picture -> picture.step() == 1),
             name + ": its glow a pixel apart");
     }
 

@@ -13,7 +13,7 @@ import dev.neonart.sign.client.GlassShell;
 import dev.neonart.sign.client.GlowPictures;
 import dev.neonart.sign.client.SignDrawing;
 import dev.neonart.sign.client.SignMeshes;
-import dev.neonart.tube.rules.HaloPictures;
+import dev.neonart.tube.rules.PicturedGlow;
 import dev.neonart.tube.rules.TubeMesh;
 import dev.neonart.tube.rules.TubeMesh.Layer;
 import java.util.ArrayList;
@@ -36,7 +36,7 @@ import org.joml.Vector3f;
  * as its light does not show: each cell of it at {@link HaloShares#strength} of how much the light it stands in for
  * shows ({@link HaloShares}), whole where it stands in for none, so as a light fades in its halo fades, to {@link
  * HaloShares#KEEP}, and a light left out, past the light renderer's cap or waiting, keeps its halo whole. Every group's
- * glow is drawn on its picture's texture ({@link HaloPictures}, {@link GlowPictures}), a quad for each rectangle of it
+ * glow is drawn on its picture's texture ({@link PicturedGlow}, {@link GlowPictures}), a quad for each rectangle of it
  * standing in for one light ({@link HaloRegions}), or one for the whole picture where its lights all stand at one
  * strength; a chasing or writing tube's on its step's picture. Quads at no strength are skipped. Only the signs drawn
  * this frame with their glow left out are written, the nearest first, each whole or not at all, as the batch holds only
@@ -165,8 +165,8 @@ public final class SignHalos {
         }
         int quads = 0;
         for (int p = 0; p < strengths.pictures().size(); p++) {
-            boolean onStep = strengths.halo().steps(p) > 0 && strengths.shows(p)
-                && GlowPictures.game().onSteps(strengths.halo(), p);
+            boolean onStep = strengths.pictured().steps(p) > 0 && strengths.shows(p)
+                && GlowPictures.game().onSteps(strengths.pictured(), p);
             quads += onStep ? strengths.drawn(p).size() : 0;
         }
         return quads * strengths.sides();
@@ -264,7 +264,7 @@ public final class SignHalos {
     private static void writePicture(Strengths strengths, int p, OverLight.Batch batch, Matrix4f frame) {
         List<HaloRegions.Region> drawn = strengths.drawn(p);
         GlowPictures.Shown shown = drawn.isEmpty() ? null
-            : GlowPictures.game().shown(strengths.halo(), p, strengths.lit());
+            : GlowPictures.game().shown(strengths.pictured(), p, strengths.lit());
         if (shown == null) {
             return;
         }
@@ -280,24 +280,24 @@ public final class SignHalos {
      * rectangles, the strength each light's halo is drawn at this frame, how bright its tubes are, and on how many
      * sides it is drawn: two for a free sign.
      */
-    private record Strengths(TubeMesh.Quads glow, int[] lightOf, int[] pictureOf, HaloPictures halo,
+    private record Strengths(TubeMesh.Quads glow, int[] lightOf, int[] pictureOf, PicturedGlow pictured,
         List<List<HaloRegions.Region>> regions, float[] strength, Brightness lit, int sides) {
         // The same glow at other strengths.
         Strengths at(float[] others) {
-            return new Strengths(glow, lightOf, pictureOf, halo, regions, others, lit, sides);
+            return new Strengths(glow, lightOf, pictureOf, pictured, regions, others, lit, sides);
         }
 
         // Every group's picture.
         List<TubeMesh.Picture> pictures() {
-            return halo.pictures();
+            return pictured.pictures();
         }
 
         // Whether a picture is drawn this frame, as far as is known without making a texture, as the room is planned
         // before any is written.
         boolean shows(int p) {
-            OptionalInt step = halo.drawnAt(p, lit);
+            OptionalInt step = pictured.drawnAt(p, lit);
             return step.isPresent() && (step.getAsInt() < 0
-                || GlowPictures.game().drawsStep(halo, p, step.getAsInt()));
+                || GlowPictures.game().drawsStep(pictured, p, step.getAsInt()));
         }
 
         // Whether each quad of the glow is drawn this frame: whether its picture shows.
@@ -351,7 +351,7 @@ public final class SignHalos {
         }
         Shares shares = sharesOf(mesh, SignLights.fittedBy(sign), SignLights.finestBy(sign));
         Strengths kept = new Strengths(mesh.layer(Layer.GLOW), shares.lightOf(), shares.cut().pictureOf(),
-            mesh.halo(), shares.cut().regions(), keeping, lit, held.glowsIn(1) ? 2 : 1);
+            mesh.picturedGlow(), shares.cut().regions(), keeping, lit, held.glowsIn(1) ? 2 : 1);
         return new Ways(mesh, held, kept, kept.at(givingWay));
     }
 
@@ -361,7 +361,7 @@ public final class SignHalos {
         if (shares == null || shares.lights() != lights || shares.finest() != finest) {
             TubeMesh.Quads glow = mesh.layer(Layer.GLOW);
             int[] lightOf = HaloShares.of(glow, lights, finest, mesh.animations());
-            shares = new Shares(lights, finest, lightOf, HaloRegions.of(glow, lightOf, mesh.halo().pictures()));
+            shares = new Shares(lights, finest, lightOf, HaloRegions.of(glow, lightOf, mesh.picturedGlow().pictures()));
             SHARES.put(mesh, shares);
         }
         return shares;

@@ -122,9 +122,9 @@ class TubeGlowTest {
         TubeMesh mesh = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(PINK, List.of(Point.sharp(4, 8),
             Point.sharp(28, 8)))).withTube(Tube.open(PINK, List.of(Point.sharp(4, 12), Point.sharp(28, 12))))
             .withTube(Tube.open(BLUE, List.of(Point.sharp(4, 4), Point.sharp(28, 4))).withEffect(Effect.CHASE)));
-        assertEquals(List.of(0, 2), mesh.halo().pictures().stream().map(Picture::tube).toList(),
+        assertEquals(List.of(0, 2), mesh.picturedGlow().pictures().stream().map(Picture::tube).toList(),
             "the two steady pink tubes' one picture, and the chasing one's");
-        Picture picture = mesh.halo().pictures().get(0);
+        Picture picture = mesh.picturedGlow().pictures().get(0);
         assertEquals(0, picture.tube());
         assertEquals(PINK & 0xFFFFFF, picture.color());
         Quads glow = mesh.layer(Layer.GLOW);

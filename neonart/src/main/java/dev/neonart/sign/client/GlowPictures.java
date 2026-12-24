@@ -4,7 +4,7 @@ import dev.neonart.client.PaintedTexture;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.effects.rules.Brightness;
 import dev.neonart.mc.Mc;
-import dev.neonart.tube.rules.HaloPictures;
+import dev.neonart.tube.rules.PicturedGlow;
 import dev.neonart.tube.rules.TubeMesh;
 import java.util.Arrays;
 import java.util.BitSet;
@@ -19,14 +19,13 @@ import net.minecraft.resources.ResourceLocation;
 /**
  * The textures the glow's pictures are drawn on ({@link TubeMesh.Picture}): one made as a picture is first drawn,
  * shared by every picture alike, as signs of one design glow alike; and for a picture drawn in steps of its tube's
- * cycle ({@link HaloPictures}), one holding every step, side by
- * side, made as any step of it is first drawn, shared by every picture whose steps are alike, within a budget of
- * texels made a tick and of bytes held at once, the picture drawn whole on its own texture until there is room. Each
- * is let go once nothing drawn in the last 10 seconds shows on it, past the slowest cycle of write-on, its name then
- * free for the next made. Each holds its picture's alpha, or each step's, in white, its color left to the quad it is
- * drawn on, with a clear texel round it, and is drawn smoothed between its texels (linear, clamped to its edge from
- * 1.21.11, no mipmaps), so a quad from its first texel's middle to its last shows the picture as the cells of its grid
- * did. Render thread only.
+ * cycle ({@link PicturedGlow}), one holding every step, side by side, made as any step of it is first drawn, shared by
+ * every picture whose steps are alike, within a budget of texels made a tick and of bytes held at once, the picture
+ * drawn whole on its own texture until there is room. Each is let go once nothing drawn in the last 10 seconds shows on
+ * it, past the slowest cycle of write-on, its name then free for the next made. Each holds its picture's alpha, or each
+ * step's, in white, its color left to the quad it is drawn on, with a clear texel round it, and is drawn smoothed
+ * between its texels (linear, clamped to its edge from 1.21.11, no mipmaps), so a quad from its first texel's middle to
+ * its last shows the picture as the cells of its grid did. Render thread only.
  */
 public final class GlowPictures {
     // Client ticks between two sweeps, and how long a texture nothing drew keeps.
@@ -48,10 +47,10 @@ public final class GlowPictures {
     private final Map<TubeMesh.Picture, Lately> lately = new IdentityHashMap<>();
     private final Map<Alpha, Made> made = new HashMap<>();
     private final BitSet named = new BitSet();
-    // Each halo's pictures drawn in steps lately, by its pictures' places; each texture of steps, by what its steps are
+    // Each glow's pictures drawn in steps lately, by its pictures' places; each texture of steps, by what its steps are
     // worked out from; and the bytes they hold.
-    private final Map<HaloPictures, Stepped[]> stepped = new IdentityHashMap<>();
-    private final Map<HaloPictures.StepsKey, Steps> steps = new HashMap<>();
+    private final Map<PicturedGlow, Stepped[]> stepped = new IdentityHashMap<>();
+    private final Map<PicturedGlow.StepsKey, Steps> steps = new HashMap<>();
     private long stepBytes;
     private long stepTexelsMade;
     private long ticks;
@@ -126,7 +125,7 @@ public final class GlowPictures {
      * across in rows, the bytes it holds, which steps are clear, and how many pictures drawn lately show on it.
      */
     private static final class Steps {
-        private final HaloPictures.StepsKey key;
+        private final PicturedGlow.StepsKey key;
         private final ResourceLocation id;
         private final int number;
         private final int columns;
@@ -135,7 +134,7 @@ public final class GlowPictures {
         private final boolean[] clear;
         private int pictures;
 
-        Steps(HaloPictures.StepsKey key, ResourceLocation id, int number, int[] tiles, boolean[] clear) {
+        Steps(PicturedGlow.StepsKey key, ResourceLocation id, int number, int[] tiles, boolean[] clear) {
             this.key = key;
             this.id = id;
             this.number = number;
@@ -147,16 +146,16 @@ public final class GlowPictures {
     }
 
     /**
-     * A halo's picture drawn in steps lately: what its steps are worked out from, the texture of them it shows on,
+     * A glow's picture drawn in steps lately: what its steps are worked out from, the texture of them it shows on,
      * none till one is made, and the tick a step of it was last asked for.
      */
     private static final class Stepped {
-        private final HaloPictures.StepsKey key;
+        private final PicturedGlow.StepsKey key;
         @Nullable
         private Steps steps;
         private long drawnAt;
 
-        Stepped(HaloPictures.StepsKey key) {
+        Stepped(PicturedGlow.StepsKey key) {
             this.key = key;
         }
     }
@@ -191,22 +190,22 @@ public final class GlowPictures {
     }
 
     /**
-     * Where and how bright a halo's picture, by its place, is drawn with its tubes so bright: whole, as bright as its
+     * Where and how bright a glow's picture, by its place, is drawn with its tubes so bright: whole, as bright as its
      * tubes; or on its tube's step's tile, its brightness there in the tile; or whole while there is no room for its
      * steps yet ({@link #unstepped}); or not at all, where it is dark or that step is clear.
      */
     @Nullable
-    public Shown shown(HaloPictures halo, int p, Brightness lit) {
-        int tube = halo.pictures().get(p).tube();
-        OptionalInt step = halo.drawnAt(p, lit);
+    public Shown shown(PicturedGlow glow, int p, Brightness lit) {
+        int tube = glow.pictures().get(p).tube();
+        OptionalInt step = glow.drawnAt(p, lit);
         if (lit.dark() || step.isEmpty()) {
             return null;
         }
         if (step.getAsInt() < 0) {
-            return shown(new Tile(of(halo.pictures().get(p)), Area.WHOLE), lit.of(tube, 0));
+            return shown(new Tile(of(glow.pictures().get(p)), Area.WHOLE), lit.of(tube, 0));
         }
-        Tile tile = stepOf(halo, p, step.getAsInt());
-        return shown(tile, onSteps(halo, p) ? 1 : unstepped(lit, tube, halo.effect(p)));
+        Tile tile = stepOf(glow, p, step.getAsInt());
+        return shown(tile, onSteps(glow, p) ? 1 : unstepped(lit, tube, glow.effect(p)));
     }
 
     // A picture on a tile so bright; none without a tile or at no strength.
@@ -241,22 +240,22 @@ public final class GlowPictures {
         return drawn.made.id;
     }
 
-    // Where a halo's picture, by its place, is drawn at a step of its tube's cycle: on the texture of its steps, made
+    // Where a glow's picture, by its place, is drawn at a step of its tube's cycle: on the texture of its steps, made
     // the first time any step of a picture alike is asked for, in that step's tile; or, while there is no room for it
     // in this tick or in the budget, on its own texture whole; marked drawn. None where that step is clear.
     @Nullable
-    Tile stepOf(HaloPictures halo, int p, int step) {
-        Stepped[] each = stepped.computeIfAbsent(halo, asked -> new Stepped[asked.pictures().size()]);
+    Tile stepOf(PicturedGlow glow, int p, int step) {
+        Stepped[] each = stepped.computeIfAbsent(glow, asked -> new Stepped[asked.pictures().size()]);
         if (each[p] == null) {
-            each[p] = new Stepped(halo.stepsKey(p));
+            each[p] = new Stepped(glow.stepsKey(p));
         }
         Stepped drawn = each[p];
         drawn.drawnAt = ticks;
         if (drawn.steps == null) {
             drawn.steps = steps.get(drawn.key);
-            drawn.steps = drawn.steps == null ? madeSteps(halo, p, drawn.key) : drawn.steps;
+            drawn.steps = drawn.steps == null ? madeSteps(glow, p, drawn.key) : drawn.steps;
             if (drawn.steps == null) {
-                return new Tile(of(halo.pictures().get(p)), Area.WHOLE);
+                return new Tile(of(glow.pictures().get(p)), Area.WHOLE);
             }
             drawn.steps.pictures++;
         }
@@ -270,26 +269,26 @@ public final class GlowPictures {
     }
 
     /**
-     * Whether a halo's picture, by its place, is drawn at a step of its tube's cycle ({@link #shown}), as far as is
+     * Whether a glow's picture, by its place, is drawn at a step of its tube's cycle ({@link #shown}), as far as is
      * known without making anything: not where the texture of its steps is made and the step is clear.
      */
-    public boolean drawsStep(HaloPictures halo, int p, int step) {
-        Steps on = stepsOf(halo, p);
+    public boolean drawsStep(PicturedGlow glow, int p, int step) {
+        Steps on = stepsOf(glow, p);
         return on == null || !on.clear[step];
     }
 
     /**
-     * Whether a halo's picture, by its place, is drawn on the texture of its steps, now made; not where it is drawn
+     * Whether a glow's picture, by its place, is drawn on the texture of its steps, now made; not where it is drawn
      * whole on its own texture till there is room for it.
      */
-    public boolean onSteps(HaloPictures halo, int p) {
-        return stepsOf(halo, p) != null;
+    public boolean onSteps(PicturedGlow glow, int p) {
+        return stepsOf(glow, p) != null;
     }
 
-    // The texture of steps a halo's picture shows on, none till one is made for it.
+    // The texture of steps a glow's picture shows on, none till one is made for it.
     @Nullable
-    private Steps stepsOf(HaloPictures halo, int p) {
-        Stepped[] each = stepped.get(halo);
+    private Steps stepsOf(PicturedGlow glow, int p) {
+        Stepped[] each = stepped.get(glow);
         return each == null || each[p] == null ? null : each[p].steps;
     }
 
@@ -329,7 +328,7 @@ public final class GlowPictures {
         }
     }
 
-    // A halo's pictures drawn in steps let go that nothing drew in 10 seconds, each a picture fewer shown on its
+    // A glow's pictures drawn in steps let go that nothing drew in 10 seconds, each a picture fewer shown on its
     // texture of steps; whether none is left.
     private boolean sweptAll(Stepped[] each) {
         boolean none = true;
@@ -375,12 +374,12 @@ public final class GlowPictures {
         return new Made(alpha, number, id);
     }
 
-    // A texture of a halo's picture's steps, by what they are worked out from, laid out about as wide as tall, kept for
+    // A texture of a glow's picture's steps, by what they are worked out from, laid out about as wide as tall, kept for
     // pictures alike; none made where there is no room for it this tick, past the first made in it, or in the budget.
     @Nullable
-    private Steps madeSteps(HaloPictures halo, int p, HaloPictures.StepsKey key) {
-        TubeMesh.Picture picture = halo.pictures().get(p);
-        int count = halo.steps(p);
+    private Steps madeSteps(PicturedGlow glow, int p, PicturedGlow.StepsKey key) {
+        TubeMesh.Picture picture = glow.pictures().get(p);
+        int count = glow.steps(p);
         int across = picture.across() + 2;
         int up = picture.up() + 2;
         int columns = (int) Math.max(1, Math.min(count, Math.round(Math.sqrt((double) count * up / across))));
@@ -393,7 +392,7 @@ public final class GlowPictures {
         byte[] alpha = new byte[(int) texels];
         boolean[] clear = new boolean[count];
         for (int step = 0; step < count; step++) {
-            byte[] stepped = halo.stepAlpha(p, step);
+            byte[] stepped = glow.stepAlpha(p, step);
             clear[step] = isClear(stepped);
             tile(alpha, columns * across, step % columns * across, step / columns * up, picture.across(),
                 picture.up(), stepped);

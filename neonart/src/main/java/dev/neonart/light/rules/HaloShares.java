@@ -37,7 +37,7 @@ public final class HaloShares {
     /**
      * The strength a light's halo is drawn at while so much of the light shows, from 0 to 1: whole while none does,
      * {@link #KEEP} once it all does, whatever its effect, as every halo is drawn as pictures, a quad for each
-     * rectangle of one ({@link dev.neonart.tube.rules.HaloPictures}).
+     * rectangle of one ({@link dev.neonart.tube.rules.PicturedGlow}).
      */
     public static float strength(float shown) {
         return 1 - shown * (1 - KEEP);
