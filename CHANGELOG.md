@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Signs with chase or write-on effects take far less time to draw. On Minecraft 1.21.1 a test wall of 30 acrylic signs
+  runs at about twice the frame rate. With Luminel little changes, as it already drew their glow this way. On Minecraft
+  26.4, and on 26.3 with Improved Transparency on, the glow is still drawn the slower way.
+
 ## 1.1.0 (2026-12-23)
 
 Hang your neon on clear acrylic, as real signs are, or with nothing behind the tubes at all.
