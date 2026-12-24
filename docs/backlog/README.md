@@ -7,8 +7,8 @@
 
 ## After v1
 
-- **[F29 · Distant signs as pictures](29-distant-signs-as-pictures.md)** is ready to start. Signs seen from far
-  away draw as a picture on one or two quads instead of their tubes' geometry.
+- **[F29 · Distant signs as pictures](29-distant-signs-as-pictures.md)** has its main cost gone: animated glow is
+  drawn from pictures now. Left: the same from 26.4, and distant signs as pictures only if they still cost frames.
 - **[F26 · Continuous animations for Script](26-split-words-write-on.md)** is ready to start. When a long word
   spans multiple tubes, Write-on and Chase should follow the word from start to finish.
 
