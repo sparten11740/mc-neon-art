@@ -13,9 +13,8 @@ The [release guide](../release.md) covers version tags, release notes, save comp
 
 - [ ] Finish the [lighting checks](01-luminel-from-maven-central.md) with and without Luminel.
   Run the client scenarios on each version and loader supported by Blockpilot.
-- [ ] Compare the glow rendered with textures and with individual cells using Iris and a popular shader pack.
-  Capture a screenshot. If the pack's eyes shader blends textures differently, switch to cells when Iris reports
-  an active pack through its public `isShaderPackInUse` API.
+- [x] Compare the glow rendered with textures and with individual cells using Iris and a popular shader pack: it ends
+  in a hard edge, and [F31](31-shader-packs.md) has the plan.
 - [ ] On 1.21.1 with Iris and no shader pack, shoot the `open-glass` play: Iris may draw an open sign's glass before its
   acrylic panel and glow, which the glass then hides behind the rims. Not run yet: Iris and Sodium do not load whole
   in the 1.21.1 dev clients.

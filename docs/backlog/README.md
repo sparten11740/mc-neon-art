@@ -7,6 +7,8 @@
 
 ## After v1
 
+- **[F31 · Glow under shader packs](31-shader-packs.md)** is next: Complementary cuts the glow off in a hard edge. The
+  cause is known, and a trial fix brings the soft glow back.
 - **[F29 · Distant signs as pictures](29-distant-signs-as-pictures.md)** has its main cost gone: animated glow is
   drawn from pictures now. Left: the same from 26.4, and distant signs as pictures only if they still cost frames.
 - **[F26 · Continuous animations for Script](26-split-words-write-on.md)** is ready to start. When a long word
