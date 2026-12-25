@@ -6,7 +6,7 @@ Your neon signs can now match Minecraft's own pixels.
 
 - Signs can now be drawn in Minecraft's own pixels, 16 to a block. Turn on **Neon Art: Pixel Signs** under Options →
   Resource Packs. It comes with the mod and starts switched off, so signs look as before until you pick it.
-  The designer stays smooth, and so does the glow with Luminel.
+  The designer and the sign in your hand stay smooth, and so does the glow with Luminel.
 
 ## 1.1.1 (2026-12-25)
 

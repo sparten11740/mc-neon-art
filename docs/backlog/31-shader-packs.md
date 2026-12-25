@@ -10,7 +10,8 @@ after the pixel signs).
 ## Cause
 
 - 1.21.1: Iris draws the glow with the pack's block program and drops pixels less than a tenth opaque, so the glow ends
-  in a hard edge a quarter block from the tube. Alike with Luminel, which draws nothing under a pack, and with MakeUp.
+  in a hard edge a quarter block from the tube. Alike with MakeUp, and with Luminel, which by default draws nothing
+  under a pack.
 - 26.3: no edge, but Complementary r5.9.3 brightens the glow by half; r5.10.1 hardly. With MakeUp signs turn white.
 - Up to 1.21.1 Iris draws a block entity's see-through layers in an order of its own, so the glow can lie over the
   tubes' sides and make them look thin, with shaders off too.
