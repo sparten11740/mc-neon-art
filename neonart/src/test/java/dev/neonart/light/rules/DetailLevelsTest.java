@@ -192,9 +192,24 @@ class DetailLevelsTest {
         assertEquals(1, DetailLevels.of(Design.blank(1, 1)).countsAs(1), 1e-4, "a blank sign's none");
     }
 
+    /** Merged lights shine 15% dimmer each time they halve, twice at the most; as many as the design has, whole. */
+    @Test
+    void mergedLightsShineDimmer() {
+        DetailLevels levels = DetailLevels.of(rows());
+        assertEquals(1, levels.brightness(8));
+        assertEquals(0.85F, levels.brightness(4), 1e-6);
+        assertEquals(0.7F, levels.brightness(2), 1e-6);
+        assertEquals(0.7F, levels.brightness(1), 1e-6);
+        assertEquals(1, DetailLevels.of(Design.blank(1, 1)).brightness(1), "a blank sign's");
+        DetailLevels hello = DetailLevels.of(hello());
+        assertTrue(hello.change(4) <= hello.change(2) && hello.change(2) <= hello.change(1), "fewer never change less");
+        assertEquals(8, levels.lights(8));
+        assertEquals(1, levels.lights(1));
+    }
+
     /**
-     * Each merged pair puts the part standing for more tube first, so splitting it leaves its key on the light that
-     * looks most as it did: two short tubes paired first and two long ones after, the long pair comes first at 2.
+     * Each merged pair puts the part standing for more tube first, so the merged light looks as that one does: two
+     * short tubes paired first and two long ones after, the long pair comes first at 2.
      */
     @Test
     void theHeavierPartOfAPairComesFirst() {

@@ -68,7 +68,7 @@ independent of Neon Art and leave edits there to that session.
 - Each sign uses up to eight segment lights, or four for a single block. Keep stable keys within each sign's
   light group. Update intensity each tick with `set()` and disable smoothing for blink and flicker.
 - Luminel's frame budget includes block and entity lights. [F10](backlog/10-light-budget.md) explains how
-  signs merge lights when the renderer hits its cap and gradually restore detail when space opens up.
+  signs share the renderer's cap, those merging lights first where it shows least.
   Mesh detail depends on screen size. Light detail depends on the available light budget.
 - Use segment lights for v1. Revisit area lights if the billboard test shows stripes or a dense street exceeds
   the budget in `/luminel owners`.

@@ -11,8 +11,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Where the signs are seen from, for their detail: the camera's place, which orders the signs nearest first and moves
- * their first holds back, and how much a pixel of the window spans from it, which draws a sign far off coarser. Which
+ * Where the signs are seen from, for their detail: the camera's place, from which their distance is taken, and how
+ * much a pixel of the window spans from it, which draws a sign far off coarser. Which
  * signs are in sight the light renderer says, as it ranks lights at its cap. Client main thread only.
  */
 public final class SignView implements SignLights.View {

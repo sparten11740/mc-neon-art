@@ -17,16 +17,42 @@ It also simplifies the geometry of signs that appear small on screen.
 - [x] Compare lighting layouts on a 6 × 4 billboard and a lettering sign. Check the wall and floor for stripes
   and measure brightness changes as the player moves.
 - [x] Preserve colored lighting when a sign has fewer lights than rows of blocks.
+- [x] Share the cap out over the whole street, so standing still no sign changes its lights. Merge first where it
+  shows least. Check with `sign-detail`, and with `glow-hold` that every glow stays with them.
 
 ## How light detail changes
 
-`SignLights` runs a `SignDetail` controller per sign. Every ten client ticks, it checks visible lights, starting
-with the closest signs. It ignores signs outside the view and gives returning signs one check to settle.
+Every ten client ticks `SignLights` hands `StreetDetail` all signs in the level. It works out how many lights each may
+cast (8, 4, 2, or 1) so that together they fit, and each sign's `SignDetail` fades from one level to the other over 24
+ticks, under separate keys, at most every 30 ticks. Under a kept key a light moved at once while the others faded, and
+the wall flashed. Signs out of view take no room and turn only to fewer lights.
 
-After two consecutive checks where the renderer skipped a visible light because of the cap, the controller
-drops directly to the appropriate level (8, 4, 2, or 1). A merged light keeps the key of the most visible part.
-After 40–70 quiet ticks, the controller tries the next higher level. A failed attempt doubles the wait, up to
-640 ticks. Changes are at least 30 ticks apart. Unit tests cover these transitions with a simulated light group.
+`MergeChange` works out how much each level changes the light on a white wall, as a length in blocks, at the worst
+moment of the sign's effects. A change of hue counts threefold. One limit holds for the street: the largest change a
+sign may make for each block it is away. `StreetDetail` picks the least limit at which the lights in view fit
+Luminel's cap, less 16 for signs that are fading. While all fit, no sign merges, however far away it is. A merged sign
+turns back once it is a quarter nearer. The limit falls only after a lower one would have done for 5 seconds.
+
+The limit stops at 0.07 blocks of change per block away, 5% of the view's height, so near signs stay whole however
+many there are. Past it, and where other mods' lights take part of the cap, Luminel leaves out the weakest lights: far
+or dim signs go dark. Block lights such as torches rank below signs and take nothing. An earlier version measured how
+many lights others took and merged signs to make room. That cost the near signs theirs, and trying for more brought
+the switching back.
+
+Before, each sign merged when its own lights were left out and tried for more on its own after a wait. On a crowded
+street they kept pushing each other out. In a simulated street of 66 signs, with the camera still, signs changed their
+lights 474 times in two minutes, and now never. The same holds for 132 signs, at a cap of 128 or 64, and with 250
+other lights in view. In the game, with 64 signs, spots on the walls jumped by more than 10 of 255 221 times a minute,
+and now never.
+
+Distance counts, not the size on screen. Through a spyglass the game still counts everything in the normal view as
+seen, so bringing out one sign's lights there would mean merging the others', and changing them back afterwards.
+
+A few merged lights gather in one spot what eight spread along a tube. A spot is pale, as the sign's own color channel
+is already full and the light can only raise the others. Behind a Hello 60 blocks off, two lights made a spot 36 of
+255 brighter. So `DetailLevels.brightness` dims lights 15% each time their number halves, twice at most. The spot is
+then 20 brighter, and the darkest place 20 darker instead of 11. Moving the lights off the wall instead lost all the
+color, as Luminel fades surfaces behind a light that faces away from them.
 
 `DetailLevels` builds the levels once per design.
 
@@ -91,6 +117,13 @@ detail once the player moves a quarter closer. A spyglass always requests fine d
 - A merged segment casts one color across its length. Try Luminel's endpoint colors. Shader packs that mix in
   linear light can dim pink and blue by about 27%, or red and cyan by 57%. Nearly identical colors also
   compete for separate slots.
+- With 100 or more lights of other mods in view, such as Glowline's, more far signs go dark than when each sign made
+  room for them, and with blinking signs near the cut others may switch with them. Luminel ranks by the brightness a
+  light has now. Ask it to rank by the effect's brightest instead.
+- On a crowded street a sign on a ship of the Sable mod counts as far away, as its blocks are, and casts one light.
+- A sign's lights fade into fewer or more without waiting for the new lights' shadows. Where many signs turn at once,
+  as when the cap is lowered, their walls may dim by a sixth to a third for a few ticks. Try holding the fade's first
+  step until Luminel shows the new lights, for 20 ticks at most.
 - In `sign-lit-accent`, a short blue bar occupied its own cell and accounted for a third of the sign's light.
   At one light, the right wall turned pink. Wall brightness stayed within 10% (+8.5% on the left), while the
   strip below the bars brightened by about 15%. Weighting by share preserved the tint (#B942B8), but Jan

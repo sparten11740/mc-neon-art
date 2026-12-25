@@ -332,7 +332,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .arg(AT, ArgType.POSITION).arg(STRETCHES, ArgType.INT)
             .help("holds the lights of the Neon Sign hung at a block, by any of its cells, at a detail of 8, 4, 2 or 1 "
                 + "stretches for a play test, its own lights cast and its halo drawn over them as at any detail, left "
-                + "out of the checks against the cap; 0 lets its detail follow the cap again")
+                + "out of the street's checks; 0 lets its detail follow the street again")
             .field("stretches", "the detail held, or 0 for none"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.action("language",
             (context, args) -> done(language(args.word(CODE))))
@@ -424,7 +424,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         return Result.ok(new Fields().put("layout", layout));
     }
 
-    // Holds the lights of the sign hung at a place at a detail for a play test, or lets it follow the cap for 0.
+    // Holds the lights of the sign hung at a place at a detail for a play test, or lets it follow the street for 0.
     private static Result detail(Position at, int stretches) {
         Minecraft minecraft = Minecraft.getInstance();
         BlockPos pos = blockAt(at);
@@ -654,7 +654,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         }
         return Result.ok(fields.put("on", on).put("effects", effects).put("timings", timings)
             .put("brightness", brightness.toString()).put("lights", lights)
-            .put("litFor", SignLights.litFor(sign)).put("detail", SignLights.detailOf(sign)).put("counts", counts)
+            .put("litFor", SignLights.litFor(sign)).put("detail", SignLights.detailOf(sign))
+            .put("counts", counts)
             .put("standsFor", twoPlaces((float) standsFor)).put("levels", levels(sign)).put("colors", colors(sign))
             .put("capped", SignLights.cappedOf(sign)).put("buzzNext", next));
     }

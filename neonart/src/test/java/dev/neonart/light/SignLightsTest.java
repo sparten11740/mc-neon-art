@@ -24,10 +24,8 @@ import dev.neonart.templates.rules.Templates;
 import dev.neonart.tube.rules.TubeMesh;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -113,31 +111,13 @@ class SignLightsTest {
         Placed pulses = SignLights.placed(ANCHOR, Lie.upright(Direction.SOUTH), pulsing);
         assertEquals(pulsing.stretch().brightness(31, place), SignLights.lit(pulses, pulsing, 30, place).intensity(),
             "eased toward how it is a tick on");
-    }
-
-    /** Signs in a row along any axis, at any spacing up to eight blocks, take at least three first holds of four. */
-    @Test
-    void signsInARowProbeApart() {
-        for (Direction along : Direction.values()) {
-            for (int spacing = 1; spacing <= 8; spacing++) {
-                Set<Integer> holds = holdsInARow(along, spacing);
-                assertTrue(holds.size() >= 3, along + " every " + spacing + ": " + holds);
-            }
-        }
-    }
-
-    // The first holds of eight signs in a row from the anchor, so many blocks apart along a direction.
-    private static Set<Integer> holdsInARow(Direction along, int spacing) {
-        Set<Integer> holds = new HashSet<>();
-        for (int sign = 0; sign < 8; sign++) {
-            holds.add(SignLights.firstHold(ANCHOR.relative(along, spacing * sign)));
-        }
-        return holds;
+        assertEquals(0.7F, SignLights.lit(blinks.withIntensity(0.7F), blinking, 0, place).intensity(),
+            "as much dimmer as its detail's lights are");
     }
 
     /**
      * A sign of five lights casts them at every detail in stretch order, its empty stretches left out, each paired by
-     * its place with the light it was fitted as, as its halos pair them, and counting as its level's lights do.
+     * its place with the light it was fitted as, as its halos pair them, counting and shining as its level's lights do.
      */
     @Test
     void eachLightCastPairsWithItsFitByPlace() {
@@ -154,9 +134,10 @@ class SignLightsTest {
             List<Segment> fitted = IntStream.range(0, of).mapToObj(stretch -> levels.fitted(of, stretch))
                 .filter(Objects::nonNull).toList();
             float counts = levels.countsAs(stretches);
+            float brightness = levels.brightness(stretches);
             List<Placed> placed = fitted.stream()
-                .map(light -> SignLights.placed(ANCHOR, Lie.upright(Direction.SOUTH), light).withCountsAs(counts))
-                .toList();
+                .map(light -> SignLights.placed(ANCHOR, Lie.upright(Direction.SOUTH), light).withCountsAs(counts)
+                    .withIntensity(brightness)).toList();
             assertEquals(placed, cast(cast, stretches), stretches + " stretches");
         }
     }

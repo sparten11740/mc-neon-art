@@ -14,22 +14,22 @@ import java.util.Objects;
 import javax.annotation.Nullable;
 
 /**
- * A design's lights at each detail its sign steps through under the cap ({@link SignDetail}): 8, 4, 2 and 1. The 8 are
- * the design's own fit ({@link LightFit}), as many as it has, and each coarser level pairs the lights of the one
- * before, those lying nearest altogether, a pair of two colors counting a block farther apart, so lights of one color
- * pair where that costs little more way across the sign, once for the design, so stretch k of n lights is exactly
- * stretches 2k and 2k + 1 of 2n, as the detail merges and splits them, the part standing for more tube first. A pair
- * lying within 30 degrees of parallel, as two tubes side by side or one split in two, merges down its middle, along the
- * pair's mean way, spanning both, held INSIDE the border as the fit's lights are; any other pair runs between its
- * farthest ends, cutting across what lies between, which near pairing keeps short; it keeps the color its kind is known
- * by, effect and rank of its first part, and its reach and brightness are a part's, never wider, but casts its parts'
- * colors mixed, each weighing as much tube as it stands for ({@link LightColors}), where they light in step, as steady
- * tubes do; a part of another effect or timing adds no color, as it may be off while the first is on. Each level's
- * lights take their shares of the game light of the cells they cross afresh ({@link StandInShares}), so a sign stands
- * in for its own game light as one light of its level does at every detail; a lit cell a level's lights leave to the
- * game light, as merged lights cutting across a board or a loop of large Script may, is handed to the light lying
- * nearest it, which stands in for it by a box ({@link StandInShares#boxes}). A level's lights each count as the lights
- * they stand for ({@link #countsAs}), so fewer lights light as much as the finest.
+ * A design's lights at each detail its sign may cast at ({@link SignDetail}): 8, 4, 2 and 1. The 8 are the design's own
+ * fit ({@link LightFit}), as many as it has, and each coarser level pairs the lights of the one before, those lying
+ * nearest altogether, a pair of two colors counting a block farther apart, so lights of one color pair where that costs
+ * little more way across the sign, once for the design, so stretch k of n lights is exactly stretches 2k and 2k + 1 of
+ * 2n, the part standing for more tube first. A pair lying within 30 degrees of parallel, as two tubes side by side or
+ * one split in two, merges down its middle, along the pair's mean way, spanning both, held INSIDE the border as the
+ * fit's lights are; any other pair runs between its farthest ends, cutting across what lies between, which near pairing
+ * keeps short; it keeps the color its kind is known by, effect and rank of its first part, and its reach and brightness
+ * are a part's, never wider, but casts its parts' colors mixed, each weighing as much tube as it stands for
+ * ({@link LightColors}), where they light in step, as steady tubes do; a part of another effect or timing adds no
+ * color, as it may be off while the first is on. Each level's lights take their shares of the game light of the cells
+ * they cross afresh ({@link StandInShares}), so a sign stands in for its own game light as one light of its level does
+ * at every detail; a lit cell a level's lights leave to the game light, as merged lights cutting across a board or a
+ * loop of large Script may, is handed to the light lying nearest it, which stands in for it by a box
+ * ({@link StandInShares#boxes}). A level's lights each count as the lights they stand for ({@link #countsAs}), so fewer
+ * lights light as much as the finest, but for the glare a merged light makes, dimmed a little ({@link #brightness}).
  */
 public final class DetailLevels {
     // The cosine of the widest angle two lights may lie apart and still merge down their middle: 30 degrees.
@@ -39,10 +39,16 @@ public final class DetailLevels {
     private static final double OTHER_COLORS = 16;
     // How much nearer, in pixels, one way of pairing a level's lights must lie than another to be taken before it.
     private static final double NEARER = 1e-6;
+    // How much dimmer lights shine each time they halve, twice at the most.
+    private static final double DIMMER = 0.15;
     private final Design design;
     private final List<List<Segment>> levels;
     // Each level's lights' boxes, in its stretches' order, null for none.
     private final List<List<CellBox>> boxes;
+    // How many lights each level has.
+    private final int[] lights;
+    // How much each level changes the light on a wall from the finest's, in blocks (MergeChange).
+    private final double[] changes;
 
     /**
      * A part of the tree: a light, none for an empty stretch, the two it was merged from, none for a leaf, how much
@@ -60,6 +66,13 @@ public final class DetailLevels {
         this.design = design;
         this.levels = levels;
         this.boxes = boxes;
+        lights = levels.stream().mapToInt(level -> (int) level.stream().filter(Objects::nonNull).count()).toArray();
+        changes = new double[levels.size()];
+        for (int level = 1; level < changes.length; level++) {
+            int stretches = SignDetail.MOST >> level;
+            changes[level] = Math.max(changes[level - 1], MergeChange.blocks(design, levels.get(0),
+                levels.get(level), countsAs(stretches) * brightness(stretches)));
+        }
     }
 
     /** A design's lights at every detail, from its own fit. */
@@ -137,6 +150,29 @@ public final class DetailLevels {
         return here <= 0 ? 1 : (float) Math.max(1, shares(levels.get(0)) / here);
     }
 
+    /**
+     * How much the lights of so many stretches, 8, 4, 2 or 1, change the light on a wall from the finest lights', in
+     * blocks ({@link MergeChange}), no less than those of more stretches do; none for the finest.
+     */
+    public double change(int stretches) {
+        return changes[Integer.numberOfTrailingZeros(SignDetail.MOST / stretches)];
+    }
+
+    /** How many lights so many stretches, 8, 4, 2 or 1, have, the empty ones having none. */
+    public int lights(int stretches) {
+        return lights[Integer.numberOfTrailingZeros(SignDetail.MOST / stretches)];
+    }
+
+    /**
+     * How bright each light of so many stretches, 8, 4, 2 or 1, shines, from 0 to 1: whole where the design has no more
+     * lights, 15% dimmer each time they halve, twice at the most. A few lights gather on the wall what more spread over
+     * it, and a spot under one goes pale, its color's own channel long full.
+     */
+    public float brightness(int stretches) {
+        double halved = Math.log((double) lights(SignDetail.MOST) / lights(stretches)) / Math.log(2);
+        return halved > 0 ? (float) (1 - DIMMER * Math.min(2, halved)) : 1;
+    }
+
     // The shares of a level's lights added up.
     private static double shares(List<Segment> level) {
         return level.stream().filter(Objects::nonNull).mapToDouble(Segment::share).sum();
@@ -205,8 +241,7 @@ public final class DetailLevels {
     }
 
     // Two lights as one, the one standing for more tube first: the merged light is known by that part's color,
-    // effect and rank, and casts mostly its color, so the detail's splitting it, which leaves its key on the first,
-    // keeps the key's look but for a second color eased out.
+    // effect and rank, and casts mostly its color.
     private static Node heavierFirst(Node one, Node other, Border border) {
         return one.weight() >= other.weight() ? pair(one, other, border) : pair(other, one, border);
     }
