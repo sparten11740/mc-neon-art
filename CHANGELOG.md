@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 (2026-12-26)
+
+Your neon signs can now match Minecraft's own pixels.
 
 - Signs can now be drawn in Minecraft's own pixels, 16 to a block. Turn on **Neon Art: Pixel Signs** under Options →
   Resource Packs. It comes with the mod and starts switched off, so signs look as before until you pick it.
