@@ -161,10 +161,14 @@ public final class TubeLook {
      * {@link #UNLIT} of itself as the brightness falls; its alpha kept.
      */
     public static int dimmed(int argb, float brightness) {
-        float share = UNLIT + (1 - UNLIT) * Math.max(0, Math.min(1, brightness));
-        int r = Math.round((argb >> 16 & 0xFF) * share);
-        int g = Math.round((argb >> 8 & 0xFF) * share);
-        int b = Math.round((argb & 0xFF) * share);
+        return shaded(argb, UNLIT + (1 - UNLIT) * Math.max(0, Math.min(1, brightness)));
+    }
+
+    /** A color, as ARGB, its red, green and blue scaled by a shade from 0 to 1, its alpha kept. */
+    public static int shaded(int argb, float shade) {
+        int r = Math.round((argb >> 16 & 0xFF) * shade);
+        int g = Math.round((argb >> 8 & 0xFF) * shade);
+        int b = Math.round((argb & 0xFF) * shade);
         return argb & 0xFF000000 | r << 16 | g << 8 | b;
     }
 

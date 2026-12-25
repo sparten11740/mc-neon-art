@@ -21,21 +21,23 @@ import java.util.OptionalInt;
  */
 public final class PicturedGlow {
     /**
-     * What a picture's steps are worked out from: its alpha so many points across and up, its tube's effect and length
-     * in pixels, and how far along it each point lies; equal for pictures whose steps are equal, as the pictures of
-     * signs of one design are, so they may share what their steps are drawn on. Its hash is worked out once, as a
-     * picture waiting for room asks by it each frame.
+     * What a picture's steps are worked out from: its alpha so many points across and up, in pixels or smoothed, its
+     * tube's effect and length in pixels, and how far along it each point lies; equal for pictures whose steps are
+     * equal, as the pictures of signs of one design are, so they may share what their steps are drawn on. Its hash is
+     * worked out once, as a picture waiting for room asks by it each frame.
      */
-    public record StepsKey(int across, int up, byte[] alpha, Effect effect, float length, float[] shares, int hash) {
+    public record StepsKey(int across, int up, byte[] alpha, boolean pixels, Effect effect, float length,
+        float[] shares, int hash) {
         private static StepsKey of(Picture picture, Effect effect, float length, float[] shares) {
-            return new StepsKey(picture.across(), picture.up(), picture.alpha(), effect, length, shares,
-                Objects.hash(picture.across(), picture.up(), effect, length, Arrays.hashCode(picture.alpha()),
+            return new StepsKey(picture.across(), picture.up(), picture.alpha(), picture.pixels(), effect, length,
+                shares, Objects.hash(picture.across(), picture.up(), effect, length, Arrays.hashCode(picture.alpha()),
                     Arrays.hashCode(shares)));
         }
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof StepsKey that && across == that.across && up == that.up && effect == that.effect
+            return other instanceof StepsKey that && across == that.across && up == that.up && pixels == that.pixels
+                && effect == that.effect
                 && Float.compare(length, that.length) == 0 && Arrays.equals(alpha, that.alpha)
                 && Arrays.equals(shares, that.shares);
         }

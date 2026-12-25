@@ -37,6 +37,8 @@ public final class AcrylicPanel {
     // than the picture's points lie apart, so a point lies near its brightest wherever the cut runs.
     private static final float RIM_IN = 0.3F;
     private static final float RIM_WIDE = 0.35F;
+    // How strongly the rim shows drawn in pixels, 0 to 255: less than the smooth one's brightest, as it is wider.
+    private static final int PIXEL_RIM = 200;
     // How far either side of the cut the picture fades from the panel to nothing, in pixels, so its cut shows smooth.
     private static final float SOFT = 0.2F;
 
@@ -119,7 +121,34 @@ public final class AcrylicPanel {
         for (int i = 0; i < alpha.length; i++) {
             alpha[i] = (byte) strength(cut.at(i % across, i / across));
         }
-        return new TubeMesh.Picture(-1, COLOR, 0, 0, STEP, across, up, alpha, TubeMesh.BOARD);
+        return new TubeMesh.Picture(-1, COLOR, 0, 0, STEP, across, up, alpha, TubeMesh.BOARD, false);
+    }
+
+    /** The pixels of a design's panel drawn in pixels: those whose middle lies inside its cut round paths given. */
+    static Footprint inPixels(Design design, float[][] paths) {
+        AcrylicCut cut = AcrylicCut.of(design, paths, MARGIN, STEP);
+        int across = design.pixelsAcross();
+        int perPixel = Math.round(1 / STEP);
+        return Footprint.where(across, design.pixelsUp(), i -> cut.inside(i % across * perPixel + perPixel / 2,
+            i / across * perPixel + perPixel / 2));
+    }
+
+    /** A panel of whole pixels as a picture, as {@link #picture} has a smooth one: its rim a pixel wide. */
+    static TubeMesh.Picture picture(Footprint panel) {
+        int across = panel.width();
+        byte[] alpha = new byte[across * panel.height()];
+        for (int i = 0; i < alpha.length; i++) {
+            int x = i % across;
+            int y = i / across;
+            boolean within = panel.has(x - 1, y) && panel.has(x + 1, y) && panel.has(x, y - 1) && panel.has(x, y + 1);
+            alpha[i] = (byte) (!panel.has(x, y) ? 0 : within ? FACE : PIXEL_RIM);
+        }
+        return new TubeMesh.Picture(-1, COLOR, 0.5F, 0.5F, 1, across, panel.height(), alpha, TubeMesh.BOARD, true);
+    }
+
+    /** Draws the walls of a design's panel's cut edge along its pixels. */
+    static void edge(TubeMesh.Builder walls, Design design, Footprint panel) {
+        AcrylicEdge.draw(walls, design, panel, TubeMesh.BOARD - DEPTH, TubeMesh.BOARD);
     }
 
     /** Draws the walls of a design's panel's cut edge, followed so many times less closely than close up. */

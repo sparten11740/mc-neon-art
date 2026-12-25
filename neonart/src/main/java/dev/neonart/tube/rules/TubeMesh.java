@@ -10,6 +10,7 @@ import dev.neonart.effects.rules.Animation;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.tube.rules.Crossings.Crossing;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import javax.annotation.Nullable;
 
@@ -168,10 +169,11 @@ public final class TubeMesh {
      * The glow of a group of tubes lit alike ({@link Effects#uniform}) in one color as one picture: its grid's points a
      * step apart from its lower left, in pixels, so many across and up, each point's alpha a byte, first row lowest;
      * on the wall or the board at a depth off the wall, in pixels; in its color, as bright as its first tube is. Drawn
-     * as one quad from its first point to its last, its alpha smoothed between points as a cell of the grid smooths it.
+     * as one quad from its first point to its last, its alpha smoothed between points as a cell of the grid smooths it;
+     * or, in pixels, out to half a step past them, each point a square pixel round it.
      */
     public record Picture(int tube, int color, float left, float bottom, float step, int across, int up, byte[] alpha,
-        float at) {
+        float at, boolean pixels) {
         /** How opaque a point of the grid is, 0 to 255, by how far across and up it lies. */
         public int alphaAt(int i, int j) {
             return alpha[j * across + i] & 0xFF;
@@ -226,7 +228,7 @@ public final class TubeMesh {
      * points as far apart and its paths as coarsely sampled at least, and further as its budget asks.
      */
     public static TubeMesh of(Design design, int budget, Detail detail) {
-        float glowAt = (design.backing() == Backing.NONE ? 0 : BOARD) + LIFT;
+        float glowAt = glowAt(design);
         List<Crossing> crossings = Crossings.withoutClashes(design).crossings().stream()
             .filter(each -> detail == Detail.FINE || !alike(design.tubes().get(each.under()),
                 design.tubes().get(each.over())))
@@ -269,6 +271,51 @@ public final class TubeMesh {
             panelEdge.build(design)},
             design.backing() == Backing.ACRYLIC ? AcrylicPanel.picture(design) : null, pictured,
             design.tubes().stream().map(Animation::of).toList(), lengths);
+    }
+
+    /**
+     * The quads a design is drawn as in the game's own pixels, 16 to a block, as a resource pack may ask: its tubes as
+     * square pixels ({@link PixelTubes}), solid, with no glass, alike from behind; its glow and its acrylic panel's
+     * faces as pictures of square pixels, and the panel's edge cut along them; its glow's squares two or four pixels
+     * wide where so many tubes each glow alone that it would pass its budget ({@link #budget}).
+     */
+    public static TubeMesh inPixels(Design design) {
+        float glowAt = glowAt(design);
+        float[][] paths = finestPaths(design);
+        float[] lengths = new float[paths.length];
+        for (int tube = 0; tube < paths.length; tube++) {
+            float[] along = TubePath.along(paths[tube], design.tubes().get(tube).closed());
+            lengths[tube] = along[along.length - 1];
+        }
+        Builder board = new Builder();
+        if (design.backing() == Backing.BOARD) {
+            board(board, design.width(), design.height());
+        }
+        Builder solid = new Builder();
+        float[][] inPixels = PixelTubes.paths(design, paths);
+        PixelTubes.draw(design, inPixels, solid);
+        MeshGlow glow = MeshGlow.inPixels(design, inPixels, SPACINGS[0]);
+        Quads tubes = solid.build(design);
+        for (int i = 1; i < SPACINGS.length && glow.cells() + tubes.count() > budget(design); i++) {
+            glow = MeshGlow.inPixels(design, inPixels, SPACINGS[i]);
+        }
+        Builder cells = new Builder();
+        glow.draw(cells, glowAt);
+        Footprint panel = design.backing() == Backing.ACRYLIC ? AcrylicPanel.inPixels(design, inPixels) : null;
+        Builder panelEdge = new Builder();
+        if (panel != null && !design.tubes().isEmpty()) {
+            AcrylicPanel.edge(panelEdge, design, panel);
+        }
+        Quads glass = new Builder().build(design);
+        return new TubeMesh(new Quads[] {board.build(design), tubes, glass, cells.build(design), tubes, glass,
+            panelEdge.build(design)}, panel == null ? null : AcrylicPanel.picture(panel),
+            PicturedGlow.of(glow, glowAt, design.tubes(), lengths), design.tubes().stream().map(Animation::of).toList(),
+            lengths);
+    }
+
+    // How far off the wall a design's glow lies, in pixels: just in front of the wall, or of its board or panel.
+    private static float glowAt(Design design) {
+        return (design.backing() == Backing.NONE ? 0 : BOARD) + LIFT;
     }
 
     // Each tube's quads along its path, a core and its glass, or a flat band where plainer, its axis moved by its bends
@@ -484,6 +531,11 @@ public final class TubeMesh {
             }
         }
         return fit;
+    }
+
+    /** Each tube's path sampled finest, bent at no crossing ({@link #paths}). */
+    static float[][] finestPaths(Design design) {
+        return paths(design, TOLERANCES[0], Collections.nCopies(design.tubes().size(), List.of()));
     }
 
     /**

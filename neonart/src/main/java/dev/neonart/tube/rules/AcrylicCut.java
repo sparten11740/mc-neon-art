@@ -52,9 +52,15 @@ final class AcrylicCut {
      * of a pixel a whole number of times, or a number of pixels a block's divide by.
      */
     static AcrylicCut of(Design design, float margin, float step) {
+        return of(design, design.tubes().stream().map(tube -> TubePath.sample(tube, TOLERANCE)).toArray(float[][]::new),
+            margin, step);
+    }
+
+    /** The cut as {@link #of(Design, float, float)} has it, round the paths given for its tubes, sampled already. */
+    static AcrylicCut of(Design design, float[][] paths, float margin, float step) {
         AcrylicCut cut = new AcrylicCut(design.width() * Limits.PIXELS, design.height() * Limits.PIXELS, step);
-        for (Tube tube : design.tubes()) {
-            cut.reach(tube, margin);
+        for (int tube = 0; tube < paths.length; tube++) {
+            cut.reach(design.tubes().get(tube), paths[tube], margin);
         }
         cut.keepWithin();
         cut.closeHoles();
@@ -129,8 +135,7 @@ final class AcrylicCut {
     }
 
     // Brings the field near a tube down to how far each corner lies past the margin round its glass.
-    private void reach(Tube tube, float margin) {
-        float[] path = TubePath.sample(tube, TOLERANCE);
+    private void reach(Tube tube, float[] path, float margin) {
         float out = tube.thickness().pixels() / 2 + margin;
         int samples = path.length / 2;
         int lines = tube.closed() && samples > 2 ? samples : samples - 1;

@@ -131,7 +131,7 @@ class PicturedGlowTest {
     private static Picture stepped(PicturedGlow halo, int p, int step) {
         Picture whole = halo.pictures().get(p);
         return new Picture(whole.tube(), whole.color(), whole.left(), whole.bottom(), whole.step(), whole.across(),
-            whole.up(), halo.stepAlpha(p, step), whole.at());
+            whole.up(), halo.stepAlpha(p, step), whole.at(), whole.pixels());
     }
 
     @Test

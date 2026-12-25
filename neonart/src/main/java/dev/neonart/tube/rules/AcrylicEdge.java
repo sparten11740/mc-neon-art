@@ -10,7 +10,8 @@ import java.util.Map;
 
 /**
  * The cut edge of a design's acrylic panel as it shows from the side: walls round the panel's smooth cut ({@link
- * AcrylicCut}), from its back to its face, so it is a slab and no sheet. Clear acrylic carries the light it takes in to
+ * AcrylicCut}), or round its whole pixels where it is drawn in them, from its back to its face, so it is a slab and no
+ * sheet. Clear acrylic carries the light it takes in to
  * its cut edge, so each wall shows in the color of the tube nearest it, as bright as that tube is, whitened as polished
  * acrylic is: brighter by the tubes, at its face, than at its back, and where it faces the light.
  */
@@ -47,6 +48,56 @@ final class AcrylicEdge {
                 wall(walls, design, paths, new Side(loop, i, (i + 1) % count), back, face);
             }
         }
+    }
+
+    /**
+     * Draws the walls round a design's panel of whole pixels, from one depth off the wall to another, in pixels: along
+     * each row and column, one for each run of pixels side by side with none beyond.
+     */
+    static void draw(TubeMesh.Builder walls, Design design, Footprint panel, float back, float face) {
+        List<Path> paths = design.tubes().stream().map(Path::of).toList();
+        for (int y = 0; y <= panel.height(); y++) {
+            for (int x = 0; x <= panel.width(); x++) {
+                run(walls, design, paths, panel, new int[] {x, y, 1, 0}, back, face);
+                run(walls, design, paths, panel, new int[] {x, y, 0, 1}, back, face);
+            }
+        }
+    }
+
+    // The wall starting at a corner of the pixels, along x or y as given, where one does: on while the panel lies on
+    // the same side of it alone, the panel to the left of its way.
+    private static void run(TubeMesh.Builder walls, Design design, List<Path> paths, Footprint panel, int[] start,
+        float back, float face) {
+        int x = start[0];
+        int y = start[1];
+        int dx = start[2];
+        int dy = start[3];
+        int side = side(panel, x, y, dx);
+        if (side == 0 || side(panel, x - dx, y - dy, dx) == side) {
+            return;
+        }
+        int length = 1;
+        while (side(panel, x + length * dx, y + length * dy, dx) == side) {
+            length++;
+        }
+        // A corner past either end on the same line, so both ends face the light as the wall does.
+        int from = side > 0 ? 0 : length;
+        int to = length - from;
+        float[] line = new float[8];
+        int[] corners = {from - side, from, to, to + side};
+        for (int i = 0; i < corners.length; i++) {
+            line[2 * i] = x + corners[i] * dx;
+            line[2 * i + 1] = y + corners[i] * dy;
+        }
+        wall(walls, design, paths, new Side(line, 1, 2), back, face);
+    }
+
+    // Which side of a pixel's edge from a corner, along x or else y, the panel lies on alone: 1 to its left, -1 to its
+    // right, 0 on both or neither.
+    private static int side(Footprint panel, int x, int y, int dx) {
+        boolean left = dx == 1 ? panel.has(x, y) : panel.has(x - 1, y);
+        boolean right = dx == 1 ? panel.has(x, y - 1) : panel.has(x, y);
+        return left == right ? 0 : left ? 1 : -1;
     }
 
     /**
@@ -128,26 +179,18 @@ final class AcrylicEdge {
             float[] line = {at[2 * i], at[2 * i + 1], at[2 * j], at[2 * j + 1]};
             float off = squared(point[0], point[1], line);
             if (off < nearest.off()) {
-                float t = across(point[0], point[1], line);
+                float t = Footprint.along(point[0], point[1], line);
                 nearest = new Place(tube, path.along()[i] + t * (path.along()[j] - path.along()[i]), off);
             }
         }
         return nearest;
     }
 
-    // How far along a line between two others a point lies nearest it, from 0 to 1.
-    private static float across(float x, float y, float[] line) {
-        float dx = line[2] - line[0];
-        float dy = line[3] - line[1];
-        float length = dx * dx + dy * dy;
-        return length == 0 ? 0 : Math.max(0, Math.min(1, ((x - line[0]) * dx + (y - line[1]) * dy) / length));
-    }
-
     // How far a point lies from a line between two others, squared.
     private static float squared(float x, float y, float[] line) {
         float dx = line[2] - line[0];
         float dy = line[3] - line[1];
-        float t = across(x, y, line);
+        float t = Footprint.along(x, y, line);
         float ox = x - line[0] - t * dx;
         float oy = y - line[1] - t * dy;
         return ox * ox + oy * oy;

@@ -95,10 +95,17 @@ public final class Footprint {
     static float distance(float px, float py, float[] line) {
         float dx = line[2] - line[0];
         float dy = line[3] - line[1];
-        float lengthSquared = dx * dx + dy * dy;
-        float t = lengthSquared == 0 ? 0
-            : Math.max(0, Math.min(1, ((px - line[0]) * dx + (py - line[1]) * dy) / lengthSquared));
+        float t = along(px, py, line);
         return (float) Math.hypot(px - (line[0] + t * dx), py - (line[1] + t * dy));
+    }
+
+    /** How far along a line, from x1, y1 to x2, y2, a point lies nearest it, from 0 to 1. */
+    static float along(float px, float py, float[] line) {
+        float dx = line[2] - line[0];
+        float dy = line[3] - line[1];
+        float lengthSquared = dx * dx + dy * dy;
+        return lengthSquared == 0 ? 0
+            : Math.max(0, Math.min(1, ((px - line[0]) * dx + (py - line[1]) * dy) / lengthSquared));
     }
 
     // Sets each pixel, by its index, that a test passes.
