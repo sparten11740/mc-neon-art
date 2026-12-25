@@ -9,8 +9,8 @@ It also simplifies the geometry of signs that appear small on screen.
 ## Acceptance criteria
 
 - [x] Adjust each sign's light count to the available budget. Keep stable keys through merges and splits.
-- [x] Fade each part of the halo according to the visibility of its matching light. Test at reduced detail
-  with `halo-detail`. See [F08](08-luminel-lights.md) for the halo budget.
+- [x] Fade each color of the halo by how much its lights show. Test at reduced detail with `halo-detail`. See
+  [F08](08-luminel-lights.md).
 - [x] Measure lights drawn and skipped, frame time, and mesh size with 30 signs visible. Use `sign-detail`
   and `/luminel owners`.
 - [x] Limit mesh memory and simplify distant signs. Check the result with `far-detail` and `wall-cost`.

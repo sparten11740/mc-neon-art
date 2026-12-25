@@ -12,12 +12,12 @@ import java.util.OptionalInt;
 
 /**
  * A design's glow as pictures, every group's glow one, for the frame's own pass and for its halo drawn over a light
- * renderer's light, so it takes a quad for each picture, or each rectangle of one, rather than one for each cell of
- * its grid: one for the tubes lit alike in each color, and one for each other tube, drawn at its brightness where
- * its effect is alike all along it (flicker), else in steps of its cycle (chase, write-on: {@link EffectSteps}),
- * each step's alpha its glow point by point as bright as its tube is there at that step. The steps are worked out as
- * they are asked for, kept by whatever draws them (the textures their glow is drawn on), not here, so a mesh weighs
- * only its pictures and how far along its tube each stepped picture's points lie.
+ * renderer's light, so it takes a quad for each picture rather than one for each cell of its grid: one for the tubes
+ * lit alike in each color, and one for each other tube, drawn at its brightness where its effect is alike all along it
+ * (flicker), else in steps of its cycle (chase, write-on: {@link EffectSteps}), each step's alpha its glow point by
+ * point as bright as its tube is there at that step. The steps are worked out as they are asked for, kept by whatever
+ * draws them (the textures their glow is drawn on), not here, so a mesh weighs only its pictures and how far along its
+ * tube each stepped picture's points lie.
  */
 public final class PicturedGlow {
     /**

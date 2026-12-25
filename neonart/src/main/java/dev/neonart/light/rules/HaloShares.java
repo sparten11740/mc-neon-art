@@ -1,26 +1,18 @@
 package dev.neonart.light.rules;
 
-import dev.neonart.design.rules.Limits;
 import dev.neonart.effects.rules.Animation;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.light.rules.LightFit.Segment;
-import dev.neonart.tube.rules.TubeMesh.Quads;
 import java.util.List;
+import java.util.function.IntToDoubleFunction;
+import java.util.stream.IntStream;
 
 /**
- * Which of a sign's lights each quad of its glow stands in for, so its halo fades as that light fades in: the
- * nearest light of its kind (its tube's color, effect and timing, and its tube where the effect differs tube by tube
- * or along one) at the detail the sign casts, however far, where one lies within a block of it at the sign's finest
- * detail. Each level's lights stand in for every lit cell of the sign, crossing them or boxed (DetailLevels), so a
- * sign cut to fewer lights fades its glow with them as at its finest. None where no light of its kind lies that near
- * at the finest detail, as for a piece of tube past the most lights a sign casts, nor where its kind has no light at
- * the detail cast, so its halo stays whole.
+ * How strongly a sign's halo, its glow over the light it casts, is drawn: each of its glow's pictures ({@link
+ * dev.neonart.tube.rules.PicturedGlow}) as a whole, the weaker the more its kind's lights show, those of its color,
+ * effect and timing, and of its tube where the effect differs tube by tube or along one.
  */
 public final class HaloShares {
-    /** How far from a light, in pixels, a quad of its color may lie and stand in for it: a block. */
-    static final double NEAR = Limits.PIXELS;
-    /** The light a quad stands in for where it stands in for none. */
-    public static final int NONE = -1;
     /**
      * How much of its halo a light keeps once it shows whole: a light renderer's light, spread
      * over a block and more, barely brightens the board near the tube, so the glow there is mostly kept. Picked by
@@ -35,60 +27,26 @@ public final class HaloShares {
     }
 
     /**
-     * The strength a light's halo is drawn at while so much of the light shows, from 0 to 1: whole while none does,
-     * {@link #KEEP} once it all does, whatever its effect, as every halo is drawn as pictures, a quad for each
-     * rectangle of one ({@link dev.neonart.tube.rules.PicturedGlow}).
+     * The strength a picture's halo is drawn at while so much of its lights shows, from 0 to 1: whole while none does,
+     * {@link #KEEP} once they all do, whatever their effect.
      */
     public static float strength(float shown) {
         return 1 - shown * (1 - KEEP);
     }
 
-    /** The strength a light's halo is drawn at while so much of the light shows where it keeps none: 1 - shown. */
-    public static float givenWay(float shown) {
-        return 1 - shown;
-    }
-
     /**
-     * For each quad of a mesh's glow, in the sign's space in blocks, the index of the light it stands in for among
-     * those cast, in the sign's space in pixels, or {@link #NONE}; the sign's lights at its finest detail, the same
-     * where it casts that; each tube's effect with its timing, in the design's order.
+     * How much of a kind's lights shows, from 0 to 1, the mean of what each does: of those among a sign's at a detail,
+     * none for an empty stretch, of a color and a tube's effect and timing; none where none is of the kind, so its halo
+     * stays whole.
      */
-    public static int[] of(Quads glow, List<Segment> lights, List<Segment> finest, List<Animation> animations) {
-        int[] lightOf = new int[glow.count()];
-        float[] corners = glow.corners();
-        for (int quad = 0; quad < lightOf.length; quad++) {
-            double x = 0;
-            double y = 0;
-            for (int corner = 0; corner < 4; corner++) {
-                x += corners[12 * quad + 3 * corner];
-                y += corners[12 * quad + 3 * corner + 1];
-            }
-            int tube = glow.tubes()[quad];
-            double px = x / 4 * Limits.PIXELS;
-            double py = y / 4 * Limits.PIXELS;
-            int color = glow.colors()[4 * quad] & 0xFFFFFF;
-            Animation animation = animations.get(tube);
-            boolean near = nearest(px, py, color, animation, tube, finest, NEAR) != NONE;
-            lightOf[quad] = near ? nearest(px, py, color, animation, tube, lights, Double.MAX_VALUE) : NONE;
-        }
-        return lightOf;
+    public static float shown(List<Segment> lights, int color, Animation animation, int tube,
+        IntToDoubleFunction shown) {
+        return (float) IntStream.range(0, lights.size()).filter(i -> alike(lights.get(i), color, animation, tube))
+            .mapToDouble(shown).average().orElse(0);
     }
 
-    // The nearest light of a color and a tube's effect and timing to a point, in pixels, within a reach of it, or NONE.
-    private static int nearest(double x, double y, int color, Animation animation, int tube, List<Segment> lights,
-        double reach) {
-        int nearest = NONE;
-        double least = reach;
-        for (int i = 0; i < lights.size(); i++) {
-            Segment light = lights.get(i);
-            boolean alike = light.color() == color && light.stretch().animation().equals(animation)
-                && (Effects.uniform(animation.effect()) || light.stretch().tube() == tube);
-            double away = alike ? light.distanceTo(x, y) : Double.MAX_VALUE;
-            if (alike && away <= least) {
-                least = away;
-                nearest = i;
-            }
-        }
-        return nearest;
+    private static boolean alike(Segment light, int color, Animation animation, int tube) {
+        return light != null && light.color() == color && light.stretch().animation().equals(animation)
+            && (Effects.uniform(animation.effect()) || light.stretch().tube() == tube);
     }
 }

@@ -205,7 +205,7 @@ function checkGlowAfarWall(node) {
 
 // With a light renderer, Shop Frame's corner shot as a frame first wrote its halo over the light as it was hung, kept
 // for review with its steps measured, not judged: the halo's strength then, as the light fades in, is not told, so a
-// faint one would pass however it was cut. Else what kept it from being shot, said.
+// faint one would pass. Else what kept it from being shot, said.
 function fadingShot(node, fading, shot) {
   const missed = [[fading, `no halo written over a light (${fading?.err ?? "skipped"})`],
     [shot, `the screenshot failed (${shot?.err ?? "skipped"})`]].find(([reply]) => !answered(reply))?.[1];
@@ -215,7 +215,7 @@ function fadingShot(node, fading, shot) {
   }
   const steps = glowSteps(keepShot(node, "glow-close-fading", shot.file));
   console.log(`       the halo over a light as Shop Frame was hung, shot as a frame first wrote it (`
-    + `${fading.written} of ${fading.whole} cells, at a strength not told), for review: ${steps.text}`);
+    + `${fading.written} of ${fading.whole} quads, at a strength not told), for review: ${steps.text}`);
 }
 
 // Where the game has Improved Transparency (from 1.21.11), Shop Frame's corner shot again with it on and held to the

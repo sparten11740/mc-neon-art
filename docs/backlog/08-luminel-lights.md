@@ -20,11 +20,11 @@ Luminel has to limit the number of lights.
   The lease lasts ten ticks and survives `/tick freeze`. Forget the group when the sign disappears. Skip
   contraption levels.
 - [x] Draw the halo after Luminel's lights through `drawAfterLights` and `frame.beforeTranslucents()`.
-  `HaloShares` matches each quad to a light of the same kind if one is within a block at full detail.
-  Unmatched quads keep their full glow. Draw visible signs nearest first. If a whole sign cannot fit, use the
-  normal render pass for at least 20 frames (`Crowding`).
-- [x] Retain 90% of the halo for every effect when its light is fully visible and space permits. The visual
-  checks passed on both reference clients. The performance comparison remains [open](#follow-ups).
+  Each picture of the glow fades with the lights of its color and effect (`HaloShares`), whole where it has none.
+  Draw visible signs nearest first. If a whole sign cannot fit, use the normal render pass for at least 20
+  frames (`Crowding`).
+- [x] Retain 90% of the halo for every effect when its light is fully visible. The visual checks passed on both
+  reference clients. The performance comparison remains [open](#follow-ups).
 - [x] Light the board according to the world light at each cell. Only tube cores use full brightness.
   Full brightness on the board let Luminel wash it out, raising measured luma from 21 to 171.
 - [x] Load `LuminelLights` by name through `Compat`. A missing integration or incompatible API must leave
@@ -37,16 +37,17 @@ corner test, `HaloShares.KEEP = 0.9` was the lowest tested value that kept the f
 10 brightness levels of the reference without Luminel. The maximum differences were 9 on Fabric 1.21.1 and
 10 on NeoForge 26.3. At 0.6 the difference reached 45.
 
-`PicturedGlow` draws each rectangular region as one quad. Steady, blink, pulse, and flicker can vary the brightness
+`PicturedGlow` draws each color of the glow as one quad. Steady, blink, pulse, and flicker can vary the brightness
 of a whole region at once. `EffectSteps` uses 16 frames for Chase and 20–40 for Write-on. A long Write-on halo
 advances in steps of 1/40 of the tube while the glass animation moves smoothly. On the 6 × 4 Chase board this
 reduced the halo from 15,328 quads to eight, within Luminel's shared allowance of 8,192 per frame.
 
 `GlowPictures` packs animation frames into a shared texture and generates at most 256 Ki texels per tick.
 The texture cache has a separate 48 MiB budget. While a texture is unavailable, Write-on shows the completed
-stroke and Chase uses the average brightness. `HaloRoom` prioritizes missing or fading lights, then spends up to
-1,024 extra quads per frame on retained halos, nearest signs first. Each sign gets its entire extra allocation
-or none.
+stroke and Chase uses the average brightness.
+
+Retention changes a halo by 10% at most, so each picture fades as a whole, by how much its lights show on average.
+Fading it light by light cut Hello's glow into 332 rectangles, and signs on a crowded street ran out of room.
 
 ## Follow-ups
 
@@ -55,16 +56,10 @@ or none.
 - On 1.21.1, the glass around an embedded sign writes depth before the halo pass, hiding the halo under Luminel.
   Test drawing the tube glass and enclosure after the halo, as on 26.1 and later. This needs a hook after
   Luminel draws halos and could replace `GlassDepth`.
-- Measure distance to the center of each sign. Using the lower-left anchor biases allocation on crowded walls.
-  In `wall-cost`, two boards equally distant by center (13.5 blocks) measured 17 and 10 blocks by anchor.
-  Five of 24 signs lost retention, including the left board, both Open signs, and both Storm Clouds.
 - Investigate the warning when one sign releases a key that another uses. Keys are local to each group.
   Keys based on anchor and segment, with `shareKeys(true)`, could also preserve light across chunk reloads.
 - A segment that shares one cell can leave some warm light in another cell it covers alone. The arrow shaft
   measured a share of 0.54. Splitting at cell boundaries would use more lights.
-- Review close-ups of lettering. In “NEON ART” at 16 px, 726 of 3,924 quads retained full glow because no
-  matching light was close enough. The difference is subtle at normal distance, but the edge near the E in
-  Open is about 10% brighter up close.
 - Discuss general API options with the Luminel team, including a lower-priority drawing pass, a per-draw
   budget, and a brighter core for segment lights.
 
@@ -79,4 +74,4 @@ Run Blockpilot with the Luminel jar matching each node via `--mods`.
 - `sign-lit` checks wall and floor color, halo strength, and lighting while time is frozen or stepped.
 - `sign-shared` compares eight lights with one light per cell from several viewpoints.
 - `sign-edge` checks cells along internal and external edges using `/luminel status`.
-- `halo-detail` verified that all 16,288 cells on the Chase board retained their intended glow on both clients.
+- `halo-detail` checks that boards of steady, two-color, and chasing rows keep their glow at reduced detail.

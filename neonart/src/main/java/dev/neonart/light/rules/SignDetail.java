@@ -54,6 +54,10 @@ public final class SignDetail<L> {
         @Nullable L fitted(int stretches, int stretch);
     }
 
+    /** A level it casts, by its stretches' keys, in tube order, and its part of the sign's light, from 0 to 1. */
+    public record Level(int[] keys, float part) {
+    }
+
     private final Group<L> group;
     private final Tubes<L> tubes;
     private final int firstHold;
@@ -113,6 +117,11 @@ public final class SignDetail<L> {
             }
         }
         group.set(lights);
+    }
+
+    /** The levels it casts: the one it is cut into, whole. */
+    public List<Level> levels() {
+        return List.of(new Level(keys, 1));
     }
 
     /**

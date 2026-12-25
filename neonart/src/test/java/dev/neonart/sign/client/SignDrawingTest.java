@@ -20,7 +20,6 @@ import dev.neonart.sign.client.SignDrawing.Held;
 import dev.neonart.sign.rules.Mount;
 import dev.neonart.sign.rules.MountParts;
 import dev.neonart.sign.rules.MountParts.Box;
-import dev.neonart.light.rules.HaloRegions;
 import dev.neonart.mc.Mc;
 import dev.neonart.sign.SignSpace;
 import dev.neonart.tube.rules.TubeLook;
@@ -491,12 +490,11 @@ class SignDrawingTest {
     }
 
     /**
-     * A rectangle of a picture's grid drawn over a light renderer's light is one quad on the picture's texture from its
-     * first point to its last, at their texels' middles, as the whole picture's quad has them; in its color as bright
-     * as its strength; none where the batch has no room.
+     * A picture drawn over a light renderer's light is one quad on its texture, or its tile of one, as the picture's
+     * quad in the pass is; in its color as bright as its strength; none where the batch has no room.
      */
     @Test
-    void aPicturesRectangleOverTheLightIsAQuadOnItsTexture() {
+    void aPictureOverTheLightIsAQuadOnItsTexture() {
         Picture picture = TubeMesh.of(Design.blank(2, 1).withTube(Tube.open(0xFF2D95, List.of(Point.sharp(4, 8),
             Point.sharp(28, 8))))).picturedGlow().pictures().get(0);
         List<Corner> whole = new ArrayList<>();
@@ -516,8 +514,7 @@ class SignDrawingTest {
             }
         };
         GlowPictures.Tile texture = new GlowPictures.Tile(Mc.id("glow/0"), GlowPictures.Area.WHOLE);
-        assertTrue(SignDrawing.drawRegionFaded(batch, new Matrix4f(), picture, texture,
-            new HaloRegions.Region(0, 0, picture.across() - 1, picture.up() - 1, 0), 0.5F));
+        assertTrue(SignDrawing.drawFaded(batch, new Matrix4f(), picture, texture, 0.5F));
         assertEquals(List.of("neonart:glow/0"), textures);
         for (int corner = 0; corner < 4; corner++) {
             Corner as = whole.get(corner);
@@ -525,24 +522,15 @@ class SignDrawingTest {
                 "corner " + corner + " as the whole picture's");
         }
         over.clear();
-        SignDrawing.drawRegionFaded(batch, new Matrix4f(), picture, texture, new HaloRegions.Region(2, 1, 5, 3, 0), 1);
-        float step = picture.step() / 16;
-        assertEquals(picture.left() / 16 + 2 * step, over.get(0)[0], 1e-5F, "from its first point");
-        assertEquals(picture.bottom() / 16 + step, over.get(0)[1], 1e-5F);
-        assertEquals(3.5F / (picture.across() + 2), over.get(0)[3], 1e-6F, "at its texel's middle");
-        assertEquals((picture.up() - 0.5F) / (picture.up() + 2), over.get(0)[4], 1e-6F);
-        assertEquals(picture.left() / 16 + 5 * step, over.get(2)[0], 1e-5F, "to its last");
-        assertEquals(picture.bottom() / 16 + 3 * step, over.get(2)[1], 1e-5F);
-        over.clear();
         GlowPictures.Area tile = new GlowPictures.Area(0.25F, 0.5F, 0.25F, 0.5F);
-        SignDrawing.drawRegionFaded(batch, new Matrix4f(), picture, new GlowPictures.Tile(Mc.id("glow/1"), tile),
-            new HaloRegions.Region(2, 1, 5, 3, 0), 1);
-        assertEquals(0.25F + 0.25F * 3.5F / (picture.across() + 2), over.get(0)[3], 1e-6F, "on its tile");
-        assertEquals(0.5F + 0.5F * (picture.up() - 0.5F) / (picture.up() + 2), over.get(0)[4], 1e-6F);
-        assertEquals(0.25F + 0.25F * 6.5F / (picture.across() + 2), over.get(2)[3], 1e-6F, "its last on its tile");
-        assertEquals(0.5F + 0.5F * (picture.up() - 2.5F) / (picture.up() + 2), over.get(2)[4], 1e-6F);
-        assertFalse(SignDrawing.drawRegionFaded(batch(0, new ArrayList<>()), new Matrix4f(), picture, texture,
-            new HaloRegions.Region(2, 1, 5, 3, 0), 1), "no room");
+        SignDrawing.drawFaded(batch, new Matrix4f(), picture, new GlowPictures.Tile(Mc.id("glow/1"), tile), 1);
+        assertEquals(0.25F + 0.25F * 1.5F / (picture.across() + 2), over.get(0)[3], 1e-6F, "on its tile");
+        assertEquals(0.5F + 0.5F * (picture.up() + 0.5F) / (picture.up() + 2), over.get(0)[4], 1e-6F);
+        assertEquals(0.25F + 0.25F * (picture.across() + 0.5F) / (picture.across() + 2), over.get(2)[3], 1e-6F,
+            "its last on its tile");
+        assertEquals(0.5F + 0.5F * 1.5F / (picture.up() + 2), over.get(2)[4], 1e-6F);
+        assertFalse(SignDrawing.drawFaded(batch(0, new ArrayList<>()), new Matrix4f(), picture, texture, 1),
+            "no room");
     }
 
     // Textures made nowhere, with room for every step.

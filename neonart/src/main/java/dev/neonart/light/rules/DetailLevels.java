@@ -93,6 +93,16 @@ public final class DetailLevels {
         return new DetailLevels(design, List.copyOf(levels), List.copyOf(boxes));
     }
 
+    /** The lights at the finest detail, in stretch order, the empty stretches left out. */
+    public List<Segment> finest() {
+        return levels.get(0).stream().filter(Objects::nonNull).toList();
+    }
+
+    /** The lights of so many stretches, 8, 4, 2 or 1, in stretch order, none for an empty one. */
+    public List<Segment> at(int stretches) {
+        return levels.get(Integer.numberOfTrailingZeros(SignDetail.MOST / stretches));
+    }
+
     /** The design the levels are of. */
     public Design design() {
         return design;

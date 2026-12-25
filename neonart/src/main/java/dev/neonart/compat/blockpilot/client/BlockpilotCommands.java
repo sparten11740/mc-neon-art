@@ -58,7 +58,7 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * Neon Art's commands for Blockpilot, which plays the development client in the play tests: what the eye cannot tell
  * from a frame. {@code neonart:halos} says what the last frame wrote of the signs' halos over a light renderer's light,
- * so a play test can tell a halo giving way to its light from one stuck whole. {@code neonart:designer} says where the
+ * so a play test can tell a halo fading with its light from one stuck whole. {@code neonart:designer} says where the
  * open designer's grid and palette lie and what its editor holds, so a play test can click a design's pixels, {@code
  * neonart:shape} where a shape's cell lies in the open shapes panel, so it can pick one, and {@code neonart:held} what
  * design the sign in hand carries, as the server saved it, and {@code neonart:placed} the design a hung sign holds, as
@@ -102,16 +102,11 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("halos", (context, args) -> halos())
             .help("what the last frame wrote of the signs' halos over a light renderer's light")
             .field("drawn", "signs drawn with their glow left out of the frame's pass, for their halo over the light")
-            .field("whole", "the cells of the glow those halos hold, whole")
-            .field("written", "the cells written, at any strength, in the pictures drawn that frame")
-            .field("kept", "the cells of those written at the strength a light keeps its halo at once it shows whole "
-                + "(KEEP): glow standing in for a light shown whole, of signs with room to keep it; never a sign "
-                + "giving way for want of room")
+            .field("whole", "the quads those halos take: one for each picture of their glow, on each side")
+            .field("written", "the quads written, not of a tube dark then")
+            .field("kept", "those of them at the strength a halo keeps once its lights show whole (KEEP)")
+            .field("stepped", "those of them on a step's tile, of chasing or writing tubes")
             .field("crowded", "signs whose halos found no room, drawing their glow in the pass")
-            .field("unkept", "signs whose halos went over the light but gave way whole, finding no room to keep part "
-                + "of them")
-            .field("unkeptAt", "where those signs stand, x,y,z each, west to east, split by spaces")
-            .field("stepped", "the quads written on a step's tile, of chasing or writing tubes")
             .field("writingNanos", "the nanoseconds spent writing halos since the client started"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("meshes", (context, args) -> meshes())
             .help("what the signs' meshes have cost the frames so far")
@@ -712,10 +707,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
     private static Result halos() {
         SignHalos.Frame frame = SignHalos.lastFrame();
         return Result.ok(new Fields().put("drawn", frame.drawn()).put("whole", frame.whole())
-            .put("written", frame.written()).put("kept", frame.kept()).put("crowded", frame.crowded())
-            .put("unkept", frame.unkept()).put("stepped", frame.stepped())
-            .put("unkeptAt", frame.unkeptAt().stream().map(at -> at.getX() + "," + at.getY() + "," + at.getZ())
-                .collect(Collectors.joining(" ")))
+            .put("written", frame.written()).put("kept", frame.kept()).put("stepped", frame.stepped())
+            .put("crowded", frame.crowded())
             .put("writingNanos", SignHalos.writingNanos()));
     }
 }

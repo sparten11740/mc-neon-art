@@ -6,9 +6,8 @@ import { readFileSync } from "node:fs";
 const COST_READINGS = [["fps", "fps", true], ["low1", "fps 1% low", true], ["frameMs", "ms a frame", false],
   ["p95Ms", "ms p95", false], ["gpuMs", "ms GPU", false], ["drawMs", "ms drawing signs", false],
   ["haloMs", "ms writing halos", false],
-  ["quads", "quads a frame", false], ["haloCells", "halo cells over the light", false],
-  ["keptCells", "halo cells kept", true], ["crowded", "signs crowded off the light", false],
-  ["unkept", "signs giving way, no room to keep", false]];
+  ["quads", "quads a frame", false], ["haloQuads", "halo quads over the light", false],
+  ["crowded", "signs crowded off the light", false]];
 // How wide --costs sets a reading's name: its longest and a space.
 const UNIT_WIDTH = Math.max(...COST_READINGS.map(([, unit]) => unit.length)) + 1;
 

@@ -22,7 +22,7 @@ final class Crowding<T> {
     /** The fewest frames a crowded sign draws its glow in the pass before it may go back over the light. */
     static final int DWELL = 20;
 
-    /** A sign drawn this frame, with its halo's quads at any strength. */
+    /** A sign drawn this frame, with its halo's quads. */
     record Drawn<T>(T sign, int quads) {
     }
 

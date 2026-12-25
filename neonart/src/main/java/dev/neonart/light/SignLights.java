@@ -5,8 +5,10 @@ import dev.neonart.design.rules.Design;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.design.rules.Limits;
 import dev.neonart.effects.EffectClock;
+import dev.neonart.effects.rules.Animation;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.light.rules.DetailLevels;
+import dev.neonart.light.rules.HaloShares;
 import dev.neonart.light.rules.LightFit.Segment;
 import dev.neonart.light.rules.StandInShares.CellBox;
 import dev.neonart.light.rules.SignDetail;
@@ -172,11 +174,11 @@ public final class SignLights {
     /**
      * A sign's lights as last fitted: its design's levels in hand, and the levels cast until they land, from its
      * anchor, lying its way, held by its mount; each level's lights, most first, placed in the world lit whole stretch
-     * by stretch (none for an empty stretch), and as fitted in its own space, the empty stretches left out; whether
-     * every light is of steady tubes, so it is cast lit whole each tick.
+     * by stretch (none for an empty stretch); the finest as fitted in its own space, the empty stretches left out;
+     * whether every light is of steady tubes, so it is cast lit whole each tick.
      */
     record Cast(@Nullable Building<DetailLevels> fitting, BlockPos anchor, Lie lie, Mount mount,
-        @Nullable DetailLevels levels, List<List<Placed>> placed, List<List<Segment>> fitted, boolean steady) {
+        @Nullable DetailLevels levels, List<List<Placed>> placed, List<Segment> finest, boolean steady) {
         // The light of a stretch of so many, as bright as its stretch is for the tick the frames draw; none for an
         // empty stretch.
         @Nullable
@@ -186,19 +188,14 @@ public final class SignLights {
                 anchor.asLong());
         }
 
-        // The lights of so many stretches as fitted, in stretch order, the empty ones left out.
-        List<Segment> fittedAt(int stretches) {
-            return fitted.get(level(stretches));
-        }
-
         // Whether it casts any light.
         boolean lights() {
-            return !fitted.get(level(1)).isEmpty();
+            return !finest.isEmpty();
         }
 
         // The same lights with another fit in hand.
         Cast fitting(Building<DetailLevels> other) {
-            return new Cast(other, anchor, lie, mount, levels, placed, fitted, steady);
+            return new Cast(other, anchor, lie, mount, levels, placed, finest, steady);
         }
     }
 
@@ -249,8 +246,7 @@ public final class SignLights {
             }
             List<Placed> keyed = new ArrayList<>(lights.size());
             lights.forEach((key, light) -> keyed.add(light.withKey(key)));
-            LIT.put(at, new Lit(EffectClock.drawn(at.getLevel()), keyed, cast.fittedAt(detail.stretches()),
-                cast.fittedAt(SignDetail.MOST)));
+            LIT.put(at, new Lit(EffectClock.drawn(at.getLevel()), keyed, cast, detail.levels()));
             renderer.cast(at, at.getLevel(), keyed);
         }
     }
@@ -259,7 +255,7 @@ public final class SignLights {
     private static final Map<SignBlockEntity, SignDetail<Placed>> DETAIL = new WeakHashMap<>();
     // The signs a play test holds at a detail of its own (neonart:detail), left out of the checks against the cap.
     private static final Map<SignBlockEntity, Integer> PINNED = new WeakHashMap<>();
-    // Each sign's lights as last handed over, as bright as they were then, the tick they were set for, and as fitted.
+    // Each sign's lights as last handed over, as bright as they were then, their tick, and what cast them.
     private static final Map<SignBlockEntity, Lit> LIT = new WeakHashMap<>();
     private static volatile Renderer renderer = NONE;
     private static volatile Supplier<Object> clientLevel = () -> null;
@@ -276,10 +272,10 @@ public final class SignLights {
     }
 
     /**
-     * A sign's lights as last handed over, the tick the frames after drew them for, and as fitted, in order; and as
-     * fitted at its finest detail, from the same fit.
+     * A sign's lights as last handed over: the tick the frames after drew them for, the cast they are from, and the
+     * level cast.
      */
-    private record Lit(long drawn, List<Placed> lights, List<Segment> fitted, List<Segment> finest) {
+    private record Lit(long drawn, List<Placed> lights, Cast cast, List<SignDetail.Level> levels) {
     }
 
     /** Casts the signs' lights through a light renderer from now on, in place of none: as the client starts. */
@@ -386,19 +382,20 @@ public final class SignLights {
         return lit == null ? -1 : lit.drawn();
     }
 
-    /** The lights a sign cast last as fitted in its own space, in pixels, in the order cast; none if it casts none. */
-    public static List<Segment> fittedBy(SignBlockEntity sign) {
-        Lit lit = LIT.get(sign);
-        return lit == null ? List.of() : lit.fitted();
-    }
-
     /**
-     * The lights of the fit a sign cast last at its finest detail, in its own space, in pixels, in stretch order: those
-     * it casts where it casts that; none if it casts none.
+     * How much of the light a sign casts for its tubes of a color, an effect and timing, and a tube, shows in the frame
+     * being drawn, from 0 to 1 ({@link HaloShares#shown}): while it fades from one detail to another, of both, each for
+     * its part.
      */
-    public static List<Segment> finestBy(SignBlockEntity sign) {
+    public static float shown(SignBlockEntity sign, int color, Animation animation, int tube) {
         Lit lit = LIT.get(sign);
-        return lit == null ? List.of() : lit.finest();
+        float shown = 0;
+        for (SignDetail.Level level : lit == null ? List.<SignDetail.Level>of() : lit.levels()) {
+            int[] keys = level.keys();
+            shown += level.part() * HaloShares.shown(lit.cast().levels().at(keys.length), color, animation, tube,
+                stretch -> renderer.shown(sign, keys[stretch]));
+        }
+        return shown;
     }
 
     /**
@@ -420,11 +417,6 @@ public final class SignLights {
     /** How many of the lights a sign cast last the renderer left out for its cap on lights a frame. */
     public static int cappedOf(SignBlockEntity sign) {
         return (int) castBy(sign).stream().filter(light -> renderer.pastCap(sign, light.key())).count();
-    }
-
-    /** How strongly a light a sign cast shows in the frame being drawn, from 0 to 1. */
-    public static float shown(SignBlockEntity sign, Placed light) {
-        return renderer.shown(sign, light.key());
     }
 
     /** How far out from where a wall would be a free sign's lights lie, in blocks: its blocks' middle. */
@@ -472,21 +464,18 @@ public final class SignLights {
     static Cast cast(@Nullable Building<DetailLevels> fitting, BlockPos anchor, Lie lie, Mount mount,
         @Nullable DetailLevels levels) {
         List<List<Placed>> placed = new ArrayList<>();
-        List<List<Segment>> fitted = new ArrayList<>();
         for (int stretches = SignDetail.MOST; stretches >= 1; stretches /= 2) {
-            List<Segment> level = new ArrayList<>();
-            placed.add(placedLevel(anchor, lie, mount, levels, stretches, level));
-            fitted.add(List.copyOf(level));
+            placed.add(placedLevel(anchor, lie, mount, levels, stretches));
         }
-        boolean steady = fitted.stream().flatMap(List::stream).allMatch(light -> light.stretch().animation().effect()
-            == Effect.STEADY);
-        return new Cast(fitting, anchor, lie, mount, levels, List.copyOf(placed), List.copyOf(fitted), steady);
+        List<Segment> finest = levels == null ? List.of() : levels.finest();
+        boolean steady = finest.stream().allMatch(light -> light.stretch().animation().effect() == Effect.STEADY);
+        return new Cast(fitting, anchor, lie, mount, levels, List.copyOf(placed), finest, steady);
     }
 
     // A level's lights placed stretch by stretch, none for an empty one, each counting as the lights it stands for,
-    // in its box where it has one, each fitted one added to those given.
+    // in its box where it has one.
     private static List<Placed> placedLevel(BlockPos anchor, Lie lie, Mount mount,
-        @Nullable DetailLevels levels, int stretches, List<Segment> fitted) {
+        @Nullable DetailLevels levels, int stretches) {
         List<Placed> placed = new ArrayList<>(stretches);
         float counts = levels == null ? 1 : levels.countsAs(stretches);
         for (int stretch = 0; stretch < stretches; stretch++) {
@@ -495,9 +484,6 @@ public final class SignLights {
             BoundingBox box = cells == null ? null : cellsOf(anchor, lie, cells);
             placed.add(segment == null ? null
                 : placed(anchor, lie, mount, segment).withBox(box).withCountsAs(counts));
-            if (segment != null) {
-                fitted.add(segment);
-            }
         }
         return Collections.unmodifiableList(placed);
     }

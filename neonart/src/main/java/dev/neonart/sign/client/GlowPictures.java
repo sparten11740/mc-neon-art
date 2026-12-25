@@ -269,15 +269,6 @@ public final class GlowPictures {
     }
 
     /**
-     * Whether a glow's picture, by its place, is drawn at a step of its tube's cycle ({@link #shown}), as far as is
-     * known without making anything: not where the texture of its steps is made and the step is clear.
-     */
-    public boolean drawsStep(PicturedGlow glow, int p, int step) {
-        Steps on = stepsOf(glow, p);
-        return on == null || !on.clear[step];
-    }
-
-    /**
      * Whether a glow's picture, by its place, is drawn on the texture of its steps, now made; not where it is drawn
      * whole on its own texture till there is room for it.
      */

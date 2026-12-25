@@ -12,7 +12,6 @@ import dev.neonart.design.rules.Tube;
 import dev.neonart.effects.rules.Effects;
 import dev.neonart.light.SignLights.Placed;
 import dev.neonart.light.rules.DetailLevels;
-import dev.neonart.light.rules.HaloShares;
 import dev.neonart.light.rules.LightFit;
 import dev.neonart.light.rules.LightFit.Segment;
 import dev.neonart.light.rules.SignDetail;
@@ -23,13 +22,13 @@ import dev.neonart.sign.Signs;
 import dev.neonart.sign.rules.Mount;
 import dev.neonart.templates.rules.Templates;
 import dev.neonart.tube.rules.TubeMesh;
-import dev.neonart.tube.rules.TubeMesh.Layer;
-import dev.neonart.tube.rules.TubeMesh.Quads;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -151,7 +150,9 @@ class SignLightsTest {
         SignLights.Cast cast = SignLights.cast(null, ANCHOR, Lie.upright(Direction.SOUTH), Mount.WALL, levels);
         assertEquals(5, cast(cast, SignDetail.MOST).size(), "three of eight stretches empty");
         for (int stretches = SignDetail.MOST; stretches >= 1; stretches /= 2) {
-            List<Segment> fitted = cast.fittedAt(stretches);
+            int of = stretches;
+            List<Segment> fitted = IntStream.range(0, of).mapToObj(stretch -> levels.fitted(of, stretch))
+                .filter(Objects::nonNull).toList();
             float counts = levels.countsAs(stretches);
             List<Placed> placed = fitted.stream()
                 .map(light -> SignLights.placed(ANCHOR, Lie.upright(Direction.SOUTH), light).withCountsAs(counts))
@@ -221,61 +222,6 @@ class SignLightsTest {
         assertTrue(levels.boxed(1));
         assertEquals(List.of(cells), cast(cast, 1).stream().map(Placed::box).toList(), "the sign's cells");
         cast(cast, SignDetail.MOST).forEach(light -> assertNull(light.box(), "every tube's own light, none"));
-    }
-
-    /**
-     * The same board's glow stands in for a light at every detail (HaloShares), each quad lying within a block of one
-     * at the finest: cut to two lights, unboxed, or to its last, boxed, it fades its whole glow with them.
-     */
-    @Test
-    void aBoardsGlowFadesWithItsLightsAtEveryDetail() {
-        List<Tube> rows = new ArrayList<>();
-        for (int row = 0; row < 8; row++) {
-            rows.add(Tube.open(PINK, List.of(Point.sharp(4, 4 + 8 * row), Point.sharp(92, 4 + 8 * row))));
-        }
-        Design board = Design.blank(6, 4).withTubes(rows);
-        DetailLevels levels = DetailLevels.of(board);
-        SignLights.Cast cast = SignLights.cast(null, ANCHOR, Lie.upright(Direction.SOUTH), Mount.WALL, levels);
-        TubeMesh mesh = TubeMesh.of(board);
-        Quads glow = mesh.layer(Layer.GLOW);
-        for (int stretches = SignDetail.MOST; stretches >= 1; stretches /= 2) {
-            int[] lightOf = HaloShares.of(glow, cast.fittedAt(stretches), cast.fittedAt(SignDetail.MOST),
-                mesh.animations());
-            long none = Arrays.stream(lightOf).filter(light -> light == HaloShares.NONE).count();
-            assertEquals(0, none, stretches + " stretches: quads standing in for no light, of " + lightOf.length);
-        }
-        assertTrue(!levels.boxed(2) && levels.boxed(1), "two lights unboxed, the last boxed");
-    }
-
-    /**
-     * Nine short pink bars spread over a 6×4 board, more than its eight lights: the glow no light comes within a block
-     * of at the finest detail stays whole at every detail, though a light of its kind is cast at each, and the rest
-     * stands in for a light at every detail.
-     */
-    @Test
-    void glowNoLightComesNearAtTheFinestDetailStaysWholeAtEveryDetail() {
-        List<Tube> bars = new ArrayList<>();
-        for (int column = 0; column < 3; column++) {
-            for (int row = 0; row < 3; row++) {
-                int x = 12 + 34 * column;
-                bars.add(Tube.open(PINK, List.of(Point.sharp(x, 6 + 26 * row), Point.sharp(x + 4, 6 + 26 * row))));
-            }
-        }
-        Design board = Design.blank(6, 4).withTubes(bars);
-        SignLights.Cast cast = SignLights.cast(null, ANCHOR, Lie.upright(Direction.SOUTH), Mount.WALL,
-            DetailLevels.of(board));
-        TubeMesh mesh = TubeMesh.of(board);
-        Quads glow = mesh.layer(Layer.GLOW);
-        List<Segment> finest = cast.fittedAt(SignDetail.MOST);
-        int[] atFinest = HaloShares.of(glow, finest, finest, mesh.animations());
-        assertTrue(Arrays.stream(atFinest).anyMatch(light -> light == HaloShares.NONE), "a bar far from every light");
-        for (int stretches = SignDetail.MOST / 2; stretches >= 1; stretches /= 2) {
-            int[] lightOf = HaloShares.of(glow, cast.fittedAt(stretches), finest, mesh.animations());
-            for (int quad = 0; quad < lightOf.length; quad++) {
-                assertEquals(atFinest[quad] == HaloShares.NONE, lightOf[quad] == HaloShares.NONE,
-                    stretches + " stretches, quad " + quad);
-            }
-        }
     }
 
     // The lights a cast gives at so many stretches, stretch by stretch, the empty ones left out.
