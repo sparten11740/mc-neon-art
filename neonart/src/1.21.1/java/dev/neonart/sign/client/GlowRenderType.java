@@ -10,9 +10,9 @@ import net.minecraft.resources.ResourceLocation;
 /**
  * The render types the glow pictures are drawn in on 1.21.1, one for each texture's name: blended over what stands
  * behind, unlit, writing no depth and seen from both sides, as the game's emissive translucent entities are, its
- * texture smoothed; but drawn with the shader the game draws eyes with, which keeps every texel however faint. The
- * emissive translucent shader drops each texel less than a tenth opaque by the texture alone, before its color is
- * applied, which cut a picture's glow off where it fades out. Render thread only.
+ * texture smoothed unless it keeps itself in pixels; but drawn with the shader the game draws eyes with, which keeps
+ * every texel however faint. The emissive translucent shader drops each texel less than a tenth opaque by the texture
+ * alone, before its color is applied, which cut a picture's glow off where it fades out. Render thread only.
  */
 abstract class GlowRenderType extends RenderType {
     // The game's size for the buffers of render types drawn in passing.

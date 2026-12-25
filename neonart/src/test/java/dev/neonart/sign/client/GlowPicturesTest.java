@@ -33,11 +33,15 @@ class GlowPicturesTest {
     private final List<String> made = new ArrayList<>();
     private final Map<String, byte[]> texels = new HashMap<>();
     private final Map<String, int[]> sizes = new HashMap<>();
+    private final List<String> smoothed = new ArrayList<>();
     private final List<String> released = new ArrayList<>();
     private final GlowPictures.Textures recorded = new GlowPictures.Textures() {
         @Override
-        public void make(ResourceLocation id, int width, int height, byte[] alpha) {
+        public void make(ResourceLocation id, int width, int height, byte[] alpha, boolean smooth) {
             made.add(id.getPath());
+            if (smooth) {
+                smoothed.add(id.getPath());
+            }
             texels.put(id.getPath(), alpha);
             sizes.put(id.getPath(), new int[] {width, height});
         }
@@ -57,6 +61,17 @@ class GlowPicturesTest {
         assertNotEquals(one, pictures.of(bar(20)), "another alpha");
         assertEquals(List.of("glow/0", "glow/1"), made);
         assertEquals(2, pictures.held());
+    }
+
+    /** A picture in pixels is drawn unsmoothed, on a texture of its own though a smooth one's alpha is the same. */
+    @Test
+    void aPictureInPixelsIsNotSmoothed() {
+        Picture smooth = bar(28);
+        Picture pixels = new Picture(smooth.tube(), smooth.color(), smooth.left(), smooth.bottom(), smooth.step(),
+            smooth.across(), smooth.up(), smooth.alpha(), smooth.at(), true);
+        assertNotEquals(pictures.of(smooth), pictures.of(pixels));
+        assertEquals(List.of("glow/0", "glow/1"), made);
+        assertEquals(List.of("glow/0"), smoothed);
     }
 
     /**

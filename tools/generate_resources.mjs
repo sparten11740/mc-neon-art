@@ -14,6 +14,7 @@ import { designerResources } from "./resources/designer.mjs";
 import { effectsResources } from "./resources/effects.mjs";
 import { fontsResources } from "./resources/fonts.mjs";
 import { gameTestResources } from "./resources/gametest.mjs";
+import { pixelPack } from "./resources/pixel-pack.mjs";
 import { signResources } from "./resources/sign.mjs";
 
 const MOD_ID = treeProperties().mod_id;
@@ -22,7 +23,8 @@ const MOD_ID = treeProperties().mod_id;
 // version a structure file is written at (newer versions upgrade it as they load it), the folders structures, loot
 // tables, recipes, advancements and block tags sit in, the loaders' common tag of glass blocks, whether items need a
 // definition beside their model, how a recipe names an ingredient (an item's id or a tag's after its #) and its result,
-// and how a loot table says when a pool applies and what is done to what it drops (see listedWhen and bothWhens).
+// and how a loot table says when a pool applies and what is done to what it drops (see listedWhen and bothWhens);
+// and what a resource pack in the jar says it is made for.
 // Glowline's holds the rest as a feature first needs it: glowing model elements.
 const FORMATS = {
   // 1.20.1: the folders' names plural, and an item's data a tag rather than components.
@@ -30,19 +32,23 @@ const FORMATS = {
     dataVersion: 3465, structures: "structures", lootTables: "loot_tables", recipes: "recipes",
     advancements: "advancements", blockTags: "tags/blocks", glassBlocks: "#forge:glass", itemDefinitions: false,
     ingredient: ingredientObject, result: (id, count) => ({ item: id, count }), when: listedWhen, doing: taggedDoing,
+    packFormat: { pack_format: 15 },
   },
   // 1.21.1.
   "1.21.1": {
     dataVersion: 3955, structures: "structure", lootTables: "loot_table", recipes: "recipe",
     advancements: "advancement", blockTags: "tags/block", glassBlocks: "#c:glass_blocks", itemDefinitions: false,
     ingredient: ingredientObject, result: (id, count) => ({ id, count }), when: listedWhen, doing: listedDoing,
+    packFormat: { pack_format: 34 },
   },
   // 1.21.4 and later (1.21.11 and 26.x): item model definitions in assets/<id>/items; loot conditions and functions
-  // in both the old spelling and 26.3's.
+  // in both the old spelling and 26.3's. The pack's format has no end, as its one file means the same in every later
+  // one, and the game drops a pack picked before once its format has passed.
   "1.21.4": {
     dataVersion: 4189, structures: "structure", lootTables: "loot_table", recipes: "recipe",
     advancements: "advancement", blockTags: "tags/block", glassBlocks: "#c:glass_blocks", itemDefinitions: true,
     ingredient: (ref) => ref, result: (id, count) => ({ id, count }), when: bothWhens, doing: bothDoings,
+    packFormat: { min_format: 75, max_format: 9999 },
   },
 };
 
@@ -106,7 +112,8 @@ function ingredientObject(ref) {
 }
 
 // Every feature's resources, each written for every format.
-const FEATURES = [gameTestResources, signResources, designerResources, effectsResources, fontsResources];
+const FEATURES = [gameTestResources, signResources, pixelPack, designerResources, effectsResources,
+  fontsResources];
 
 // Where each kind of output goes, by format below it: the mod's own resources, and those only its GameTests read.
 const OUTPUTS = {

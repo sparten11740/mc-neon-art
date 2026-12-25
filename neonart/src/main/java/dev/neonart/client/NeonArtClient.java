@@ -14,6 +14,7 @@ import dev.neonart.sign.SignDesigns;
 import dev.neonart.sign.SignItem;
 import dev.neonart.sign.Signs;
 import dev.neonart.sign.client.NeonSignRenderer;
+import dev.neonart.sign.client.PixelPack;
 import dev.neonart.sign.client.SignMeshes;
 import dev.neonart.sign.client.SignPreview;
 import dev.neonart.sign.client.SignView;
@@ -39,6 +40,7 @@ public final class NeonArtClient {
         platform.blockEntityRenderer(Signs::blockEntityType, NeonSignRenderer::new);
         //? if <1.21.4
         platform.itemSwitch(Signs::item, DESIGNED, SignDesigns::carried);
+        platform.resourcePack(PixelPack.NAME, PixelPack.TITLE);
         platform.replaceBlockOutline(SignPreview::outline);
         SignLights.inLevel(() -> Minecraft.getInstance().level);
         SignLights.seenThrough(new SignView());

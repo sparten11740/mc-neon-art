@@ -101,19 +101,16 @@ public final class PaintedTexture {
         };
     }
     *///?} else {
-    // Smooth, it is kept so, without mipmaps, as the render type it is drawn in sets its texture's filter to nearest
-    // each time it is drawn.
+    // Smooth or not, it is kept so, without mipmaps, as a render type it is drawn in sets its texture's filter to its
+    // own each time it is drawn.
     private static DynamicTexture made(String name, int width, int height, boolean smooth) {
-        if (!smooth) {
-            return new DynamicTexture(width, height, true);
-        }
         DynamicTexture texture = new DynamicTexture(width, height, true) {
             @Override
             public void setFilter(boolean blur, boolean mipmap) {
-                super.setFilter(true, false);
+                super.setFilter(smooth, false);
             }
         };
-        texture.setFilter(true, false);
+        texture.setFilter(smooth, false);
         return texture;
     }
     //?}

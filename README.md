@@ -59,6 +59,11 @@ sticking out on a bracket. You can also hang signs from ceilings, stand them on 
 **Set opening hours.** Click **Lit** and drag the ends of the arc to set the hours. You can keep a sign on
 from 6 PM to 2 AM, for example. If you also use redstone, the sign lights up only when both settings allow it.
 
+**Match Minecraft's pixels.** If smooth tubes stand out too much beside blocky builds, turn on **Neon Art: Pixel
+Signs** under Options → Resource Packs. Signs in the world are then drawn in square pixels, 16 to a block. It comes
+with the mod, starts switched off, and changes only your own view. The designer and the sign in your hand stay smooth,
+Regular and Bold tubes look the same, and with Luminel the glow stays soft.
+
 **Switch between Open and Closed.** Hang the **Open (Lever)** and **Closed (Lever)** templates on a wall with
 one empty block between them. Place a lever in the gap. Turn it on for Open and off for Closed.
 

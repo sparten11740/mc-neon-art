@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -16,10 +17,10 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 
 /**
  * What Neon Art's client half asks of the loader it runs on, as {@link dev.neonart.Platform} is for the rest: which
- * mods are loaded beside it, where the game's settings are kept, giving the game how its block entities are drawn and
- * what its item models switch on, running something every client tick, and sending and receiving Neon Art's own
- * packets. Each loader's client half (in
- * {@code dev.neonart.platform}) is one and hands itself to {@link NeonArtClient#init} on a client only.
+ * mods are loaded beside it, where the game's settings are kept, giving the game how its block entities are drawn,
+ * what its item models switch on and a resource pack to offer, running something every client tick, and sending and
+ * receiving Neon Art's own packets. Each loader's client half (in {@code dev.neonart.platform}) is one and hands itself
+ * to {@link NeonArtClient#init} on a client only.
  */
 public interface ClientPlatform {
     /** The version of a mod loaded, by its id, as its metadata gives it; none where it is not loaded. */
@@ -52,6 +53,12 @@ public interface ClientPlatform {
      * gives one, as the loader's hook for the outline lets it; the game's own where it gives none.
      */
     void replaceBlockOutline(Supplier<Optional<BlockOutline>> source);
+
+    /**
+     * Offers a resource pack the jar holds under {@code resourcepacks/} by its name, titled so among the game's packs
+     * and off until the player picks it.
+     */
+    void resourcePack(String name, Component title);
 
     /** Runs something at the end of every client tick, on the client's main thread, in a world or not. */
     void everyTick(Runnable each);

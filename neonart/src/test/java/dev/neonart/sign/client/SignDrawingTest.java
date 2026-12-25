@@ -489,6 +489,20 @@ class SignDrawingTest {
         assertEquals(List.of(), onNothing, "hung free without a board: nothing to glow on, its glass drawn after");
     }
 
+    /** A picture in pixels is drawn out to its outer pixels' edges, on the whole of their texels. */
+    @Test
+    void aPictureInPixelsIsDrawnToItsPixelsEdges() {
+        Picture picture = new Picture(0, 0xFF2D95, 0.5F, 2.5F, 1, 4, 3, new byte[12], 0, true);
+        List<Corner> corners = new ArrayList<>();
+        SignDrawing.drawPicture(Corner.recording(corners), new Matrix4f(), picture, HALF);
+        Corner first = corners.get(0);
+        Corner last = corners.get(2);
+        assertArrayEquals(new float[] {0, 2 / 16F, 1 / 6F, 4 / 5F},
+            new float[] {first.x(), first.y(), first.u(), first.v()}, 1e-6F);
+        assertArrayEquals(new float[] {4 / 16F, 5 / 16F, 5 / 6F, 1 / 5F},
+            new float[] {last.x(), last.y(), last.u(), last.v()}, 1e-6F);
+    }
+
     /**
      * A picture drawn over a light renderer's light is one quad on its texture, or its tile of one, as the picture's
      * quad in the pass is; in its color as bright as its strength; none where the batch has no room.
@@ -537,7 +551,7 @@ class SignDrawingTest {
     private static GlowPictures textures() {
         return new GlowPictures(new GlowPictures.Textures() {
             @Override
-            public void make(ResourceLocation id, int width, int height, byte[] alpha) {
+            public void make(ResourceLocation id, int width, int height, byte[] alpha, boolean smooth) {
             }
 
             @Override

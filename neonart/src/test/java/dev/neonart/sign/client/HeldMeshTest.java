@@ -57,12 +57,50 @@ class HeldMeshTest {
     @Test
     void itsFineBytesAreItsLandedFineMeshs() {
         Later later = new Later();
-        HeldMesh held = new HeldMesh(later);
+        HeldMesh held = new HeldMesh(later, false);
         assertNull(held.drawn(BAR, 1));
         assertEquals(0, held.budgeted().fineBytes(), "nothing landed to measure");
         later.runAll();
         assertEquals(TubeMesh.of(BAR).bytes(), held.budgeted().fineBytes());
         assertEquals(1, held.budgeted().drawnAt());
+    }
+
+    /** In pixels, its fine mesh is; once its sign shows small, it is as plain as any, and in pixels again up close. */
+    @Test
+    void inPixelsOnlyItsFineMeshIs() {
+        Later later = new Later();
+        HeldMesh held = new HeldMesh(later, true);
+        held.drawn(BAR, 1);
+        later.runAll();
+        assertEquals(TubeMesh.inPixels(BAR).quads(), held.drawn(BAR, 2).quads());
+        long builds = HeldMesh.builds();
+        held.hold(true);
+        assertEquals(builds, HeldMesh.builds(), "no coarser one built for the budget");
+        held.hold(false);
+        held.seen(Detail.PLAIN);
+        held.hold(false);
+        later.runAll();
+        assertEquals(TubeMesh.of(BAR, TubeMesh.budget(BAR), Detail.PLAIN).quads(), held.drawn(BAR, 3).quads());
+        held.seen(Detail.FINE);
+        later.runAll();
+        assertEquals(TubeMesh.inPixels(BAR).quads(), held.drawn(BAR, 4).quads());
+    }
+
+    /** Turned to pixels or back, it is drawn as it was until its mesh in the new look lands. */
+    @Test
+    void turnedToPixelsItIsDrawnAsItWasUntilBuilt() {
+        Later later = new Later();
+        HeldMesh held = new HeldMesh(later, false);
+        held.drawn(BAR, 1);
+        later.runAll();
+        held.look(true);
+        assertEquals(TubeMesh.of(BAR).quads(), held.drawn(BAR, 2).quads());
+        later.runAll();
+        assertEquals(TubeMesh.inPixels(BAR).quads(), held.drawn(BAR, 3).quads());
+        assertEquals(TubeMesh.inPixels(BAR).bytes(), held.budgeted().fineBytes());
+        held.look(false);
+        later.runAll();
+        assertEquals(TubeMesh.of(BAR).quads(), held.drawn(BAR, 4).quads());
     }
 
     /**
@@ -72,7 +110,7 @@ class HeldMeshTest {
     @Test
     void itHasLandedOnceTheMeshLastAskedForHas() {
         Later later = new Later();
-        HeldMesh held = new HeldMesh(later);
+        HeldMesh held = new HeldMesh(later, false);
         held.drawn(curls(), 1);
         assertFalse(held.landed(), "its first building");
         later.runAll();
@@ -96,7 +134,7 @@ class HeldMeshTest {
     @Test
     void heldCoarseItTakesAQuarterOfItsOwnQuads() {
         Later later = new Later();
-        HeldMesh held = new HeldMesh(later);
+        HeldMesh held = new HeldMesh(later, false);
         held.drawn(curls(), 1);
         later.runAll();
         TubeMesh fine = held.drawn(curls(), 2);
@@ -119,7 +157,7 @@ class HeldMeshTest {
     @Test
     void seenSmallItIsDrawnPlainer() {
         Later later = new Later();
-        HeldMesh held = new HeldMesh(later);
+        HeldMesh held = new HeldMesh(later, false);
         held.drawn(curls(), 1);
         held.seen(Detail.FLAT);
         held.hold(false);
@@ -145,7 +183,7 @@ class HeldMeshTest {
     @Test
     void itIsBuiltCoarseForTheBudgetAndPlainForTheViewAtOnce() {
         Later later = new Later();
-        HeldMesh held = new HeldMesh(later);
+        HeldMesh held = new HeldMesh(later, false);
         held.drawn(curls(), 1);
         later.runAll();
         int fine = held.drawn(curls(), 2).quads();
@@ -170,7 +208,7 @@ class HeldMeshTest {
     @Test
     void itTurnsPlainerOnlyWhereEveryDrawOfASweepAsks() {
         Later later = new Later();
-        HeldMesh held = new HeldMesh(later);
+        HeldMesh held = new HeldMesh(later, false);
         held.drawn(curls(), 1);
         later.runAll();
         held.drawn(curls(), 2);
@@ -191,7 +229,7 @@ class HeldMeshTest {
     @Test
     void aNewDesignSeenSmallIsBuiltFineThenPlain() {
         Later later = new Later();
-        HeldMesh held = new HeldMesh(later);
+        HeldMesh held = new HeldMesh(later, false);
         held.drawn(curls(), 1);
         later.runAll();
         held.seen(Detail.FLAT);
@@ -211,7 +249,7 @@ class HeldMeshTest {
     @Test
     void itCountsTheMeshesItStartsBuilding() {
         Later later = new Later();
-        HeldMesh held = new HeldMesh(later);
+        HeldMesh held = new HeldMesh(later, false);
         long before = HeldMesh.builds();
         held.drawn(curls(), 1);
         held.drawn(curls(), 2);
@@ -228,7 +266,7 @@ class HeldMeshTest {
     @Test
     void theBudgetWeighsAPlainerMeshAtItsShare() {
         Later later = new Later();
-        HeldMesh held = new HeldMesh(later);
+        HeldMesh held = new HeldMesh(later, false);
         held.drawn(curls(), 1);
         later.runAll();
         held.seen(Detail.FLAT);
@@ -240,7 +278,7 @@ class HeldMeshTest {
     @Test
     void aNewDesignIsBuiltFineAndMeasuredAfresh() {
         Later later = new Later();
-        HeldMesh held = new HeldMesh(later);
+        HeldMesh held = new HeldMesh(later, false);
         held.drawn(curls(), 1);
         later.runAll();
         held.budgeted();
@@ -260,7 +298,7 @@ class HeldMeshTest {
     @Test
     void aDesignThatDoesNotThinIsHeldFine() {
         Later later = new Later();
-        HeldMesh held = new HeldMesh(later);
+        HeldMesh held = new HeldMesh(later, false);
         held.drawn(crowded(), 1);
         later.runAll();
         held.budgeted();
@@ -276,7 +314,7 @@ class HeldMeshTest {
     @Test
     void aMeshNotYetMeasuredStaysFine() {
         Later later = new Later();
-        HeldMesh held = new HeldMesh(later);
+        HeldMesh held = new HeldMesh(later, false);
         held.drawn(curls(), 1);
         later.runAll();
         held.hold(true);

@@ -1,6 +1,7 @@
 package dev.neonart.platform.forge.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.neonart.NeonArt;
 import dev.neonart.client.BlockOutline;
 import dev.neonart.client.ClientPlatform;
 import dev.neonart.mc.Mc;
@@ -18,7 +19,12 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.PathPackResources;
+import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -27,18 +33,22 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.RenderHighlightEvent;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.AddPackFindersEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.loading.FMLPaths;
 
 /** Neon Art's client half on Forge 1.20.1: renderers handed over as the mod bus gathers them. */
 public final class ForgeClientPlatform implements ClientPlatform {
     private final List<Consumer<EntityRenderersEvent.RegisterRenderers>> renderers = new ArrayList<>();
+    private final IEventBus modBus;
     // The item models' switches to give once the client sets up.
     private final List<Runnable> switches = new ArrayList<>();
 
     public ForgeClientPlatform(IEventBus modBus) {
+        this.modBus = modBus;
         modBus.addListener(this::registerRenderers);
         modBus.addListener(this::setUp);
     }
@@ -72,6 +82,20 @@ public final class ForgeClientPlatform implements ClientPlatform {
     // Gives the item models their switches once the client sets up, the items registered by then, on its main thread.
     private void setUp(FMLClientSetupEvent event) {
         event.enqueueWork(() -> switches.forEach(Runnable::run));
+    }
+
+    @Override
+    public void resourcePack(String name, Component title) {
+        modBus.addListener((AddPackFindersEvent event) -> {
+            if (event.getPackType() == PackType.CLIENT_RESOURCES) {
+                Path folder = ModList.get().getModFileById(NeonArt.MOD_ID).getFile()
+                    .findResource("resourcepacks", name);
+                Pack pack = Pack.readMetaAndCreate(Mc.id(name).toString(), title, false,
+                    id -> new PathPackResources(id, folder, true), PackType.CLIENT_RESOURCES, Pack.Position.TOP,
+                    PackSource.BUILT_IN);
+                event.addRepositorySource(packs -> packs.accept(pack));
+            }
+        });
     }
 
     /** On Forge's game bus, as the game would draw the highlight, which is then left out. */

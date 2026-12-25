@@ -21,7 +21,8 @@ These notes track known limitations and possible improvements to existing featur
 - [Library and editor performance on complex signs](12-saved-designs.md#performance)
 - [Text placement and font ideas](21-board-typing-and-script.md#open) and
   [template ideas](22-more-templates.md#ideas)
-- [Animation timing](24-effect-timing.md#known) and [the hours dial](27-lit-hours.md#known-items)
+- [Animation timing](24-effect-timing.md#known), [the hours dial](27-lit-hours.md#known-items) and
+  [pixel signs](30-pixel-signs.md#known-items)
 
 ## Completed features
 
@@ -56,6 +57,7 @@ Each feature file records its original scope, decisions, and test results. Later
 - [F04 · Rendering tubes](04-tubes-in-the-world.md)
 - [F08 · Luminel integration](08-luminel-lights.md)
 - [F09 · Effects](09-effects.md)
+- [F30 · Pixel signs](30-pixel-signs.md)
 - [F10 · Light budget and level of detail](10-light-budget.md)
 - [F24 · Effect timing](24-effect-timing.md)
 

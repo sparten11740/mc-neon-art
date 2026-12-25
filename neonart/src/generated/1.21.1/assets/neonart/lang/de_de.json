@@ -299,6 +299,8 @@
   "neonart.sign.refused.not_allowed": "Hier darfst du nicht bauen",
   "neonart.sign.refused.not_on_a_wall": "Neonschilder hängen an Wänden",
   "neonart.sign.refused.outside_world": "Das Schild würde über den Rand der Welt hinausragen",
+  "pack.neonart.pixels": "Neon Art: Pixel-Schilder",
+  "pack.neonart.pixels.description": "Zeichnet Neonschilder in eckigen Pixeln",
   "subtitles.neonart.sign.buzz": "Neonschild surrt",
   "subtitles.neonart.sign.out": "Neonschild erlischt"
 }

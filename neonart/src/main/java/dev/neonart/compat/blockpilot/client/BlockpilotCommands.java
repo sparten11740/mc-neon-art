@@ -35,6 +35,7 @@ import dev.neonart.sign.SignBlock;
 import dev.neonart.sign.SignBlockEntity;
 import dev.neonart.sign.SignDesigns;
 import dev.neonart.sign.Signs;
+import dev.neonart.sign.client.PixelPack;
 import dev.neonart.sign.client.SignDrawing;
 import dev.neonart.sign.client.SignMeshes;
 import dev.neonart.sign.client.SignPreview;
@@ -52,6 +53,7 @@ import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -66,12 +68,16 @@ import net.minecraft.world.level.block.state.BlockState;
  * smallest sign it fits, so a play test can hang either without the designer,
  * and {@code neonart:preview} where the sign in hand would go; {@code neonart:lights} lays a hung
  * sign's light another way, for the light renderer's billboard question ({@link LightTrials}), and {@code
- * neonart:language} switches the game's language, for a play of the words in German, and {@code neonart:window} sizes
- * the game's window, for a play of the smallest screen a GUI scale gives. Run on the client
- * thread, as the halos are written and the screen drawn. Entered by {@link dev.neonart.compat.Compat}'s client table
- * where Blockpilot is loaded.
+ * neonart:language} switches the game's language, for a play of the words in German, {@code neonart:window} sizes the
+ * game's window, for a play of the smallest screen a GUI scale gives, and {@code neonart:pixels} picks the resource
+ * pack that draws signs in pixels. Run on the client thread, as the halos are written and the screen drawn. Entered by
+ * {@link dev.neonart.compat.Compat}'s client table where Blockpilot is loaded.
  */
 public final class BlockpilotCommands implements Consumer<ClientPlatform> {
+    // The pixels action's argument and its words.
+    private static final String SWITCH = "switch";
+    private static final String ON = "on";
+    private static final String OFF = "off";
     // The placed query's argument: a block of a hung sign.
     private static final String AT = "at";
     // The lights action's argument: a layout's name, or the sign's own.
@@ -122,7 +128,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
                 + "window a sign was last drawn with in perspective; 0 before")
             .field("flatFrom", "how many blocks off a sign turns flat coming from nearer, as plainFrom")
             .field("glass", "the bytes of their glass placed for its depth under halos drawn over a light renderer's"
-                + " light, left out of the cap"));
+                + " light, left out of the cap")
+            .field("pixels", "whether signs are drawn in the game's own pixels, as a resource pack asks"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("designer", (context, args) -> designer())
             .help("where the open designer's grid and palette lie, GUI-scaled, and what its editor holds")
             .field("open", "whether the designer is open")
@@ -341,6 +348,13 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
                 + "en_us or de_de, the languages Neon Art speaks; the resources reload, so a screen opened once they "
                 + "have speaks it")
             .field("language", "the language switched to"));
+        BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.action("pixels",
+            (context, args) -> done(pixels(args.word(SWITCH).equals(ON))))
+            .keyword(SWITCH, ON, OFF)
+            .help("picks the resource pack in the jar that draws signs in the game's own pixels, or drops it, as the "
+                + "resource pack screen does, for a play test of both looks; the resources reload, and neonart:meshes "
+                + "says once signs are drawn so")
+            .field("pack", "the pack's id, as the loader names it"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.action("window",
             (context, args) -> done(window(args.integer(WIDTH, 0), args.integer(HEIGHT, 0))))
             .arg(WIDTH, ArgType.INT).arg(HEIGHT, ArgType.INT)
@@ -387,6 +401,25 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
         minecraft.options.languageCode = code;
         minecraft.reloadResourcePacks();
         return Result.ok(new Fields().put("language", code));
+    }
+
+    // The jar's resource pack for signs in pixels picked or dropped as the resource pack screen does it, the resources
+    // reloading; refused where the loader offers no such pack.
+    private static Result pixels(boolean on) {
+        Minecraft minecraft = Minecraft.getInstance();
+        PackRepository packs = minecraft.getResourcePackRepository();
+        Optional<String> pack = packs.getAvailableIds().stream()
+            .filter(id -> id.contains(NeonArt.MOD_ID) && id.endsWith(PixelPack.NAME)).findFirst();
+        if (pack.isEmpty()) {
+            return Result.error("no_pack");
+        }
+        if (on) {
+            packs.addPack(pack.get());
+        } else {
+            packs.removePack(pack.get());
+        }
+        minecraft.options.updateResourcePacks(packs);
+        return Result.ok(new Fields().put("pack", pack.get()));
     }
 
     // The game's window set to a size in the screen's points, as leaving full screen sets it, with the size it had;
@@ -702,7 +735,7 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .put("bytes", holding.bytes()).put("coarse", holding.coarse()).put("plain", holding.plain())
             .put("flat", holding.flat()).put("landed", holding.landed()).put("builds", holding.builds())
             .put("plainFrom", holding.plainFrom()).put("flatFrom", holding.flatFrom())
-            .put("glass", holding.glassBytes()));
+            .put("glass", holding.glassBytes()).put("pixels", SignMeshes.inPixels()));
     }
 
     private static Result halos() {

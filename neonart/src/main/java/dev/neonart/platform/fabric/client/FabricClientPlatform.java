@@ -1,5 +1,6 @@
 package dev.neonart.platform.fabric.client;
 
+import dev.neonart.NeonArt;
 import dev.neonart.client.BlockOutline;
 import dev.neonart.client.ClientPlatform;
 import dev.neonart.mc.Mc;
@@ -14,7 +15,9 @@ import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -46,6 +49,13 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+//?}
+//? if >=1.21.11 {
+/*import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
+*///?} else {
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
 //?}
 //? if >=1.21.9
 /*import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;*/
@@ -167,6 +177,15 @@ public final class FabricClientPlatform implements ClientPlatform {
             (stack, level, entity, seed) -> on.test(stack) ? 1 : 0);
     }
     //?}
+
+    @Override
+    public void resourcePack(String name, Component title) {
+        ModContainer mod = FabricLoader.getInstance().getModContainer(NeonArt.MOD_ID).orElseThrow();
+        //? if >=1.21.11 {
+        /*ResourceLoader.registerBuiltinPack(Mc.id(name), mod, title, PackActivationType.NORMAL);
+        *///?} else
+        ResourceManagerHelper.registerBuiltinResourcePack(Mc.id(name), mod, title, ResourcePackActivationType.NORMAL);
+    }
 
     /**
      * Before the game draws its block outline, through Fabric API's event, which leaves the game's out where it is

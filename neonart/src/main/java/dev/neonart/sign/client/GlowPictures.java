@@ -25,7 +25,8 @@ import net.minecraft.resources.ResourceLocation;
  * it, past the slowest cycle of write-on, its name then free for the next made. Each holds its picture's alpha, or each
  * step's, in white, its color left to the quad it is drawn on, with a clear texel round it, and is drawn smoothed
  * between its texels (linear, clamped to its edge from 1.21.11, no mipmaps), so a quad from its first texel's middle to
- * its last shows the picture as the cells of its grid did. Render thread only.
+ * its last shows the picture as the cells of its grid did; or, for a picture in pixels, unsmoothed, each texel a
+ * square. Render thread only.
  */
 public final class GlowPictures {
     // Client ticks between two sweeps, and how long a texture nothing drew keeps.
@@ -57,8 +58,8 @@ public final class GlowPictures {
 
     /** Where the textures are made, so many texels across and up under a name, each texel's alpha, and let go. */
     interface Textures {
-        /** A texture made: its texels' alpha, row by row from the top. */
-        void make(ResourceLocation id, int width, int height, byte[] alpha);
+        /** A texture made, smoothed between its texels or not: its texels' alpha, row by row from the top. */
+        void make(ResourceLocation id, int width, int height, byte[] alpha, boolean smooth);
 
         void release(ResourceLocation id);
     }
@@ -77,16 +78,16 @@ public final class GlowPictures {
     public record Shown(Tile tile, float strength) {
     }
 
-    /** A picture's alpha, so many points across and up, equal to another's point for point. */
-    private record Alpha(int across, int up, byte[] alpha, int hash) {
+    /** A picture's alpha, so many points across and up, in pixels or smoothed, equal to another's point for point. */
+    private record Alpha(int across, int up, byte[] alpha, boolean pixels, int hash) {
         static Alpha of(TubeMesh.Picture picture) {
-            return new Alpha(picture.across(), picture.up(), picture.alpha(),
+            return new Alpha(picture.across(), picture.up(), picture.alpha(), picture.pixels(),
                 31 * (31 * picture.across() + picture.up()) + Arrays.hashCode(picture.alpha()));
         }
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof Alpha that && across == that.across && up == that.up
+            return other instanceof Alpha that && across == that.across && up == that.up && pixels == that.pixels
                 && Arrays.equals(alpha, that.alpha);
         }
 
@@ -361,7 +362,7 @@ public final class GlowPictures {
         ResourceLocation id = Mc.id("glow/" + number);
         byte[] texels = new byte[(alpha.across() + 2) * (alpha.up() + 2)];
         tile(texels, alpha.across() + 2, 0, 0, alpha.across(), alpha.up(), alpha.alpha());
-        textures.make(id, alpha.across() + 2, alpha.up() + 2, texels);
+        textures.make(id, alpha.across() + 2, alpha.up() + 2, texels, !alpha.pixels());
         return new Made(alpha, number, id);
     }
 
@@ -391,7 +392,7 @@ public final class GlowPictures {
         int number = named.nextClearBit(0);
         named.set(number);
         ResourceLocation id = Mc.id("glow/" + number);
-        textures.make(id, columns * across, rows * up, alpha);
+        textures.make(id, columns * across, rows * up, alpha, !picture.pixels());
         stepTexelsMade += texels;
         stepBytes += texels * TEXEL_BYTES;
         Steps made = new Steps(key, id, number, new int[] {columns, rows, (int) texels}, clear);
@@ -428,8 +429,8 @@ public final class GlowPictures {
         private final Map<ResourceLocation, PaintedTexture> held = new HashMap<>();
 
         @Override
-        public void make(ResourceLocation id, int width, int height, byte[] alpha) {
-            PaintedTexture texture = new PaintedTexture(id, width, height, true);
+        public void make(ResourceLocation id, int width, int height, byte[] alpha, boolean smooth) {
+            PaintedTexture texture = new PaintedTexture(id, width, height, smooth);
             for (int y = 0; y < height; y++) {
                 for (int x = 0; x < width; x++) {
                     texture.set(x, y, (alpha[y * width + x] & 0xFF) << 24 | 0xFFFFFF);

@@ -13,7 +13,11 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -22,6 +26,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AddPackFindersEvent;
 //? if >=26.4 {
 /*import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -63,10 +68,12 @@ public final class NeoForgeClientPlatform implements ClientPlatform {
     /*private final List<Consumer<RegisterEvent>> renderers = new ArrayList<>();
     *///?} else
     private final List<Consumer<EntityRenderersEvent.RegisterRenderers>> renderers = new ArrayList<>();
+    private final IEventBus modBus;
     // The item models' switches to give once the client sets up (before 1.21.4).
     private final List<Runnable> switches = new ArrayList<>();
 
     public NeoForgeClientPlatform(IEventBus modBus) {
+        this.modBus = modBus;
         modBus.addListener(this::registerRenderers);
         //? if <1.21.4
         modBus.addListener(this::setUp);
@@ -119,6 +126,12 @@ public final class NeoForgeClientPlatform implements ClientPlatform {
         event.enqueueWork(() -> switches.forEach(Runnable::run));
     }
     //?}
+
+    @Override
+    public void resourcePack(String name, Component title) {
+        modBus.addListener((AddPackFindersEvent event) -> event.addPackFinders(Mc.id("resourcepacks/" + name),
+            PackType.CLIENT_RESOURCES, title, PackSource.BUILT_IN, false, Pack.Position.TOP));
+    }
 
     /**
      * On NeoForge's game bus: as the outline is taken from the world from 1.21.11, by a renderer of the frame's own in

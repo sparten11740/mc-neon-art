@@ -396,8 +396,8 @@ public final class SignDrawing {
     /**
      * Writes a picture as one quad placed by a frame, from its grid's first point to its last, each corner on its
      * texture at the middle of the texel holding that point, inside the clear texel round them, so the texture smooths
-     * between points as a cell of the grid did; in its color as bright as it is shown, at full brightness, wound
-     * the other way where the frame mirrors.
+     * between points as a cell of the grid did, or, in pixels, out to the edges of the pixels round those points; in
+     * its color as bright as it is shown, at full brightness, wound the other way where the frame mirrors.
      */
     static void drawPicture(VertexConsumer to, Matrix4f frame, TubeMesh.Picture picture, GlowPictures.Shown shown) {
         quadsDrawn++;
@@ -445,11 +445,14 @@ public final class SignDrawing {
             int[] corner = corners[mirrored ? (4 - turn) % 4 : turn];
             int i = corner[0] * (picture.across() - 1);
             int j = corner[1] * (picture.up() - 1);
-            frame.transformPosition((picture.left() + i * picture.step()) / Limits.PIXELS,
-                (picture.bottom() + j * picture.step()) / Limits.PIXELS, picture.at() / Limits.PIXELS, at);
+            // How far past its outer points the picture is drawn: to its pixels' edges, half a texel out, or no way.
+            float outX = picture.pixels() ? corner[0] - 0.5F : 0;
+            float outY = picture.pixels() ? corner[1] - 0.5F : 0;
+            frame.transformPosition((picture.left() + (i + outX) * picture.step()) / Limits.PIXELS,
+                (picture.bottom() + (j + outY) * picture.step()) / Limits.PIXELS, picture.at() / Limits.PIXELS, at);
             int[] texel = GlowPictures.texel(picture.up(), i, j);
-            to.corner(at.x, at.y, at.z, area.left() + area.width() * (texel[0] + 0.5F) / (picture.across() + 2),
-                area.top() + area.height() * (texel[1] + 0.5F) / (picture.up() + 2));
+            to.corner(at.x, at.y, at.z, area.left() + area.width() * (texel[0] + 0.5F + outX) / (picture.across() + 2),
+                area.top() + area.height() * (texel[1] + 0.5F - outY) / (picture.up() + 2));
         }
     }
 
@@ -481,7 +484,7 @@ public final class SignDrawing {
         Vector3f at = new Vector3f();
         float[] faces = boxFaces(box);
         for (int face = 0; face < SHADES.length; face++) {
-            int argb = shaded(box.argb(), SHADES[face]);
+            int argb = TubeLook.shaded(box.argb(), SHADES[face]);
             for (int corner = 4 * face; corner < 4 * face + 4; corner++) {
                 frame.transformPosition(faces[3 * corner], faces[3 * corner + 1], faces[3 * corner + 2], at);
                 to.corner(at.x, at.y, at.z, argb);
@@ -507,14 +510,6 @@ public final class SignDrawing {
             x1, y1, z1, x1, y2, z1, x2, y2, z1, x2, y1, z1,
             x2, y1, z1, x2, y2, z1, x2, y2, z2, x2, y1, z2,
             x1, y1, z1, x1, y1, z2, x1, y2, z2, x1, y2, z1};
-    }
-
-    // A color as ARGB with its red, green and blue scaled by a shade from 0 to 1.
-    private static int shaded(int argb, float by) {
-        int red = Math.round(((argb >> 16) & 0xFF) * by);
-        int green = Math.round(((argb >> 8) & 0xFF) * by);
-        int blue = Math.round((argb & 0xFF) * by);
-        return argb & 0xFF000000 | red << 16 | green << 8 | blue;
     }
 
     /**

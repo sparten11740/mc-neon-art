@@ -17,13 +17,15 @@ import javax.annotation.Nullable;
  * mesh of its design, so the budget never weighs another design's or a guess, and a mesh not yet measured is built
  * neither coarse nor plainer. A design whose coarse mesh lands no smaller, its tubes straight or sampled as coarsely as
  * they can be already, is held fine from then on, its bytes weighed as they are, and never built coarse again; plainer
- * still as it shows small.
+ * still as it shows small. In a look of the game's own pixels ({@link TubeMesh#inPixels}), its fine mesh is that, which
+ * has no coarser, so the budget leaves it; plainer, as it shows small, it is drawn as any sign, as no pixel shows then.
  */
 final class HeldMesh {
     private static final String WHAT = "build a neon sign's mesh";
     // How many meshes have been started building, render thread only.
     private static long builds;
     private final Executor executor;
+    private boolean pixels;
     @Nullable
     private Building<TubeMesh> building;
     // Whether it is built coarse for the budget, and how plainly; whether the budget would have it coarse, and how
@@ -39,8 +41,21 @@ final class HeldMesh {
     private boolean thins = true;
     private long drawnAt;
 
-    HeldMesh(Executor executor) {
+    HeldMesh(Executor executor, boolean pixels) {
         this.executor = executor;
+        this.pixels = pixels;
+    }
+
+    /** Drawn in the game's own pixels from now on, or no longer: its fine mesh is built again. */
+    void look(boolean inPixels) {
+        pixels = inPixels;
+        thins = true;
+        if (building != null && detail == Detail.FINE) {
+            coarse = false;
+            fineBytes = 0;
+            fineQuads = 0;
+            rebuild();
+        }
     }
 
     /** The mesh a design is drawn with now, or null before one lands, the mesh stamped drawn at a tick. */
@@ -56,7 +71,7 @@ final class HeldMesh {
             thins = true;
         }
         Building<TubeMesh> was = building;
-        building = Building.of(building, design, TubeMesh::of, executor, WHAT);
+        building = Building.of(building, design, pixels ? TubeMesh::inPixels : TubeMesh::of, executor, WHAT);
         builds += was != null && building.work() == was.work() ? 0 : 1;
         return building.latest();
     }
@@ -119,18 +134,25 @@ final class HeldMesh {
         }
     }
 
-    // Built again where the budget's turn or the view's detail changes, once measured; coarse only where it thins.
+    // Built again where the budget's turn or the view's detail changes, once measured; coarse only where it thins, as
+    // a mesh in pixels does not.
     private void build() {
-        boolean coarser = budgetCoarse && thins;
+        boolean coarser = budgetCoarse && thins && !(pixels && viewDetail == Detail.FINE);
         if (coarser == coarse && viewDetail == detail || building == null || fineQuads == 0) {
             return;
         }
         coarse = coarser;
         detail = viewDetail;
+        rebuild();
+    }
+
+    private void rebuild() {
         Design design = building.design();
         int budget = coarse ? MeshBudget.coarseBudget(TubeMesh.budget(design), fineQuads) : TubeMesh.budget(design);
         Detail plainly = detail;
-        building = Building.redo(building, each -> TubeMesh.of(each, budget, plainly), executor, WHAT);
+        boolean inPixels = pixels && detail == Detail.FINE;
+        building = Building.redo(building, each -> inPixels ? TubeMesh.inPixels(each)
+            : TubeMesh.of(each, budget, plainly), executor, WHAT);
         builds++;
     }
 

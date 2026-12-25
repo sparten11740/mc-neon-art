@@ -42,6 +42,7 @@ import { plays as smallLettering } from "./small-lettering.mjs";
 import { plays as wallCost } from "./wall-cost.mjs";
 import { plays as standIn } from "./stand-in.mjs";
 import { plays as gallery } from "./gallery.mjs";
+import { plays as pixels } from "./pixels.mjs";
 
 /** Every play by name, in the order they run: the families' in the order imported, each family's in its own. */
 export const CHECKS = {
@@ -85,4 +86,5 @@ export const CHECKS = {
   ...wallCost,
   ...standIn,
   ...gallery,
+  ...pixels,
 };

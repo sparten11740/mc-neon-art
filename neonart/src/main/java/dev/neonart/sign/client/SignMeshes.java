@@ -38,6 +38,8 @@ public final class SignMeshes {
     private static final SignView VIEW = new SignView();
     private static final Map<SignBlockEntity, HeldMesh> HELD = new WeakHashMap<>();
     private static long ticks;
+    // Whether signs are drawn in the game's own pixels, as a resource pack last asked.
+    private static boolean pixels;
     // How many blocks a pixel of the window spanned a block off the camera as a sign was last drawn in perspective.
     private static double span;
 
@@ -55,6 +57,11 @@ public final class SignMeshes {
     private SignMeshes() {
     }
 
+    /** Whether signs are drawn in the game's own pixels ({@link PixelPack}), as of the last sweep. */
+    public static boolean inPixels() {
+        return pixels;
+    }
+
     /**
      * The mesh a sign is drawn with, or null where it carries no design or none is built yet; marked drawn. Renderers
      * draw with {@link #toDraw}, which also builds it as plainly as it shows.
@@ -65,7 +72,7 @@ public final class SignMeshes {
         if (design == null) {
             return null;
         }
-        return HELD.computeIfAbsent(sign, any -> new HeldMesh(Util.backgroundExecutor())).drawn(design, ticks);
+        return HELD.computeIfAbsent(sign, any -> new HeldMesh(Util.backgroundExecutor(), pixels)).drawn(design, ticks);
     }
 
     /**
@@ -91,13 +98,18 @@ public final class SignMeshes {
 
     /**
      * After each client tick: once a second, the meshes dropped that no frame drew in 5 seconds and whose signs are out
-     * of reach, and each held one built coarse or fine again as the budget has it.
+     * of reach, and each held one built coarse or fine again as the budget has it; and all of them, once the resource
+     * packs turn signs to pixels or back ({@link PixelPack}), built that way, each drawn as it was until then.
      */
     public static void clientTick() {
         ticks++;
         GlowPictures.clientTick();
         if (ticks % SWEEP_EVERY != 0) {
             return;
+        }
+        if (pixels != PixelPack.on()) {
+            pixels = !pixels;
+            HELD.values().forEach(held -> held.look(pixels));
         }
         Vec3 eye = VIEW.eye();
         HELD.entrySet().removeIf(each -> ticks - each.getValue().drawnAt() > HELD_UNDRAWN && !held(each.getKey(), eye));
