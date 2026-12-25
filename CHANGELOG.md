@@ -1,14 +1,16 @@
 # Changelog
 
-## Unreleased
+## 1.1.1 (2026-12-25)
 
-- Signs with chase or write-on effects take far less time to draw. On Minecraft 1.21.1 a test wall of 30 acrylic signs
-  runs at about twice the frame rate. With Luminel little changes, as it already drew their glow this way. On Minecraft
-  26.4, and on 26.3 with Improved Transparency on, the glow is still drawn the slower way.
+Crowded streets of neon now glow steadily, and animated signs draw much faster.
+
 - With Luminel, the lights of a long street of signs no longer switch back and forth when there are more of them than
-  Luminel draws. The signs where it shows least, small ones and those far away, now share fewer lights, so the light on
-  the wall behind them shifts a little. A few signs keep all their lights however far away they are.
+  Luminel draws. Small and distant signs share fewer, softer lights instead, so the walls beside them are a little
+  darker.
 - With Luminel, signs on a crowded wall or street no longer lose the glow around their tubes.
+- Signs with chase or write-on effects take far less time to draw. On Minecraft 1.21.1 without Luminel, a test wall of
+  30 acrylic signs runs at about twice the frame rate. With Luminel little changes, as it already drew their glow this
+  way. On Minecraft 26.4, and on 26.3 with Improved Transparency on, the glow is still drawn the slower way.
 
 ## 1.1.0 (2026-12-23)
 
