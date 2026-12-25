@@ -8,7 +8,7 @@ import { writeBrandAssets } from "mod-tooling/branding";
 import { iconById } from "mod-tooling/icons";
 import { ROOT } from "./nodes.mjs";
 
-const written = writeBrandAssets(iconById("neon-art"), {
+const written = writeBrandAssets({ ...iconById("neon-art"), badge: undefined }, {
   stills: [
     { path: join(ROOT, "neonart/src/main/resources/assets/neonart/icon.png"), scale: 1 },
     { path: join(ROOT, "docs/branding/icon-512.png"), scale: 4 },
