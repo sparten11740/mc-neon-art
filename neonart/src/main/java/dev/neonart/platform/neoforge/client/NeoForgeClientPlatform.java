@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -22,11 +23,14 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddPackFindersEvent;
+import org.joml.Matrix4fc;
 //? if >=26.4 {
 /*import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -45,14 +49,12 @@ import net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent;
 /*import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.CustomBlockOutlineRenderer;
 import net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent;
 *///?} else {
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 //?}
 //? if >=1.21.9
@@ -181,6 +183,20 @@ public final class NeoForgeClientPlatform implements ClientPlatform {
         event.setCanceled(outline.isPresent());
     }
     //?}
+
+    @Override
+    public void afterLevel(BiConsumer<Matrix4fc, Vec3> drawing) {
+        //? if >=1.21.11 {
+        /*NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent.AfterLevel event) -> drawing.accept(
+            event.getModelViewMatrix(), event.getLevelRenderState().cameraRenderState.pos));
+        *///?} else {
+        NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent event) -> {
+            if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+                drawing.accept(event.getModelViewMatrix(), event.getCamera().getPosition());
+            }
+        });
+        //?}
+    }
 
     /** On NeoForge's game bus, as each client tick ends. */
     @Override

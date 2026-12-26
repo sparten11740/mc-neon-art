@@ -1,9 +1,13 @@
 package dev.neonart.light.client;
 
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.neonart.NeonArt;
+import dev.neonart.client.ShaderPacks;
+import dev.neonart.sign.client.GlassDepth;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -30,6 +34,14 @@ public final class OverLight {
          * blended as the batch's are, its texels' alpha times its corners'.
          */
         Textured on(String texture);
+
+        /**
+         * Draws the glass a drawing writes, its depth alone, before what is written into this batch, which so is cut
+         * away behind it: at once, unless a batch keeps it till it is drawn itself.
+         */
+        default void glass(Consumer<VertexConsumer> drawing) {
+            GlassDepth.draw(drawing);
+        }
     }
 
     /**
@@ -76,6 +88,8 @@ public final class OverLight {
     private static final List<BiConsumer<Batch, Vec3>> WRITING = new CopyOnWriteArrayList<>();
     private static volatile Renderer renderer = NONE;
     private static volatile boolean failed;
+    // Whether the loader has said once that a level is drawn, as Neon Art draws there itself.
+    private static volatile boolean toldLevelDrawn;
 
     private OverLight() {
     }
@@ -84,6 +98,7 @@ public final class OverLight {
     static void reset() {
         renderer = NONE;
         failed = false;
+        toldLevelDrawn = false;
         WRITING.clear();
     }
 
@@ -100,18 +115,47 @@ public final class OverLight {
 
     /** Whether what is handed over is written over the light this frame, so the features leave it out of its pass. */
     public static boolean drawsOverLight() {
-        return !failed && renderer.drawsOverLight();
+        return !failed && renderer.drawsOverLight() || drawnByItself();
+    }
+
+    /**
+     * Whether Neon Art draws it itself this frame, after a shader pack: a pack draws what is in the frame's pass with
+     * programs of its own, which may cut a glow off or paint it white, and shakes its picture. Drawn once a light
+     * renderer laying light on the pack's picture has, or else once the level is drawn; not before the loader has said
+     * once that it is ({@link #levelDrawn}): where its hook for that is missing, everything is drawn in the frame's
+     * pass.
+     */
+    public static boolean drawnByItself() {
+        return !failed && ShaderPacks.inUse() && (toldLevelDrawn || renderer.drawsOverLight());
+    }
+
+    /** The level is drawn: whether what is handed over is to be drawn now ({@link #draw}), by Neon Art itself. */
+    public static boolean levelDrawn() {
+        boolean draws = drawnByItself() && !renderer.drawsOverLight();
+        toldLevelDrawn = true;
+        return draws;
+    }
+
+    /** Has what is handed over written into a batch of Neon Art's own and drawn, both as when writing fails. */
+    public static void draw(Batch batch, Vec3 camera, Runnable drawing) {
+        write(batch, camera);
+        if (!failed) {
+            guarded(drawing);
+        }
     }
 
     private static void write(Batch batch, Vec3 camera) {
-        if (failed) {
-            return;
+        if (!failed) {
+            guarded(() -> WRITING.forEach(feature -> feature.accept(batch, camera)));
         }
+    }
+
+    private static void guarded(Runnable drawing) {
         try {
-            WRITING.forEach(feature -> feature.accept(batch, camera));
+            drawing.run();
         } catch (RuntimeException | LinkageError failure) {
             failed = true;
-            NeonArt.LOG.error("Drawing over the light renderer's light failed: Neon Art draws its halos within the "
+            NeonArt.LOG.error("Drawing once the level is drawn failed: Neon Art draws its halos within the "
                 + "frame from now on", failure);
             renderer.stopDrawingOverLight();
         }

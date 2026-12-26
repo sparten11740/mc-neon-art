@@ -2,6 +2,7 @@ package dev.neonart.client;
 
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -12,6 +13,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4fc;
 //? if >=1.21.9
 /*import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;*/
 
@@ -59,6 +62,12 @@ public interface ClientPlatform {
      * and off until the player picks it.
      */
     void resourcePack(String name, Component title);
+
+    /**
+     * Draws something each frame once the whole level is drawn, a shader pack's picture finished: given the level's
+     * view, which turns what lies along the world's axes from the camera as the camera is, and the camera's place.
+     */
+    void afterLevel(BiConsumer<Matrix4fc, Vec3> drawing);
 
     /** Runs something at the end of every client tick, on the client's main thread, in a world or not. */
     void everyTick(Runnable each);

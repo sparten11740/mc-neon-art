@@ -5,8 +5,9 @@ import java.util.function.Consumer;
 //? if <26.1 {
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 //?}
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 
 /**
  * The tube glass's depth before 26.1, drawn where a sign's halo is drawn over a light renderer's light, just before the
@@ -21,6 +22,11 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
  */
 public final class GlassDepth {
     private GlassDepth() {
+    }
+
+    /** The render type writing it: depth alone, from places alone. */
+    static RenderType type() {
+        return RenderTypes.waterMask();
     }
 
     /**

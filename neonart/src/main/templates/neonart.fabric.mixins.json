@@ -1,0 +1,7 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.neonart.platform.fabric.client.mixin",
+  "compatibilityLevel": "JAVA_${java_version}",
+  "client": [${mixins}]
+}

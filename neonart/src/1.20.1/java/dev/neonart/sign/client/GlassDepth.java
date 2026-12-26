@@ -41,6 +41,11 @@ public abstract class GlassDepth extends RenderType {
         super(null, null, null, 0, false, false, null, null);
     }
 
+    /** The render type writing it: depth alone, from places alone. */
+    static RenderType type() {
+        return DEPTH;
+    }
+
     /**
      * Draws at once, writing their depth alone, the quads a drawing writes, placed from the camera, where the game
      * draws as it goes: the buffer ended even where the drawing throws, so it is not left open.

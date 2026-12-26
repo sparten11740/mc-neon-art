@@ -4,6 +4,8 @@ import dev.neonart.NeonArt;
 import dev.neonart.client.BlockOutline;
 import dev.neonart.client.ClientPlatform;
 import dev.neonart.mc.Mc;
+import java.util.function.BiConsumer;
+import org.joml.Matrix4fc;
 //? if <1.21.1
 /*import dev.neonart.platform.fabric.FabricPackets;*/
 import dev.neonart.platform.fabric.FabricPlatform;
@@ -167,6 +169,31 @@ public final class FabricClientPlatform implements ClientPlatform {
         public boolean shouldRender(T blockEntity, Vec3 camera) {
             return drawn.shouldRender(blockEntity, camera);
         }
+    }
+    //?}
+
+    //? if >=1.21.11 {
+    /*private static BiConsumer<Matrix4fc, Vec3> afterLevel = (view, camera) -> { };
+
+    /^* The whole level is drawn: called by the mixin, as every Fabric event for it comes before Iris is done. ^/
+    public static void levelDrawn(Matrix4fc view, Vec3 camera) {
+        afterLevel.accept(view, camera);
+    }
+
+    @Override
+    public void afterLevel(BiConsumer<Matrix4fc, Vec3> drawing) {
+        afterLevel = drawing;
+    }
+    *///?} else {
+    @Override
+    public void afterLevel(BiConsumer<Matrix4fc, Vec3> drawing) {
+        //? if >=1.21.1 {
+        WorldRenderEvents.END.register(context -> drawing.accept(context.positionMatrix(),
+            context.camera().getPosition()));
+        //?} else {
+        /*WorldRenderEvents.END.register(context -> drawing.accept(context.matrixStack().last().pose(),
+            context.camera().getPosition()));
+        *///?}
     }
     //?}
 

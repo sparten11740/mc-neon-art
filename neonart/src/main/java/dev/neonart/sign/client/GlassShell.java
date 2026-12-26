@@ -33,16 +33,23 @@ public final class GlassShell {
 
     // Each corner's x, y and z from the anchor block's corner, four to a quad, in the order drawn.
     private final float[] corners;
+    // How far the glass stands out of its frame, in blocks.
+    private final float out;
 
-    private GlassShell(float[] corners) {
+    private GlassShell(float[] corners, float out) {
         this.corners = corners;
+        this.out = out;
+    }
+
+    /** How far the glass stands out of its frame ({@link SignDrawing#frames}), in blocks. */
+    public float out() {
+        return out;
     }
 
     /**
      * The bytes the glass placed takes now, left out of the meshes' cap ({@link dev.neonart.tube.rules.MeshBudget}),
-     * as it is placed only for
-     * signs whose halo is drawn over a light renderer's light: 12 a corner, 48 a glass quad in each of its frames,
-     * less than its mesh's glass takes for each.
+     * as it is placed only for signs whose halo is drawn over a light renderer's light or after a shader pack: 12 a
+     * corner, 48 a glass quad in each of its frames, less than its mesh's glass takes for each.
      */
     public static long bytes() {
         long bytes = 0;
@@ -92,7 +99,12 @@ public final class GlassShell {
         for (Matrix4f frame : frames) {
             k = place(SignDrawing.tubes(mesh, Layer.GLASS, frame), frame, corners, k);
         }
-        return new GlassShell(corners);
+        float out = 0;
+        float[] own = mesh.layer(Layer.GLASS).corners();
+        for (int z = 2; z < 12 * mesh.layer(Layer.GLASS).count(); z += 3) {
+            out = Math.max(out, own[z]);
+        }
+        return new GlassShell(corners, out);
     }
 
     // Places a layer's quads in a frame, into corners from a place in them on; the place past the last.
@@ -110,10 +122,13 @@ public final class GlassShell {
         return k;
     }
 
-    /** Writes the glass's corners, their places alone, its anchor block's corner lying so far from the camera. */
-    public void draw(VertexConsumer to, float dx, float dy, float dz) {
+    /**
+     * Writes the glass's corners, their places alone, its anchor block's corner lying so far from the camera, each
+     * at a share of its way from the camera.
+     */
+    public void draw(VertexConsumer to, float dx, float dy, float dz, float share) {
         for (int k = 0; k < corners.length; k += 3) {
-            Vertices.place(to, corners[k] + dx, corners[k + 1] + dy, corners[k + 2] + dz);
+            Vertices.place(to, (corners[k] + dx) * share, (corners[k + 1] + dy) * share, (corners[k + 2] + dz) * share);
         }
     }
 }

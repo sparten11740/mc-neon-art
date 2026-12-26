@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.neonart.client.ShaderPacks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -56,6 +57,7 @@ class OverLightTest {
     @AfterEach
     void putBack() {
         OverLight.reset();
+        ShaderPacks.askedOf(() -> false);
     }
 
     @Test
@@ -86,5 +88,49 @@ class OverLightTest {
         laying.frame(Vec3.ZERO);
         assertFalse(OverLight.drawsOverLight(), "for good, whatever the renderer says");
         assertEquals(List.of(), written, "nothing written once it has failed");
+    }
+
+    @Test
+    void underAShaderPackItIsDrawnOnceTheLevelIs() {
+        List<Vec3> written = new ArrayList<>();
+        List<String> drawn = new ArrayList<>();
+        OverLight.writing((batch, camera) -> written.add(camera));
+        ShaderPacks.askedOf(() -> true);
+        assertFalse(OverLight.drawsOverLight(), "in the frame's pass until the loader has said a level is drawn");
+        assertFalse(OverLight.levelDrawn(), "the first frame has drawn it in its pass");
+        assertTrue(OverLight.drawnByItself());
+        assertTrue(OverLight.levelDrawn());
+        OverLight.draw(NO_ROOM, new Vec3(1, 2, 3), () -> drawn.add("drawn"));
+        assertEquals(List.of(new Vec3(1, 2, 3)), written);
+        assertEquals(List.of("drawn"), drawn);
+        ShaderPacks.askedOf(() -> false);
+        assertFalse(OverLight.levelDrawn(), "no pack");
+        assertFalse(OverLight.drawsOverLight(), "no pack, in the frame's pass");
+    }
+
+    @Test
+    void underAShaderPackItIsDrawnOnceARendererHasLaidItsLight() {
+        ShaderPacks.askedOf(() -> true);
+        Laying laying = new Laying();
+        OverLight.drawThrough(laying);
+        assertTrue(OverLight.drawnByItself(), "the renderer says when, whatever the loader has said");
+        assertFalse(OverLight.levelDrawn(), "not once the level is drawn, which may be before the light is laid");
+        assertFalse(OverLight.levelDrawn());
+        laying.stopped = true;
+        assertTrue(OverLight.levelDrawn(), "once the level is drawn again, where the renderer no longer draws");
+        ShaderPacks.askedOf(() -> false);
+        laying.stopped = false;
+        assertTrue(OverLight.drawsOverLight());
+        assertFalse(OverLight.drawnByItself(), "no pack: into the renderer's batch");
+    }
+
+    @Test
+    void aDrawingThatFailsUnderAShaderPackGoesBackToTheFramesPass() {
+        ShaderPacks.askedOf(() -> true);
+        OverLight.levelDrawn();
+        OverLight.draw(NO_ROOM, Vec3.ZERO, () -> {
+            throw new IllegalStateException("planted");
+        });
+        assertFalse(OverLight.drawsOverLight(), "drawn within the frame's pass from now on");
     }
 }

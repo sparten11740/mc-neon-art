@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -32,6 +33,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.RenderHighlightEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.AddPackFindersEvent;
 import net.minecraftforge.event.TickEvent;
@@ -39,6 +41,8 @@ import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.loading.FMLPaths;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 
 /** Neon Art's client half on Forge 1.20.1: renderers handed over as the mod bus gathers them. */
 public final class ForgeClientPlatform implements ClientPlatform {
@@ -112,6 +116,19 @@ public final class ForgeClientPlatform implements ClientPlatform {
         Vec3 camera = event.getCamera().getPosition();
         outline.ifPresent(drawn -> drawn.draw(poseStack.last(), buffers.getBuffer(RenderType.lines()), camera));
         event.setCanceled(outline.isPresent());
+    }
+
+    @Override
+    public void afterLevel(BiConsumer<Matrix4fc, Vec3> drawing) {
+        // The view is kept from an earlier stage, as Forge hands over the projection's poses at the last.
+        Matrix4f view = new Matrix4f();
+        MinecraftForge.EVENT_BUS.addListener((RenderLevelStageEvent event) -> {
+            if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
+                view.set(event.getPoseStack().last().pose());
+            } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+                drawing.accept(view, event.getCamera().getPosition());
+            }
+        });
     }
 
     /** On Forge's game bus, as each client tick ends. */

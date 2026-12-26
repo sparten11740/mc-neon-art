@@ -5,7 +5,6 @@ import dev.neonart.effects.rules.Brightness;
 import dev.neonart.light.SignLights;
 import dev.neonart.light.rules.HaloShares;
 import dev.neonart.sign.SignBlockEntity;
-import dev.neonart.sign.client.GlassDepth;
 import dev.neonart.sign.client.GlassShell;
 import dev.neonart.sign.client.GlowPictures;
 import dev.neonart.sign.client.SignDrawing;
@@ -13,13 +12,18 @@ import dev.neonart.sign.client.SignMeshes;
 import dev.neonart.tube.rules.PicturedGlow;
 import dev.neonart.tube.rules.TubeMesh;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.Consumer;
+import javax.annotation.Nullable;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -59,6 +63,10 @@ public final class SignHalos {
         private int stepped;
     }
 
+    // How far a pack may shake its picture to smooth edges, a share of the distance: about two pixels.
+    private static final float SHAKEN = 0.004F;
+    // The least share of its way from the camera a halo is drawn at after a shader pack.
+    private static final float NEAREST = 0.5F;
     // How near KEEP a halo's strength counts as kept, past a float's rounding of 1 - (1 - KEEP).
     private static final float KEPT_WITHIN = 1e-4F;
     // The signs drawn this frame while their halos are drawn over the light, and how bright their tubes are.
@@ -77,11 +85,27 @@ public final class SignHalos {
      * by the renderer drawing it, which this keeps to know the signs drawn, with how bright their tubes are.
      */
     public static boolean overLight(SignBlockEntity sign, Brightness lit) {
-        if (!OverLight.drawsOverLight() || SignLights.castBy(sign).isEmpty()) {
+        if (!OverLight.drawsOverLight()) {
             return false;
+        }
+        boolean afterPack = OverLight.drawnByItself();
+        // A sign of another level than the player's, as in a schematic's preview, is drawn elsewhere than it lies.
+        if (afterPack ? sign.getLevel() != Minecraft.getInstance().level
+            : SignLights.castBy(sign).isEmpty()) {
+            return false;
+        }
+        if (afterPack && blinded()) {
+            return true;
         }
         DRAWN.put(sign, lit);
         return CROWDING.leftOut(sign);
+    }
+
+    // Whether the player is blinded: no halo is drawn under a shader pack then, as its darkness hides none drawn after
+    // it, and some packs hide none drawn before.
+    private static boolean blinded() {
+        return Minecraft.getInstance().getCameraEntity() instanceof LivingEntity seeing
+            && (seeing.hasEffect(MobEffects.BLINDNESS) || seeing.hasEffect(MobEffects.DARKNESS));
     }
 
     /** Writes the halos of the signs drawn this frame into a frame's batch over the light. */
@@ -102,12 +126,15 @@ public final class SignHalos {
         int crowded = CROWDING.next(
             nearestFirst.stream().map(halo -> new Crowding.Drawn<>(halo.sign(), halo.quads())).toList(),
             quads -> batch.room(taken[0] + quads), goesOver).size();
-        if (!over.isEmpty()) {
-            GlassShell.nextFrame();
-            GlassDepth.draw(to -> over.forEach(halo -> glassDepth(to, halo, camera)));
+        GlassShell.nextFrame();
+        List<Placed> placed = new ArrayList<>(over.stream().map(halo -> Placed.of(halo, camera)).toList());
+        if (!placed.isEmpty()) {
+            batch.glass(to -> placed.forEach(each -> glassDepth(to, each, camera)));
         }
+        // The farthest first, as each is blended over those before it.
+        Collections.reverse(placed);
         Written written = new Written();
-        over.forEach(halo -> write(halo, batch, camera, written));
+        placed.forEach(each -> write(each, batch, camera, written));
         last = new Frame(leftOut.size(), leftOut.stream().mapToInt(Halo::quads).sum(), written.quads, written.kept,
             written.stepped, crowded);
         writingNanos += System.nanoTime() - start;
@@ -135,14 +162,49 @@ public final class SignHalos {
         }
     }
 
+    /**
+     * A sign's halo placed: its glass, unless this frame has placed as much as it may, its halo then over its glass or,
+     * after a shader pack, cut by its tubes themselves; and the share of its way from the camera both are drawn at.
+     *
+     * <p>That is all of it, but after a pack, before the sign, as much less as brings the halo before the sign's own
+     * tubes: a pack shakes its picture to smooth edges, the depth with it, so the tubes would cut the halo elsewhere
+     * each frame, and their edges flicker; the glass's depth, not shaken, cuts it instead. Scaled about the camera,
+     * both stay where they are seen, but lie over what stands out from the sign's plane less than its tubes and the
+     * shaking reach.
+     */
+    private record Placed(Halo halo, @Nullable GlassShell glass, float share) {
+        static Placed of(Halo halo, Vec3 camera) {
+            GlassShell glass = GlassShell.of(halo.mesh(), halo.held());
+            float before = OverLight.drawnByItself() ? before(frames(halo, camera, 1).get(0)) : 0;
+            if (halo.held().mount().twoSided() && halo.held().board()) {
+                before = Math.abs(before);
+            }
+            if (before <= 0) {
+                return new Placed(halo, glass, 1);
+            }
+            Vec3 at = Vec3.atLowerCornerOf(halo.sign().getBlockPos());
+            float reach = (float) at.distanceTo(camera) + Math.max(halo.held().width(), halo.held().height());
+            float out = (glass == null ? 0 : glass.out()) + SHAKEN * reach;
+            return new Placed(halo, glass, Math.max(NEAREST, 1 - out / before));
+        }
+    }
+
+    // How far the camera is before a frame's plane, in blocks; less than none behind it.
+    private static float before(Matrix4f frame) {
+        return -frame.getTranslation(new Vector3f()).dot(frame.transformDirection(new Vector3f(0, 0, 1)));
+    }
+
+    // A sign's frames from the camera, at a share of their way from it.
+    private static List<Matrix4f> frames(Halo halo, Vec3 camera, float share) {
+        return SignDrawing.frames(new Matrix4f().scaling(share).mul(fromCamera(halo.sign(), camera)), halo.held());
+    }
+
     // Draws a sign's glass's depth, from the camera, before its halo is written, so the halo is cut away behind it
-    // (GlassDepth): the glass of the mesh its halo is of, placed once (GlassShell); none in a frame that has placed
-    // as much as it may, its halo over its glass for that frame.
-    private static void glassDepth(VertexConsumer to, Halo halo, Vec3 camera) {
-        GlassShell shell = GlassShell.of(halo.mesh(), halo.held());
-        if (shell != null) {
-            Vector3f anchor = fromCamera(halo.sign(), camera).getTranslation(new Vector3f());
-            shell.draw(to, anchor.x, anchor.y, anchor.z);
+    // (GlassDepth): the glass of the mesh its halo is of, placed once (GlassShell).
+    private static void glassDepth(VertexConsumer to, Placed placed, Vec3 camera) {
+        if (placed.glass() != null) {
+            Vector3f anchor = fromCamera(placed.halo().sign(), camera).getTranslation(new Vector3f());
+            placed.glass().draw(to, anchor.x, anchor.y, anchor.z, placed.share());
         }
     }
 
@@ -154,10 +216,13 @@ public final class SignHalos {
     }
 
     // Writes a sign's halo, which the batch has room for.
-    private static void write(Halo halo, OverLight.Batch batch, Vec3 camera, Written written) {
-        List<Matrix4f> frames = SignDrawing.frames(fromCamera(halo.sign(), camera), halo.held());
+    private static void write(Placed placed, OverLight.Batch batch, Vec3 camera, Written written) {
+        Halo halo = placed.halo();
+        List<Matrix4f> frames = frames(halo, camera, placed.share());
         for (int side = 0; side < frames.size(); side++) {
-            if (!halo.held().glowsIn(side)) {
+            // Brought nearer, the glow on a free board's far face would come before the board.
+            boolean hidden = placed.share() < 1 && halo.held().board() && before(frames.get(side)) < 0;
+            if (hidden || !halo.held().glowsIn(side)) {
                 continue;
             }
             for (int p = 0; p < halo.mesh().picturedGlow().pictures().size(); p++) {

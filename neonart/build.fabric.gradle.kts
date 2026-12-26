@@ -85,11 +85,13 @@ val generateModMetadata = tasks.register<ProcessResources>("generateModMetadata"
             ?: prop("fabric_api_version").substringBefore('+')),
         "minecraft_version_range" to prop("minecraft_version_range"),
         "java_version" to prop("java_version"),
+        // Up to 1.21.1 a Fabric event does what the mixin is for.
+        "mixins" to if (minecraft in listOf("1.20.1", "1.21.1")) "" else "\"LevelRendererMixin\"",
     )
     inputs.properties(properties)
     expand(properties)
     from(treeDir.resolve("src/main/templates")) {
-        include("fabric.mod.json")
+        include("fabric.mod.json", "neonart.fabric.mixins.json")
     }
     into(layout.buildDirectory.dir("generated/sources/modMetadata"))
 }

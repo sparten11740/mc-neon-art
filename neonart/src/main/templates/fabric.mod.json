@@ -11,6 +11,7 @@
     "main": ["dev.neonart.platform.fabric.FabricEntrypoint"],
     "client": ["dev.neonart.platform.fabric.client.FabricClientEntrypoint"]
   },
+  "mixins": [{"config": "neonart.fabric.mixins.json", "environment": "client"}],
   "depends": {
     "fabricloader": ">=${fabric_loader_min_version}",
     "fabric-api": ">=${fabric_api_version}",

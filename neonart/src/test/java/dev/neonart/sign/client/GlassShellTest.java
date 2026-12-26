@@ -72,7 +72,7 @@ class GlassShellTest {
                 Brightness.STEADY);
         }
         List<Corner> placed = new ArrayList<>();
-        GlassShell.place(mesh, held).draw(Corner.recording(placed), DX, DY, DZ);
+        GlassShell.place(mesh, held).draw(Corner.recording(placed), DX, DY, DZ, 1);
         assertEquals(drawn.size(), placed.size(), what);
         assertEquals(SignDrawing.frames(new Matrix4f(), held).size() * mesh.layer(Layer.GLASS).count() * 4,
             placed.size(), what);

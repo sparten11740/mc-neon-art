@@ -13,6 +13,7 @@ import dev.neonart.light.client.SignHalos;
 import dev.neonart.sign.SignDesigns;
 import dev.neonart.sign.SignItem;
 import dev.neonart.sign.Signs;
+import dev.neonart.sign.client.AfterPack;
 import dev.neonart.sign.client.NeonSignRenderer;
 import dev.neonart.sign.client.PixelPack;
 import dev.neonart.sign.client.SignMeshes;
@@ -48,6 +49,11 @@ public final class NeonArtClient {
         platform.everyTick(SignMeshes::clientTick);
         SignBuzz.heardBy(() -> Minecraft.getInstance().player);
         OverLight.writing(SignHalos::write);
+        platform.afterLevel((view, camera) -> {
+            if (OverLight.levelDrawn()) {
+                AfterPack.draw(view, camera);
+            }
+        });
         SignItem.designedWith((hand, design) -> DesignerScreen.open(hand, design, platform::sendToServer));
         DesignerScreen.keptIn(DesignLibrary.in(platform.configDir().resolve(NeonArt.MOD_ID).resolve("designs")));
         platform.receive(OpenPlacedSign.TYPE,

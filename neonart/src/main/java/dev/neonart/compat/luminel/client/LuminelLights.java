@@ -15,6 +15,7 @@ import dev.neonart.client.ClientPlatform;
 import dev.neonart.light.SignLights;
 import dev.neonart.light.SignLights.Placed;
 import dev.neonart.light.client.OverLight;
+import dev.neonart.sign.client.AfterPack;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -134,8 +135,14 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
     /** Hands Luminel, once, what it calls each frame once its light is laid, keeping its handle. */
     @Override
     public void drawingOverLight(BiConsumer<OverLight.Batch, Vec3> drawing) {
-        overLightHandle = LuminelApi.drawAfterLights(frame -> drawing.accept(blended(frame.beforeTranslucents()),
-            new Vec3(frame.cameraX(), frame.cameraY(), frame.cameraZ())));
+        overLightHandle = LuminelApi.drawAfterLights(frame -> {
+            Vec3 camera = new Vec3(frame.cameraX(), frame.cameraY(), frame.cameraZ());
+            if (OverLight.drawnByItself()) {
+                AfterPack.draw(frame.view(), camera);
+            } else {
+                drawing.accept(blended(frame.beforeTranslucents()), camera);
+            }
+        });
     }
 
     /** Stops Luminel calling what is drawn over its light, by its handle, from the next frame. */
