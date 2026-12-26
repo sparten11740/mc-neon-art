@@ -1,12 +1,14 @@
 package dev.neonart.sign.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.neonart.client.ShaderPacks;
 import dev.neonart.effects.rules.Brightness;
 import dev.neonart.light.client.SignHalos;
 import dev.neonart.sign.Lie;
 import dev.neonart.sign.NeonSignBlockEntity;
 import dev.neonart.tube.rules.TubeMesh;
 import java.util.List;
+import java.util.function.Function;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -14,11 +16,13 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.CameraRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -35,6 +39,11 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
      * might be drawn over the glass.
      */
     private static final int PICTURES_ORDER = 1;
+    // Whether the panel's render type under a shader pack ({@link #translucentPanel}) culls faces turned away.
+    //? if >=26.1 {
+    /*private static final boolean TRANSLUCENT_PANEL_CULLED = true;
+    *///?} else
+    private static final boolean TRANSLUCENT_PANEL_CULLED = false;
     /** The order the see-through layer is submitted at, its glass, over the pictures, or its glow's cells and glass. */
     private static final int SEE_THROUGH_ORDER = 2;
     /** The order an open sign's glass ({@link SignDrawing.Held#open}) is submitted at, after its other layers. */
@@ -54,6 +63,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         private boolean glowOverLight;
         private Brightness brightness = Brightness.STEADY;
         private boolean glowAsCells;
+        private boolean shaderPack;
         private List<SignGlassDrawing.Face> glass = List.of();
     }
 
@@ -75,6 +85,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         state.brightness = SignDrawing.brightness(sign, state.mesh, partialTick);
         state.glowOverLight = SignHalos.overLight(sign, state.brightness);
         state.glowAsCells = glowAsCells();
+        state.shaderPack = ShaderPacks.inUse();
         state.glass = SignGlassDrawing.faces(sign, camera, NeonSignRenderer::uv);
     }
 
@@ -143,6 +154,7 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         SignDrawing.CellLights cellLights = state.cellLights;
         boolean glowOverLight = state.glowOverLight;
         boolean glowAsCells = state.glowAsCells;
+        boolean shaderPack = state.shaderPack;
         Brightness lit = state.brightness;
         collector.submitCustomGeometry(pose, RenderTypes.entityCutout(SignDrawing.WHITE), (last, consumer) ->
             SignDrawing.drawSolid(consumer, last.pose(), held, mesh, cellLights, lit));
@@ -152,15 +164,19 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         // None while the eyes render type cuts them too (glowAsCells), the whole glow drawn as cells instead.
         // The eyes render type culls faces turned away, so a picture to be seen from both sides is drawn both ways. The
         // acrylic panel is drawn either way, its faintest texels a tenth opaque, which the cutout keeps.
-        SignDrawing.Textured pictures = (texture, writing) -> collector.order(PICTURES_ORDER).submitCustomGeometry(
-            pose, RenderTypes.eyes(texture), (last, consumer) ->
-                writing.write(last.pose(), consumer));
-        SignDrawing.drawPanel(pictures, held, mesh, lit, true);
+        // A shader pack brightens all that is drawn as eyes or emissive, or draws it white, so under one the panel and
+        // the glass are drawn as plain translucent entities; the panel as banner patterns are, writing no depth, which
+        // would hide the glow on a hanging sign from behind.
+        SignDrawing.Textured pictures = textured(collector, pose, RenderTypes::eyes);
+        SignDrawing.drawPanel(
+            shaderPack ? textured(collector, pose, NeonSignRenderer::translucentPanel) : pictures, held, mesh, lit,
+            !shaderPack || TRANSLUCENT_PANEL_CULLED);
         if (!glowAsCells) {
             SignDrawing.drawPictures(pictures, held, mesh, glowOverLight, lit, true);
         }
         collector.order(SEE_THROUGH_ORDER).submitCustomGeometry(pose,
-            RenderTypes.entityTranslucentEmissive(SignDrawing.WHITE), (last, consumer) ->
+            shaderPack ? RenderTypes.entityTranslucent(SignDrawing.WHITE)
+                : RenderTypes.entityTranslucentEmissive(SignDrawing.WHITE), (last, consumer) ->
                 SignDrawing.drawSeeThrough(consumer, last.pose(), held, mesh, lit,
                     glowAsCells && !glowOverLight));
         // The plain translucent type writes depth, where the emissive one does not.
@@ -169,5 +185,19 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
                 RenderTypes.entityTranslucent(SignDrawing.WHITE), (last, consumer) ->
                     SignDrawing.drawOpenGlass(consumer, last.pose(), held, mesh, lit));
         }
+    }
+
+    private static RenderType translucentPanel(Identifier texture) {
+        //? if >=26.1 {
+        /*return RenderTypes.bannerPattern(texture);
+        *///?} else
+        return RenderTypes.entityNoOutline(texture);
+    }
+
+    // Pictures submitted as a render type of their texture, before the glass.
+    private static SignDrawing.Textured textured(SubmitNodeCollector collector, PoseStack pose,
+        Function<Identifier, RenderType> type) {
+        return (texture, writing) -> collector.order(PICTURES_ORDER).submitCustomGeometry(pose, type.apply(texture),
+            (last, consumer) -> writing.write(last.pose(), consumer));
     }
 }
