@@ -56,6 +56,9 @@ Fading it light by light cut Hello's glow into 332 rectangles, and signs on a cr
 - On 1.21.1, the glass around an embedded sign writes depth before the halo pass, hiding the halo under Luminel.
   Test drawing the tube glass and enclosure after the halo, as on 26.1 and later. This needs a hook after
   Luminel draws halos and could replace `GlassDepth`.
+- On 26.3 NeoForge with Luminel 1.7.0, the edges of a sign's tube glass turn red up close: `glass-lit` counts 17 of
+  45 pixels pale across the O of Open, and 29 on 1.21.1 Fabric. Neon Art 1.2.0 and 1.2.1 give the same numbers. Find
+  the cause, and play the check on the other versions from 26.1.
 - Investigate the warning when one sign releases a key that another uses. Keys are local to each group.
   Keys based on anchor and segment, with `shareKeys(true)`, could also preserve light across chunk reloads.
 - A segment that shares one cell can leave some warm light in another cell it covers alone. The arrow shaft
