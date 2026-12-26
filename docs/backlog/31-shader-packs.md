@@ -1,6 +1,6 @@
 # F31 Glow under shader packs
 
-Milestone: after F30 · Status: todo · Depends on: F04
+Milestone: after F30 · Status: in progress · Depends on: F04
 
 ## Why
 
@@ -9,24 +9,42 @@ after the pixel signs).
 
 ## Cause
 
-- 1.21.1: Iris draws the glow with the pack's block program and drops pixels less than a tenth opaque, so the glow ends
-  in a hard edge a quarter block from the tube. Alike with MakeUp, and with Luminel, which by default draws nothing
-  under a pack.
-- 26.3: no edge, but Complementary r5.9.3 brightens the glow by half; r5.10.1 hardly. With MakeUp signs turn white.
-- Up to 1.21.1 Iris draws a block entity's see-through layers in an order of its own, so the glow can lie over the
-  tubes' sides and make them look thin, with shaders off too.
+A shader pack draws what is in the frame's pass with programs of its own:
 
-## Plan
+- Up to 1.21.1 Iris drops pixels less than a tenth opaque, so the glow ends in a hard edge a quarter block from the
+  tube.
+- From 1.21.11 packs brighten what is drawn as eyes or emissive (Complementary), turn it white (MakeUp) or paint it as
+  white patches (BSL).
 
-- While a pack is on (`isShaderPackInUse`, in Iris and Oculus), draw the glow as cells with the game's lightning shader,
-  which has no such cutoff. The eyes shader's cells meet the same one.
-- Up to 1.21.1 let the glass write depth; from 1.21.11 draw it with the lightning shader too.
-- Without a pack nothing changes.
+## Rules
 
-Tried on 1.21.1-neoforge and 26.3-fabric: soft glow again with both Complementary versions and MakeUp.
+- While a pack is on, Neon Art draws the glow itself after the pack is done (`OverLight.drawnByItself`, `AfterPack`):
+  the halos of `SignHalos`, drawn once the level is, or once Luminel has laid its light where it draws over the pack.
+- Fabric's own events come too early from 1.21.11 on, so a mixin says when the level is drawn. Where nothing says so,
+  as a mixin that no longer fits, the glow stays in the frame's pass.
+- Packs shake the picture by up to a pixel each frame to smooth edges, and its depth with it. Cut by that depth, the
+  glow flickered along the tubes (Jan, 2026-12-26). So each sign's glow comes before its own tubes, and its glass's
+  depth, drawn again unshaken, cuts it (`SignHalos.Placed`). Only seen from before the sign: behind it the glow would
+  come before its board or wall.
+- Iris leaves depth writing off after a pack up to 1.21.1. Turn it on before drawing depth.
+- No glow under a pack while the player is blinded or in the Warden's darkness: it would shine through.
+- From 1.21.11 the acrylic panel and the tubes' glass are plain translucent under a pack. The panel writes no depth, or
+  it hides a hanging sign's glow from behind.
+- Up to 1.21.1 the glass writes depth wherever Iris or Oculus is installed, with a pack or without: Iris draws a block
+  entity's see-through layers in an order of its own, and the glow lay over the tubes' sides.
+- Otherwise nothing changes without a pack.
+- Check flicker with bursts from a camera that stands still, not with single pictures.
+
+A first try drew the glow as cells with the game's lightning shader. Dropped: BSL painted it white (Jan, 2026-12-26).
+
+## Known limits
+
+- Through stained glass and water a sign shows its tubes but no glow under a pack, as both hide what is drawn later.
+- The glow lies over what stands out less than the tubes, plus 0.4 % of the distance, from the sign's plane: a trapdoor
+  or a button beside it, seen from far away or along the wall.
+- Luminel draws no light under a pack unless `drawUnderShaderPacks` in its settings is on. Its light then flickers at
+  edges, for the same reason (accepted by Jan, 2026-12-26).
 
 ## Open
 
-- Cost: cells took 8.3 ms a frame against 2.4 for 30 animated signs. Measure with a pack on.
-- Not looked at: 1.20.1, 1.21.11, 26.1, 26.2 and 26.4, white walls, the End, and pixel signs under a pack.
-- Photon whitens lightning, by its source. It needs more textures than macOS has, so look at it on Windows.
+- Photon does not run on macOS: look on Windows.
