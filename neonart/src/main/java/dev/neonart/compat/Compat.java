@@ -32,6 +32,8 @@ public final class Compat {
     /** Every integration of the client half, entered on a client only with the client's platform. */
     private static final List<Integration> CLIENT_INTEGRATIONS = List.of(
         new Integration("luminel", "dev.neonart.compat.luminel.client.LuminelLights", BuildInfo.luminelApi()),
+        new Integration("iris", "dev.neonart.compat.iris.client.IrisPacks", null),
+        new Integration("oculus", "dev.neonart.compat.iris.client.IrisPacks", null),
         new Integration("blockpilot", "dev.neonart.compat.blockpilot.client.BlockpilotCommands", null));
 
     private Compat() {
