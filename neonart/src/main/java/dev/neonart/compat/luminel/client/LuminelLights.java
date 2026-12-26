@@ -12,6 +12,7 @@ import dev.luminel.api.SegmentLight;
 import dev.luminel.api.TexturedQuads;
 import dev.neonart.NeonArt;
 import dev.neonart.client.ClientPlatform;
+import dev.neonart.client.ShaderPacks;
 import dev.neonart.light.SignLights;
 import dev.neonart.light.SignLights.Placed;
 import dev.neonart.light.client.OverLight;
@@ -48,6 +49,15 @@ import net.minecraft.world.phys.Vec3;
 public final class LuminelLights implements SignLights.Renderer, OverLight.Renderer, Consumer<ClientPlatform> {
     /** How long a sign's lights outlast its last client tick, in client ticks, should nothing take them away. */
     static final int LEASE_TICKS = 10;
+    /**
+     * Whether Iris and Oculus, with no shader pack on, hold what block entities draw back until Luminel has laid its
+     * light: up to 1.21.1. A sign's board would come over a halo drawn with that light.
+     */
+    static final boolean SIGNS_HELD_BACK =
+        //? if <1.21.11 {
+        true;
+        //?} else
+        /*false;*/
 
     private final LightOwner owner = LuminelApi.owner(NeonArt.MOD_ID);
     /**
@@ -124,12 +134,14 @@ public final class LuminelLights implements SignLights.Renderer, OverLight.Rende
     /**
      * While Luminel calls what is drawn over its light in the frame being drawn, as its handle says: an answer for the
      * whole frame from its start; never before the drawing is handed over, nor once Luminel has stopped calling it,
-     * having dropped it as it drops one that throws, or been told to stop.
+     * having dropped it as it drops one that throws, or been told to stop; nor where the signs are held back until
+     * then ({@link #SIGNS_HELD_BACK}), as their halos drawn with them come over the light anyway.
      */
     @Override
     public boolean drawsOverLight() {
         LitDrawing handed = overLightHandle;
-        return handed != null && handed.calledThisFrame();
+        return handed != null && handed.calledThisFrame()
+            && !(SIGNS_HELD_BACK && ShaderPacks.loadable() && !ShaderPacks.inUse());
     }
 
     /** Hands Luminel, once, what it calls each frame once its light is laid, keeping its handle. */

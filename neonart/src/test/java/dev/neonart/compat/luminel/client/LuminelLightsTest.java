@@ -16,6 +16,7 @@ import dev.luminel.testkit.TestLuminel;
 import dev.luminel.testkit.TestLuminel.Corner;
 import dev.luminel.testkit.TestLuminel.Status;
 import dev.neonart.NeonArt;
+import dev.neonart.client.ShaderPacks;
 import dev.neonart.design.rules.Effect;
 import dev.neonart.light.SignLights.Placed;
 import dev.neonart.light.client.OverLight;
@@ -26,6 +27,7 @@ import java.util.OptionalInt;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -52,6 +54,11 @@ class LuminelLightsTest {
     private final Object level = new Object();
     private final Object sign = new Object();
     private LuminelLights lights;
+
+    @AfterEach
+    void forgetPacks() {
+        ShaderPacks.askedOf(null);
+    }
 
     @BeforeEach
     void start() {
@@ -243,6 +250,16 @@ class LuminelLightsTest {
         assertTrue(lights.drawsOverLight(), "while Luminel's own renderer lays its light");
         luminel.status(Status.none());
         assertFalse(lights.drawsOverLight(), "where it lays none");
+    }
+
+    @Test
+    void theHaloIsDrawnWithItsSignWhereIrisHoldsSignsBack() {
+        lights.drawingOverLight((batch, camera) -> {
+        });
+        ShaderPacks.askedOf(() -> false);
+        assertEquals(!LuminelLights.SIGNS_HELD_BACK, lights.drawsOverLight(), "no pack on");
+        ShaderPacks.askedOf(() -> true);
+        assertTrue(lights.drawsOverLight(), "over a pack's picture, the signs long drawn");
     }
 
     /**

@@ -32,6 +32,8 @@ A shader pack draws what is in the frame's pass with programs of its own:
   it hides a hanging sign's glow from behind.
 - Up to 1.21.1 the glass writes depth wherever Iris or Oculus is installed, with a pack or without: Iris draws a block
   entity's see-through layers in an order of its own, and the glow lay over the tubes' sides.
+- With Iris or Oculus and no pack, Luminel doesn't draw the glow up to 1.21.1 (`LuminelLights.SIGNS_HELD_BACK`): signs
+  come after its light there, and their boards covered the glow.
 - Otherwise nothing changes without a pack.
 - Check flicker with bursts from a camera that stands still, not with single pictures.
 
