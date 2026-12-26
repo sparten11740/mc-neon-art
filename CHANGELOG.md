@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.1 (2026-12-26)
+
+Your signs now glow properly with shader packs such as Complementary, BSL and MakeUp.
+
+- With a shader pack on, the glow fades out softly in the colors of the tubes. Before, it could stop at a hard edge,
+  turn white or shine far too brightly, depending on the pack and the Minecraft version.
+- On Minecraft 1.20.1 and 1.21.1 with Iris or Oculus installed, the glow no longer covers the sides of the tubes, with
+  shaders on or off.
+- On the same versions with Luminel installed too, signs on a board glow again while shaders are off.
+- On Minecraft 26.4.1 with Complementary, a wall of 30 signs now runs at more than twice the frame rate.
+
+With a shader pack on, a sign behind stained glass or water shows its tubes but no glow. If you let Luminel draw over a
+shader pack (it's off by default), its light can still flicker at the edges of blocks.
+
 ## 1.2.0 (2026-12-26)
 
 Your neon signs can now match the pixel size of Minecraft's own textures.
