@@ -2,6 +2,7 @@ package dev.neonart.sign.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.neonart.client.BoundedRenderer;
+import dev.neonart.client.ShaderPacks;
 import dev.neonart.effects.rules.Brightness;
 import dev.neonart.light.client.SignHalos;
 import dev.neonart.sign.NeonSignBlockEntity;
@@ -56,8 +57,8 @@ public final class NeonSignRenderer implements BlockEntityRenderer<NeonSignBlock
         // The glow's render type here culls no face, so a picture shows from both sides drawn once.
         SignDrawing.drawPanel(pictures, held, mesh, lit, false);
         SignDrawing.drawPictures(pictures, held, mesh, glowOverLight, lit, false);
-        SignDrawing.drawSeeThrough(buffers.getBuffer(RenderType.entityTranslucentEmissive(SignDrawing.WHITE)), anchor,
-            held, mesh, lit, false);
+        SignDrawing.drawSeeThrough(buffers.getBuffer(ShaderPacks.loadable() ? GlowRenderType.GLASS
+            : RenderType.entityTranslucentEmissive(SignDrawing.WHITE)), anchor, held, mesh, lit, false);
         // The plain translucent type writes depth, where the emissive one does not.
         if (held.open()) {
             SignDrawing.drawOpenGlass(buffers.getBuffer(RenderType.entityTranslucent(SignDrawing.WHITE)), anchor, held,
