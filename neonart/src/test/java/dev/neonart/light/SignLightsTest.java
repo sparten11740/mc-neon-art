@@ -83,6 +83,18 @@ class SignLightsTest {
             "on a wall as before");
     }
 
+    /** Against a pane a sign lights from just inside its own blocks, whose light it stands in for, by the glass. */
+    @Test
+    void aSignAgainstAPaneLightsFromInsideItsOwnBlocks() {
+        Placed before = SignLights.placed(ANCHOR, Lie.upright(Direction.SOUTH), Mount.ON_PANE,
+            LightFit.fit(BAR).get(0));
+        assertEquals(-20 + 1 / 16.0, before.z1(), 1e-6, "the glass behind it");
+        assertEquals(0, before.facingZ(), "facing no way");
+        Placed behind = SignLights.placed(ANCHOR, Lie.upright(Direction.SOUTH), Mount.BEHIND_PANE,
+            LightFit.fit(BAR).get(0));
+        assertEquals(-20 + 15 / 16.0, behind.z1(), 1e-6, "the glass before it");
+    }
+
     /** A blinking bar's light carries its effect, placed lit whole, and snaps from tick to tick; a steady eases. */
     @Test
     void aLightCarriesItsEffectAndSnapsWhereItDoes() {

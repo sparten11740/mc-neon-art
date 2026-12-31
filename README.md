@@ -56,6 +56,11 @@ Start with a blank grid or customize a template. A sign can cover up to 24 block
 **Hang it over the sidewalk.** Look along a wall instead of facing it head-on. The preview shows the sign
 sticking out on a bracket. You can also hang signs from ceilings, stand them on posts, or set them into glass blocks.
 
+**Light up a shop window.** Right-click a window's glass panes to hang the sign on your side of the glass. Sneak and
+right-click to hang it on the far side, facing you. So from the street, you can put a sign inside your shop. The window
+must be at least as large as the sign. Iron bars work too. Pick the board if people should read the sign from both
+sides. Without it, the sign reads backward from behind.
+
 **Set opening hours.** Click **Lit** and drag the ends of the arc to set the hours. You can keep a sign on
 from 6 PM to 2 AM, for example. If you also use redstone, the sign lights up only when both settings allow it.
 

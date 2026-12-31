@@ -7,7 +7,8 @@
 
 ## After v1
 
-- **[F31 · Glow under shader packs](31-shader-packs.md)** ships in 1.2.1. Left: a look at Photon on Windows.
+- **[F32 · Signs on windows](32-signs-on-windows.md)** is in progress: signs hung against glass panes.
+- **[F31 · Glow under shader packs](31-shader-packs.md)** shipped in 1.2.1. Left: a look at Photon on Windows.
 - **[F29 · Distant signs as pictures](29-distant-signs-as-pictures.md)** has its main cost gone: animated glow is
   drawn from pictures now. Left: the same from 26.4, and distant signs as pictures only if they still cost frames.
 - **[F26 · Continuous animations for Script](26-split-words-write-on.md)** is ready to start. When a long word

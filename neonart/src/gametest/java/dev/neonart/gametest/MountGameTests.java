@@ -43,7 +43,8 @@ import net.minecraft.world.phys.Vec3;
  * ceiling, as where it is used and the look pick, facing back toward them, north, so its cells run west (to the
  * viewer's right) and up from its anchor, which saves the mount; and the block holding it going takes it down, dropping
  * one. Used on glass, it takes the glass's place, its anchor keeping each cell's glass, and broken, gives every cell
- * but the one broken its glass back. A free sign is as solid as it shows: walked into, it stops the player; and it is
+ * but the one broken its glass back. Used on a window of panes or bars, it hangs against it, on the player's side or,
+ * as they sneak, on the far one. A free sign is as solid as it shows: walked into, it stops the player; and it is
  * refused where a mob stands in its way, mobs find no way through it, and nothing hangs on it.
  */
 final class MountGameTests {
@@ -57,7 +58,9 @@ final class MountGameTests {
         Map<String, Consumer<GameTestHelper>> tests = new LinkedHashMap<>();
         tests.put("on a block's top a sign stands on a base", helper -> stands(helper, Blocks.STONE, Mount.BASE));
         tests.put("on a fence's top a sign stands on a post", helper -> stands(helper, Blocks.OAK_FENCE, Mount.POST));
-        tests.put("under two blocks a sign hangs on chains", MountGameTests::hangs);
+        tests.put("on a pane's top a sign stands on a base", helper -> stands(helper, Blocks.GLASS_PANE, Mount.BASE));
+        tests.put("under two blocks a sign hangs on chains", helper -> hangs(helper, Blocks.STONE));
+        tests.put("under two fences a sign hangs on chains", helper -> hangs(helper, Blocks.OAK_FENCE));
         tests.put("along a wall a sign stands out on a bracket, as clicked", MountGameTests::onABracket);
         tests.put("the preview finds each cell that would not fit", MountGameTests::misfits);
         tests.put("looked straight down at, a floor takes a sign lying on it", helper -> flat(helper, Plane.FLOOR));
@@ -72,10 +75,21 @@ final class MountGameTests {
         tests.put("a cell of a sign in glass broken in creative gives the rest their glass, dropping none",
             helper -> brokenInGlass(helper, new BlockPos(3, 2, GLASS_Z), GameType.CREATIVE, 0));
         tests.put("on glass a sign is refused where a block it would take is not glass", MountGameTests::notAllGlass);
+        tests.put("on a window a sign hangs on the player's side of the glass",
+            helper -> onAWindow(helper, "minecraft:glass_pane", false));
+        tests.put("on a window a sign used sneaking hangs on the far side, facing the player",
+            helper -> onAWindow(helper, "minecraft:glass_pane", true));
+        tests.put("bars hold a sign as panes do", helper -> onAWindow(helper, "minecraft:iron_bars", false));
+        tests.put("on panes a sign is refused where a block of it has none", MountGameTests::notAllPanes);
+        tests.put("a lone pane, joined to nothing, holds no sign", MountGameTests::onALonePane);
+        tests.put("one standing at a window's glass is in no sign's way", MountGameTests::atTheGlass);
+        tests.put("a player walks up to a sign on a window, not into it or its own blocks' middle",
+            MountGameTests::solidOnAWindow);
         tests.put("a sign on a base stops a player walking into it, from in front and from behind",
             MountGameTests::solid);
         tests.put("a sign on a base is refused where a mob stands in its way", MountGameTests::inTheWay);
         tests.put("mobs find no way through a sign on a base, but past one on a wall", MountGameTests::pathed);
+        tests.put("mobs find their way past a sign on a window", MountGameTests::pathedPastAWindow);
         tests.put("nothing hangs on either side of a sign on a base", MountGameTests::holdsNothing);
         return tests;
     }
@@ -189,11 +203,11 @@ final class MountGameTests {
         return helper.spawn(EntityType.PIG, at);
     }
 
-    /** A sign used under one of two blocks over its top corners hangs from both; gone with either. */
-    private static void hangs(GameTestHelper helper) {
+    /** A sign used under one of two of a block over its top corners hangs from both; gone with either. */
+    private static void hangs(GameTestHelper helper, Block block) {
         BlockPos over = new BlockPos(4, 3, 2);
-        helper.setBlock(over, Blocks.STONE.defaultBlockState());
-        helper.setBlock(over.west(), Blocks.STONE.defaultBlockState());
+        helper.setBlock(over, block.defaultBlockState());
+        helper.setBlock(over.west(), block.defaultBlockState());
         placed(helper, GameTestKit.player(helper, GameType.SURVIVAL), over, Direction.DOWN, over.below(2),
             Mount.HANGING);
         helper.setBlock(over.west(), Blocks.AIR.defaultBlockState());
@@ -329,6 +343,98 @@ final class MountGameTests {
         check(left.getCount() == 1, "a refused sign was used up");
         check(helper.getLevel().getBlockState(helper.absolutePos(GLASS_ANCHOR)).is(redGlass()),
             "the glass clicked is gone");
+    }
+
+    /** The pane of a window ({@link #window}) used, a few blocks before the player. */
+    private static final BlockPos PANE = new BlockPos(4, 1, GLASS_Z);
+
+    // A window two blocks wide and high across the site, its lower right pane, seen from the north, the one used.
+    private static void window(GameTestHelper helper, Block pane) {
+        for (BlockPos at : cellsFrom(PANE)) {
+            helper.setBlock(at, pane.defaultBlockState().setValue(BlockStateProperties.EAST, true)
+                .setValue(BlockStateProperties.WEST, true));
+        }
+    }
+
+    /**
+     * The 2×2 sign used on the north side of a window of two by two panes, or bars, by their name: it hangs before it,
+     * or used sneaking behind it, facing north to the player either way; gone with one of the panes.
+     */
+    private static void onAWindow(GameTestHelper helper, String pane, boolean sneaking) {
+        window(helper, Mc.block(pane));
+        ServerPlayer player = GameTestKit.player(helper, GameType.SURVIVAL);
+        player.setShiftKeyDown(sneaking);
+        BlockPos anchor = sneaking ? PANE.south() : PANE.north();
+        placed(helper, player, PANE, Direction.NORTH, anchor, sneaking ? Mount.BEHIND_PANE : Mount.ON_PANE);
+        helper.setBlock(PANE.west().above(), Blocks.AIR.defaultBlockState());
+        SignGameTests.checkTakenDown(helper, cellsFrom(anchor), 1);
+    }
+
+    /** Mobs find their way through the cells of the 2×2 sign on a window as through air: its slab is at the glass. */
+    private static void pathedPastAWindow(GameTestHelper helper) {
+        window(helper, Blocks.GLASS_PANE);
+        placed(helper, GameTestKit.player(helper, GameType.SURVIVAL), PANE, Direction.NORTH, PANE.north(),
+            Mount.ON_PANE);
+        Mob pig = pig(helper, new BlockPos(1, 1, 1));
+        PathType past = GameTestKit.pathType(pig, helper.absolutePos(PANE.north()));
+        pig.discard();
+        check(past == PathType.OPEN || past == PathType.WALKABLE, "a pig finds the sign on a window " + past);
+    }
+
+    /** The 2×2 sign used on a window lacking the pane at one of its cells: refused there, on either side. */
+    private static void notAllPanes(GameTestHelper helper) {
+        window(helper, Blocks.GLASS_PANE);
+        helper.setBlock(PANE.west().above(), Blocks.AIR.defaultBlockState());
+        for (boolean farSide : new boolean[] {false, true}) {
+            List<Cell> misfits = SignPlacing.at(helper.absolutePos(PANE), Direction.NORTH, SignGameTests.TWO_BY_TWO,
+                Mounting.onPane(Direction.NORTH, farSide)).misfits(helper.getLevel());
+            check(misfits.equals(List.of(new Cell(1, 1))), "misfits with one pane gone: " + misfits);
+        }
+        ItemStack left = SignGameTests.hang(helper, GameTestKit.player(helper, GameType.SURVIVAL),
+            SignGameTests.TWO_BY_TWO, PANE, Direction.NORTH);
+        check(left.getCount() == 1, "a refused sign was used up");
+    }
+
+    /** A pane joined to nothing is a post of glass: a sign would have none across its back. */
+    private static void onALonePane(GameTestHelper helper) {
+        helper.setBlock(PANE, Blocks.GLASS_PANE.defaultBlockState());
+        SignPlacing placing = SignPlacing.at(helper.absolutePos(PANE), Direction.NORTH, SignGameTests.TWO_BY_TWO,
+            Mounting.onPane(Direction.NORTH, false));
+        check(placing.misfits(helper.getLevel()).contains(new Cell(0, 0)), "a lone pane held a sign");
+    }
+
+    /** A pig pressed against the glass, where the 2×2 sign before it would go: the sign fits, as on a wall. */
+    private static void atTheGlass(GameTestHelper helper) {
+        window(helper, Blocks.GLASS_PANE);
+        Mob pig = pig(helper, PANE.north());
+        pig.move(MoverType.SELF, new Vec3(0, 0, 1));
+        double gap = helper.absolutePos(PANE).getZ() + 7 / 16.0 - pig.getBoundingBox().maxZ;
+        List<Cell> misfits = SignPlacing.at(helper.absolutePos(PANE), Direction.NORTH, SignGameTests.TWO_BY_TWO,
+            Mounting.onPane(Direction.NORTH, false)).misfits(helper.getLevel());
+        pig.discard();
+        check(Math.abs(gap) < 1.0E-6 && misfits.isEmpty(), "misfits with a pig " + gap + " off the glass: " + misfits);
+    }
+
+    /**
+     * The 2×2 sign on each side of a window: walking south at it, the player passes through the near sign's own blocks
+     * up to its slab against the glass; walking north from behind the window, up to the far one's.
+     */
+    private static void solidOnAWindow(GameTestHelper helper) {
+        window(helper, Blocks.GLASS_PANE);
+        ServerPlayer player = GameTestKit.player(helper, GameType.SURVIVAL);
+        placed(helper, player, PANE, Direction.NORTH, PANE.north(), Mount.ON_PANE);
+        SignPlacing.at(helper.absolutePos(PANE), Direction.NORTH, SignGameTests.TWO_BY_TWO,
+            Mounting.onPane(Direction.NORTH, true)).place(helper.getLevel());
+        double pane = helper.absolutePos(PANE).getZ();
+        GameTestKit.standAt(player, helper.absoluteVec(GameTestKit.STANDS_AT));
+        player.move(MoverType.SELF, new Vec3(0, 0, 4));
+        double front = player.getBoundingBox().maxZ;
+        GameTestKit.standAt(player, helper.absoluteVec(GameTestKit.STANDS_AT.add(0, 0, 5)));
+        player.move(MoverType.SELF, new Vec3(0, 0, -4));
+        double back = player.getBoundingBox().minZ;
+        check(Math.abs(front - (pane + 1 / 16.0)) < 1.0E-6 && Math.abs(back - (pane + 15 / 16.0)) < 1.0E-6,
+            "walked into, the player stopped " + (front - pane) + " and " + (back - pane) + " across the window's "
+            + "block, not at the slabs' 1/16 and 15/16");
     }
 
     // Uses the 2×2 sign on a face of a block, and fails unless it stands whole, facing north from the anchor given,

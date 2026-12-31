@@ -266,6 +266,41 @@ class SignDrawingTest {
         assertTrue(free.glows() && free.glowsIn(0) && !free.glowsIn(1), "glowing on the panel, once");
     }
 
+    /**
+     * Against a pane, whose face is seven pixels past its blocks, every template on every backing is drawn within its
+     * slab, tubes and metal, none reaching into the glass and none farther than two pixels off it.
+     */
+    @Test
+    void aSignAgainstAPaneIsDrawnCloseToTheGlassAndNotThroughIt() {
+        for (Design template : Templates.ALL) {
+            for (Backing backing : Backing.values()) {
+                Design design = template.withBacking(backing);
+                float[] before = drawnFrom(design, Mount.ON_PANE);
+                float[] behind = drawnFrom(design, Mount.BEHIND_PANE);
+                String what = design.width() + "x" + design.height() + " " + backing + " drawn from ";
+                assertTrue(before[0] > -7 && before[0] < -5 && before[1] < -1, what + Arrays.toString(before));
+                assertTrue(behind[1] < 23 && behind[1] > 21 && behind[0] > 17, what + Arrays.toString(behind));
+            }
+        }
+    }
+
+    // How far out a sign's solid layers and glass are drawn at the least and the most, in pixels.
+    private static float[] drawnFrom(Design design, Mount mount) {
+        Held held = new Held(Lie.upright(Direction.SOUTH), mount, design.width(), design.height(), design.backing(),
+            MountParts.of(mount, design));
+        TubeMesh mesh = TubeMesh.of(design);
+        List<Corner> corners = new ArrayList<>();
+        SignDrawing.drawSolid(Corner.recording(corners), new Matrix4f(), held, mesh, CellLights.all(1, 1, FULL_BRIGHT),
+            Brightness.STEADY);
+        SignDrawing.drawOpenGlass(Corner.recording(corners), new Matrix4f(), held, mesh, Brightness.STEADY);
+        float[] span = {Float.MAX_VALUE, -Float.MAX_VALUE};
+        for (Corner corner : corners) {
+            span[0] = Math.min(span[0], corner.at().z * 16);
+            span[1] = Math.max(span[1], corner.at().z * 16);
+        }
+        return span;
+    }
+
     // A quad's four corners drawn, in a sign's own space, its frame given.
     private static Vector3f[] inOwn(Matrix4f own, List<Corner> corners) {
         Matrix4f back = new Matrix4f(own).invert();

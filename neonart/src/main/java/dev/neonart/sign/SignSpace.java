@@ -20,7 +20,8 @@ public final class SignSpace {
     /** The way from a cell of a sign lying one way to what holds it, held as seen from the sign's front. */
     public static Direction toward(Lie lie, Hold hold) {
         return switch (hold) {
-            case BEHIND -> lie.out().getOpposite();
+            case BEHIND, PANE_BEHIND -> lie.out().getOpposite();
+            case PANE_BEFORE -> lie.out();
             case LEFT -> lie.right().getOpposite();
             case RIGHT -> lie.right();
             case ABOVE -> lie.up();

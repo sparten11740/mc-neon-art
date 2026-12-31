@@ -3,9 +3,11 @@ package dev.neonart.sign.rules;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.neonart.design.rules.Backing;
 import dev.neonart.design.rules.Design;
 import dev.neonart.sign.rules.SignCells.Cell;
 import dev.neonart.sign.rules.SignOutline.Line;
+import dev.neonart.templates.rules.Templates;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -56,6 +58,23 @@ class SignOutlineTest {
             .filter(line -> line.argb() == SignOutline.REFUSED).toList();
         assertTrue(!refused.isEmpty() && refused.stream().allMatch(line -> line.z1() > 1 || line.z1() < 0),
             "a refusing cell dashed outside both faces");
+    }
+
+    /**
+     * Against a pane: the slab from the glass on, past its own blocks, its wire frame's edges over there with it;
+     * behind one, its front on the pane's near face, before the pane's bars.
+     */
+    @Test
+    void aSignAgainstAPaneIsOutlinedAtTheGlass() {
+        List<Line> before = SignOutline.of(Design.blank(2, 1), Mount.ON_PANE, List.of());
+        assertEquals(12 + 2, before.size(), "its slab's edges and a block line on each face");
+        assertTrue(before.contains(new Line(0, 0, -7 / 16F, 2, 0, -7 / 16F, SignOutline.LINE)), "its back");
+        assertTrue(before.contains(new Line(1, 0, -1 / 16F, 1, 1, -1 / 16F, SignOutline.LINE)), "its front");
+        List<Line> behind = SignOutline.of(Templates.ARROW.withBacking(Backing.NONE), Mount.BEHIND_PANE, List.of());
+        assertTrue(behind.size() > 12 + 2, "a wire frame round the tubes");
+        assertTrue(behind.contains(new Line(0, 0, 17 / 16F, 3, 0, 17 / 16F, SignOutline.LINE)), "its back");
+        assertTrue(behind.contains(new Line(0, 0, 25 / 16F, 3, 0, 25 / 16F, SignOutline.LINE)), "its front");
+        assertTrue(behind.stream().allMatch(line -> line.z1() >= 17 / 16F && line.z2() <= 25 / 16F), "all between");
     }
 
     /**

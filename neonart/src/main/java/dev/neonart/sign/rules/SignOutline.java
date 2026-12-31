@@ -1,6 +1,7 @@
 package dev.neonart.sign.rules;
 
 import dev.neonart.design.rules.Design;
+import dev.neonart.design.rules.Limits;
 import dev.neonart.designer.rules.Chrome;
 import dev.neonart.designer.rules.Chrome.Run;
 import dev.neonart.sign.rules.MountParts.Box;
@@ -11,12 +12,11 @@ import java.util.List;
 
 /**
  * The outline that shows where a held sign would go (docs/backlog/15-mounts.md, Preview), as lines in the sign's own
- * space, in blocks: x to its right, y up, z out from its wall. Its edge, a slab as deep as its cells' shape (inside
- * glass, the glass blocks' whole depth), and its block lines across its face, both faces of a free sign, so its size
- * reads in blocks; the edges of the metal its
- * mount holds it by ({@link MountParts}), as the mount is what a player can't guess; all in the designer's block-line
- * accent. Cells that would not fit are dashed in the designer's refusal tone, and then every other line is dashed
- * too, so the whole reads as won't place, dashes as {@link Chrome#dashes} lays them, in pixels. Unlit and never
+ * space, in blocks: x to its right, y up, z out from its wall. Its edge, the slab its mount gives it ({@link Slab}),
+ * and its block lines across its face, both faces of a free sign, so its size reads in blocks; the edges of the metal
+ * its mount holds it by ({@link MountParts}), as the mount is what a player can't guess; all in the designer's
+ * block-line accent. Cells that would not fit are dashed in the designer's refusal tone, and then every other line is
+ * dashed too, so the whole reads as won't place, dashes as {@link Chrome#dashes} lays them, in pixels. Unlit and never
  * glowing, at about the game's block outline alpha, as light marks what is, never what a click would do.
  */
 public final class SignOutline {
@@ -24,10 +24,12 @@ public final class SignOutline {
     public static final int LINE = 0x66 << 24 | Chrome.ACCENT & 0xFFFFFF;
     /** The tone of a refusing cell's dashes: the designer's refusal tone, as faint. */
     public static final int REFUSED = 0x66 << 24 | Chrome.REFUSED & 0xFFFFFF;
-    /** Where a free sign's two faces meet, out from where a wall would be, in blocks: the blocks' middle. */
-    private static final float MIDDLE = 0.5F;
+    private static final float PIXELS = Limits.PIXELS;
     // How far a refusing cell's dashes stand before the face they lie on, so they are drawn over its block lines.
     private static final float OVER = 1 / 256F;
+    // How thick a pane is, in pixels: behind one, the front is outlined on the pane's near face, as the bars of the
+    // panes, which lie along the sign's blocks' edges, would hide it behind them.
+    private static final float PANE = 2;
 
     /** A line from one end to the other, in the sign's own space, in blocks, in a tone as ARGB. */
     public record Line(float x1, float y1, float z1, float x2, float y2, float z2, int argb) {
@@ -48,16 +50,17 @@ public final class SignOutline {
     public static List<Line> of(Design design, Mount mount, Collection<Cell> refusing) {
         int width = design.width();
         int height = design.height();
-        float[] span = span(mount);
-        float back = span[0];
-        float front = span[1];
+        float back = mount.slab().back() / PIXELS;
+        float front = (mount.slab().front() + (mount == Mount.BEHIND_PANE ? PANE : 0)) / PIXELS;
         List<Line> lines = new ArrayList<>(edges(new Box(0, 0, back, width, height, front, LINE)));
         lines.addAll(blockLines(width, height, front));
         if (mount.twoSided()) {
             lines.addAll(blockLines(width, height, back));
         }
+        float shift = mount.shift(design.backing()) / PIXELS;
         for (Box part : MountParts.of(mount, design)) {
-            lines.addAll(edges(new Box(part.x1(), part.y1(), part.z1(), part.x2(), part.y2(), part.z2(), LINE)));
+            lines.addAll(edges(new Box(part.x1(), part.y1(), part.z1() + shift, part.x2(), part.y2(),
+                part.z2() + shift, LINE)));
         }
         if (refusing.isEmpty()) {
             return lines;
@@ -71,17 +74,6 @@ public final class SignOutline {
         }
         lines.addAll(refused);
         return lines.stream().flatMap(line -> dashed(line).stream()).toList();
-    }
-
-    // How deep the outline is, from its back to its front, in blocks out from where a wall would be: a slab on the wall
-    // for a sign hung there, one about the blocks' middle for a free sign, and the glass blocks' whole depth for one
-    // inside glass, where it takes the glass's place.
-    private static float[] span(Mount mount) {
-        float depth = (float) SignCells.DEPTH / 16;
-        if (mount == Mount.GLASS) {
-            return new float[] {0, 1};
-        }
-        return mount.twoSided() ? new float[] {MIDDLE - depth, MIDDLE + depth} : new float[] {0, depth};
     }
 
     /** A line laid in dashes of the designer's, from both its ends, in its pixels; a line under a pixel whole. */

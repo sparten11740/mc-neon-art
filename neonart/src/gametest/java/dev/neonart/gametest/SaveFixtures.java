@@ -62,6 +62,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Property;
 
 /**
@@ -182,7 +183,7 @@ final class SaveFixtures {
     /**
      * What holds the signs, all within the box: its floor; a wall across it, with signs on both faces; a pillar with
      * a sign facing east and one facing west; a ceiling; blocks to hang chains from and for brackets; a fence for a
-     * post and a block for a base; and a wall of glass, the anchor's red.
+     * post and a block for a base; a wall of glass, the anchor's red; and a window of panes.
      */
     private static void build(GameTestHelper helper) {
         fill(helper, new BlockPos(0, 0, 0), new BlockPos(15, 0, 15), Blocks.STONE);
@@ -194,6 +195,9 @@ final class SaveFixtures {
         fill(helper, new BlockPos(8, 1, 10), new BlockPos(8, 2, 10), Blocks.STONE);
         fill(helper, new BlockPos(0, 1, 15), new BlockPos(3, 3, 15), Blocks.GLASS);
         helper.setBlock(new BlockPos(3, 1, 15), Mc.block("minecraft:red_stained_glass").defaultBlockState());
+        BlockPos.betweenClosed(new BlockPos(12, 1, 6), new BlockPos(13, 2, 6)).forEach(at -> helper.setBlock(
+            at.immutable(), Blocks.GLASS_PANE.defaultBlockState().setValue(BlockStateProperties.EAST, true)
+                .setValue(BlockStateProperties.WEST, true)));
     }
 
     private static void fill(GameTestHelper helper, BlockPos from, BlockPos to, Block block) {
@@ -234,7 +238,11 @@ final class SaveFixtures {
             new Laying("on a bracket, the wall at its right, on clear acrylic", new BlockPos(10, 1, 10), Direction.EAST,
                 new Mounting(Mount.BRACKET_RIGHT, Direction.NORTH), Templates.COCKTAIL.withBacking(Backing.ACRYLIC)),
             new Laying("inside glass, red and clear", new BlockPos(3, 1, 15), Direction.NORTH,
-                new Mounting(Mount.GLASS, Direction.NORTH), Templates.HEART));
+                new Mounting(Mount.GLASS, Direction.NORTH), Templates.HEART),
+            new Laying("before a window", new BlockPos(13, 1, 5), Direction.NORTH,
+                Mounting.onPane(Direction.NORTH, false), Templates.HEART),
+            new Laying("behind a window, on clear acrylic", new BlockPos(13, 1, 7), Direction.NORTH,
+                Mounting.onPane(Direction.NORTH, true), Templates.HEART.withBacking(Backing.ACRYLIC)));
     }
 
     /**
@@ -277,15 +285,19 @@ final class SaveFixtures {
     /**
      * Lays a sign as a player's click would, once it fits, and fails unless it stands whole at its anchor: every cell
      * a sign's, the anchor saving the mount. The click is on the block before the cell a click puts there, or for a
-     * sign inside glass, on that cell's glass; its post or base goes there first. In water, each cell holds water
-     * first, which the sign takes in.
+     * sign inside glass, on that cell's glass, or behind a window, on the pane at its front; its post or base goes
+     * there first. In water, each cell holds water first, which the sign takes in.
      */
     private static Laid lay(GameTestHelper helper, Laying laying) {
         ServerLevel level = helper.getLevel();
         Mounting mounting = laying.mounting();
         Cell inFront = mounting.mount().clicked(laying.design().width(), laying.design().height());
         BlockPos in = SignSpace.cellPos(helper.absolutePos(laying.anchor()), mounting.lie(), inFront);
-        BlockPos clicked = mounting.mount() == Mount.GLASS ? in : in.relative(laying.face().getOpposite());
+        BlockPos clicked = switch (mounting.mount()) {
+            case GLASS -> in;
+            case BEHIND_PANE -> in.relative(laying.face());
+            default -> in.relative(laying.face().getOpposite());
+        };
         if (laying.support() != null) {
             level.setBlock(clicked, laying.support().defaultBlockState(), Block.UPDATE_ALL);
         }

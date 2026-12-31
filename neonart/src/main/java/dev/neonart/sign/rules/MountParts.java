@@ -22,7 +22,8 @@ import javax.annotation.Nullable;
  * <li>With no backing, a wire frame round the tubes, clipped to them ({@link WireFrame}), the mount reaching to
  * it.</li>
  * </ul>
- * A sign on a wall with a board or none, or in glass, has none.
+ * A sign on a wall with a board or none, or in glass, has none; one against a pane has its wire frame alone, given as
+ * in its blocks' middle and drawn over at the glass with the sign ({@link Mount#shift}).
  */
 public final class MountParts {
     /** The color of the metal: a dark iron gray, as ARGB. */

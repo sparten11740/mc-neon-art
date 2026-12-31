@@ -15,7 +15,8 @@ import net.minecraft.world.phys.Vec3;
  * stands on a post, on top of another block on a small base, or, looked down at {@link #STEEP} or more, lies flat on
  * it; under a block it hangs on chains, or, looked up at as steeply, lies flat under it; each facing back along the
  * player's look, snapped to the four ways. Placed on any face of a glass block ({@link SignGlass#BLOCKS}), it takes
- * that glass's place, facing the face clicked.
+ * that glass's place, facing the face clicked. Placed on a side of a pane ({@link Panes}), it hangs against it, facing
+ * the player: on their side of the glass, or, as they sneak, on the far side, read through it.
  */
 public record Mounting(Mount mount, Direction facing, Plane plane) {
     /** How far off straight at a wall a player looks at the least for a sign placed on it to stand out on a bracket. */
@@ -62,6 +63,11 @@ public record Mounting(Mount mount, Direction facing, Plane plane) {
         return new Mounting(Mount.GLASS, face.getAxis().isHorizontal() ? face : backAlong(look));
     }
 
+    /** How a sign placed on a side of a pane is held: before the pane, or behind it, facing the side clicked. */
+    public static Mounting onPane(Direction face, boolean farSide) {
+        return new Mounting(farSide ? Mount.BEHIND_PANE : Mount.ON_PANE, face);
+    }
+
     /** How the sign lies: facing its way, on its plane. */
     public Lie lie() {
         return new Lie(facing, plane);
@@ -75,10 +81,13 @@ public record Mounting(Mount mount, Direction facing, Plane plane) {
     /**
      * How a sign used on a block is held, by where the player looks, from their eyes to the point clicked ({@link
      * #look}), or for one of none, as a machine using it, as by one looking straight at the face; on a post where the
-     * block clicked is a fence or a wall, inside it where it is glass. Placing a sign and showing where it would go
-     * both ask it.
+     * block clicked is a fence or a wall, inside it where it is glass, against it where it is a pane. Placing a sign
+     * and showing where it would go both ask it.
      */
     public static Mounting clicked(BlockState clicked, Direction face, Vec3 point, @Nullable Player player) {
+        if (Panes.is(clicked) && face.getAxis().isHorizontal()) {
+            return onPane(face, player != null && player.isSecondaryUseActive());
+        }
         Vec3 look = player != null ? look(player.getEyePosition(), point, player.getLookAngle())
             : new Vec3(-face.getStepX(), -face.getStepY(), -face.getStepZ());
         return clicked.is(SignGlass.BLOCKS) ? inGlass(face, look)

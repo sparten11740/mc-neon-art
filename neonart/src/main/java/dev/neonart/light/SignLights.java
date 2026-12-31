@@ -414,8 +414,9 @@ public final class SignLights {
         return (int) castBy(sign).stream().filter(light -> renderer.pastCap(sign, light.key())).count();
     }
 
-    /** How far out from where a wall would be a free sign's lights lie, in blocks: its blocks' middle. */
-    private static final double FREE_DEPTH = 0.5;
+    // How far inside its blocks a free sign's lights lie at the least, in blocks, so a light standing in for its cells'
+    // own lies in one of them where the sign hangs past them, against a pane.
+    private static final double INSIDE = 1 / 16.0;
 
     /** A light as fitted, as a sign on a wall anchored at a place, lying a way, casts it in the world, lit whole. */
     public static Placed placed(BlockPos anchor, Lie lie, Segment segment) {
@@ -424,12 +425,13 @@ public final class SignLights {
 
     /**
      * A light as fitted, as a sign anchored at a place, lying a way, held by a mount, casts it in the world, lit
-     * whole: along its tubes' axis, facing out of the wall, or for a free sign in the blocks' middle between its two
-     * faces' tubes, facing no way, so it lights both sides.
+     * whole: along its tubes' axis, facing out of the wall, or for a free sign in its slab's middle between its two
+     * faces' tubes, held inside its blocks, facing no way, so it lights both sides.
      */
     public static Placed placed(BlockPos anchor, Lie lie, Mount mount, Segment segment) {
         boolean free = mount.twoSided();
-        double depth = free ? FREE_DEPTH : TubeMesh.AXIS / Limits.PIXELS;
+        double depth = free ? Math.max(INSIDE, Math.min(1 - INSIDE, mount.slab().middle() / Limits.PIXELS))
+            : TubeMesh.AXIS / Limits.PIXELS;
         Vec3 one = SignSpace.inWorld(anchor, lie, segment.x1() / Limits.PIXELS, segment.y1() / Limits.PIXELS,
             depth);
         Vec3 other = SignSpace.inWorld(anchor, lie, segment.x2() / Limits.PIXELS, segment.y2() / Limits.PIXELS,

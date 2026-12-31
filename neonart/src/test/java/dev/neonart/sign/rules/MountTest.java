@@ -1,9 +1,9 @@
 package dev.neonart.sign.rules;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.neonart.design.rules.Backing;
 import dev.neonart.sign.rules.Mount.Hold;
 import dev.neonart.sign.rules.SignCells.Cell;
 import java.util.LinkedHashMap;
@@ -63,6 +63,8 @@ class MountTest {
         assertEquals(new Cell(1, 0), Mount.POST.clicked(4, 3), "the bottom row's");
         assertEquals(new Cell(1, 0), Mount.BASE.clicked(4, 3));
         assertEquals(new Cell(1, 1), Mount.GLASS.clicked(4, 3), "in glass: the middle, in the glass clicked");
+        assertEquals(new Cell(1, 1), Mount.ON_PANE.clicked(4, 3), "against a pane: the middle");
+        assertEquals(new Cell(1, 1), Mount.BEHIND_PANE.clicked(4, 3), "the middle, behind the pane clicked");
         for (Mount mount : Mount.values()) {
             if (mount != Mount.HANGING && mount != Mount.GLASS) {
                 assertTrue(mount.hold(mount.clicked(4, 3), 4, 3) != null, mount + " holds the cell clicked");
@@ -70,13 +72,40 @@ class MountTest {
         }
     }
 
+    /** A pane holds every cell of the sign against it, from behind before it, from the front behind it. */
     @Test
-    void wallsHoldByAWholeFaceTheBlocksOverAndUnderByTheirMiddle() {
-        assertFalse(Hold.BEHIND.middle());
-        assertFalse(Hold.LEFT.middle());
-        assertFalse(Hold.RIGHT.middle());
-        assertTrue(Hold.ABOVE.middle());
-        assertTrue(Hold.BELOW.middle());
+    void aPaneHoldsEveryCellFromItsSideOfTheSign() {
+        Map<Cell, Hold> before = held(Mount.ON_PANE, 4, 2);
+        assertEquals(8, before.size());
+        assertTrue(before.values().stream().allMatch(hold -> hold == Hold.PANE_BEHIND));
+        Map<Cell, Hold> behind = held(Mount.BEHIND_PANE, 4, 2);
+        assertEquals(8, behind.size());
+        assertTrue(behind.values().stream().allMatch(hold -> hold == Hold.PANE_BEFORE));
+    }
+
+    /**
+     * Against a pane, whose face lies seven pixels past the sign's own blocks, a sign's slab touches the glass; any
+     * other sign is drawn where its blocks are. How one against a pane is drawn, SignDrawingTest measures.
+     */
+    @Test
+    void againstAPaneASignsSlabTouchesTheGlassAndAnyOtherIsDrawnInItsBlocks() {
+        assertEquals(new Slab(-7, -1), Mount.ON_PANE.slab());
+        assertEquals(new Slab(17, 23), Mount.BEHIND_PANE.slab());
+        for (Mount mount : Mount.values()) {
+            for (Backing backing : Backing.values()) {
+                assertTrue(mount == Mount.ON_PANE || mount == Mount.BEHIND_PANE || mount.shift(backing) == 0,
+                    mount + " " + backing);
+            }
+        }
+    }
+
+    /** Mobs walk past a sign on a wall or against a pane, never through one across its blocks' middle. */
+    @Test
+    void onlyAWallsOrAPanesSignLeavesItsBlocksMiddleFree() {
+        for (Mount mount : Mount.values()) {
+            boolean past = mount == Mount.WALL || mount == Mount.ON_PANE || mount == Mount.BEHIND_PANE;
+            assertEquals(!past, mount.slab().acrossMiddle(), mount.id());
+        }
     }
 
     @Test

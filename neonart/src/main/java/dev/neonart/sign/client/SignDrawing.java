@@ -240,9 +240,15 @@ public final class SignDrawing {
         return new Matrix4f(anchor).translate(0.5F, 0.5F, 0.5F).mul(turned).translate(-0.5F, -0.5F, -0.5F);
     }
 
+    // A sign's own space as it is held, moved over to the glass of the pane it hangs against.
+    private static Matrix4f own(Matrix4f anchor, Held held) {
+        return frame(anchor, held.lie()).translate(0, 0, held.mount().shift(held.backing()) / Limits.PIXELS);
+    }
+
     /**
      * The frames a sign's tubes are drawn in, from the pose of its anchor's block: its own on a wall, an acrylic
-     * panel's stood off it ({@link MountParts#STANDOFF}). A free sign ({@link Mount#twoSided}) on a board has two,
+     * panel's stood off it ({@link MountParts#STANDOFF}). One against a pane is moved over to the glass first ({@link
+     * Mount#shift}), the blocks' middle below with it. A free sign ({@link Mount#twoSided}) on a board has two,
      * their walls back to back in the blocks' middle, the back one turned half round about the sign's upright middle,
      * so the design reads from behind as it does from the front. One with no board has its tubes alone in the open,
      * their axis in the blocks' middle: two frames mirrored through it, each drawing the half of each tube toward its
@@ -252,7 +258,7 @@ public final class SignDrawing {
      * wound the other way ({@link #mirrors}).
      */
     public static List<Matrix4f> frames(Matrix4f anchor, Held held) {
-        Matrix4f own = frame(anchor, held.lie());
+        Matrix4f own = own(anchor, held);
         boolean acrylic = held.backing() == Backing.ACRYLIC;
         if (!held.mount().twoSided()) {
             return List.of(acrylic ? own.translate(0, 0, MountParts.STANDOFF / 16) : own);
@@ -283,7 +289,7 @@ public final class SignDrawing {
         for (int side = 0; side < frames.size(); side++) {
             drawSolid(to, frames.get(side), mesh, side == 0 ? lights : lights.mirrored(), lit);
         }
-        drawMount(to, frame(anchor, held.lie()), held.parts(), lights);
+        drawMount(to, own(anchor, held), held.parts(), lights);
     }
 
     /**

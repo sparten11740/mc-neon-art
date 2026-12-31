@@ -12,6 +12,8 @@ import dev.neonart.sign.rules.Mount.Hold;
 import dev.neonart.sign.rules.SignCells;
 import dev.neonart.sign.rules.SignCells.Cell;
 import dev.neonart.sign.rules.SignCells.Side;
+import dev.neonart.sign.rules.Slab;
+import java.util.EnumMap;
 import java.util.Map;
 import java.util.Set;
 import javax.annotation.Nullable;
@@ -63,12 +65,13 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * <p>A sign goes the one way: whenever a block beside a cell changes, the cell checks that what holds it stands and
  * that a neighbor its state puts in the sign is still that cell ({@link #stays}); failing either, it goes, and its
  * neighbors in turn. What holds a cell is its sign's mount's ({@link Mount#hold}): the wall behind every cell of a sign
- * on a wall, or for a free sign the wall beside its bracket's column, the blocks over its chains or the block under its
- * post or base, its other cells held by their neighbors. A cell knows its neighbors from its own state, never from the
- * anchor, and asks the anchor only how the sign is held, keeping where the anchor is not there or not loaded to say, so
- * a sign built in any order (a structure places its anchor last, and loads its design after) or straddling an unloaded
- * chunk stands. Only the anchor drops anything, by its loot table, the item carrying its design. Each version's {@code
- * NeonSignBlock} adds the overrides whose signatures are that version's own, handing the work here.
+ * on a wall, the pane behind or before every cell of one against panes, or for a free sign the wall beside its
+ * bracket's column, the blocks over its chains or the block under its post or base, its other cells held by their
+ * neighbors. A cell knows its neighbors from its own state, never from the anchor, and asks the anchor only how the
+ * sign is held, keeping where the anchor is not there or not loaded to say, so a sign built in any order (a structure
+ * places its anchor last, and loads its design after) or straddling an unloaded chunk stands. Only the anchor drops
+ * anything, by its loot table, the item carrying its design. Each version's {@code NeonSignBlock} adds the overrides
+ * whose signatures are that version's own, handing the work here.
  */
 public abstract class SignBlock extends Block implements EntityBlock, SimpleWaterloggedBlock {
     /** The way the sign faces, toward the player who placed it. */
@@ -89,27 +92,8 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
     public static final BooleanProperty ON = BooleanProperty.create("on");
     /** Whether it holds water, hung in water or with water poured on it. */
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
-    /** How deep a cell is from its wall, in pixels: the tubes stand a little off the wall. */
-    private static final double DEPTH = SignCells.DEPTH;
-    /**
-     * A cell's outline, by the way its front faces ({@link Lie#out}): a thin slab against what it lies on, a wall, a
-     * floor or a ceiling.
-     */
-    private static final Map<Direction, VoxelShape> SHAPES = Map.of(
-        Direction.NORTH, Block.box(0, 0, 16 - DEPTH, 16, 16, 16),
-        Direction.SOUTH, Block.box(0, 0, 0, 16, 16, DEPTH),
-        Direction.EAST, Block.box(0, 0, 0, DEPTH, 16, 16),
-        Direction.WEST, Block.box(16 - DEPTH, 0, 0, 16, 16, 16),
-        Direction.UP, Block.box(0, 0, 0, 16, DEPTH, 16),
-        Direction.DOWN, Block.box(0, 16 - DEPTH, 0, 16, 16, 16));
-    /** A free sign's cell's outline, by the way its front faces: a slab through the block's middle, tubes each side. */
-    private static final Map<Direction, VoxelShape> FREE_SHAPES = Map.of(
-        Direction.NORTH, Block.box(0, 0, 8 - DEPTH, 16, 16, 8 + DEPTH),
-        Direction.SOUTH, Block.box(0, 0, 8 - DEPTH, 16, 16, 8 + DEPTH),
-        Direction.EAST, Block.box(8 - DEPTH, 0, 0, 8 + DEPTH, 16, 16),
-        Direction.WEST, Block.box(8 - DEPTH, 0, 0, 8 + DEPTH, 16, 16),
-        Direction.UP, Block.box(0, 8 - DEPTH, 0, 16, 8 + DEPTH, 16),
-        Direction.DOWN, Block.box(0, 8 - DEPTH, 0, 16, 8 + DEPTH, 16));
+    /** A cell's outline, by its sign's mount and the way its front faces ({@link Lie#out}): the mount's slab. */
+    private static final Map<Mount, Map<Direction, VoxelShape>> SHAPES = shapes();
 
     protected SignBlock(Properties properties) {
         super(properties);
@@ -227,12 +211,17 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
 
     /**
      * Whether the block the way given from a cell holds it as a hold asks: by a solid face toward the cell for a wall,
-     * by the middle of one for the block over or under it, as a hanging sign or a torch is held.
+     * by the middle of one for the block over or under it, as a hanging sign or a torch is held, or as a pane running
+     * across the cell.
      */
     static boolean holds(LevelReader level, BlockPos cell, Direction toward, Hold hold) {
         BlockPos support = cell.relative(toward);
-        return hold.middle() ? Block.canSupportCenter(level, support, toward.getOpposite())
-            : level.getBlockState(support).isFaceSturdy(level, support, toward.getOpposite());
+        Direction side = toward.getOpposite();
+        return switch (hold) {
+            case BEHIND, LEFT, RIGHT -> level.getBlockState(support).isFaceSturdy(level, support, side);
+            case ABOVE, BELOW -> Block.canSupportCenter(level, support, side);
+            case PANE_BEHIND, PANE_BEFORE -> Panes.across(level.getBlockState(support), side);
+        };
     }
 
     /**
@@ -444,15 +433,33 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
         return outline(mountAt(level, state, pos), lieOf(state));
     }
 
-    /**
-     * A cell's outline, in its block: a thin slab against its wall, floor or ceiling, or through the block's middle for
-     * a free sign ({@link Mount#twoSided}); the whole block for one inside glass, as the glass was.
-     */
+    /** A cell's outline, from its block: the slab its sign's mount gives it ({@link Mount#slab}). */
     public static VoxelShape outline(Mount mount, Lie lie) {
-        if (mount == Mount.GLASS) {
-            return Shapes.block();
+        return SHAPES.get(mount).get(lie.out());
+    }
+
+    private static Map<Mount, Map<Direction, VoxelShape>> shapes() {
+        Map<Mount, Map<Direction, VoxelShape>> shapes = new EnumMap<>(Mount.class);
+        for (Mount mount : Mount.values()) {
+            Map<Direction, VoxelShape> ways = new EnumMap<>(Direction.class);
+            for (Direction out : Direction.values()) {
+                ways.put(out, across(mount.slab(), out));
+            }
+            shapes.put(mount, ways);
         }
-        return (mount.twoSided() ? FREE_SHAPES : SHAPES).get(lie.out());
+        return shapes;
+    }
+
+    // A slab across a block, its front facing a way.
+    private static VoxelShape across(Slab slab, Direction out) {
+        boolean ahead = out.getAxisDirection() == Direction.AxisDirection.POSITIVE;
+        double from = ahead ? slab.back() : 16 - slab.front();
+        double to = ahead ? slab.front() : 16 - slab.back();
+        return switch (out.getAxis()) {
+            case X -> Block.box(from, 0, 0, to, 16, 16);
+            case Y -> Block.box(0, from, 0, 16, to, 16);
+            case Z -> Block.box(0, 0, from, 16, 16, to);
+        };
     }
 
     /** How a cell's sign is held, as its anchor says; on its wall where the anchor is not there or not loaded. */
@@ -482,15 +489,15 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
     }
 
     /**
-     * How mobs find their way through a cell: as through a wall for a free sign's ({@link Mount#twoSided}), standing
-     * across the block's middle where a mob walks, as a pane does, or one inside glass, and where the anchor can't be
-     * read, as from the edge of the region a mob searches, since the level keeps what it finds for every mob; null, as
-     * the game finds it, for one on a wall, a floor or a ceiling, which leaves a mob room to pass, as a ladder or a
-     * carpet does. Each loader asks it: NeoForge and Forge through the block, Fabric as its entry point registered it.
+     * How mobs find their way through a cell: as through a wall for a sign standing across the block's middle, where a
+     * mob walks ({@link Slab#acrossMiddle}), and where the anchor can't be read, as from the edge of the region a mob
+     * searches, since the level keeps what it finds for every mob; null, as the game finds it, for one on a wall, a
+     * floor, a ceiling or a pane, which leaves a mob room to pass, as a ladder or a carpet does. Each loader asks it:
+     * NeoForge and Forge through the block, Fabric as its entry point registered it.
      */
     public static @Nullable PathType pathType(BlockState state, BlockGetter level, BlockPos pos) {
         Mount mount = knownMount(level, state, pos);
-        return mount == null || mount.twoSided() ? PathType.BLOCKED : null;
+        return mount == null || mount.slab().acrossMiddle() ? PathType.BLOCKED : null;
     }
 
     /**

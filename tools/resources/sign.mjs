@@ -100,6 +100,8 @@ export function signResources(out) {
       "Ein stehendes Schild braucht unter seiner Mitte etwas Festes"],
     [`${out.modId}.sign.refused.no_glass`]: ["A sign placed in glass needs glass at every block it takes",
       "Ein Schild im Glas braucht Glas an jedem Block, den es einnimmt"],
+    [`${out.modId}.sign.refused.no_pane`]: ["Every block of the sign needs a pane or bars running across it",
+      "Jeder Block des Schilds braucht durchgehende Scheiben oder Gitter"],
     [`${out.modId}.sign.refused.chunk_full`]: ["This chunk holds too many neon signs already",
       "In diesem Chunk sind schon zu viele Neonschilder"],
     [`${out.modId}.sign.copied`]: ["Design copied into your sign", "Design in dein Schild kopiert"],

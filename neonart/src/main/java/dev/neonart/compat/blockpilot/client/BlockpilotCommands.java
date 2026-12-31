@@ -229,7 +229,8 @@ public final class BlockpilotCommands implements Consumer<ClientPlatform> {
             .field("anchor", "the block its anchor would take, x,y,z")
             .field("facing", "the way it would face")
             .field("plane", "the plane it would lie in: upright, floor or ceiling")
-            .field("mount", "how it would be held: wall, bracket_left, bracket_right, hanging, post or base")
+            .field("mount", "how it would be held: wall, bracket_left, bracket_right, hanging, post, base, glass, "
+                + "on_pane or behind_pane")
             .field("refusing", "its cells that would not fit, dashed, each col,row, split by spaces")
             .field("drawn", "the frames that have drawn a preview since the client started"));
         BlockpilotApi.register(NeonArt.MOD_ID, CommandSpec.query("held", (context, args) -> held())

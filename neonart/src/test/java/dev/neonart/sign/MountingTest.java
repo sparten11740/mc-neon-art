@@ -80,6 +80,13 @@ class MountingTest {
         assertEquals(new Mounting(Mount.GLASS, Direction.WEST), Mounting.inGlass(Direction.DOWN, new Vec3(1, 0.9, 0)));
     }
 
+    /** Placed on a side of a pane, a sign faces the side clicked, before the pane or behind it. */
+    @Test
+    void onAPaneItFacesTheSideClickedOnEitherSideOfTheGlass() {
+        assertEquals(new Mounting(Mount.ON_PANE, Direction.SOUTH), Mounting.onPane(Direction.SOUTH, false));
+        assertEquals(new Mounting(Mount.BEHIND_PANE, Direction.EAST), Mounting.onPane(Direction.EAST, true));
+    }
+
     private static Vec3 below(double degrees) {
         double angle = Math.toRadians(degrees);
         return new Vec3(0, -Math.sin(angle), Math.cos(angle));

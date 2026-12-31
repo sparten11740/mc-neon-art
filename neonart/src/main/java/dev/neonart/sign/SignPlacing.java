@@ -50,11 +50,16 @@ public final class SignPlacing {
      * A design placed on a block's face, held as given, in the block before that face: on a wall, its cell for the
      * block clicked ({@link SignCells#clicked}) there; on a bracket, its column against the wall there, its middle row
      * level with it; standing, its bottom row's middle cell there, over the post or base; hanging, its top row's
-     * ({@link Mount#clicked}); inside glass, its middle cell in the glass block clicked itself.
+     * ({@link Mount#clicked}); inside glass, its middle cell in the glass block clicked itself; behind a pane, in the
+     * block behind the one clicked.
      */
     public static SignPlacing at(BlockPos clicked, Direction face, Design design, Mounting mounting) {
         Cell inFront = mounting.mount().clicked(design.width(), design.height());
-        BlockPos in = mounting.mount() == Mount.GLASS ? clicked : clicked.relative(face);
+        BlockPos in = switch (mounting.mount()) {
+            case GLASS -> clicked;
+            case BEHIND_PANE -> clicked.relative(face.getOpposite());
+            default -> clicked.relative(face);
+        };
         BlockPos anchor = SignSpace.anchorOf(in, mounting.lie(), inFront);
         return new SignPlacing(mounting, design, anchor);
     }
@@ -146,8 +151,8 @@ public final class SignPlacing {
 
     // Why a cell would not fit where it goes, the world's edge aside: a block in its way, or nothing to hold it; for a
     // sign inside glass, no glass there to take the place of; for a free sign, a player or mob where it would stand,
-    // who could walk through it from inside, as the game stops none already in a block. A sign on a wall, a floor or a
-    // ceiling stands where they may: past it is the block holding it.
+    // who could walk through it from inside, as the game stops none already in a block. A sign on a wall, a floor, a
+    // ceiling or a pane stands where they may: past it is the block holding it.
     private Optional<Component> fit(Level level, BlockPos cell, Cell placed) {
         BlockState there = level.getBlockState(cell);
         if (mount == Mount.GLASS) {
@@ -164,9 +169,10 @@ public final class SignPlacing {
                 case LEFT, RIGHT -> refused("no_bracket_wall");
                 case ABOVE -> refused("no_ceiling");
                 case BELOW -> refused("no_footing");
+                case PANE_BEHIND, PANE_BEFORE -> refused("no_pane");
             };
         }
-        boolean clear = !mount.twoSided() || level.isUnobstructed(null, SignBlock.outline(mount, lie)
+        boolean clear = !mount.slab().acrossMiddle() || level.isUnobstructed(null, SignBlock.outline(mount, lie)
             .move(cell.getX(), cell.getY(), cell.getZ()));
         return clear ? Optional.empty() : refused("in_the_way");
     }

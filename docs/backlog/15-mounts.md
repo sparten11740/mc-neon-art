@@ -3,8 +3,9 @@
 Milestone: after v1 · Status: done · Depends on: F14
 
 Every planned mount works, and the sign preview shows which one the game will use before the player places the
-sign. Signs inside glass panes were dropped (Jan, 2026-12-22). Full glass blocks work. Free signs' metal crosses
-their tubes, which [F28](28-acrylic-and-wire-frame.md) fixes.
+sign. Signs inside glass panes were dropped (Jan, 2026-12-22). Full glass blocks work, and signs against panes came
+with [F32](32-signs-on-windows.md). Free signs' metal crosses their tubes, which
+[F28](28-acrylic-and-wire-frame.md) fixes.
 
 ## Placement
 
@@ -21,8 +22,9 @@ avoids a one-tick delay in the direction the server receives from the client.
 | Underside of a block | Less than 60° up from horizontal | Chains |
 | Underside of a block | At least 60° up | Flat against the ceiling |
 | Any face of a full glass block | Any | Inside the glass |
+| Side of a pane or bars | Any | Against it, or while sneaking, on its far side ([F32](32-signs-on-windows.md)) |
 
-Signs snap to the four cardinal directions. Sneaking keeps its usual behavior. The anchor stores the mount.
+Signs snap to the four cardinal directions. Sneaking changes nothing but on panes. The anchor stores the mount.
 A bracket needs support along the edge against the wall. Chains attach above both top corners. A post or base
 needs support under the center of the bottom row.
 
