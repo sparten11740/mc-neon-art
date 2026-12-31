@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 (2026-12-31)
 
-- Signs now hang against glass panes and iron bars, for shop windows. Right-click a pane to hang the sign on your side
-  of the glass, or sneak and right-click to hang it on the far side, facing you. Every block of the sign needs a pane.
+Your neon signs can now hang in shop windows.
+
+- Right-click a glass pane or iron bars to hang a sign on your side of the glass. Sneak and right-click to hang it on
+  the far side, facing you. Every block of the sign needs a pane or bars behind it or in front of it.
+- Pick the board if people should read the sign from both sides. Without it, the sign reads backward from behind.
 - Arrows and tridents no longer freeze in the air beside a freestanding sign, where nobody could pick them up.
 - In adventure mode, freestanding signs and signs inside glass can now be placed where their item allows.
 
