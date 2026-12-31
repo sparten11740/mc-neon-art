@@ -41,11 +41,13 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.BlockOutlineRenderState;
 *///?} else if >=1.21.11 {
 /*import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.BlockOutlineRenderState;
 *///?} else {
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
@@ -59,6 +61,8 @@ import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
 //?}
+//? if >=1.21.11 <26.2
+/*import javax.annotation.Nullable;*/
 //? if >=1.21.9
 /*import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;*/
 //? if <1.21.4
@@ -216,17 +220,23 @@ public final class FabricClientPlatform implements ClientPlatform {
 
     /**
      * Before the game draws its block outline, through Fabric API's event, which leaves the game's out where it is
-     * told so: drawn into the frame's buffers, or from 26.2 handed to the frame as geometry of its own.
+     * told so: drawn into the frame's buffers, or from 26.2 handed to the frame as geometry of its own. On 1.21.11 and
+     * 26.1 the game draws a see-through block's outline only once such blocks are drawn, which would hide the lines
+     * behind them: with one to draw in its place, the block is taken for a solid one.
      */
     @Override
     public void replaceBlockOutline(Supplier<Optional<BlockOutline>> source) {
         //? if >=26.2 {
         /*LevelRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, state) -> submitted(source, context));
         *///?} else if >=26.1 {
-        /*LevelRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, state) -> drawn(source, context.poseStack(),
+        /*LevelRenderEvents.AFTER_BLOCK_OUTLINE_EXTRACTION.register((context, hit) -> context.levelState()
+            .blockOutlineRenderState = beforeGlass(source, context.levelState().blockOutlineRenderState));
+        LevelRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, state) -> drawn(source, context.poseStack(),
             context.bufferSource(), context.levelState().cameraRenderState.pos));
         *///?} else if >=1.21.11 {
-        /*WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, state) -> drawn(source, context.matrices(),
+        /*WorldRenderEvents.AFTER_BLOCK_OUTLINE_EXTRACTION.register((context, hit) -> context.worldState()
+            .blockOutlineRenderState = beforeGlass(source, context.worldState().blockOutlineRenderState));
+        WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, state) -> drawn(source, context.matrices(),
             context.consumers(), context.worldState().cameraRenderState.pos));
         *///?} else {
         WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, hit) -> drawn(source, context.matrixStack(),
@@ -244,6 +254,15 @@ public final class FabricClientPlatform implements ClientPlatform {
         return outline.isEmpty();
     }
     *///?} else {
+    //? if >=1.21.11 {
+    /*// The outline the game is to draw, if any, as a solid block's where a source gives one to draw in its place.
+    private static @Nullable BlockOutlineRenderState beforeGlass(Supplier<Optional<BlockOutline>> source,
+        @Nullable BlockOutlineRenderState state) {
+        return state != null && state.isTranslucent() && source.get().isPresent()
+            ? new BlockOutlineRenderState(state.pos(), false, state.highContrast(), state.shape()) : state;
+    }
+
+    *///?}
     // Draws the outline a source gives, if any, into the frame's buffers; whether the game should draw its own.
     private static boolean drawn(Supplier<Optional<BlockOutline>> source, PoseStack poseStack,
         MultiBufferSource buffers, Vec3 camera) {

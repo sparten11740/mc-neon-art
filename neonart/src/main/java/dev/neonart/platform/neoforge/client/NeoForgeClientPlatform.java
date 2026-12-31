@@ -158,10 +158,11 @@ public final class NeoForgeClientPlatform implements ClientPlatform {
         };
     }
     *///?} else if >=1.21.11 {
-    /*// A renderer drawing an outline in the pass the block's own outline is drawn in, of the two it is asked in.
+    /*// A renderer drawing an outline in the first of the two passes it is asked in, before see-through blocks, which
+    // would hide the lines behind them.
     private static CustomBlockOutlineRenderer renderer(BlockOutline outline) {
-        return (state, buffers, poseStack, translucent, level) -> drawn(outline, state.isTranslucent() == translucent,
-            poseStack, buffers, level.cameraRenderState.pos);
+        return (state, buffers, poseStack, translucent, level) -> drawn(outline, !translucent, poseStack, buffers,
+            level.cameraRenderState.pos);
     }
 
     // Draws an outline into a frame's buffers in its pass; the game's left out in both.
