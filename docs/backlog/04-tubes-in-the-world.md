@@ -75,6 +75,11 @@ the dark board behind them where the design has one.
   sign of the largest size: past that a chase's glow stands still and a write-on's shows once written, until others go
   undrawn for 10 seconds.
 
+## Open
+
+- The inside of a sharp bend has a small gap: a dark notch up close, as at the foot of the N of Open. Darkest from
+  1.21.11 to 26.3 without Luminel. Older than F32, whose pictures showed it (2026-12-31).
+
 ## Tests
 
 - Unit: `TubePathTest` (straight, cornered, smooth, closed paths sample through their points; sampling stays within
