@@ -7,7 +7,6 @@
 
 ## After v1
 
-- **[F32 · Signs on windows](32-signs-on-windows.md)** is in progress: signs hung against glass panes.
 - **[F31 · Glow under shader packs](31-shader-packs.md)** shipped in 1.2.1. Left: a look at Photon on Windows.
 - **[F29 · Distant signs as pictures](29-distant-signs-as-pictures.md)** has its main cost gone: animated glow is
   drawn from pictures now. Left: the same from 26.4, and distant signs as pictures only if they still cost frames.
@@ -25,6 +24,8 @@ These notes track known limitations and possible improvements to existing featur
   [template ideas](22-more-templates.md#ideas)
 - [Animation timing](24-effect-timing.md#known), [the hours dial](27-lit-hours.md#known-items) and
   [pixel signs](30-pixel-signs.md#known-items)
+- [Sharp bends of a tube](04-tubes-in-the-world.md#open), [the placing preview](15-mounts.md#open) and
+  [signs on windows](32-signs-on-windows.md#known-items)
 
 ## Completed features
 
@@ -37,6 +38,7 @@ Each feature file records its original scope, decisions, and test results. Later
 - [F03 · Sign block and item](03-sign-block-and-item.md)
 - [F11 · Redstone](11-redstone.md)
 - [F15 · Mounts](15-mounts.md)
+- [F32 · Signs on windows](32-signs-on-windows.md)
 - [F28 · Clear acrylic backer and wire frame](28-acrylic-and-wire-frame.md)
 - [F16 · Claim protection on Fabric](16-fabric-claims.md)
 - [F27 · Lit hours](27-lit-hours.md)

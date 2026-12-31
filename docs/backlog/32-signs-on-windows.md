@@ -1,6 +1,6 @@
 # F32 Signs on windows
 
-Milestone: after v1 · Status: in progress · Depends on: F15, F28
+Milestone: after v1 · Status: done · Depends on: F15, F28
 
 ## Why
 
