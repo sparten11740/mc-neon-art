@@ -2,6 +2,7 @@ package dev.neonart.gametest;
 
 import static dev.neonart.gametest.GameTestKit.check;
 
+import dev.neonart.design.DesignCodecs;
 import dev.neonart.mc.Mc;
 import dev.neonart.sign.Lie;
 import dev.neonart.sign.Mounting;
@@ -21,6 +22,9 @@ import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 //? if >=26.2 {
@@ -34,6 +38,7 @@ import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
@@ -76,6 +81,8 @@ final class MountGameTests {
         tests.put("a cell of a sign in glass broken in creative gives the rest their glass, dropping none",
             helper -> brokenInGlass(helper, new BlockPos(3, 2, GLASS_Z), GameType.CREATIVE, 0));
         tests.put("on glass a sign is refused where a block it would take is not glass", MountGameTests::notAllGlass);
+        tests.put("in adventure mode a sign goes on the blocks its item lists, in place of the glass it lists only",
+            MountGameTests::inAdventure);
         tests.put("on a window a sign hangs on the player's side of the glass",
             helper -> onAWindow(helper, "minecraft:glass_pane", false));
         tests.put("on a window a sign used sneaking hangs on the far side, facing the player",
@@ -349,15 +356,59 @@ final class MountGameTests {
             "the glass clicked is gone");
     }
 
+    /**
+     * A player in adventure mode with a 2×2 sign listing the blocks it may go on: listing stone, it stands on a base on
+     * stone, whose cells above nothing hold; listing red glass, it is refused where it would take clear glass too;
+     * listing both, it goes inside the glass. Behind a window with bars for one of its panes it is refused listing
+     * panes, and hangs listing bars too.
+     */
+    private static void inAdventure(GameTestHelper helper) {
+        ServerPlayer player = GameTestKit.player(helper, GameType.ADVENTURE);
+        BlockPos under = new BlockPos(4, 0, 2);
+        helper.setBlock(under, Blocks.STONE.defaultBlockState());
+        SignGameTests.hang(helper, player, placeable(helper, "minecraft:stone"), under, Direction.UP);
+        SignGameTests.checkHangs(helper, cellsFrom(under.above()), Direction.NORTH);
+        glassWall(helper);
+        ItemStack left = SignGameTests.hang(helper, player, placeable(helper, "minecraft:red_stained_glass"),
+            GLASS_ANCHOR, Direction.NORTH);
+        check(left.getCount() == 1 && helper.getLevel().getBlockState(helper.absolutePos(GLASS_ANCHOR)).is(redGlass()),
+            "listing red glass, it took clear glass's place");
+        SignGameTests.hang(helper, player, placeable(helper, "minecraft:red_stained_glass", "minecraft:glass"),
+            GLASS_ANCHOR, Direction.NORTH);
+        SignGameTests.checkHangs(helper, cellsFrom(GLASS_ANCHOR), Direction.NORTH);
+        cellsFrom(GLASS_ANCHOR).forEach(cell -> helper.setBlock(cell, Blocks.AIR.defaultBlockState()));
+        window(helper, Blocks.GLASS_PANE);
+        helper.setBlock(PANE.west(), across(Blocks.IRON_BARS));
+        player.setShiftKeyDown(true);
+        left = SignGameTests.hang(helper, player, placeable(helper, "minecraft:glass_pane"), PANE, Direction.NORTH);
+        check(left.getCount() == 1, "listing panes, it hung behind bars too");
+        SignGameTests.hang(helper, player, placeable(helper, "minecraft:glass_pane", "minecraft:iron_bars"), PANE,
+            Direction.NORTH);
+        SignGameTests.checkHangs(helper, cellsFrom(PANE.south()), Direction.NORTH);
+    }
+
+    // The 2×2 sign as an item listing the blocks it may go on in adventure mode.
+    private static ItemStack placeable(GameTestHelper helper, String... blocks) {
+        ListTag names = new ListTag();
+        Stream.of(blocks).map(StringTag::valueOf).forEach(names::add);
+        CompoundTag tag = new CompoundTag();
+        tag.put("neonart:design", DesignCodecs.tag(SignGameTests.TWO_BY_TWO));
+        tag.put("CanPlaceOn", names);
+        return StackKit.from1201(helper, tag);
+    }
+
     /** The pane of a window ({@link #window}) used, a few blocks before the player. */
     private static final BlockPos PANE = new BlockPos(4, 1, GLASS_Z);
 
-    // A window two blocks wide and high across the site, its lower right pane, seen from the north, the one used.
+    // A window two blocks wide and high across the site, its lower left pane, seen from the north, the one used.
     private static void window(GameTestHelper helper, Block pane) {
-        for (BlockPos at : cellsFrom(PANE)) {
-            helper.setBlock(at, pane.defaultBlockState().setValue(BlockStateProperties.EAST, true)
-                .setValue(BlockStateProperties.WEST, true));
-        }
+        cellsFrom(PANE).forEach(at -> helper.setBlock(at, across(pane)));
+    }
+
+    // A pane, or bars, running across the north side of its block.
+    private static BlockState across(Block pane) {
+        return pane.defaultBlockState().setValue(BlockStateProperties.EAST, true)
+            .setValue(BlockStateProperties.WEST, true);
     }
 
     /**

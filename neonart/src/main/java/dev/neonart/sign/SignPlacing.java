@@ -124,16 +124,27 @@ public final class SignPlacing {
             .mapToInt(entity -> entity instanceof SignBlockEntity sign ? sign.bytes() : 0).sum();
     }
 
+    // Why a cell may not go where it would.
     private Optional<Component> refusal(Level level, @Nullable Player player, ItemStack stack, Cell placed) {
         BlockPos cell = SignBlock.cellPos(anchor, lie, placed);
         if (outside(level, cell)) {
             return refused("outside_world");
         }
-        if (player != null && (!level.mayInteract(player, cell) || !player.mayUseItemAt(cell, lie.out(), stack)
+        if (player != null && (!level.mayInteract(player, cell) || !allowed(player, stack, cell, placed)
             || !Claims.mayPlace(level, cell, player))) {
             return refused("not_allowed");
         }
         return fit(level, cell, placed);
+    }
+
+    // Whether a player may use the item on the block a cell goes by: the one holding it, if any, or the glass it takes
+    // the place of. Asked of the item's list in adventure mode; the game has asked about the block clicked alone.
+    private boolean allowed(Player player, ItemStack stack, BlockPos cell, Cell placed) {
+        if (mount == Mount.GLASS) {
+            return player.mayUseItemAt(cell.relative(lie.out()), lie.out(), stack);
+        }
+        Hold hold = mount.hold(placed, design.width(), design.height());
+        return hold == null || player.mayUseItemAt(cell, SignSpace.toward(lie, hold).getOpposite(), stack);
     }
 
     private static boolean outside(Level level, BlockPos cell) {

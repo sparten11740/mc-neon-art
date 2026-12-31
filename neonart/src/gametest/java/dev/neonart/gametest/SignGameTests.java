@@ -117,7 +117,12 @@ final class SignGameTests {
     /** A player using a sign carrying a design on a face of a block of the site; what is left in their hand. */
     static ItemStack hang(GameTestHelper helper, ServerPlayer player, Design design, BlockPos clicked,
         Direction face) {
-        ItemStack stack = Signs.stackOf(design);
+        return hang(helper, player, Signs.stackOf(design), clicked, face);
+    }
+
+    /** A player using a sign's stack on a face of a block of the site; what is left in their hand. */
+    static ItemStack hang(GameTestHelper helper, ServerPlayer player, ItemStack stack, BlockPos clicked,
+        Direction face) {
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         BlockPos pos = helper.absolutePos(clicked);
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos).relative(face, 0.5), face, pos, false);
