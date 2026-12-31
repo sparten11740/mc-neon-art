@@ -29,6 +29,8 @@ sneak-click puts the sign inside the shop.
 - Its light stays just inside its own blocks, as it stands in for their light.
 - The preview is drawn before see-through blocks on every version, or stained glass would hide one behind it. Its
   front lies on the pane's near face, before the pane's bars.
+- Under a shader pack, a glow seen through the pane its sign hangs against is drawn before that pane
+  ([F31](31-shader-packs.md)). Complementary draws clear glass whole into the depth, which cut the glow away.
 
 ## Acceptance criteria
 
@@ -36,7 +38,8 @@ sneak-click puts the sign inside the shop.
 - [x] No template reaches into the glass or stands more than 2 pixels off it, on any backing (unit test).
 - [x] Solid at the glass, its own blocks free to walk through; mobs path past it.
 - [x] Both mounts saved and loaded (GameTest fixtures).
-- [x] Looked at with and without Luminel, from 1.20.1 to 26.4.1 and on every loader.
+- [x] Looked at with and without Luminel, from 1.20.1 to 26.4.1 and on every loader, and with Complementary on 1.21.1
+  and 26.4.1.
 
 ## Tests
 
@@ -47,6 +50,7 @@ sneak-click puts the sign inside the shop.
 ## Known items
 
 - A sign cannot be larger than its window.
+- Under a shader pack, a glow seen through the glass lies over the pane's bars too.
 - From 1.21.11 a pane's bars show over the glow of an acrylic sign hung before them
   ([F04](04-tubes-in-the-world.md)).
 - Three bold tubes, or four regular ones, crossing at one place can reach into the glass. Five bold ones come out of

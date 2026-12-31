@@ -41,7 +41,9 @@ A first try drew the glow as cells with the game's lightning shader. Dropped: BS
 
 ## Known limits
 
-- Through stained glass and water a sign shows its tubes but no glow under a pack, as both hide what is drawn later.
+- Through stained glass and water a sign shows its tubes but no glow under a pack, as both hide what is drawn later;
+  through clear glass too where the pack draws it whole into the depth, as Complementary does. Only a pane the sign
+  hangs against doesn't ([F32](32-signs-on-windows.md)).
 - The glow lies over what stands out less than the tubes, plus 0.4 % of the distance, from the sign's plane: a trapdoor
   or a button beside it, seen from far away or along the wall.
 - Luminel draws no light under a pack unless `drawUnderShaderPacks` in its settings is on. Its light then flickers at

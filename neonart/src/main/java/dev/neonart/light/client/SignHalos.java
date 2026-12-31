@@ -9,6 +9,7 @@ import dev.neonart.sign.client.GlassShell;
 import dev.neonart.sign.client.GlowPictures;
 import dev.neonart.sign.client.SignDrawing;
 import dev.neonart.sign.client.SignMeshes;
+import dev.neonart.sign.rules.Mount;
 import dev.neonart.tube.rules.PicturedGlow;
 import dev.neonart.tube.rules.TubeMesh;
 import java.util.ArrayList;
@@ -65,6 +66,8 @@ public final class SignHalos {
 
     // How far a pack may shake its picture to smooth edges, a share of the distance: about two pixels.
     private static final float SHAKEN = 0.004F;
+    // How far the far face of the pane a sign hangs against lies before its frame, seen through that pane, at most.
+    private static final float PANE_REACH = 6F / 16;
     // The least share of its way from the camera a halo is drawn at after a shader pack.
     private static final float NEAREST = 0.5F;
     // How near KEEP a halo's strength counts as kept, past a float's rounding of 1 - (1 - KEEP).
@@ -170,13 +173,16 @@ public final class SignHalos {
      * tubes: a pack shakes its picture to smooth edges, the depth with it, so the tubes would cut the halo elsewhere
      * each frame, and their edges flicker; the glass's depth, not shaken, cuts it instead. Scaled about the camera,
      * both stay where they are seen, but lie over what stands out from the sign's plane less than its tubes and the
-     * shaking reach.
+     * shaking reach. Seen through the pane it hangs against, both come before that too: some packs draw clear glass
+     * whole into the depth, which would cut the halo away.
      */
     private record Placed(Halo halo, @Nullable GlassShell glass, float share) {
         static Placed of(Halo halo, Vec3 camera) {
             GlassShell glass = GlassShell.of(halo.mesh(), halo.held());
             float before = OverLight.drawnByItself() ? before(frames(halo, camera, 1).get(0)) : 0;
-            if (halo.held().mount().twoSided() && halo.held().board()) {
+            Mount mount = halo.held().mount();
+            boolean throughPane = mount == Mount.BEHIND_PANE && before > 0 || mount == Mount.ON_PANE && before < 0;
+            if (throughPane || mount.twoSided() && halo.held().board()) {
                 before = Math.abs(before);
             }
             if (before <= 0) {
@@ -184,7 +190,7 @@ public final class SignHalos {
             }
             Vec3 at = Vec3.atLowerCornerOf(halo.sign().getBlockPos());
             float reach = (float) at.distanceTo(camera) + Math.max(halo.held().width(), halo.held().height());
-            float out = (glass == null ? 0 : glass.out()) + SHAKEN * reach;
+            float out = Math.max(glass == null ? 0 : glass.out(), throughPane ? PANE_REACH : 0) + SHAKEN * reach;
             return new Placed(halo, glass, Math.max(NEAREST, 1 - out / before));
         }
     }
