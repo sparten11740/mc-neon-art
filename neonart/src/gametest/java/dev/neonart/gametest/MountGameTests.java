@@ -22,6 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 //? if >=26.2 {
 /*import net.minecraft.world.entity.EntityTypes;
 *///?} else
@@ -85,6 +86,9 @@ final class MountGameTests {
         tests.put("one standing at a window's glass is in no sign's way", MountGameTests::atTheGlass);
         tests.put("a player walks up to a sign on a window, not into it or its own blocks' middle",
             MountGameTests::solidOnAWindow);
+        tests.put("a chicken walking along a window's glass is stopped by a sign's edge",
+            MountGameTests::solidAlongTheGlass);
+        tests.put("an arrow flies on just before a sign on a window", MountGameTests::arrowFliesOn);
         tests.put("a sign on a base stops a player walking into it, from in front and from behind",
             MountGameTests::solid);
         tests.put("a sign on a base is refused where a mob stands in its way", MountGameTests::inTheWay);
@@ -435,6 +439,48 @@ final class MountGameTests {
         check(Math.abs(front - (pane + 1 / 16.0)) < 1.0E-6 && Math.abs(back - (pane + 15 / 16.0)) < 1.0E-6,
             "walked into, the player stopped " + (front - pane) + " and " + (back - pane) + " across the window's "
             + "block, not at the slabs' 1/16 and 15/16");
+    }
+
+    /**
+     * A chicken, narrow enough to stand between the glass's plane and the sign's own blocks, walking west along the
+     * glass at the 2×2 sign before it: stopped at the sign's edge, though it never touches the sign's own blocks.
+     */
+    private static void solidAlongTheGlass(GameTestHelper helper) {
+        window(helper, Blocks.GLASS_PANE);
+        placed(helper, GameTestKit.player(helper, GameType.SURVIVAL), PANE, Direction.NORTH, PANE.north(),
+            Mount.ON_PANE);
+        //? if >=26.2 {
+        /*Mob chicken = helper.spawn(EntityTypes.CHICKEN, PANE.east());
+        *///?} else
+        Mob chicken = helper.spawn(EntityType.CHICKEN, PANE.east());
+        BlockPos pane = helper.absolutePos(PANE);
+        chicken.setPos(pane.getX() + 1.5, pane.getY(), pane.getZ() + 7 / 16.0 - chicken.getBbWidth() / 2);
+        chicken.move(MoverType.SELF, new Vec3(-1, 0, 0));
+        double past = pane.getX() + 1 - chicken.getBoundingBox().minX;
+        chicken.discard();
+        check(Math.abs(past) < 1.0E-6, "the chicken went " + past + " past the sign's edge");
+    }
+
+    /**
+     * An arrow in the sign's own blocks, two pixels before the slab at the glass, where a sign on a wall has its own,
+     * flying off to the north: it moves on, not taken for one stuck there.
+     */
+    private static void arrowFliesOn(GameTestHelper helper) {
+        window(helper, Blocks.GLASS_PANE);
+        placed(helper, GameTestKit.player(helper, GameType.SURVIVAL), PANE, Direction.NORTH, PANE.north(),
+            Mount.ON_PANE);
+        //? if >=26.2 {
+        /*Entity arrow = helper.spawn(EntityTypes.ARROW, PANE.north());
+        *///?} else
+        Entity arrow = helper.spawn(EntityType.ARROW, PANE.north());
+        BlockPos pane = helper.absolutePos(PANE);
+        double from = pane.getZ() - 1 / 16.0;
+        arrow.setPos(pane.getX() + 0.5, pane.getY() + 0.5, from);
+        arrow.setDeltaMovement(0, 0, -0.5);
+        arrow.tick();
+        double flown = from - arrow.getZ();
+        arrow.discard();
+        check(flown > 0.4, "the arrow flew " + flown + " of half a block");
     }
 
     // Uses the 2×2 sign on a face of a block, and fails unless it stands whole, facing north from the anchor given,

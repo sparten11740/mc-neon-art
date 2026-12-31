@@ -27,6 +27,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
@@ -481,11 +482,17 @@ public abstract class SignBlock extends Block implements EntityBlock, SimpleWate
     /**
      * As solid as it shows: its outline, so players and mobs walk into a free sign and stand on one lying on a floor,
      * never through either; arrows stick in it.
+     *
+     * <p>The game also keeps each state's shape read once, with no level and so no mount. An upright sign's is one
+     * outside its block, as against a pane: an arrow flying by asks the kept shape whether it is stuck, and would hang
+     * in the air at one inside the block; and only a kept shape past the block's sides has the game ask the real one
+     * about a body beside the block, as at the glass.
      */
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
         CollisionContext context) {
-        return getShape(state, level, pos, context);
+        boolean kept = level == EmptyBlockGetter.INSTANCE && state.getValue(PLANE) == Plane.UPRIGHT;
+        return kept ? outline(Mount.ON_PANE, lieOf(state)) : getShape(state, level, pos, context);
     }
 
     /**

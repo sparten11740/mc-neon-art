@@ -29,6 +29,8 @@ sneak-click puts the sign inside the shop.
 - Its light stays just inside its own blocks, as it stands in for their light.
 - The preview is drawn before see-through blocks on every version, or stained glass would hide one behind it. Its
   front lies on the pane's near face, before the pane's bars.
+- The game keeps each state's collision shape read once, with no mount. An upright sign's is the one against a pane, as
+  arrows hovered in one inside the block, and small mobs and items slipped past a sign along the glass.
 - Under a shader pack, a glow seen through the pane its sign hangs against is drawn before that pane
   ([F31](31-shader-packs.md)). Complementary draws clear glass whole into the depth, which cut the glow away.
 
