@@ -52,3 +52,9 @@ hardware. If placement fails, dash the outline and highlight blocked cells in `R
 - [x] Support flat floor and ceiling signs, freestanding bases, and full glass blocks.
 - [x] Draw both sides of freestanding signs and cast light in both directions.
 - [x] Verify collision from both sides, blocked placement over mobs, and mob pathfinding.
+
+## Open
+
+- From 26.3 the preview is drawn opaque, as the game's `RenderTypes.lines()` no longer blends there. Pick the line type
+  as the game's own block outline does: `linesTranslucentNoDepthWrite()` with Improved Transparency on, and
+  `linesTranslucent()` with it off. The latter crashes the game with it on. Look at both settings in the game.
